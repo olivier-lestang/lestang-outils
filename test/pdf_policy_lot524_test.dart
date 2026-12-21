@@ -228,7 +228,9 @@ void main() {
     expect(dart,
         contains('typedef _PolicyD = int Function(int, int, int, int, int, int, int, int);'));
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
-    expect(ci, contains(r'export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"'));
+    /* the lot 534 moved the paths to GITHUB_ENV, the export
+       of a step died with the step */
+    expect(ci, contains(r'"PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"'));
     expect(ci, contains('native/pdf_policy/pdf_policy_smoke.cpp'));
     final win = File('windows/runner/CMakeLists.txt').readAsStringSync();
     expect(win,

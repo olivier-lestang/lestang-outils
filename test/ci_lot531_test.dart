@@ -5,8 +5,9 @@
    of the lot 532 keyed on the whole native tree, the duplicate
    runs of a push and its pull request die
    on the concurrency rail, the SDK of the analyzer rides the
-   cache and the macOS build walks the arm64 runner behind its
-   path filter.
+   cache and the macOS build walks behind its path filter and
+   behind the heartbeat probe of the lot 535 ( the MacBook of
+   the house answers, the GitHub runners walk the fallback ).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -74,9 +75,11 @@ void main() {
 
   test('the macOS build answers the arm runner behind its path filter', () {
     expect(ci, contains('  macos-build:'));
-    expect(ci, contains('runs-on: macos-latest'));
+    /* the lot 535: the MacBook of the house answers the band
+       behind the heartbeat probe, the pin walks with it */
+    expect(ci, contains(r'runs-on: ${{ fromJson(needs.runners.outputs.macos) }}'));
     expect(ci, contains('dorny/paths-filter@v3'));
-    expect(ci, contains('needs: changes'));
+    expect(ci, contains('needs: [changes, runners]'));
     expect(ci, contains("if: needs.changes.outputs.macos == 'true'"));
     expect(ci, contains('cocoapods-macos-'));
     expect(ci, contains('flutter build macos --debug'));
@@ -86,8 +89,8 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-531-ci-parallel-native'));
     // the ceiling of the living comment, the pin walks with it,
-    // the lot 532 moved it the same way, the lot 533 moves it
-    // again
-    expect(ci, contains('311-533'));
+    // the lot 533 moved it again, the lot 534 moves it once
+    // more
+    expect(ci, contains('311-534'));
   });
 }

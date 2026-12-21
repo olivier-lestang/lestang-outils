@@ -1,0 +1,46 @@
+name: heartbeat
+
+on:
+  schedule:
+    # lot 535: the GitHub cron answers one minute at most, the
+    # thirty seconds of the poll answer the runner of the house
+    # by itself, this workflow feeds the probe of ci.yml: the
+    # MacBook answers an empty commit every minute, the macOS
+    # band walks to the house when the answer stays fresh
+    - cron: '* * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: heartbeat
+  # a slow ping never piles up behind the queue, the fresh
+  # answer wins
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  ping-macos:
+    # lot 535: the machine of the house answers, the commit rides
+    # the branch runner-heartbeat and never wakes the CI ( the
+    # token of the schedule never runs the workflows )
+    runs-on: [self-hosted, macOS]
+    if: github.repository == 'olivier-lestang/lestang-outils'
+    timeout-minutes: 3
+    steps:
+      - name: Push the heartbeat commit
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/heartbeat"
+          rm -rf "$d"
+          git clone -q --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$d"
+          cd "$d"
+          git checkout -q -B runner-heartbeat
+          git config user.name heartbeat
+          git config user.email "heartbeat@users.noreply.github.com"
+          git commit -q --allow-empty \
+            -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push -q -f origin runner-heartbeat

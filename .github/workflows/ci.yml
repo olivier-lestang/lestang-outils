@@ -11,7 +11,7 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291, 311-533
+    # the working branches of the lots 287-291, 311-534
     # answer on every push too, the PC of Olivier may be off
     branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus, lot-512-image-convert-core, lot-513-image-stb-codecs,
         lot-514-image-native-worker,
@@ -27,7 +27,7 @@ on:
         lot-524-save-policy-native,
         lot-525-xmp-native-decode-guard,
         lot-526-case-blind-test,
-        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests]
+        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests, lot-534-ci-eight-shards]
   pull_request:
     branches: [main]
 
@@ -43,16 +43,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # lot 533: the Dart suite walks four shards on four runners,
-  # the two shards of the lot 532 answered seven minutes and the
-  # suite keeps growing: each shard answers its quarter in
-  # parallel. The analyzer walks the shard 0 only, a red
-  # analyzer never hides the tests of the other shards.
+  # lot 534: the Linux band walks eight shards on eight runners,
+  # and the macOS band walks five: the fleet of GitHub hands five
+  # macOS runners at most, eight shards walked two waves behind
+  # the queue, five answer one. An eighth answers in about a
+  # minute and the wall of the tests
+  # answers its seven when the shard runs slow: the measure of
+  # the runs said it, the shard 3 of Linux and the cold fifths
+  # of macOS walked over five. The plumbing steps die at three
+  # minutes instead of hanging the job, the tests answer their
+  # seven, the SDK keeps its five ( a cold download on a version
+  # bump never reddens the band ), and the whole job cancels
+  # itself at twelve.
+  # The analyzer walks the shard 0 only, a red analyzer never
+  # hides the tests of the other shards.
   analyze-and-test-0:
     runs-on: ubuntu-latest
-    # lot 528: the healthy run answers in six minutes, the job
-    # cancels itself at twenty instead of hanging on the runner.
-    timeout-minutes: 20
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -62,6 +72,7 @@ jobs:
       # housekeeping of the lot 224 push: checkout v5 walks
       # node 24, the runner deprecates the node 20 of v4
       - uses: actions/checkout@v5
+        timeout-minutes: 3
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -70,6 +81,7 @@ jobs:
           # actions cache of the runner, the download of the
           # tarball answers once instead of once a run
           cache: true
+        timeout-minutes: 5
       # the native assets of the desktop ( window_manager ) ask the
       # GTK, X11 and Xi development packages of the runner
       - run: |
@@ -77,6 +89,7 @@ jobs:
           # lot 533: ccache walks the same install, the shared
           # libraries of the suite ride the compiler cache
           sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache
+        timeout-minutes: 3
       # lot 533: the three compiles of the step below ride the
       # compiler cache, their own key: the shards never share a
       # store with the native halves, a hit answers seconds and
@@ -87,17 +100,21 @@ jobs:
           path: ~/.cache/ccache
           key: analyze-ccache-${{ hashFiles('native/**') }}
           restore-keys: analyze-ccache-
+        timeout-minutes: 3
       # lot 402: the onnxruntime download of the lot 338 walked the
       # slow ONNX smoke of the Dart suite ( ~5 minutes every run ),
       # the native OCR core and its smoke answer the audit now, the
       # runner keeps its minutes
       - run: flutter pub get
+        timeout-minutes: 3
       # lot 293: the stroke table is generated from tools/maps/map-traits.csv,
       # a stale map_traits.g.dart fails the run before the analyzer
       - run: python3 tools/maps/gen_traits.py --check
+        timeout-minutes: 3
       # lot 294: the station icons are committed as vector svg assets,
       # a stale or malformed svg set fails the run before the analyzer
       - run: python3 tools/maps/extract_station_icons.py --check
+        timeout-minutes: 3
       # the style hints ( info ) of the legacy files do not fail the
       # build, the warnings and the errors do. The lot 206undecier
       # publishes the full output of the analyzer in the summary of
@@ -121,10 +138,12 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
+        timeout-minutes: 3
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: |
+      - name: Compile the shared libraries of the shards
+        run: |
           # lot 410: the core as a SHARED library, so the Dart typedefs of
           # crypt_primitives_native.dart meet the real symbols on the runner
           # ( the app links the core into its executable, where no test can
@@ -136,7 +155,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
           # lot 524: the save policy core as a shared library too, the
           # contract test of the Dart twin meets pdfp_save_policy and
           # pdfp_save_reason on the runner, like PDFC_LIB above
@@ -146,7 +165,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
           # lot 525: the XMP core as a shared library too, the
           # contract test of the Dart twin meets pdfx_update_metadata
           # on the runner, the same walk as PDFP_LIB above
@@ -156,13 +175,24 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
-          flutter test -r expanded --total-shards 4 --shard-index 0 > test.txt 2>&1 && rc=0 || rc=$?
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
+          flutter test -r expanded --total-shards 8 --shard-index 0 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -171,6 +201,7 @@ jobs:
         run: |
           grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
 
+        timeout-minutes: 3
       # lot 349: the widget failures throw exceptions without any
       # Expected/Actual pair, the first lines after every [E] ride
       # the annotations the same public way
@@ -178,11 +209,13 @@ jobs:
         if: always()
         run: |
           grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
       - name: Annotate the exception of the second failure
         if: always()
         run: |
           grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
 
+        timeout-minutes: 3
       # lot 401: the probes of the layer test answer their own
       # annotation, the reason of the expect never stays behind the
       # window of the exception
@@ -190,6 +223,7 @@ jobs:
         if: always()
         run: |
           grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
       # lot 405: the annotation of a step stops at ten lines, and the
       # reason of a red suite is often below. A red run comments its own
       # pull request with the tail of the analyzer and the tests
@@ -219,6 +253,7 @@ jobs:
             done
           } > ci-tail.md
           gh pr comment "$pr" --body-file ci-tail.md || true
+        timeout-minutes: 3
       # lot 407: the comment above answers nothing when the token or the
       # CLI says no, and nobody reads the log of a run from a phone. The
       # tail also rides a branch of its own: the diagnosis is a file read
@@ -255,17 +290,19 @@ jobs:
           git push -q -f \
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-analyze
+        timeout-minutes: 3
 
 
-  # lot 533: the second shard of the suite, the twin of the job
-  # above without the analyzer: --total-shards 4 walks the whole
-  # suite exactly once across the four shards, no test answers
+  # lot 534: the second shard of the suite, the twin of the job
+  # above without the analyzer: --total-shards 8 walks the whole
+  # suite exactly once across the eight shards, no test answers
   # twice and none stays behind.
   analyze-and-test-1:
     runs-on: ubuntu-latest
-    # lot 528: the healthy run answers in six minutes, the job
-    # cancels itself at twenty instead of hanging on the runner.
-    timeout-minutes: 20
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -275,6 +312,7 @@ jobs:
       # housekeeping of the lot 224 push: checkout v5 walks
       # node 24, the runner deprecates the node 20 of v4
       - uses: actions/checkout@v5
+        timeout-minutes: 3
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -283,6 +321,7 @@ jobs:
           # actions cache of the runner, the download of the
           # tarball answers once instead of once a run
           cache: true
+        timeout-minutes: 5
       # the native assets of the desktop ( window_manager ) ask the
       # GTK, X11 and Xi development packages of the runner
       - run: |
@@ -290,6 +329,7 @@ jobs:
           # lot 533: ccache walks the same install, the shared
           # libraries of the suite ride the compiler cache
           sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache
+        timeout-minutes: 3
       # lot 533: the three compiles of the step below ride the
       # compiler cache, their own key: the shards never share a
       # store with the native halves, a hit answers seconds and
@@ -300,21 +340,26 @@ jobs:
           path: ~/.cache/ccache
           key: analyze-ccache-${{ hashFiles('native/**') }}
           restore-keys: analyze-ccache-
+        timeout-minutes: 3
       # lot 402: the onnxruntime download of the lot 338 walked the
       # slow ONNX smoke of the Dart suite ( ~5 minutes every run ),
       # the native OCR core and its smoke answer the audit now, the
       # runner keeps its minutes
       - run: flutter pub get
+        timeout-minutes: 3
       # lot 293: the stroke table is generated from tools/maps/map-traits.csv,
       # a stale map_traits.g.dart fails the run before the analyzer
       - run: python3 tools/maps/gen_traits.py --check
+        timeout-minutes: 3
       # lot 294: the station icons are committed as vector svg assets,
       # a stale or malformed svg set fails the run before the analyzer
       - run: python3 tools/maps/extract_station_icons.py --check
+        timeout-minutes: 3
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: |
+      - name: Compile the shared libraries of the shards
+        run: |
           # lot 410: the core as a SHARED library, so the Dart typedefs of
           # crypt_primitives_native.dart meet the real symbols on the runner
           # ( the app links the core into its executable, where no test can
@@ -326,7 +371,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
           # lot 524: the save policy core as a shared library too, the
           # contract test of the Dart twin meets pdfp_save_policy and
           # pdfp_save_reason on the runner, like PDFC_LIB above
@@ -336,7 +381,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
           # lot 525: the XMP core as a shared library too, the
           # contract test of the Dart twin meets pdfx_update_metadata
           # on the runner, the same walk as PDFP_LIB above
@@ -346,13 +391,24 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
-          flutter test -r expanded --total-shards 4 --shard-index 1 > test.txt 2>&1 && rc=0 || rc=$?
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
+          flutter test -r expanded --total-shards 8 --shard-index 1 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -361,6 +417,7 @@ jobs:
         run: |
           grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
 
+        timeout-minutes: 3
       # lot 349: the widget failures throw exceptions without any
       # Expected/Actual pair, the first lines after every [E] ride
       # the annotations the same public way
@@ -368,11 +425,13 @@ jobs:
         if: always()
         run: |
           grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
       - name: Annotate the exception of the second failure
         if: always()
         run: |
           grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
 
+        timeout-minutes: 3
       # lot 401: the probes of the layer test answer their own
       # annotation, the reason of the expect never stays behind the
       # window of the exception
@@ -380,6 +439,7 @@ jobs:
         if: always()
         run: |
           grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
       # lot 405: the annotation of a step stops at ten lines, and the
       # reason of a red suite is often below. A red run comments its own
       # pull request with the tail of the analyzer and the tests
@@ -409,6 +469,7 @@ jobs:
             done
           } > ci-tail.md
           gh pr comment "$pr" --body-file ci-tail.md || true
+        timeout-minutes: 3
       # lot 407: the comment above answers nothing when the token or the
       # CLI says no, and nobody reads the log of a run from a phone. The
       # tail also rides a branch of its own: the diagnosis is a file read
@@ -443,17 +504,19 @@ jobs:
           git push -q -f \
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-analyze
+        timeout-minutes: 3
 
 
-  # lot 533: the third shard of the suite, the twin of the job
-  # above without the analyzer: --total-shards 4 walks the whole
-  # suite exactly once across the four shards, no test answers
+  # lot 534: the third shard of the suite, the twin of the job
+  # above without the analyzer: --total-shards 8 walks the whole
+  # suite exactly once across the eight shards, no test answers
   # twice and none stays behind.
   analyze-and-test-2:
     runs-on: ubuntu-latest
-    # lot 528: the healthy run answers in six minutes, the job
-    # cancels itself at twenty instead of hanging on the runner.
-    timeout-minutes: 20
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -463,6 +526,7 @@ jobs:
       # housekeeping of the lot 224 push: checkout v5 walks
       # node 24, the runner deprecates the node 20 of v4
       - uses: actions/checkout@v5
+        timeout-minutes: 3
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -471,6 +535,7 @@ jobs:
           # actions cache of the runner, the download of the
           # tarball answers once instead of once a run
           cache: true
+        timeout-minutes: 5
       # the native assets of the desktop ( window_manager ) ask the
       # GTK, X11 and Xi development packages of the runner
       - run: |
@@ -478,6 +543,7 @@ jobs:
           # lot 533: ccache walks the same install, the shared
           # libraries of the suite ride the compiler cache
           sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache
+        timeout-minutes: 3
       # lot 533: the three compiles of the step below ride the
       # compiler cache, their own key: the shards never share a
       # store with the native halves, a hit answers seconds and
@@ -488,21 +554,26 @@ jobs:
           path: ~/.cache/ccache
           key: analyze-ccache-${{ hashFiles('native/**') }}
           restore-keys: analyze-ccache-
+        timeout-minutes: 3
       # lot 402: the onnxruntime download of the lot 338 walked the
       # slow ONNX smoke of the Dart suite ( ~5 minutes every run ),
       # the native OCR core and its smoke answer the audit now, the
       # runner keeps its minutes
       - run: flutter pub get
+        timeout-minutes: 3
       # lot 293: the stroke table is generated from tools/maps/map-traits.csv,
       # a stale map_traits.g.dart fails the run before the analyzer
       - run: python3 tools/maps/gen_traits.py --check
+        timeout-minutes: 3
       # lot 294: the station icons are committed as vector svg assets,
       # a stale or malformed svg set fails the run before the analyzer
       - run: python3 tools/maps/extract_station_icons.py --check
+        timeout-minutes: 3
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: |
+      - name: Compile the shared libraries of the shards
+        run: |
           # lot 410: the core as a SHARED library, so the Dart typedefs of
           # crypt_primitives_native.dart meet the real symbols on the runner
           # ( the app links the core into its executable, where no test can
@@ -514,7 +585,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
           # lot 524: the save policy core as a shared library too, the
           # contract test of the Dart twin meets pdfp_save_policy and
           # pdfp_save_reason on the runner, like PDFC_LIB above
@@ -524,7 +595,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
           # lot 525: the XMP core as a shared library too, the
           # contract test of the Dart twin meets pdfx_update_metadata
           # on the runner, the same walk as PDFP_LIB above
@@ -534,13 +605,24 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
-          flutter test -r expanded --total-shards 4 --shard-index 2 > test.txt 2>&1 && rc=0 || rc=$?
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
+          flutter test -r expanded --total-shards 8 --shard-index 2 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -549,6 +631,7 @@ jobs:
         run: |
           grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
 
+        timeout-minutes: 3
       # lot 349: the widget failures throw exceptions without any
       # Expected/Actual pair, the first lines after every [E] ride
       # the annotations the same public way
@@ -556,11 +639,13 @@ jobs:
         if: always()
         run: |
           grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
       - name: Annotate the exception of the second failure
         if: always()
         run: |
           grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
 
+        timeout-minutes: 3
       # lot 401: the probes of the layer test answer their own
       # annotation, the reason of the expect never stays behind the
       # window of the exception
@@ -568,6 +653,7 @@ jobs:
         if: always()
         run: |
           grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
       # lot 405: the annotation of a step stops at ten lines, and the
       # reason of a red suite is often below. A red run comments its own
       # pull request with the tail of the analyzer and the tests
@@ -597,6 +683,7 @@ jobs:
             done
           } > ci-tail.md
           gh pr comment "$pr" --body-file ci-tail.md || true
+        timeout-minutes: 3
       # lot 407: the comment above answers nothing when the token or the
       # CLI says no, and nobody reads the log of a run from a phone. The
       # tail also rides a branch of its own: the diagnosis is a file read
@@ -631,17 +718,19 @@ jobs:
           git push -q -f \
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-analyze
+        timeout-minutes: 3
 
 
-  # lot 533: the fourth shard of the suite, the twin of the job
-  # above without the analyzer: --total-shards 4 walks the whole
-  # suite exactly once across the four shards, no test answers
+  # lot 534: the fourth shard of the suite, the twin of the job
+  # above without the analyzer: --total-shards 8 walks the whole
+  # suite exactly once across the eight shards, no test answers
   # twice and none stays behind.
   analyze-and-test-3:
     runs-on: ubuntu-latest
-    # lot 528: the healthy run answers in six minutes, the job
-    # cancels itself at twenty instead of hanging on the runner.
-    timeout-minutes: 20
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
     # lot 405: same channel as the native job below, the analyzer and the
     # tests answer their failure in a comment of the pull request
     permissions:
@@ -651,6 +740,7 @@ jobs:
       # housekeeping of the lot 224 push: checkout v5 walks
       # node 24, the runner deprecates the node 20 of v4
       - uses: actions/checkout@v5
+        timeout-minutes: 3
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -659,6 +749,7 @@ jobs:
           # actions cache of the runner, the download of the
           # tarball answers once instead of once a run
           cache: true
+        timeout-minutes: 5
       # the native assets of the desktop ( window_manager ) ask the
       # GTK, X11 and Xi development packages of the runner
       - run: |
@@ -666,6 +757,7 @@ jobs:
           # lot 533: ccache walks the same install, the shared
           # libraries of the suite ride the compiler cache
           sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache
+        timeout-minutes: 3
       # lot 533: the three compiles of the step below ride the
       # compiler cache, their own key: the shards never share a
       # store with the native halves, a hit answers seconds and
@@ -676,21 +768,26 @@ jobs:
           path: ~/.cache/ccache
           key: analyze-ccache-${{ hashFiles('native/**') }}
           restore-keys: analyze-ccache-
+        timeout-minutes: 3
       # lot 402: the onnxruntime download of the lot 338 walked the
       # slow ONNX smoke of the Dart suite ( ~5 minutes every run ),
       # the native OCR core and its smoke answer the audit now, the
       # runner keeps its minutes
       - run: flutter pub get
+        timeout-minutes: 3
       # lot 293: the stroke table is generated from tools/maps/map-traits.csv,
       # a stale map_traits.g.dart fails the run before the analyzer
       - run: python3 tools/maps/gen_traits.py --check
+        timeout-minutes: 3
       # lot 294: the station icons are committed as vector svg assets,
       # a stale or malformed svg set fails the run before the analyzer
       - run: python3 tools/maps/extract_station_icons.py --check
+        timeout-minutes: 3
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
-      - run: |
+      - name: Compile the shared libraries of the shards
+        run: |
           # lot 410: the core as a SHARED library, so the Dart typedefs of
           # crypt_primitives_native.dart meet the real symbols on the runner
           # ( the app links the core into its executable, where no test can
@@ -702,7 +799,7 @@ jobs:
             echo "::error::le noyau natif refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.so"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
           # lot 524: the save policy core as a shared library too, the
           # contract test of the Dart twin meets pdfp_save_policy and
           # pdfp_save_reason on the runner, like PDFC_LIB above
@@ -712,7 +809,7 @@ jobs:
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.so"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
           # lot 525: the XMP core as a shared library too, the
           # contract test of the Dart twin meets pdfx_update_metadata
           # on the runner, the same walk as PDFP_LIB above
@@ -722,13 +819,24 @@ jobs:
             echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.so"
-          flutter test -r expanded --total-shards 4 --shard-index 3 > test.txt 2>&1 && rc=0 || rc=$?
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
+          flutter test -r expanded --total-shards 8 --shard-index 3 > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
+        timeout-minutes: 7
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -737,6 +845,7 @@ jobs:
         run: |
           grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
 
+        timeout-minutes: 3
       # lot 349: the widget failures throw exceptions without any
       # Expected/Actual pair, the first lines after every [E] ride
       # the annotations the same public way
@@ -744,11 +853,13 @@ jobs:
         if: always()
         run: |
           grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
       - name: Annotate the exception of the second failure
         if: always()
         run: |
           grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
 
+        timeout-minutes: 3
       # lot 401: the probes of the layer test answer their own
       # annotation, the reason of the expect never stays behind the
       # window of the exception
@@ -756,6 +867,7 @@ jobs:
         if: always()
         run: |
           grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
       # lot 405: the annotation of a step stops at ten lines, and the
       # reason of a red suite is often below. A red run comments its own
       # pull request with the tail of the analyzer and the tests
@@ -785,6 +897,7 @@ jobs:
             done
           } > ci-tail.md
           gh pr comment "$pr" --body-file ci-tail.md || true
+        timeout-minutes: 3
       # lot 407: the comment above answers nothing when the token or the
       # CLI says no, and nobody reads the log of a run from a phone. The
       # tail also rides a branch of its own: the diagnosis is a file read
@@ -819,6 +932,863 @@ jobs:
           git push -q -f \
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-analyze
+        timeout-minutes: 3
+
+
+  # lot 534: the fifth shard of the suite, the twin of the job
+  # above without the analyzer: --total-shards 8 walks the whole
+  # suite exactly once across the eight shards, no test answers
+  # twice and none stays behind.
+  analyze-and-test-4:
+    runs-on: ubuntu-latest
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
+    # lot 405: same channel as the native job below, the analyzer and the
+    # tests answer their failure in a comment of the pull request
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # housekeeping of the lot 224 push: checkout v5 walks
+      # node 24, the runner deprecates the node 20 of v4
+      - uses: actions/checkout@v5
+        timeout-minutes: 3
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          # lot 531: the SDK archive and the pub cache ride the
+          # actions cache of the runner, the download of the
+          # tarball answers once instead of once a run
+          cache: true
+        timeout-minutes: 5
+      # the native assets of the desktop ( window_manager ) ask the
+      # GTK, X11 and Xi development packages of the runner
+      - run: |
+          sudo apt-get update
+          # lot 533: ccache walks the same install, the shared
+          # libraries of the suite ride the compiler cache
+          sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache
+        timeout-minutes: 3
+      # lot 533: the three compiles of the step below ride the
+      # compiler cache, their own key: the shards never share a
+      # store with the native halves, a hit answers seconds and
+      # a miss compiles and stores
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: analyze-ccache-${{ hashFiles('native/**') }}
+          restore-keys: analyze-ccache-
+        timeout-minutes: 3
+      # lot 402: the onnxruntime download of the lot 338 walked the
+      # slow ONNX smoke of the Dart suite ( ~5 minutes every run ),
+      # the native OCR core and its smoke answer the audit now, the
+      # runner keeps its minutes
+      - run: flutter pub get
+        timeout-minutes: 3
+      # lot 293: the stroke table is generated from tools/maps/map-traits.csv,
+      # a stale map_traits.g.dart fails the run before the analyzer
+      - run: python3 tools/maps/gen_traits.py --check
+        timeout-minutes: 3
+      # lot 294: the station icons are committed as vector svg assets,
+      # a stale or malformed svg set fails the run before the analyzer
+      - run: python3 tools/maps/extract_station_icons.py --check
+        timeout-minutes: 3
+      # the github reporter turns every failed test into an annotation of
+      # the run: the file, the line and the expected/actual sit in the
+      # checks page, nobody downloads the logs ( same rule as Analyze )
+      - name: Compile the shared libraries of the shards
+        run: |
+          # lot 410: the core as a SHARED library, so the Dart typedefs of
+          # crypt_primitives_native.dart meet the real symbols on the runner
+          # ( the app links the core into its executable, where no test can
+          # reach it ). Every test that used to bail out on the runner (
+          # nativeObjectKey() == null ) now runs natively.
+          ccache g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_crypt/pdf_crypt_native.cpp \
+            -o "$RUNNER_TEMP/libpdfc.so" || {
+            echo "::error::le noyau natif refuse de se construire en librairie partagee"
+            exit 1
+          }
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
+          # lot 524: the save policy core as a shared library too, the
+          # contract test of the Dart twin meets pdfp_save_policy and
+          # pdfp_save_reason on the runner, like PDFC_LIB above
+          ccache g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_policy/pdf_policy.cpp \
+            -o "$RUNNER_TEMP/libpdfp.so" || {
+            echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
+            exit 1
+          }
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
+          # lot 525: the XMP core as a shared library too, the
+          # contract test of the Dart twin meets pdfx_update_metadata
+          # on the runner, the same walk as PDFP_LIB above
+          ccache g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_xmp/pdf_xmp.cpp \
+            -o "$RUNNER_TEMP/libpdfx.so" || {
+            echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
+            exit 1
+          }
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
+          flutter test -r expanded --total-shards 8 --shard-index 4 > test.txt 2>&1 && rc=0 || rc=$?
+          tail -40 test.txt
+          # the failing test and its expected/actual become public
+          # annotations of the run ( 10 max ), no log download
+          grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
+          exit $rc
+        timeout-minutes: 7
+      # lot 340: one step answers ten annotations at most, the
+      # lines 11 to 20 of the failures of the tests land here,
+      # the tail of the diagnosis never stays behind the cap
+      - name: Annotate the tail of the test failures
+        if: always()
+        run: |
+          grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+        timeout-minutes: 3
+      # lot 349: the widget failures throw exceptions without any
+      # Expected/Actual pair, the first lines after every [E] ride
+      # the annotations the same public way
+      - name: Annotate the exception of the first failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
+      - name: Annotate the exception of the second failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+        timeout-minutes: 3
+      # lot 401: the probes of the layer test answer their own
+      # annotation, the reason of the expect never stays behind the
+      # window of the exception
+      - name: Annotate the probes of the layer test
+        if: always()
+        run: |
+          grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
+      # lot 405: the annotation of a step stops at ten lines, and the
+      # reason of a red suite is often below. A red run comments its own
+      # pull request with the tail of the analyzer and the tests
+      - name: Answer the failure on the pull request
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr="${{ github.event.pull_request.number }}"
+          if [ -z "$pr" ]; then
+            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
+              --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$pr" ]; then
+            echo 'no pull request answers this push'
+            exit 0
+          fi
+          {
+            echo '### analyze-and-test-4: la fin des sorties'
+            for f in test.txt; do
+              if [ -f "$f" ]; then
+                echo "```  $f"
+                tail -60 "$f"
+                echo '```'
+              fi
+            done
+          } > ci-tail.md
+          gh pr comment "$pr" --body-file ci-tail.md || true
+        timeout-minutes: 3
+      # lot 407: the comment above answers nothing when the token or the
+      # CLI says no, and nobody reads the log of a run from a phone. The
+      # tail also rides a branch of its own: the diagnosis is a file read
+      # from the API, no log, no comment, no scope to guess
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "===== test.txt ( les suites en echec )"
+            # lot 430: the exception of a widget test prints ABOVE its
+            # [E] line, one line of context lost it ( the run 49821344469
+            # read "Test failed. See exception logs above" and the
+            # exception sat outside the window ). Thirty lines above, the
+            # stack stays below.
+            grep -n -B30 -A24 '\[E\]' test.txt 2>/dev/null | head -320 || true
+            echo "===== test.txt ( les lignes Expected / Actual )"
+            grep -n -A3 'Expected:\|Actual:\|Some tests failed\|All tests passed' test.txt 2>/dev/null | head -60 || true
+            echo "===== test.txt ( tail )"
+            tail -25 test.txt 2>/dev/null || true
+          } > ci-tail.txt || true
+          d=$(mktemp -d)
+          cp ci-tail.txt "$d/ci-tail.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail.txt
+          git commit -q -m "analyze tail of run $GITHUB_RUN_ID shard 4"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-analyze
+        timeout-minutes: 3
+
+
+  # lot 534: the sixth shard of the suite, the twin of the job
+  # above without the analyzer: --total-shards 8 walks the whole
+  # suite exactly once across the eight shards, no test answers
+  # twice and none stays behind.
+  analyze-and-test-5:
+    runs-on: ubuntu-latest
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
+    # lot 405: same channel as the native job below, the analyzer and the
+    # tests answer their failure in a comment of the pull request
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # housekeeping of the lot 224 push: checkout v5 walks
+      # node 24, the runner deprecates the node 20 of v4
+      - uses: actions/checkout@v5
+        timeout-minutes: 3
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          # lot 531: the SDK archive and the pub cache ride the
+          # actions cache of the runner, the download of the
+          # tarball answers once instead of once a run
+          cache: true
+        timeout-minutes: 5
+      # the native assets of the desktop ( window_manager ) ask the
+      # GTK, X11 and Xi development packages of the runner
+      - run: |
+          sudo apt-get update
+          # lot 533: ccache walks the same install, the shared
+          # libraries of the suite ride the compiler cache
+          sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache
+        timeout-minutes: 3
+      # lot 533: the three compiles of the step below ride the
+      # compiler cache, their own key: the shards never share a
+      # store with the native halves, a hit answers seconds and
+      # a miss compiles and stores
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: analyze-ccache-${{ hashFiles('native/**') }}
+          restore-keys: analyze-ccache-
+        timeout-minutes: 3
+      # lot 402: the onnxruntime download of the lot 338 walked the
+      # slow ONNX smoke of the Dart suite ( ~5 minutes every run ),
+      # the native OCR core and its smoke answer the audit now, the
+      # runner keeps its minutes
+      - run: flutter pub get
+        timeout-minutes: 3
+      # lot 293: the stroke table is generated from tools/maps/map-traits.csv,
+      # a stale map_traits.g.dart fails the run before the analyzer
+      - run: python3 tools/maps/gen_traits.py --check
+        timeout-minutes: 3
+      # lot 294: the station icons are committed as vector svg assets,
+      # a stale or malformed svg set fails the run before the analyzer
+      - run: python3 tools/maps/extract_station_icons.py --check
+        timeout-minutes: 3
+      # the github reporter turns every failed test into an annotation of
+      # the run: the file, the line and the expected/actual sit in the
+      # checks page, nobody downloads the logs ( same rule as Analyze )
+      - name: Compile the shared libraries of the shards
+        run: |
+          # lot 410: the core as a SHARED library, so the Dart typedefs of
+          # crypt_primitives_native.dart meet the real symbols on the runner
+          # ( the app links the core into its executable, where no test can
+          # reach it ). Every test that used to bail out on the runner (
+          # nativeObjectKey() == null ) now runs natively.
+          ccache g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_crypt/pdf_crypt_native.cpp \
+            -o "$RUNNER_TEMP/libpdfc.so" || {
+            echo "::error::le noyau natif refuse de se construire en librairie partagee"
+            exit 1
+          }
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
+          # lot 524: the save policy core as a shared library too, the
+          # contract test of the Dart twin meets pdfp_save_policy and
+          # pdfp_save_reason on the runner, like PDFC_LIB above
+          ccache g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_policy/pdf_policy.cpp \
+            -o "$RUNNER_TEMP/libpdfp.so" || {
+            echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
+            exit 1
+          }
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
+          # lot 525: the XMP core as a shared library too, the
+          # contract test of the Dart twin meets pdfx_update_metadata
+          # on the runner, the same walk as PDFP_LIB above
+          ccache g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_xmp/pdf_xmp.cpp \
+            -o "$RUNNER_TEMP/libpdfx.so" || {
+            echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
+            exit 1
+          }
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
+          flutter test -r expanded --total-shards 8 --shard-index 5 > test.txt 2>&1 && rc=0 || rc=$?
+          tail -40 test.txt
+          # the failing test and its expected/actual become public
+          # annotations of the run ( 10 max ), no log download
+          grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
+          exit $rc
+        timeout-minutes: 7
+      # lot 340: one step answers ten annotations at most, the
+      # lines 11 to 20 of the failures of the tests land here,
+      # the tail of the diagnosis never stays behind the cap
+      - name: Annotate the tail of the test failures
+        if: always()
+        run: |
+          grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+        timeout-minutes: 3
+      # lot 349: the widget failures throw exceptions without any
+      # Expected/Actual pair, the first lines after every [E] ride
+      # the annotations the same public way
+      - name: Annotate the exception of the first failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
+      - name: Annotate the exception of the second failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+        timeout-minutes: 3
+      # lot 401: the probes of the layer test answer their own
+      # annotation, the reason of the expect never stays behind the
+      # window of the exception
+      - name: Annotate the probes of the layer test
+        if: always()
+        run: |
+          grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
+      # lot 405: the annotation of a step stops at ten lines, and the
+      # reason of a red suite is often below. A red run comments its own
+      # pull request with the tail of the analyzer and the tests
+      - name: Answer the failure on the pull request
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr="${{ github.event.pull_request.number }}"
+          if [ -z "$pr" ]; then
+            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
+              --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$pr" ]; then
+            echo 'no pull request answers this push'
+            exit 0
+          fi
+          {
+            echo '### analyze-and-test-5: la fin des sorties'
+            for f in test.txt; do
+              if [ -f "$f" ]; then
+                echo "```  $f"
+                tail -60 "$f"
+                echo '```'
+              fi
+            done
+          } > ci-tail.md
+          gh pr comment "$pr" --body-file ci-tail.md || true
+        timeout-minutes: 3
+      # lot 407: the comment above answers nothing when the token or the
+      # CLI says no, and nobody reads the log of a run from a phone. The
+      # tail also rides a branch of its own: the diagnosis is a file read
+      # from the API, no log, no comment, no scope to guess
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "===== test.txt ( les suites en echec )"
+            # lot 430: the exception of a widget test prints ABOVE its
+            # [E] line, one line of context lost it ( the run 49821344469
+            # read "Test failed. See exception logs above" and the
+            # exception sat outside the window ). Thirty lines above, the
+            # stack stays below.
+            grep -n -B30 -A24 '\[E\]' test.txt 2>/dev/null | head -320 || true
+            echo "===== test.txt ( les lignes Expected / Actual )"
+            grep -n -A3 'Expected:\|Actual:\|Some tests failed\|All tests passed' test.txt 2>/dev/null | head -60 || true
+            echo "===== test.txt ( tail )"
+            tail -25 test.txt 2>/dev/null || true
+          } > ci-tail.txt || true
+          d=$(mktemp -d)
+          cp ci-tail.txt "$d/ci-tail.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail.txt
+          git commit -q -m "analyze tail of run $GITHUB_RUN_ID shard 5"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-analyze
+        timeout-minutes: 3
+
+
+  # lot 534: the seventh shard of the suite, the twin of the job
+  # above without the analyzer: --total-shards 8 walks the whole
+  # suite exactly once across the eight shards, no test answers
+  # twice and none stays behind.
+  analyze-and-test-6:
+    runs-on: ubuntu-latest
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
+    # lot 405: same channel as the native job below, the analyzer and the
+    # tests answer their failure in a comment of the pull request
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # housekeeping of the lot 224 push: checkout v5 walks
+      # node 24, the runner deprecates the node 20 of v4
+      - uses: actions/checkout@v5
+        timeout-minutes: 3
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          # lot 531: the SDK archive and the pub cache ride the
+          # actions cache of the runner, the download of the
+          # tarball answers once instead of once a run
+          cache: true
+        timeout-minutes: 5
+      # the native assets of the desktop ( window_manager ) ask the
+      # GTK, X11 and Xi development packages of the runner
+      - run: |
+          sudo apt-get update
+          # lot 533: ccache walks the same install, the shared
+          # libraries of the suite ride the compiler cache
+          sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache
+        timeout-minutes: 3
+      # lot 533: the three compiles of the step below ride the
+      # compiler cache, their own key: the shards never share a
+      # store with the native halves, a hit answers seconds and
+      # a miss compiles and stores
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: analyze-ccache-${{ hashFiles('native/**') }}
+          restore-keys: analyze-ccache-
+        timeout-minutes: 3
+      # lot 402: the onnxruntime download of the lot 338 walked the
+      # slow ONNX smoke of the Dart suite ( ~5 minutes every run ),
+      # the native OCR core and its smoke answer the audit now, the
+      # runner keeps its minutes
+      - run: flutter pub get
+        timeout-minutes: 3
+      # lot 293: the stroke table is generated from tools/maps/map-traits.csv,
+      # a stale map_traits.g.dart fails the run before the analyzer
+      - run: python3 tools/maps/gen_traits.py --check
+        timeout-minutes: 3
+      # lot 294: the station icons are committed as vector svg assets,
+      # a stale or malformed svg set fails the run before the analyzer
+      - run: python3 tools/maps/extract_station_icons.py --check
+        timeout-minutes: 3
+      # the github reporter turns every failed test into an annotation of
+      # the run: the file, the line and the expected/actual sit in the
+      # checks page, nobody downloads the logs ( same rule as Analyze )
+      - name: Compile the shared libraries of the shards
+        run: |
+          # lot 410: the core as a SHARED library, so the Dart typedefs of
+          # crypt_primitives_native.dart meet the real symbols on the runner
+          # ( the app links the core into its executable, where no test can
+          # reach it ). Every test that used to bail out on the runner (
+          # nativeObjectKey() == null ) now runs natively.
+          ccache g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_crypt/pdf_crypt_native.cpp \
+            -o "$RUNNER_TEMP/libpdfc.so" || {
+            echo "::error::le noyau natif refuse de se construire en librairie partagee"
+            exit 1
+          }
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
+          # lot 524: the save policy core as a shared library too, the
+          # contract test of the Dart twin meets pdfp_save_policy and
+          # pdfp_save_reason on the runner, like PDFC_LIB above
+          ccache g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_policy/pdf_policy.cpp \
+            -o "$RUNNER_TEMP/libpdfp.so" || {
+            echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
+            exit 1
+          }
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
+          # lot 525: the XMP core as a shared library too, the
+          # contract test of the Dart twin meets pdfx_update_metadata
+          # on the runner, the same walk as PDFP_LIB above
+          ccache g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_xmp/pdf_xmp.cpp \
+            -o "$RUNNER_TEMP/libpdfx.so" || {
+            echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
+            exit 1
+          }
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
+          flutter test -r expanded --total-shards 8 --shard-index 6 > test.txt 2>&1 && rc=0 || rc=$?
+          tail -40 test.txt
+          # the failing test and its expected/actual become public
+          # annotations of the run ( 10 max ), no log download
+          grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
+          exit $rc
+        timeout-minutes: 7
+      # lot 340: one step answers ten annotations at most, the
+      # lines 11 to 20 of the failures of the tests land here,
+      # the tail of the diagnosis never stays behind the cap
+      - name: Annotate the tail of the test failures
+        if: always()
+        run: |
+          grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+        timeout-minutes: 3
+      # lot 349: the widget failures throw exceptions without any
+      # Expected/Actual pair, the first lines after every [E] ride
+      # the annotations the same public way
+      - name: Annotate the exception of the first failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
+      - name: Annotate the exception of the second failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+        timeout-minutes: 3
+      # lot 401: the probes of the layer test answer their own
+      # annotation, the reason of the expect never stays behind the
+      # window of the exception
+      - name: Annotate the probes of the layer test
+        if: always()
+        run: |
+          grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
+      # lot 405: the annotation of a step stops at ten lines, and the
+      # reason of a red suite is often below. A red run comments its own
+      # pull request with the tail of the analyzer and the tests
+      - name: Answer the failure on the pull request
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr="${{ github.event.pull_request.number }}"
+          if [ -z "$pr" ]; then
+            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
+              --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$pr" ]; then
+            echo 'no pull request answers this push'
+            exit 0
+          fi
+          {
+            echo '### analyze-and-test-6: la fin des sorties'
+            for f in test.txt; do
+              if [ -f "$f" ]; then
+                echo "```  $f"
+                tail -60 "$f"
+                echo '```'
+              fi
+            done
+          } > ci-tail.md
+          gh pr comment "$pr" --body-file ci-tail.md || true
+        timeout-minutes: 3
+      # lot 407: the comment above answers nothing when the token or the
+      # CLI says no, and nobody reads the log of a run from a phone. The
+      # tail also rides a branch of its own: the diagnosis is a file read
+      # from the API, no log, no comment, no scope to guess
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "===== test.txt ( les suites en echec )"
+            # lot 430: the exception of a widget test prints ABOVE its
+            # [E] line, one line of context lost it ( the run 49821344469
+            # read "Test failed. See exception logs above" and the
+            # exception sat outside the window ). Thirty lines above, the
+            # stack stays below.
+            grep -n -B30 -A24 '\[E\]' test.txt 2>/dev/null | head -320 || true
+            echo "===== test.txt ( les lignes Expected / Actual )"
+            grep -n -A3 'Expected:\|Actual:\|Some tests failed\|All tests passed' test.txt 2>/dev/null | head -60 || true
+            echo "===== test.txt ( tail )"
+            tail -25 test.txt 2>/dev/null || true
+          } > ci-tail.txt || true
+          d=$(mktemp -d)
+          cp ci-tail.txt "$d/ci-tail.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail.txt
+          git commit -q -m "analyze tail of run $GITHUB_RUN_ID shard 6"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-analyze
+        timeout-minutes: 3
+
+
+  # lot 534: the eighth shard of the suite, the twin of the job
+  # above without the analyzer: --total-shards 8 walks the whole
+  # suite exactly once across the eight shards, no test answers
+  # twice and none stays behind.
+  analyze-and-test-7:
+    runs-on: ubuntu-latest
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue.
+    timeout-minutes: 12
+    # lot 405: same channel as the native job below, the analyzer and the
+    # tests answer their failure in a comment of the pull request
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # housekeeping of the lot 224 push: checkout v5 walks
+      # node 24, the runner deprecates the node 20 of v4
+      - uses: actions/checkout@v5
+        timeout-minutes: 3
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.1
+          # lot 531: the SDK archive and the pub cache ride the
+          # actions cache of the runner, the download of the
+          # tarball answers once instead of once a run
+          cache: true
+        timeout-minutes: 5
+      # the native assets of the desktop ( window_manager ) ask the
+      # GTK, X11 and Xi development packages of the runner
+      - run: |
+          sudo apt-get update
+          # lot 533: ccache walks the same install, the shared
+          # libraries of the suite ride the compiler cache
+          sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache
+        timeout-minutes: 3
+      # lot 533: the three compiles of the step below ride the
+      # compiler cache, their own key: the shards never share a
+      # store with the native halves, a hit answers seconds and
+      # a miss compiles and stores
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: analyze-ccache-${{ hashFiles('native/**') }}
+          restore-keys: analyze-ccache-
+        timeout-minutes: 3
+      # lot 402: the onnxruntime download of the lot 338 walked the
+      # slow ONNX smoke of the Dart suite ( ~5 minutes every run ),
+      # the native OCR core and its smoke answer the audit now, the
+      # runner keeps its minutes
+      - run: flutter pub get
+        timeout-minutes: 3
+      # lot 293: the stroke table is generated from tools/maps/map-traits.csv,
+      # a stale map_traits.g.dart fails the run before the analyzer
+      - run: python3 tools/maps/gen_traits.py --check
+        timeout-minutes: 3
+      # lot 294: the station icons are committed as vector svg assets,
+      # a stale or malformed svg set fails the run before the analyzer
+      - run: python3 tools/maps/extract_station_icons.py --check
+        timeout-minutes: 3
+      # the github reporter turns every failed test into an annotation of
+      # the run: the file, the line and the expected/actual sit in the
+      # checks page, nobody downloads the logs ( same rule as Analyze )
+      - name: Compile the shared libraries of the shards
+        run: |
+          # lot 410: the core as a SHARED library, so the Dart typedefs of
+          # crypt_primitives_native.dart meet the real symbols on the runner
+          # ( the app links the core into its executable, where no test can
+          # reach it ). Every test that used to bail out on the runner (
+          # nativeObjectKey() == null ) now runs natively.
+          ccache g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_crypt/pdf_crypt_native.cpp \
+            -o "$RUNNER_TEMP/libpdfc.so" || {
+            echo "::error::le noyau natif refuse de se construire en librairie partagee"
+            exit 1
+          }
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.so" >> "$GITHUB_ENV"
+          # lot 524: the save policy core as a shared library too, the
+          # contract test of the Dart twin meets pdfp_save_policy and
+          # pdfp_save_reason on the runner, like PDFC_LIB above
+          ccache g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_policy/pdf_policy.cpp \
+            -o "$RUNNER_TEMP/libpdfp.so" || {
+            echo "::error::le noyau de la politique de sauvegarde refuse de se construire en librairie partagee"
+            exit 1
+          }
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"
+          # lot 525: the XMP core as a shared library too, the
+          # contract test of the Dart twin meets pdfx_update_metadata
+          # on the runner, the same walk as PDFP_LIB above
+          ccache g++ -std=c++17 -O1 -fPIC -shared \
+            native/pdf_xmp/pdf_xmp.cpp \
+            -o "$RUNNER_TEMP/libpdfx.so" || {
+            echo "::error::le noyau natif du xmp refuse de se construire en librairie partagee"
+            exit 1
+          }
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer five, like the SDK on its cold day ),
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the shard of the suite
+        run: |
+          flutter test -r expanded --total-shards 8 --shard-index 7 > test.txt 2>&1 && rc=0 || rc=$?
+          tail -40 test.txt
+          # the failing test and its expected/actual become public
+          # annotations of the run ( 10 max ), no log download
+          grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
+          exit $rc
+        timeout-minutes: 7
+      # lot 340: one step answers ten annotations at most, the
+      # lines 11 to 20 of the failures of the tests land here,
+      # the tail of the diagnosis never stays behind the cap
+      - name: Annotate the tail of the test failures
+        if: always()
+        run: |
+          grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+        timeout-minutes: 3
+      # lot 349: the widget failures throw exceptions without any
+      # Expected/Actual pair, the first lines after every [E] ride
+      # the annotations the same public way
+      - name: Annotate the exception of the first failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
+      - name: Annotate the exception of the second failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+        timeout-minutes: 3
+      # lot 401: the probes of the layer test answer their own
+      # annotation, the reason of the expect never stays behind the
+      # window of the exception
+      - name: Annotate the probes of the layer test
+        if: always()
+        run: |
+          grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
+      # lot 405: the annotation of a step stops at ten lines, and the
+      # reason of a red suite is often below. A red run comments its own
+      # pull request with the tail of the analyzer and the tests
+      - name: Answer the failure on the pull request
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr="${{ github.event.pull_request.number }}"
+          if [ -z "$pr" ]; then
+            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
+              --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$pr" ]; then
+            echo 'no pull request answers this push'
+            exit 0
+          fi
+          {
+            echo '### analyze-and-test-7: la fin des sorties'
+            for f in test.txt; do
+              if [ -f "$f" ]; then
+                echo "```  $f"
+                tail -60 "$f"
+                echo '```'
+              fi
+            done
+          } > ci-tail.md
+          gh pr comment "$pr" --body-file ci-tail.md || true
+        timeout-minutes: 3
+      # lot 407: the comment above answers nothing when the token or the
+      # CLI says no, and nobody reads the log of a run from a phone. The
+      # tail also rides a branch of its own: the diagnosis is a file read
+      # from the API, no log, no comment, no scope to guess
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "===== test.txt ( les suites en echec )"
+            # lot 430: the exception of a widget test prints ABOVE its
+            # [E] line, one line of context lost it ( the run 49821344469
+            # read "Test failed. See exception logs above" and the
+            # exception sat outside the window ). Thirty lines above, the
+            # stack stays below.
+            grep -n -B30 -A24 '\[E\]' test.txt 2>/dev/null | head -320 || true
+            echo "===== test.txt ( les lignes Expected / Actual )"
+            grep -n -A3 'Expected:\|Actual:\|Some tests failed\|All tests passed' test.txt 2>/dev/null | head -60 || true
+            echo "===== test.txt ( tail )"
+            tail -25 test.txt 2>/dev/null || true
+          } > ci-tail.txt || true
+          d=$(mktemp -d)
+          cp ci-tail.txt "$d/ci-tail.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail.txt
+          git commit -q -m "analyze tail of run $GITHUB_RUN_ID shard 7"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-analyze
+        timeout-minutes: 3
 
 
   # lot 380: the C++ core was compiled by NO CI ( analyze and test are
@@ -2476,10 +3446,42 @@ jobs:
   # proves the Dart tree, the plugins and the pods.
   # lot 533: the suite answers the kernels below ( the dylibs of
   # the macos-test shards ), the build here proves the app tree.
-  macos-build:
+  runners:
+    # lot 535: the MacBook of the house answers the macOS band,
+    # the heartbeat workflow of the same lot pushes an empty
+    # commit every minute when the machine answers, this probe
+    # reads the age of the last answer: the fresh heartbeat
+    # walks the band to the house, the stale one walks the
+    # GitHub runners of the fallback
     needs: changes
-    if: needs.changes.outputs.macos == 'true'
-    runs-on: macos-latest
+    if: needs.changes.outputs.macos == 'true' || needs.changes.outputs.macostest == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      macos: ${{ steps.probe.outputs.macos }}
+    steps:
+      - name: Probe the age of the heartbeat
+        id: probe
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          age=999
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat" \
+              --jq .commit.committer.date 2>/dev/null); then
+            age=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
+          fi
+          echo "the heartbeat of the MacBook answers ${age} minutes old"
+          if [ "$age" -lt 6 ]; then
+            echo 'macos=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  macos-build:
+    needs: [changes, runners]
+    if: needs.changes.outputs.macos == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
     # the arm64 runner builds the debug app in a handful of
     # minutes, the job cancels itself at thirty instead of
     # hanging on the runner
@@ -2594,22 +3596,22 @@ jobs:
             HEAD:refs/heads/ci-log-macos
 
 
-  # lot 533: the suite of Dart answers the third platform: the
-  # build of the lot 531 proved the tree, the tests never ran
-  # on macOS. The two shards walk the same --total-shards 2
-  # split as the band of the lot 532 walked on Linux, the three
-  # dylibs the FFI tests read compile with clang++ ( the
-  # compiler of the machine ), and a red shard answers its
-  # comment and its branch like every job of this file. The
-  # shards answer the macostest filter alone: a lot of tests
-  # never wakes the build.
-  macos-test-0:
-    needs: changes
-    if: needs.changes.outputs.macostest == 'true'
-    runs-on: macos-latest
-    # the cold run answers in about five minutes, the job cancels
-    # itself at thirty instead of hanging on the runner
-    timeout-minutes: 30
+  # lot 535: the MacBook of the house answers the band behind the
+  # heartbeat probe, and one job answers the whole suite: five
+  # jobs on one agent walked five setups and a sequential band,
+  # the Dart runner walks its own concurrency on the cores of
+  # the machine. The GitHub fallback walks the same job behind
+  # its fifteen-minute guard
+  macos-test:
+    needs: [changes, runners]
+    if: needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue. The lot 535: one job answers
+    # the whole suite on the MacBook, the GitHub fallback keeps
+    # its fifteen and its eighteen
+    timeout-minutes: 18
     # the tails of a red shard answer the comment of the pull
     # request and the ci-log-macos-test branch, the token of the
     # run needs the writes of both
@@ -2618,6 +3620,7 @@ jobs:
       pull-requests: write
     steps:
       - uses: actions/checkout@v5
+        timeout-minutes: 3
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -2625,41 +3628,70 @@ jobs:
           # the SDK archive and the pub cache ride the actions
           # cache of the runner, the same rule as the Linux band
           cache: true
+        timeout-minutes: 5
       - run: flutter pub get
-      - run: |
+        timeout-minutes: 3
+      # lot 534: the compiler cache of the dylibs, the same ride
+      # as the Linux band: the ccache home of the runner walks
+      # the actions cache, a hit answers seconds and a miss
+      # compiles and stores
+      - run: brew install ccache
+        timeout-minutes: 3
+      # the key of the cache answers the sources of the cores
+      # alone, the shards never share a store with another band
+      - name: Restore the compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: macos-ccache-${{ hashFiles('native/**') }}
+          restore-keys: macos-ccache-
+        timeout-minutes: 3
+      - name: Compile the dylibs of the suite
+        run: |
           # lot 533: the same three shared libraries as the Linux
           # shards, compiled by clang++ and named .dylib: the FFI
           # tests read the paths of the PDFC_LIB, PDFP_LIB and
           # PDFX_LIB variables, the extension answers the platform
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_crypt/pdf_crypt_native.cpp \
             -o "$RUNNER_TEMP/libpdfc.dylib" || {
             echo "::error::le noyau natif refuse de se construire en dylib"
             exit 1
           }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.dylib"
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
           # the save policy core, the same walk as the crypt core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_policy/pdf_policy.cpp \
             -o "$RUNNER_TEMP/libpdfp.dylib" || {
             echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
             exit 1
           }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.dylib"
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
           # the XMP core, the same walk as the policy core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
             native/pdf_xmp/pdf_xmp.cpp \
             -o "$RUNNER_TEMP/libpdfx.dylib" || {
             echo "::error::le noyau natif du xmp refuse de se construire en dylib"
             exit 1
           }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.dylib"
-          flutter test -r expanded --total-shards 2 --shard-index 0 > test.txt 2>&1 && rc=0 || rc=$?
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.dylib" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer their guard, like the SDK on its cold day ),
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the whole suite
+        run: |
+          flutter test -r expanded > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
           # annotations of the run ( 10 max ), no log download
           grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
           exit $rc
+        timeout-minutes: 15
       # lot 340: one step answers ten annotations at most, the
       # lines 11 to 20 of the failures of the tests land here,
       # the tail of the diagnosis never stays behind the cap
@@ -2668,6 +3700,7 @@ jobs:
         run: |
           grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
 
+        timeout-minutes: 3
       # lot 349: the widget failures throw exceptions without any
       # Expected/Actual pair, the first lines after every [E] ride
       # the annotations the same public way
@@ -2675,11 +3708,13 @@ jobs:
         if: always()
         run: |
           grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
       - name: Annotate the exception of the second failure
         if: always()
         run: |
           grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
 
+        timeout-minutes: 3
       # lot 401: the probes of the layer test answer their own
       # annotation, the reason of the expect never stays behind
       # the window of the exception
@@ -2687,6 +3722,7 @@ jobs:
         if: always()
         run: |
           grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
       # lot 405: a red run comments its own pull request with the
       # tail of the tests of the shard
       - name: Answer the failure on the pull request
@@ -2705,7 +3741,7 @@ jobs:
             exit 0
           fi
           {
-            echo '### macos-test-0: la fin des sorties'
+            echo '### macos-test: la fin des sorties'
             for f in test.txt; do
               if [ -f "$f" ]; then
                 echo "```  $f"
@@ -2715,6 +3751,7 @@ jobs:
             done
           } > ci-tail.md
           gh pr comment "$pr" --body-file ci-tail.md || true
+        timeout-minutes: 3
       # lot 407: the comment above answers nothing when the token
       # or the CLI says no, the tail also rides a branch of its
       # own: the diagnosis is a file read from the API
@@ -2739,157 +3776,8 @@ jobs:
           git config user.email ci@lestang.invalid
           git config user.name ci
           git add ci-tail.txt
-          git commit -q -m "macos test tail of run $GITHUB_RUN_ID shard 0"
+          git commit -q -m "macos test tail of run $GITHUB_RUN_ID"
           git push -q -f \
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-macos-test
-
-  # lot 533: the suite of Dart answers the third platform: the
-  # build of the lot 531 proved the tree, the tests never ran
-  # on macOS. The two shards walk the same --total-shards 2
-  # split as the band of the lot 532 walked on Linux, the three
-  # dylibs the FFI tests read compile with clang++ ( the
-  # compiler of the machine ), and a red shard answers its
-  # comment and its branch like every job of this file. The
-  # shards answer the macostest filter alone: a lot of tests
-  # never wakes the build.
-  macos-test-1:
-    needs: changes
-    if: needs.changes.outputs.macostest == 'true'
-    runs-on: macos-latest
-    # the cold run answers in about five minutes, the job cancels
-    # itself at thirty instead of hanging on the runner
-    timeout-minutes: 30
-    # the tails of a red shard answer the comment of the pull
-    # request and the ci-log-macos-test branch, the token of the
-    # run needs the writes of both
-    permissions:
-      contents: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: 3.50.1
-          # the SDK archive and the pub cache ride the actions
-          # cache of the runner, the same rule as the Linux band
-          cache: true
-      - run: flutter pub get
-      - run: |
-          # lot 533: the same three shared libraries as the Linux
-          # shards, compiled by clang++ and named .dylib: the FFI
-          # tests read the paths of the PDFC_LIB, PDFP_LIB and
-          # PDFX_LIB variables, the extension answers the platform
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
-            native/pdf_crypt/pdf_crypt_native.cpp \
-            -o "$RUNNER_TEMP/libpdfc.dylib" || {
-            echo "::error::le noyau natif refuse de se construire en dylib"
-            exit 1
-          }
-          export PDFC_LIB="$RUNNER_TEMP/libpdfc.dylib"
-          # the save policy core, the same walk as the crypt core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
-            native/pdf_policy/pdf_policy.cpp \
-            -o "$RUNNER_TEMP/libpdfp.dylib" || {
-            echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
-            exit 1
-          }
-          export PDFP_LIB="$RUNNER_TEMP/libpdfp.dylib"
-          # the XMP core, the same walk as the policy core
-          clang++ -std=c++17 -O1 -fPIC -dynamiclib \
-            native/pdf_xmp/pdf_xmp.cpp \
-            -o "$RUNNER_TEMP/libpdfx.dylib" || {
-            echo "::error::le noyau natif du xmp refuse de se construire en dylib"
-            exit 1
-          }
-          export PDFX_LIB="$RUNNER_TEMP/libpdfx.dylib"
-          flutter test -r expanded --total-shards 2 --shard-index 1 > test.txt 2>&1 && rc=0 || rc=$?
-          tail -40 test.txt
-          # the failing test and its expected/actual become public
-          # annotations of the run ( 10 max ), no log download
-          grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
-          exit $rc
-      # lot 340: one step answers ten annotations at most, the
-      # lines 11 to 20 of the failures of the tests land here,
-      # the tail of the diagnosis never stays behind the cap
-      - name: Annotate the tail of the test failures
-        if: always()
-        run: |
-          grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
-
-      # lot 349: the widget failures throw exceptions without any
-      # Expected/Actual pair, the first lines after every [E] ride
-      # the annotations the same public way
-      - name: Annotate the exception of the first failure
-        if: always()
-        run: |
-          grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
-      - name: Annotate the exception of the second failure
-        if: always()
-        run: |
-          grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
-
-      # lot 401: the probes of the layer test answer their own
-      # annotation, the reason of the expect never stays behind
-      # the window of the exception
-      - name: Annotate the probes of the layer test
-        if: always()
-        run: |
-          grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
-      # lot 405: a red run comments its own pull request with the
-      # tail of the tests of the shard
-      - name: Answer the failure on the pull request
-        if: failure()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          pr="${{ github.event.pull_request.number }}"
-          if [ -z "$pr" ]; then
-            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
-              --json number --jq '.[0].number // empty' 2>/dev/null || true)
-          fi
-          if [ -z "$pr" ]; then
-            echo 'no pull request answers this push'
-            exit 0
-          fi
-          {
-            echo '### macos-test-1: la fin des sorties'
-            for f in test.txt; do
-              if [ -f "$f" ]; then
-                echo "```  $f"
-                tail -60 "$f"
-                echo '```'
-              fi
-            done
-          } > ci-tail.md
-          gh pr comment "$pr" --body-file ci-tail.md || true
-      # lot 407: the comment above answers nothing when the token
-      # or the CLI says no, the tail also rides a branch of its
-      # own: the diagnosis is a file read from the API
-      - name: Answer the failure on the ci-log branch
-        if: failure()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          {
-            echo "===== test.txt ( les suites en echec )"
-            grep -n -B30 -A24 '\[E\]' test.txt 2>/dev/null | head -320 || true
-            echo "===== test.txt ( les lignes Expected / Actual )"
-            grep -n -A3 'Expected:\|Actual:\|Some tests failed\|All tests passed' test.txt 2>/dev/null | head -60 || true
-            echo "===== test.txt ( tail )"
-            tail -25 test.txt 2>/dev/null || true
-          } > ci-tail.txt || true
-          d=$(mktemp -d)
-          cp ci-tail.txt "$d/ci-tail.txt"
-          cd "$d"
-          git init -q .
-          git config user.email ci@lestang.invalid
-          git config user.name ci
-          git add ci-tail.txt
-          git commit -q -m "macos test tail of run $GITHUB_RUN_ID shard 1"
-          git push -q -f \
-            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
-            HEAD:refs/heads/ci-log-macos-test
+        timeout-minutes: 3
