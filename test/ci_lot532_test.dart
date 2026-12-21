@@ -65,21 +65,18 @@ void main() {
     expect(ci, isNot(contains('native-vendors-mingw-')));
   });
 
-  test('the Dart suite walks eight shards on eight runners', () {
-    expect(ci, contains('  analyze-and-test-0:'));
-    expect(ci, contains('  analyze-and-test-1:'));
-    // the lot 533 moved the two shards of this lot to four, the
-    // lot 534 moves them to eight, an eighth answers in about a
-    // minute
-    expect(ci, contains('  analyze-and-test-2:'));
-    expect(ci, contains('  analyze-and-test-3:'));
-    expect(ci, contains('  analyze-and-test-7:'));
-    expect(ci, contains('--total-shards 8 --shard-index 0'));
-    expect(ci, contains('--total-shards 8 --shard-index 4'));
-    expect(ci, contains('--total-shards 8 --shard-index 7'));
+  test('the Dart suite answers its matrix behind the probe', () {
+    /* the lot 536 reads the shards of the destination: eight
+       on the GitHub runners and on the PC of the house, the
+       whole suite alone on the MacBook, one agent never
+       answers a sequential band of setups */
+    expect(ci, contains('  analyze-and-test:'));
+    expect(ci, contains(r'shard: ${{ fromJson(needs.runners.outputs.linux_shards) }}'));
+    expect(ci, contains(r'name: analyze-and-test-${{ matrix.shard }}'));
+    expect(ci, contains(r'--total-shards ${{ needs.runners.outputs.linux_total }} --shard-index ${{ matrix.shard }}'));
     // the analyzer walks the shard 0 only, a red analyzer never
     // hides the tests of the other shards
-    expect(ci, contains('flutter analyze --no-fatal-infos'));
+    expect(ci, contains('if: matrix.shard == 0'));
   });
 
   test('the branch of the lot answers on every push', () {
@@ -87,6 +84,6 @@ void main() {
     // the ceiling of the living comment, the pin walks with it,
     // the lot 533 moved it the same way, the lot 534 moves it
     // again
-    expect(ci, contains('311-534'));
+    expect(ci, contains('311-536'));
   });
 }

@@ -8,7 +8,8 @@
    the build keeps its path filter without the tests ( a lot of
    tests never wakes the dearest runner for its build ), the clang
    dialect reads the C++ cores on the Apple machine, and the Linux
-   band walks eight shards ( the lot 534 moved them from four )
+   band answers its matrix behind the probe ( the lot 536 reads
+   the shards of the destination )
    with the compiler cache of the shared libraries.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
@@ -55,11 +56,11 @@ void main() {
     expect(ci, contains('clang++ -std=c++17 -Wall -Wextra -fsyntax-only'));
   });
 
-  test('the Linux band walks eight shards', () {
-    // the lot 534 moved the four shards of this lot to eight
-    expect(ci, contains('  analyze-and-test-2:'));
-    expect(ci, contains('  analyze-and-test-3:'));
-    expect(ci, contains('--total-shards 8 --shard-index 3'));
+  test('the Linux band answers its matrix behind the probe', () {
+    // the lot 536 walks the band behind the heartbeat probe
+    expect(ci, contains('  analyze-and-test:'));
+    expect(ci, contains(r'shard: ${{ fromJson(needs.runners.outputs.linux_shards) }}'));
+    expect(ci, contains(r'--total-shards ${{ needs.runners.outputs.linux_total }} --shard-index ${{ matrix.shard }}'));
   });
 
   test('the shared libs of the band ride the compiler cache', () {
@@ -73,6 +74,6 @@ void main() {
     expect(ci, contains('lot-533-ci-macos-tests'));
     /* the ceiling of the living comment, the pin walks with it,
        the lot 534 moves it the same way */
-    expect(ci, contains('311-534'));
+    expect(ci, contains('311-536'));
   });
 }

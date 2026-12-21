@@ -1,6 +1,9 @@
 /* Lot 534: the source contracts of the shards and the
    three-minute steps. The pins keep the build honest: the
-   Linux band walks eight shards, the macOS band answers one job
+   Linux band answers its matrix behind the probe ( the lot 536:
+   eight shards on the GitHub runners and on the PC, one
+   whole-suite job on the MacBook ), the macOS band answers one
+   job
    ( the lot 535: five jobs on one agent answered five setups
    and a sequential band, the Dart runner walks its own
    concurrency on the cores of the machine ), the plumbing
@@ -9,8 +12,8 @@
    the heavy work keeps its guards: the tests of a shard
    answer their guard ( the runs said it: the slow shard of
    Linux walked over five, the SDK keeps its five,
-   the whole job cancels at twelve on Linux and at eighteen
-   on the macOS fallback. The compiles and the
+   the whole job cancels at twenty on the Linux band and at
+   eighteen on the macOS band. The compiles and the
    tests answer separate steps, the paths of the libraries ride
    GITHUB_ENV, and the dylibs of macOS compile behind the
    compiler cache like the Linux band.
@@ -22,17 +25,18 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
-  test('the Linux band walks eight shards on eight runners', () {
-    expect(ci, contains('  analyze-and-test-0:'));
-    expect(ci, contains('  analyze-and-test-3:'));
-    expect(ci, contains('  analyze-and-test-7:'));
-    /* the four shards of the lot 533 answer eight, an eighth of
-       the suite answers in about two minutes */
-    expect(ci, contains('--total-shards 8 --shard-index 0'));
-    expect(ci, contains('--total-shards 8 --shard-index 4'));
-    expect(ci, contains('--total-shards 8 --shard-index 7'));
+  test('the Linux band answers its matrix behind the probe', () {
+    expect(ci, contains('  analyze-and-test:'));
+    expect(ci, isNot(contains('  analyze-and-test-0:')));
+    expect(ci, contains(r'shard: ${{ fromJson(needs.runners.outputs.linux_shards) }}'));
+    expect(ci, contains(r'name: analyze-and-test-${{ matrix.shard }}'));
+    /* the probe reads the shards of the destination: eight on
+       GitHub and on the PC, the whole suite alone on the
+       MacBook */
+    expect(ci, contains(r'--total-shards ${{ needs.runners.outputs.linux_total }} --shard-index ${{ matrix.shard }}'));
     expect(ci, isNot(contains('--total-shards 4 --shard-index')));
     /* the analyzer walks the shard 0 only */
+    expect(ci, contains('if: matrix.shard == 0'));
     expect(ci, contains('flutter analyze --no-fatal-infos'));
   });
 
@@ -52,16 +56,16 @@ void main() {
     expect(ci, contains('        timeout-minutes: 3'));
     /* the job cancels itself at twelve: a sick runner never
        eats the queue, the builds keep their own guards */
-    expect(ci, contains('    timeout-minutes: 12'));
-    expect(ci, isNot(contains('timeout-minutes: 20')));
+    expect(ci, contains('    timeout-minutes: 20'));
+    expect(ci, isNot(contains('timeout-minutes: 25')));
   });
 
   test('the tests answer their guard, the SDK keeps its five', () {
     /* the measure of the runs said it: the shard 3 of Linux and
-       the cold fifths of macOS walk over five minutes of tests,
-       the cap of five killed them, the seventh minute answers
-       on the Linux band */
-    expect(ci, contains('        timeout-minutes: 7'));
+       the cold fifths of macOS walked over five minutes of tests,
+       the cap of five killed them, the Linux band answers its
+       fifteenth minute today, the whole suite answers in one
+       job behind the probe */
     /* the lot 535: the GitHub fallback walks the whole suite
        in one job, the tests answer their fifteen and the job
        its eighteen */
@@ -99,6 +103,6 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-534-ci-eight-shards'));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-534'));
+    expect(ci, contains('311-536'));
   });
 }
