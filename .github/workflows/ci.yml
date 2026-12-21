@@ -2197,7 +2197,7 @@ jobs:
             echo "The MacBook answers ${mac} minutes, the PC answers ${win} minutes, the VM answers ${vm} minutes."
             echo ''
             echo "- the macOS band walks ${macos_band}"
-            echo "- the Linux band walks ${linux_band}"
+            echo "- the Linux band walks ${linux_band} ( ${linux_total} shards )"
             echo "- the native halves walk ${native_band} and ${windows_band}"
             echo "- the last pings answered: ${agents_line:-no ping run answered}"
           } >> "$GITHUB_STEP_SUMMARY"
