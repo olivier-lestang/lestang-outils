@@ -111,7 +111,12 @@ jobs:
             sudo apt-get update
             # lot 533: ccache walks the same install, the shared
             # libraries of the suite ride the compiler cache
-            sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache
+            # lot 538: the native hook of cnativeapi asks a compiler
+            # of C at the first walk of the suite, the GitHub runner
+            # never answers clang out of the box and the fallback of
+            # the band died at the run 50840721581, the house of WSL
+            # walks its own toolchain and never pays the install
+            sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache clang
           fi
         timeout-minutes: 3
       # lot 533: the three compiles of the step below ride the
