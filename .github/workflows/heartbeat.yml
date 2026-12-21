@@ -44,3 +44,32 @@ jobs:
           git commit -q --allow-empty \
             -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           git push -q -f origin runner-heartbeat
+
+  ping-windows:
+    # lot 536: the PC of the house answers, the commit rides
+    # the branch runner-heartbeat-win and never wakes the CI,
+    # the probe of ci.yml walks the Linux and Windows bands to
+    # the PC when the answer stays fresh
+    runs-on: [self-hosted, Windows]
+    if: github.repository == 'olivier-lestang/lestang-outils'
+    timeout-minutes: 3
+    steps:
+      - name: Push the heartbeat commit
+        timeout-minutes: 3
+        # the runner of Windows speaks PowerShell by default,
+        # the walk of the ping answers bash like the MacBook
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/heartbeat"
+          rm -rf "$d"
+          git clone -q --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$d"
+          cd "$d"
+          git checkout -q -B runner-heartbeat-win
+          git config user.name heartbeat
+          git config user.email "heartbeat@users.noreply.github.com"
+          git commit -q --allow-empty \
+            -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push -q -f origin runner-heartbeat-win
