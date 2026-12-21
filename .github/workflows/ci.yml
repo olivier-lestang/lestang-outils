@@ -330,7 +330,7 @@ jobs:
   # sum of the two.
   native-linux:
     needs: runners
-if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # lot 536: the PC of the house answers this half behind the
     # heartbeat probe, the GitHub runners walk the fallback
     runs-on: ${{ fromJson(needs.runners.outputs.native_linux) }}
@@ -715,7 +715,7 @@ if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.f
   # road for the crypt core and the lot 421 for the OCR core.
   native-asan:
     needs: runners
-if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # lot 536: the PC of the house answers this half behind the
     # heartbeat probe, the GitHub runners walk the fallback
     runs-on: ${{ fromJson(needs.runners.outputs.native_linux) }}
@@ -1020,7 +1020,7 @@ if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.f
   # the sum.
   native-mingw:
     needs: runners
-if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # lot 536: the PC of the house answers this half behind the
     # heartbeat probe, the GitHub runners walk the fallback
     runs-on: ${{ fromJson(needs.runners.outputs.native_linux) }}
@@ -1544,7 +1544,7 @@ if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.f
   # harnesses finally share one warning set.
   native-msvc:
     needs: runners
-if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     # lot 536: the PC of the house answers this half behind the
     # heartbeat probe, the GitHub runners walk the fallback
     runs-on: ${{ fromJson(needs.runners.outputs.windows) }}
