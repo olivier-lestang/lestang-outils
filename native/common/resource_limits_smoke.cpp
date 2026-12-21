@@ -1,6 +1,7 @@
 /* Deterministic smoke tests for the common resource-limit policy.
    SPDX-License-Identifier: MIT. */
 #include "resource_limits.h"
+#include "worker_measurement.h"
 
 #include <cstdio>
 #include <string>
@@ -48,6 +49,8 @@ int main() {
       !ValidateResourceLimits(ResourceLimits{63, 0, 0, 0}, &error) &&
       error.find("memory_mib") != std::string::npos);
 
+  // Windows release reference: one eighth of RAM, floor 256, ceiling 1024,
+  // fallback 512 when the RAM probe fails.
   Pin("release fallback", WindowsReferenceMemoryMiB(BuildMode::kRelease,
                                                      WorkerRole::kRender, 0) == 512);
   Pin("release floor",
@@ -59,6 +62,7 @@ int main() {
   Pin("profile uses release reference",
       WindowsReferenceMemoryMiB(BuildMode::kProfile, WorkerRole::kRender, 4096) == 512);
 
+  // Windows debug reference: floor 1024, ordinary ceiling 2048, fallback 1024.
   Pin("debug fallback", WindowsReferenceMemoryMiB(BuildMode::kDebug,
                                                    WorkerRole::kRender, 0) == 1024);
   Pin("debug floor",
@@ -80,6 +84,52 @@ int main() {
       IsMemoryCompatibilityOk(BuildMode::kRelease, WorkerRole::kRender, 8192, 2048));
   Pin("invalid platform memory is refused",
       !IsMemoryCompatibilityOk(BuildMode::kRelease, WorkerRole::kRender, 8192, 63));
+
+  // Every published job record keeps its build, origin, and UTC timestamp.
+  JobMeasurement measurement;
+  measurement.job_id = "ocr-001";
+  measurement.timestamp_utc = "2026-12-21T22:15:00Z";
+  measurement.os = "linux";
+  measurement.role = WorkerRole::kOcr;
+  measurement.build = BuildMode::kDebug;
+  measurement.host.id = "linuxvm-01";
+  measurement.host.kind = "vm";
+  measurement.host.label = "LinuxVM";
+  measurement.host.hypervisor = "UTM";
+  measurement.host.physical_host = "MacBook Neo";
+  measurement.host.cpu_arch = "arm64";
+  measurement.host.os_version = "Ubuntu 26.04";
+  measurement.host.runner_name = "MacVM-Linux-1";
+  measurement.ram_mib = 8192;
+  measurement.duration_ms = 1234;
+  measurement.peak_memory_mib = 512;
+  measurement.exit_code = 0;
+  measurement.respawns = 0;
+  measurement.timeout = false;
+  measurement.sandbox = "landlock+seccomp";
+
+  Pin("epoch timestamp is UTC", FormatUtcTimestamp(0) == "1970-01-01T00:00:00Z");
+  Pin("measurement is valid", ValidateJobMeasurement(measurement, &error));
+  const std::string json = MeasurementToJson(measurement);
+  Pin("measurement keeps the build", json.find("\"build\": \"debug\"") != std::string::npos);
+  Pin("measurement keeps the origin", json.find("\"physical_host\": \"MacBook Neo\"") != std::string::npos);
+  Pin("measurement keeps UTC", json.find("\"timestamp_utc\": \"2026-12-21T22:15:00Z\"") != std::string::npos);
+  Pin("measurement keeps the role", json.find("\"role\": \"ocr\"") != std::string::npos);
+  Pin("JSON escapes quotes and newlines",
+      JsonEscape("a\"b\\c\n") == "a\\\"b\\\\c\\n");
+
+  JobMeasurement invalid = measurement;
+  invalid.job_id = "hostile/job";
+  Pin("hostile identifiers are refused", !ValidateJobMeasurement(invalid, &error));
+  invalid = measurement;
+  invalid.timestamp_utc = "2026-12-21 22:15:00";
+  Pin("local timestamps are refused", !ValidateJobMeasurement(invalid, &error));
+  invalid = measurement;
+  invalid.host.kind = "unknown";
+  Pin("unknown origins are refused", !ValidateJobMeasurement(invalid, &error));
+  invalid = measurement;
+  invalid.ram_mib = 0;
+  Pin("unknown RAM is refused", !ValidateJobMeasurement(invalid, &error));
 
   if (g_failures != 0) {
     std::fprintf(stderr, "resource limits smoke failed: %d pin(s)\n", g_failures);

@@ -30,6 +30,21 @@ void main() {
     expect(architecture, contains('UTC ISO 8601'));
   });
 
+  test('the measurement writer keeps build, origin, and UTC fields', () {
+    final measurement =
+        File('native/common/worker_measurement.h').readAsStringSync();
+    final smoke =
+        File('native/common/resource_limits_smoke.cpp').readAsStringSync();
+
+    expect(measurement, contains('FormatUtcTimestamp'));
+    expect(measurement, contains('timestamp_utc'));
+    expect(measurement, contains('physical_host'));
+    expect(measurement, contains('BuildModeName'));
+    expect(measurement, contains('ValidateJobMeasurement'));
+    expect(smoke, contains('epoch timestamp is UTC'));
+    expect(smoke, contains('hostile identifiers are refused'));
+  });
+
   test('the corpus manifest starts without unreviewed hostile fixtures', () {
     final manifest = File('test/corpus/manifest.json').readAsStringSync();
     expect(manifest, contains('"version": 1'));

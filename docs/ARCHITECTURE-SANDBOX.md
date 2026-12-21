@@ -10,6 +10,8 @@ The common native contract lives in `native/common`. Platform backends live in `
 
 Windows defines the minimum compatible memory policy for the same build mode and worker role. Debug, profile, and release measurements remain separate. Every job record identifies the physical machine or VM, includes a UTC ISO 8601 timestamp, and excludes hostile file contents and secrets.
 
+`native/common/worker_measurement.h` is the common writer for those records. It validates the job identifier and host metadata, emits `timestamp_utc` as `YYYY-MM-DDTHH:MM:SSZ`, and keeps `build`, `role`, `ram_mib`, `duration_ms`, `peak_memory_mib`, `exit_code`, `respawns`, `timeout`, and `sandbox` in one JSON object. The CI aggregator must preserve these fields when it publishes CSV or JSON artifacts; it must never merge debug and normal-mode measurements silently.
+
 ## Evolution
 
 Add a new backend or profile for a new platform mechanism. Do not disperse sandbox conditions through native cores. Review these boundaries at each lot and record durable decisions in `docs/adr`.
