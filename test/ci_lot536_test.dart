@@ -72,7 +72,7 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-536-three-bands'));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-540'));
+    expect(ci, contains('311-541'));
   });
 
   test('the fallback never walks in silence, the ping waits for the agents', () {
