@@ -11,7 +11,7 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291, 311-538
+    # the working branches of the lots 287-291, 311-540
     # answer on every push too, the PC of Olivier may be off
     branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus, lot-512-image-convert-core, lot-513-image-stb-codecs,
         lot-514-image-native-worker,
@@ -27,7 +27,7 @@ on:
         lot-524-save-policy-native,
         lot-525-xmp-native-decode-guard,
         lot-526-case-blind-test,
-        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests, lot-534-ci-eight-shards, lot-536-three-bands, lot-537-ci-selfhosted-floor, lot-538-ci-windows-build]
+        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests, lot-534-ci-eight-shards, lot-536-three-bands, lot-537-ci-selfhosted-floor, lot-538-ci-windows-build, lot-540-ci-vm-bands]
   pull_request:
     branches: [main]
 
@@ -1587,6 +1587,16 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
+      # lot 540: the ephemeral runner of GitHub answers its
+      # Defender in real time, every object and every exe of the
+      # cl build pays the scan, the runner dies with the job and
+      # the antivirus sleeps for the walk ( the machines of the
+      # house never walk the step, the watch of the PC keeps
+      # its eyes open )
+      - name: Silence the antivirus of the ephemeral runner
+        if: runner.environment == 'github-hosted'
+        shell: powershell
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
       - uses: ilammy/msvc-dev-cmd@v1
       - name: Compile and run the crypt core with MSVC
         shell: cmd
@@ -2043,6 +2053,11 @@ jobs:
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # lot 539: the preflight reads the runs of the heartbeat,
+    # the read of the actions names the agents of the last ping
+    permissions:
+      actions: read
+      contents: read
     outputs:
       macos: ${{ steps.probe.outputs.macos }}
       linux: ${{ steps.probe.outputs.linux }}
@@ -2067,7 +2082,16 @@ jobs:
               --jq .commit.committer.date 2>/dev/null); then
             win=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
           fi
-          echo "the MacBook answers ${mac} minutes, the PC answers ${win} minutes"
+          vm=999
+          # lot 540: the VM of the MacBook answers the ping of the
+          # LinuxVM agents, the branch runner-heartbeat-vm walks the
+          # same five minutes ( the ping of heartbeat.yml runs ON
+          # the agents of the VM, a fresh branch proves the agents )
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-vm" \
+              --jq .commit.committer.date 2>/dev/null); then
+            vm=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
+          fi
+          echo "the MacBook answers ${mac} minutes, the PC answers ${win} minutes, the VM answers ${vm} minutes"
           # lot 536: the fallback never walks in silence, the
           # stale machine answers a warning annotation, the
           # fresh machine answers a notice
@@ -2080,6 +2104,13 @@ jobs:
             echo "::notice::the PC answers ${win} minutes, the Linux and Windows bands wait for the agents of WSL"
           else
             echo "::warning::the PC walks stale ( ${win} minutes ), the Linux and Windows bands answer the GitHub runners"
+          fi
+          # lot 540: the VM walks a fallback, a stale answer never
+          # warns: the native halves keep the route of the bands
+          if [ "$vm" -lt 15 ]; then
+            echo "::notice::the VM answers ${vm} minutes, the native halves of the Linux band wait for the agents of the VM"
+          else
+            echo "::notice::the VM walks stale ( ${vm} minutes ), the native halves keep the route of the bands"
           fi
           # lot 538: the hand of the operator walks above the probe,
           # the variable CI_ROUTE of the repository ( pc, mac or
@@ -2100,15 +2131,30 @@ jobs:
           # of the repository walks to true when they answer, a
           # fresh branch without a Linux runner would queue the
           # shards forever
+          # lot 540: the VM of the MacBook walks ARM64 and shared the
+          # Linux name ( the re-registration answered the labels of
+          # the system ), the pin of X64 keeps the bands of the PC on
+          # the agents of WSL alone: a band never walks to a machine
+          # whose tools never speak it ( the SDK of Flutter never
+          # answered linux-arm64 )
           if [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
-            echo 'linux=["self-hosted","Linux"]' >> "$GITHUB_OUTPUT"
-            echo 'native_linux=["self-hosted","Linux"]' >> "$GITHUB_OUTPUT"
+            echo 'linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
+            echo 'native_linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
             echo 'windows=["self-hosted","Windows"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
           elif [ "$route" = mac ] || { [ -z "$route" ] && [ "$mac" -lt 15 ]; }; then
             echo 'linux=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
-            echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+            # lot 540: the PC sleeps, the native halves of the
+            # Linux band walk to the VM of the MacBook when its
+            # ping answers fresh ( the agents prove themselves,
+            # the stale VM keeps the GitHub runners, the jobs
+            # never queue behind a dead machine )
+            if [ "$vm" -lt 15 ]; then
+              echo 'native_linux=["self-hosted","LinuxVM"]' >> "$GITHUB_OUTPUT"
+            else
+              echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+            fi
             echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=1' >> "$GITHUB_OUTPUT"
@@ -2119,6 +2165,21 @@ jobs:
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
           fi
+          # lot 539: the preflight names the agents that answered
+          # the last ping, the queue of a band never stays a
+          # surprise ( the list of the runners of the API asks
+          # the administration the token of the run never
+          # carries, the last run of the heartbeat answers the
+          # names with the read of the actions alone )
+          agents_line=""
+          if last_run=$(gh api \
+              "repos/${{ github.repository }}/actions/workflows/heartbeat.yml/runs?per_page=1" \
+              --jq '.workflow_runs[0].id' 2>/dev/null); then
+            agents_line=$(gh api \
+              "repos/${{ github.repository }}/actions/runs/${last_run}/jobs" 2>/dev/null |
+              jq -r '[ .jobs[] | select(.conclusion == "success") |
+                       "\(.name): \(.runner_name)" ] | join(", ")')
+          fi
           # lot 536: the summary of the run tells where every
           # band walked, the grep reads the answers of the probe
           macos_band=$(grep '^macos=' "$GITHUB_OUTPUT" | cut -d= -f2-)
@@ -2128,11 +2189,12 @@ jobs:
           {
             echo '## The bands of the house'
             echo ''
-            echo "The MacBook answers ${mac} minutes, the PC answers ${win} minutes."
+            echo "The MacBook answers ${mac} minutes, the PC answers ${win} minutes, the VM answers ${vm} minutes."
             echo ''
             echo "- the macOS band walks ${macos_band}"
             echo "- the Linux band walks ${linux_band}"
             echo "- the native halves walk ${native_band} and ${windows_band}"
+            echo "- the last pings answered: ${agents_line:-no ping run answered}"
           } >> "$GITHUB_STEP_SUMMARY"
           # lot 538: the hand of the operator answers the summary
           # too, the forced walk never stays silent
@@ -2477,6 +2539,14 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
+      # lot 540: the same silence of the antivirus walks the
+      # ephemeral runner of the build, the CMake of the app and
+      # the plugins write thousands of files, the scan of the
+      # Defender taxes every one of them
+      - name: Silence the antivirus of the ephemeral runner
+        if: runner.environment == 'github-hosted'
+        shell: powershell
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
       # the same SDK as the other bands, the cache answers the
       # pub store of the second run
       - uses: subosito/flutter-action@v2
