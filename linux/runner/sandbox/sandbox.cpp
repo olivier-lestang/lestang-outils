@@ -49,11 +49,29 @@ bool WriteTextFile(const char* path, const std::string& text) {
   return close(fd) == 0;
 }
 
-bool MapCurrentUser(uid_t uid, gid_t gid, std::string* error) {
+bool EnsureSetgroupsDenied(std::string* error) {
+  // A child user namespace inherits the parent setgroups policy. Some CI
+  // runners already deny it, and a second write can then fail with EPERM.
+  // Read the policy first and keep the inherited deny instead of weakening it.
+  const int fd = open("/proc/self/setgroups", O_RDONLY | O_CLOEXEC);
+  if (fd >= 0) {
+    char buffer[32];
+    const ssize_t count = read(fd, buffer, sizeof(buffer) - 1);
+    close(fd);
+    if (count > 0) {
+      buffer[count] = '\0';
+      if (strstr(buffer, "deny") != nullptr) return true;
+    }
+  }
   if (!WriteTextFile("/proc/self/setgroups", "deny")) {
     SetError(error, "cannot deny setgroups in the user namespace");
     return false;
   }
+  return true;
+}
+
+bool MapCurrentUser(uid_t uid, gid_t gid, std::string* error) {
+  if (!EnsureSetgroupsDenied(error)) return false;
   const std::string uid_map =
       "0 " + std::to_string(static_cast<unsigned>(uid)) + " 1\n";
   if (!WriteTextFile("/proc/self/uid_map", uid_map)) {
@@ -340,7 +358,8 @@ void RunProbeChild(ProbeMode mode, const std::string& workdir,
       ok = fd >= 0;
       if (fd >= 0) {
         const char content[] = "ok";
-        (void)write(fd, content, sizeof(content) - 1);
+        const ssize_t written = write(fd, content, sizeof(content) - 1);
+        if (written != static_cast<ssize_t>(sizeof(content) - 1)) ok = false;
         close(fd);
       }
       break;
