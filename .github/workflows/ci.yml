@@ -2091,14 +2091,9 @@ jobs:
   # lot 533: the suite answers the kernels below ( the dylibs of
   # the macos-test shards ), the build here proves the app tree.
   runners:
-    # lot 535: the MacBook of the house answers the macOS band,
-    # the heartbeat workflow of the same lot pushes an empty
-    # commit every five minutes when the machine answers. The lot 536
-    # walks the three bands behind the same probe: the PC of the
-    # house answers the Linux and Windows bands ( the branch
-    # runner-heartbeat-win ), the MacBook answers the macOS band
-    # and the Linux band when the PC sleeps, the stale answers
-    # walk the GitHub runners of the fallback
+    # lot 542: the MacBook answers only the macOS band. The PC
+    # answers Linux and Windows when its heartbeat stays fresh;
+    # the GitHub runners are the fallback, never the MacBook.
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -2123,121 +2118,47 @@ jobs:
         run: |
           mac=999
           win=999
-          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat" \
-              --jq .commit.committer.date 2>/dev/null); then
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat" --jq .commit.committer.date 2>/dev/null); then
             mac=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
           fi
-          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-win" \
-              --jq .commit.committer.date 2>/dev/null); then
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-win" --jq .commit.committer.date 2>/dev/null); then
             win=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
           fi
-          vm=999
-          # lot 540: the VM of the MacBook answers the ping of the
-          # LinuxVM agents, the branch runner-heartbeat-vm walks the
-          # same five minutes ( the ping of heartbeat.yml runs ON
-          # the agents of the VM, a fresh branch proves the agents )
-          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-vm" \
-              --jq .commit.committer.date 2>/dev/null); then
-            vm=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
-          fi
-          echo "the MacBook answers ${mac} minutes, the PC answers ${win} minutes, the VM answers ${vm} minutes"
+          echo "the MacBook answers $mac minutes, the PC answers $win minutes"
           # lot 536: the fallback never walks in silence, the
           # stale machine answers a warning annotation, the
           # fresh machine answers a notice
           if [ "$mac" -lt 15 ]; then
-            echo "::notice::the MacBook answers ${mac} minutes, the macOS band walks to the house"
+            echo "::notice::the MacBook answers $mac minutes, the macOS band walks to the house"
           else
-            echo "::warning::the MacBook walks stale ( ${mac} minutes ), the macOS band answers the GitHub runners"
+            echo "::warning::the MacBook walks stale ( $mac minutes ), the macOS band answers the GitHub runners"
           fi
           if [ "$win" -lt 15 ]; then
-            echo "::notice::the PC answers ${win} minutes, the Linux and Windows bands wait for the agents of WSL"
+            echo "::notice::the PC answers $win minutes, the Linux and Windows bands wait for the agents of WSL"
           else
-            echo "::warning::the PC walks stale ( ${win} minutes ), the Linux and Windows bands answer the GitHub runners"
-          fi
-          # lot 540: the VM walks a fallback, a stale answer never
-          # warns: the native halves keep the route of the bands
-          if [ "$vm" -lt 15 ]; then
-            echo "::notice::the VM answers ${vm} minutes, the native halves of the Linux band wait for the agents of the VM"
-          else
-            echo "::notice::the VM walks stale ( ${vm} minutes ), the native halves keep the route of the bands"
+            echo "::warning::the PC walks stale ( $win minutes ), the Linux and Windows bands answer the GitHub runners"
           fi
           # lot 538: the hand of the operator walks above the probe,
           # the variable CI_ROUTE of the repository ( pc, mac or
-          # github ) forces the bands to a chosen fleet, the absent
-          # variable answers the walk of the heartbeats alone. A
-          # forced route to a sleeping machine queues honestly: the
-          # hand says the machine answers, the queue waits for it
+          # github ) forces a band, the absent variable answers the
+          # walk of the heartbeats alone
           route="${{ vars.CI_ROUTE }}"
-          # lot 542: the sandbox-native chantier has a fixed fleet.
-          # The MacBook hosts macOS and its Linux VM hosts native Linux.
-          # The Dart suite stays on x64 GitHub because the VM is arm64
-          # and has no stable Flutter Linux arm64 SDK. Windows stays on
-          # GitHub even when the operator route variable names the PC.
-          sandbox_route=false
-          if [ "${{ github.ref_name }}" = 'lot-542-macos-native-sandbox' ] || \
-             [ "${{ github.event.pull_request.head.ref }}" = 'lot-542-macos-native-sandbox' ]; then
-            sandbox_route=true
-          fi
-          if [ "$sandbox_route" = true ]; then
-            if [ "$mac" -lt 15 ]; then
-              echo 'macos=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
-            else
-              echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
-            fi
-          elif [ "$route" = github ]; then
+          if [ "$route" = github ]; then
             echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
           elif [ "$route" = pc ] || [ "$route" = mac ] || [ "$mac" -lt 15 ]; then
             echo 'macos=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
           else
             echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
           fi
-          # lot 536: the PC answers the Linux band only when the
-          # agents of WSL answer Idle too, the variable WSL_READY
-          # of the repository walks to true when they answer, a
-          # fresh branch without a Linux runner would queue the
-          # shards forever
-          # lot 540: the VM of the MacBook walks ARM64 and shared the
-          # Linux name ( the re-registration answered the labels of
-          # the system ), the pin of X64 keeps the bands of the PC on
-          # the agents of WSL alone: a band never walks to a machine
-          # whose tools never speak it ( the SDK of Flutter never
-          # answered linux-arm64 )
-          if [ "$sandbox_route" = true ]; then
-            echo 'linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
-            if [ "$vm" -lt 15 ]; then
-              echo 'native_linux=["self-hosted","LinuxVM"]' >> "$GITHUB_OUTPUT"
-            else
-              echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
-            fi
-            echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"
-            echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
-            echo 'linux_total=8' >> "$GITHUB_OUTPUT"
-          elif [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
+          # lot 542: Linux and Windows belong to the fixed PC.
+          # The WSL_READY guard prevents a queue when the Linux
+          # agents are absent; the MacBook is never a Linux fallback.
+          if [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
             echo 'linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
             echo 'native_linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
             echo 'windows=["self-hosted","Windows"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
-          elif [ "$route" = mac ] || { [ -z "$route" ] && [ "$mac" -lt 15 ]; }; then
-            echo 'linux=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
-            # lot 540: the PC sleeps, the native halves of the
-            # Linux band walk to the VM of the MacBook when its
-            # ping answers fresh ( the agents prove themselves,
-            # the stale VM keeps the GitHub runners, the jobs
-            # never queue behind a dead machine )
-            if [ "$vm" -lt 15 ]; then
-              echo 'native_linux=["self-hosted","LinuxVM"]' >> "$GITHUB_OUTPUT"
-            else
-              echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
-            fi
-            echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"
-            # lot 541: the MacBook answers the Linux band
-            # with two agents, the suite walks two halves in
-            # parallel ( the lone shard of the old fallback paid
-            # one agent for the whole wall, the house never
-            # asks a single worker what two can carry )
-            echo 'linux_shards=[0,1]' >> "$GITHUB_OUTPUT"
-            echo 'linux_total=2' >> "$GITHUB_OUTPUT"
           else
             echo 'linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
             echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
@@ -2252,13 +2173,9 @@ jobs:
           # carries, the last run of the heartbeat answers the
           # names with the read of the actions alone )
           agents_line=""
-          if last_run=$(gh api \
-              "repos/${{ github.repository }}/actions/workflows/heartbeat.yml/runs?per_page=1" \
-              --jq '.workflow_runs[0].id' 2>/dev/null); then
-            agents_line=$(gh api \
-              "repos/${{ github.repository }}/actions/runs/${last_run}/jobs" 2>/dev/null |
-              jq -r '[ .jobs[] | select(.conclusion == "success") |
-                       "\(.name): \(.runner_name)" ] | join(", ")')
+          if last_run=$(gh api "repos/${{ github.repository }}/actions/workflows/heartbeat.yml/runs?per_page=1" --jq '.workflow_runs[0].id' 2>/dev/null); then
+            agents_line=$(gh api "repos/${{ github.repository }}/actions/runs/$last_run/jobs" 2>/dev/null |
+              jq -r '[ .jobs[] | select(.conclusion == "success") | (.name + ": " + .runner_name) ] | join(", ")')
           fi
           # lot 536: the summary of the run tells where every
           # band walked, the grep reads the answers of the probe
@@ -2269,17 +2186,17 @@ jobs:
           {
             echo '## The bands of the house'
             echo ''
-            echo "The MacBook answers ${mac} minutes, the PC answers ${win} minutes, the VM answers ${vm} minutes."
+            echo "The MacBook answers $mac minutes, the PC answers $win minutes."
             echo ''
-            echo "- the macOS band walks ${macos_band}"
-            echo "- the Linux band walks ${linux_band} ( ${linux_total} shards )"
-            echo "- the native halves walk ${native_band} and ${windows_band}"
-            echo "- the last pings answered: ${agents_line:-no ping run answered}"
+            echo "- the macOS band walks $macos_band"
+            echo "- the Linux band walks $linux_band ( $linux_total shards )"
+            echo "- the native halves walk $native_band and $windows_band"
+            echo "- the last pings answered: $agents_line"
           } >> "$GITHUB_STEP_SUMMARY"
           # lot 538: the hand of the operator answers the summary
           # too, the forced walk never stays silent
           if [ -n "$route" ]; then
-            echo "The hand of the operator walks the bands to ${route}." >> "$GITHUB_STEP_SUMMARY"
+            echo "The hand of the operator walks the bands to $route." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   macos-build:
