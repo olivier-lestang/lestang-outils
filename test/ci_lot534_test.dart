@@ -60,10 +60,10 @@ void main() {
     expect(ci, isNot(contains('timeout-minutes: 25')));
   });
 
-  test('the tests answer their guard, the SDK keeps its five', () {
+  test('the tests answer their guard, the SDK keeps its ten', () {
     /* the measure of the runs said it: the shard 3 of Linux and
        the cold fifths of macOS walked over five minutes of tests,
-       the cap of five killed them, the Linux band answers its
+       the former cap of five killed them, the Linux band answers its
        fifteenth minute today, the whole suite answers in one
        job behind the probe */
     /* the lot 535: the GitHub fallback walks the whole suite
@@ -71,9 +71,9 @@ void main() {
        its eighteen */
     expect(ci, contains('        timeout-minutes: 15'));
     expect(ci, contains('    timeout-minutes: 18'));
-    /* the SDK keeps its five on its cold day, a version bump
+    /* the SDK keeps its ten on its cold day, a version bump
        never reddens the band */
-    expect(ci, contains('        timeout-minutes: 5'));
+    expect(ci, contains('        timeout-minutes: 10'));
     /* the natives and the macOS build keep their half hour, the
        cold sanitizer build needs it */
     expect(ci, contains('    timeout-minutes: 30'));
