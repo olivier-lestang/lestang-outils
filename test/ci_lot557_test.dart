@@ -38,4 +38,12 @@ void main() {
     expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
     expect(ci.contains('timeout-minutes: 5'), isFalse);
   });
+
+  test('the provisioning parallelism uses the strategy key', () {
+    expect(
+      provision,
+      contains('  strategy:\n      fail-fast: false\n      max-parallel: 2\n'),
+    );
+    expect(provision.contains('\n    max-parallel: 2\n'), isFalse);
+  });
 }
