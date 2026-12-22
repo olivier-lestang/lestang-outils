@@ -58,16 +58,18 @@ void main() {
     expect(ci, isNot(contains("echo 'linux=[\"self-hosted\",\"macOS\"]'")));
   });
 
-  test('the shared WSL pub cache is serialized and diagnosed', () {
+  test('the shared WSL caches are serialized and diagnosed', () {
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    final flutterAction =
+        File('.github/actions/flutter/action.yaml').readAsStringSync();
     expect(ci, contains('flock'));
     expect(ci, contains('lestang-outils-pub-get.lock'));
     expect(ci, contains('pub.txt'));
-    expect(ci, contains('linux_flutter_cache'));
-    expect(ci, contains('fromJson(needs.runners.outputs.linux_flutter_cache)'));
-    expect(ci, contains("echo 'linux_flutter_cache=false'"));
+    expect(ci, contains('cache-path:'));
     expect(ci, contains('RUNNER_TOOL_CACHE'));
     expect(ci, contains('bin/internal/shared.sh'));
+    expect(flutterAction, contains('lestang-outils-flutter-sdk.lock'));
+    expect(flutterAction, contains('flock'));
   });
 
   test('the corpus manifest starts without unreviewed hostile fixtures', () {

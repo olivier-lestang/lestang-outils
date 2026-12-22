@@ -27,7 +27,7 @@ void main() {
     // five jobs on one agent answered five setups and a
     // sequential band, one job answers the whole suite on the
     // cores of the machine
-    expect(ci, contains('flutter test -r expanded > test.txt'));
+    expect(ci, contains('flutter test --no-pub -r expanded > test.txt'));
     /* the three dylibs compile with clang++, the FFI tests read
        the paths of the same variables as the Linux shards */
     expect(ci, contains('clang++ -std=c++17 -O1 -fPIC -dynamiclib'));
@@ -76,7 +76,7 @@ void main() {
     expect(ci, contains('lot-533-ci-macos-tests'));
     /* the ceiling of the living comment, the pin walks with it,
        the lot 534 moves it the same way */
-    expect(ci, contains('311-553'));
+    expect(ci, contains('311-555'));
   });
 }
 

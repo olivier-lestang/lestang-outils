@@ -37,7 +37,7 @@ void main() {
     expect(ci, isNot(contains('--total-shards 4 --shard-index')));
     /* the analyzer walks the shard 0 only */
     expect(ci, contains('if: matrix.shard == 0'));
-    expect(ci, contains('flutter analyze --no-fatal-infos'));
+    expect(ci, contains('flutter analyze --no-pub --no-fatal-infos'));
   });
 
   /* lot 535: five jobs on one agent answered five setups and
@@ -49,7 +49,7 @@ void main() {
     expect(ci, isNot(contains('  macos-test-0:')));
     expect(ci, isNot(contains('--total-shards 5 --shard-index')));
     expect(ci, contains('ci-log-macos-test'));
-    expect(ci, contains('flutter test -r expanded > test.txt'));
+    expect(ci, contains('flutter test --no-pub -r expanded > test.txt'));
   });
 
   test('the plumbing steps die at three minutes', () {
@@ -103,7 +103,7 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-534-ci-eight-shards'));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-553'));
+    expect(ci, contains('311-555'));
   });
 }
 
