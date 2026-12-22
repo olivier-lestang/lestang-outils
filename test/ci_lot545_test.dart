@@ -20,6 +20,10 @@ void main() {
   });
 
   test('the macOS backup stages in the container temporary directory', () {
+    expect(backup,
+        contains('Future<void> writeFileAtomic(String path, List<int> bytes) async {'));
+    expect(backup, contains('await _writeFileAtomicMacOS(path, bytes);'));
+    expect(backup, contains('Future<void> _writeFileAtomicSibling'));
     expect(backup, contains('Platform.isMacOS'));
     expect(backup, contains('getTemporaryDirectory()'));
     expect(backup, contains('writeFileAtomic: rename landed on macOS'));

@@ -23,7 +23,7 @@ const _mimes = {
    directory, then rename to the granted target. A refused rename falls
    back to a direct write with a diagnostic: the save is preserved, but
    atomicity is only promised when the rename lands. */
-Future<void> _writeFileAtomicSibling(String path, List<int> bytes) async {
+Future<void> writeFileAtomic(String path, List<int> bytes) async {
   if (!kIsWeb && Platform.isMacOS) {
     await _writeFileAtomicMacOS(path, bytes);
     return;
@@ -34,14 +34,14 @@ Future<void> _writeFileAtomicSibling(String path, List<int> bytes) async {
 Future<void> _writeFileAtomicMacOS(String path, List<int> bytes) async {
   final dir = await getTemporaryDirectory();
   final tmp = File(
-      '${{dir.path}/lestang-${{pid}-${{DateTime.now().microsecondsSinceEpoch}.tmp');
+      '${dir.path}/lestang-${pid}-${DateTime.now().microsecondsSinceEpoch}.tmp');
   await tmp.writeAsBytes(bytes, flush: true);
   try {
     await tmp.rename(path);
     debugPrint('writeFileAtomic: rename landed on macOS');
   } catch (error) {
     debugPrint(
-        'writeFileAtomic: rename refused on macOS (${{error.runtimeType}); '
+        'writeFileAtomic: rename refused on macOS (${error.runtimeType}); '
         'direct write fallback');
     try {
       await tmp.delete();
@@ -62,7 +62,7 @@ Future<void> _writeFileAtomicMacOS(String path, List<int> bytes) async {
    locked, a full disk ) throws and the temporary drops: the
    caller answers the error the way a write error always
    answered. */
-Future<void> writeFileAtomic(String path, List<int> bytes) async {
+Future<void> _writeFileAtomicSibling(String path, List<int> bytes) async {
   final tmp = File(
       '$path.lestang-${DateTime.now().millisecondsSinceEpoch}.tmp');
   await tmp.writeAsBytes(bytes, flush: true);
