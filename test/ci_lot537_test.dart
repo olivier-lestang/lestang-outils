@@ -16,10 +16,11 @@ void main() {
   final floor = File('tools/ci/provision-linux-house.sh').readAsStringSync();
 
   test('the provisioning walks to the GitHub runners only', () {
-    /* six step gates now: four walk the apt of the band, two
-       silence the Defender of the ephemeral Windows ( the lot
-       540 walks them ), the house never runs them */
-    expect('if: runner.environment == \'github-hosted\''.allMatches(ci).length, 6);
+    /* seventeen step gates now: eleven cache fallbacks of the
+       lot 552, four walk the apt of the band, two silence the
+       Defender of the ephemeral Windows ( the lot 540 walks
+       them ), the house never runs them */
+    expect('if: runner.environment == \'github-hosted\''.allMatches(ci).length, 17);
     /* the combined step of the suite: the MacBook answers its
        brew, the GitHub runners answer apt, the house walks its
        own floor */
