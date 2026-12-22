@@ -412,6 +412,8 @@ jobs:
           g++ -std=c++17 -O1 -Wall -Wextra \
             linux/runner/sandbox/sandbox.cpp \
             linux/runner/sandbox/sandbox_job_smoke.cpp \
+            native/worker/job.cpp \
+            native/worker/job_callback.cpp \
             -o native_sandbox_job_smoke > native-sandbox-job.txt 2>&1 && rc=0 || rc=$?
           if [ "$rc" -eq 0 ]; then
             timeout 120 ./native_sandbox_job_smoke >> native-sandbox-job.txt 2>&1 && rc=0 || rc=$?

@@ -85,12 +85,21 @@ void main() {
     final jobSmoke =
         File('linux/runner/sandbox/sandbox_job_smoke.cpp').readAsStringSync();
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    final callback =
+        File('native/worker/job_callback.cpp').readAsStringSync();
+    final job = File('native/worker/job.cpp').readAsStringSync();
 
     expect(jobSmoke, contains('RunSandboxed'));
     expect(jobSmoke, contains('CopyFileJob'));
+    expect(jobSmoke, contains('RunJobCallback'));
+    expect(callback, contains('ValidateJobRequest'));
+    expect(callback, contains('Smoke-only'));
+    expect(job, contains('sandbox_backend_unavailable'));
+    expect(job, isNot(contains('RunJobCallback')));
     expect(jobSmoke, contains('output_verified'));
     expect(jobSmoke, contains('exit_code_propagated'));
     expect(ci, contains('native_sandbox_job_smoke'));
     expect(ci, contains('linux/runner/sandbox/sandbox_job_smoke.cpp'));
+    expect(ci, contains('native/worker/job_callback.cpp'));
   });
 }

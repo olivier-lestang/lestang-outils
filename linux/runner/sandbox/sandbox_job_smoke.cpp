@@ -6,6 +6,8 @@
    SPDX-License-Identifier: MIT. */
 #include "sandbox.h"
 
+#include "../../../native/worker/job_callback.h"
+
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,16 +56,15 @@ bool ReadFile(const std::string& path, std::string* content) {
 }
 
 struct CopyJobContext {
-  std::string input_path;
-  std::string output_path;
+  lestang::worker::JobRequest request;
 };
 
 int CopyFileJob(void* opaque) {
   CopyJobContext* context = static_cast<CopyJobContext*>(opaque);
   if (context == nullptr) return 4;
-  std::string content;
-  if (!ReadFile(context->input_path, &content)) return 4;
-  return WriteFile(context->output_path, content) ? 0 : 4;
+  const lestang::worker::JobResult result =
+      lestang::worker::RunJobCallback(context->request);
+  return result.exit_code;
 }
 
 int Return37(void* opaque) {
@@ -83,7 +84,15 @@ int main() {
   const std::string input_path = std::string(workdir) + "/input.txt";
   const std::string output_path = std::string(workdir) + "/output.txt";
   const bool setup = WriteFile(input_path, kInput);
-  CopyJobContext context{input_path, output_path};
+  CopyJobContext context{};
+  context.request.job_id = "linux-job-smoke";
+  context.request.role = lestang::sandbox::WorkerRole::kRender;
+  context.request.input_path = input_path;
+  context.request.output_path = output_path;
+  context.request.limits.memory_mib = 1024;
+  context.request.limits.cpu_seconds = 60;
+  context.request.limits.max_input_bytes = 1024 * 1024;
+  context.request.limits.max_processes = 8;
   int job_exit_code = -1;
   std::string error;
   bool job_launched = false;
