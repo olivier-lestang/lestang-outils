@@ -1252,3 +1252,1662 @@ jobs:
           # lot 406: the same two cores, with _WIN32 defined, the Windows
           # headers of mingw and -DNOMINMAX ( the definition the runner
           # hangs on the target ). No link, no run: a syntax error, a type
+          # error or a missing Windows declaration in the Windows-only
+          # code reddens the job here instead of the machine of the user.
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_crypt/pdf_crypt_native.cpp \
+              -o pdfc_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 410: the 32 bit ABI never saw a compiler here ( armv7 of
+          # Android, i686 ): size_t and long are half the width there, and
+          # a pointer cast that only compiles in 64 bits reddens this line
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_crypt/pdf_crypt_native.cpp \
+              -o pdfc_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_native.cpp \
+              -o pdfo_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_native.cpp \
+              -o pdfo_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_ex.cpp \
+              -o pdfo_ex_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_ex.cpp \
+              -o pdfo_ex_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 502: both Windows word sizes compile the new translation
+          # units, including the exact byte-budget arithmetic.
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_deskew.cpp \
+              -o pdfo_deskew_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_deskew.cpp \
+              -o pdfo_deskew_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_deskew_cache.cpp \
+              -o pdfo_deskew_cache_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_deskew_cache.cpp \
+              -o pdfo_deskew_cache_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_deskew_ex.cpp \
+              -o pdfo_deskew_ex_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_ocr/pdf_ocr_deskew_ex.cpp \
+              -o pdfo_deskew_ex_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 512: both Windows word sizes compile the five translation
+          # units of the image conversion core, like the other cores.
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/image_convert.cpp \
+              -o imgc_core_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/image_convert.cpp \
+              -o imgc_core_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_detect.cpp \
+              -o imgc_detect_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_detect.cpp \
+              -o imgc_detect_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_jpeg_scan.cpp \
+              -o imgc_jpeg_scan_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_jpeg_scan.cpp \
+              -o imgc_jpeg_scan_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_plan.cpp \
+              -o imgc_plan_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_plan.cpp \
+              -o imgc_plan_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_codec.cpp \
+              -o imgc_codec_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_codec.cpp \
+              -o imgc_codec_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_meta.cpp \
+              -o imgc_meta_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_meta.cpp \
+              -o imgc_meta_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_orient.cpp \
+              -o imgc_orient_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_orient.cpp \
+              -o imgc_orient_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_resample.cpp \
+              -o imgc_resample_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_resample.cpp \
+              -o imgc_resample_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_codec_stb.cpp \
+              -o imgc_codec_stb_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_codec_stb.cpp \
+              -o imgc_codec_stb_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_stb.cpp \
+              -o imgc_stb_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_stb.cpp \
+              -o imgc_stb_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 527: the WebP codec unit answers both Windows word
+          # sizes too. The -c compile reads only the headers of the
+          # vendor, the objects of the library never link here.
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -I native/image_convert/vendor/libwebp \
+              -c native/image_convert/internal/imgc_codec_webp.cpp \
+              -o imgc_codec_webp_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -I native/image_convert/vendor/libwebp \
+              -c native/image_convert/internal/imgc_codec_webp.cpp \
+              -o imgc_codec_webp_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 528: the AVIF codec unit answers both Windows word
+          # sizes too, the -c compile reads only the headers of the
+          # vendors.
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -I native/image_convert/vendor/libavif/include \
+              -c native/image_convert/internal/imgc_codec_avif.cpp \
+              -o imgc_codec_avif_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -I native/image_convert/vendor/libavif/include \
+              -c native/image_convert/internal/imgc_codec_avif.cpp \
+              -o imgc_codec_avif_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 447: the profile harness reads the Windows branch too
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -DNOMINMAX \
+              -c native/pdf_crypt/pdfc_profile.cpp \
+              -o pdfc_profile_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 421: compiling is not exporting. The whole OCR reads its
+          # C API through DynamicLibrary.process(), a GetProcAddress on
+          # the EXPORT TABLE of the executable: a symbol the linker keeps
+          # inside the image answers null, the worker refuses its engine
+          # and the recognition dies on the first click ( the export
+          # library of the runner carried 81 pdfc_* names and no pdfo_*,
+          # three design logs said the same line on the 15/12 ). The
+          # mingw link of the core as a DLL, then objdump, keep the nine
+          # names VISIBLE here. It is a GUARD, not the proof: mingw
+          # exports the C names of a -shared link with OR without the
+          # macro ( the job stayed green on a core without PDFO_EXPORT,
+          # measured on the lot 423 branch ). The proof of the macro is
+          # the MSVC job below: cl builds the core as a DLL and dumpbin
+          # reads its export table, the compiler the runner of Windows
+          # really uses.
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -O1 -shared -DNOMINMAX \
+              native/pdf_ocr/pdf_ocr_native.cpp \
+              native/pdf_ocr/pdf_ocr_ex.cpp \
+              native/pdf_ocr/pdf_ocr_deskew.cpp \
+              native/pdf_ocr/pdf_ocr_deskew_cache.cpp \
+              native/pdf_ocr/pdf_ocr_deskew_ex.cpp \
+              -o pdfo_check.dll >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          for sym in pdfo_dict_size pdfo_dict_entry pdfo_ctc_decode \
+                     pdfo_step_confidence pdfo_boxes_from_map \
+                     pdfo_split_band pdfo_prep_det pdfo_prep_rec \
+                     pdfo_recognize_rgb pdfo_last_error; do
+            if ! x86_64-w64-mingw32-objdump -p pdfo_check.dll \
+                | grep -qE "[[:space:]]${sym}([[:space:]]|$)"; then
+              echo "::error::the OCR core exports no ${sym}, DynamicLibrary.process() answers null ( PDFO_EXPORT )"
+              rc=1
+            fi
+          done
+          for sym in pdfo_dict_size_ex pdfo_dict_entry_ex pdfo_ctc_decode_ex \
+                     pdfo_step_confidence_ex pdfo_line_confidence_ex \
+                     pdfo_boxes_from_map_ex pdfo_split_band_ex pdfo_prep_det_ex \
+                     pdfo_prep_rec_ex pdfo_recognize_rgb_ex; do
+            if ! x86_64-w64-mingw32-objdump -p pdfo_check.dll \
+                | grep -qE "[[:space:]]${sym}([[:space:]]|$)"; then
+              echo "::error::the OCR core exports no ${sym}, the checked Dart boundary answers null"
+              rc=1
+            fi
+          done
+          for sym in pdfo_deskew_default_options pdfo_deskew_estimate_rgb_ex \
+                     pdfo_deskew_cache_rgb_ex pdfo_deskew_transform_words \
+                     pdfo_deskew_free pdfo_deskew_last_error; do
+            if ! x86_64-w64-mingw32-objdump -p pdfo_check.dll \
+                | grep -qE "[[:space:]]${sym}([[:space:]]|$)"; then
+              echo "::error::the OCR core exports no ${sym}, the deskew Dart boundary answers null"
+              rc=1
+            fi
+          done
+          if [ "$rc" -eq 0 ]; then
+            echo "the legacy, checked OCR and deskew exports answer the export table"
+          fi
+          # lot 512: the image core answers its export table the same
+          # way: the sandboxed worker of a later lot reads the nine
+          # names through DynamicLibrary.process().
+          # lot 527: the vendored libwebp rides the DLL of the image
+          # core too, compiled as C by the mingw gcc of the runner.
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p webp_win_obj
+            for f in $(find native/image_convert/vendor/libwebp -name '*.c' | sort); do
+              x86_64-w64-mingw32-gcc -O1 -I native/image_convert/vendor/libwebp \
+                -c "$f" -o "webp_win_obj/$(echo "$f" | tr '/' '_').o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libaom walks the mingw toolchain
+          # through its own cmake, single threaded ( the mingw of
+          # the runner carries no winpthreads, the encoder of the
+          # tool walks maxThreads 1 anyway ), the files of libavif
+          # ride the direct gcc of the runner.
+          if [ "$rc" -eq 0 ]; then
+            cmake -S native/image_convert/vendor/libaom -B aom_win_build \
+              -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+              -DCMAKE_SYSTEM_NAME=Windows \
+              -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc \
+              -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ \
+              -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres \
+              -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+              -DAOM_TARGET_CPU=generic -DCONFIG_LIBYUV=0 \
+              -DCONFIG_MULTITHREAD=0 \
+              -DENABLE_APPS=OFF -DENABLE_EXAMPLES=OFF -DENABLE_TOOLS=OFF \
+              -DENABLE_TESTS=OFF -DENABLE_DOCS=OFF >> native.txt 2>&1 || rc=1
+            cmake --build aom_win_build --parallel >> native.txt 2>&1 || rc=1
+          fi
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p avif_win_obj
+            for f in $(find native/image_convert/vendor/libavif/src -maxdepth 1 -name '*.c' \
+              ! -name 'codec_avm.c' ! -name 'codec_dav1d.c' ! -name 'codec_libgav1.c' \
+              ! -name 'codec_rav1e.c' ! -name 'codec_svt.c' | sort); do
+              x86_64-w64-mingw32-gcc -O1 -DAVIF_CODEC_AOM=1 -DAVIF_CODEC_AOM_ENCODE=1 \
+                -DAVIF_CODEC_AOM_DECODE=1 \
+                -I native/image_convert/vendor/libavif/include \
+                -I native/image_convert/vendor/libaom \
+                -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "avif_win_obj/$(basename "$f" .c).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libyuv walks the mingw toolchain of
+          # the runner too.
+          if [ "$rc" -eq 0 ]; then
+            mkdir -p yuv_win_obj
+            for f in $(find native/image_convert/vendor/libyuv/source -name '*.cc' | sort); do
+              x86_64-w64-mingw32-g++ -O1 -I native/image_convert/vendor/libyuv/include \
+                -c "$f" -o "yuv_win_obj/$(basename "$f" .cc).o" >> native.txt 2>&1 || rc=1
+            done
+          fi
+          # lot 528: the vendored libjxl walks the mingw toolchain
+          # through its own cmake, only the jxl target walks the link
+          # ( the jxl_threads runner needs the winpthreads the mingw of
+          # the runner carries no more than the aom encoder did ).
+          if [ "$rc" -eq 0 ]; then
+            cmake -S native/image_convert/vendor/libjxl -B jxl_win_build \
+              -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+              -DCMAKE_SYSTEM_NAME=Windows \
+              -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc \
+              -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ \
+              -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres \
+              -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+              -DBUILD_TESTING=OFF \
+              -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF \
+              -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_FUZZERS=OFF \
+              -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SJPEG=OFF \
+              -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_VIEWERS=OFF \
+              -DJPEGXL_ENABLE_PLUGINS=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF \
+              -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF \
+              -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_WARNINGS_AS_ERRORS=OFF \
+              -DJPEGXL_ENABLE_SKCMS=ON >> native.txt 2>&1 || rc=1
+            # --parallel 2, same memory cap as the native build.
+            cmake --build jxl_win_build --parallel 2 --target jxl >> native.txt 2>&1 || rc=1
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -O1 -shared -DNOMINMAX -DJXL_STATIC_DEFINE \
+              -I native/image_convert/vendor/libwebp \
+              -I native/image_convert/vendor/libavif/include \
+              -I jxl_win_build/lib/include \
+              native/image_convert/image_convert.cpp \
+              native/image_convert/internal/imgc_detect.cpp \
+              native/image_convert/internal/imgc_jpeg_scan.cpp \
+              native/image_convert/internal/imgc_plan.cpp \
+              native/image_convert/internal/imgc_codec.cpp \
+              native/image_convert/internal/imgc_meta.cpp \
+              native/image_convert/internal/imgc_orient.cpp \
+              native/image_convert/internal/imgc_resample.cpp \
+              native/image_convert/internal/imgc_codec_stb.cpp \
+              native/image_convert/internal/imgc_codec_webp.cpp \
+              native/image_convert/internal/imgc_codec_avif.cpp \
+              native/image_convert/internal/imgc_codec_jxl.cpp \
+              native/image_convert/internal/imgc_stb.cpp \
+              webp_win_obj/*.o \
+              avif_win_obj/*.o \
+              yuv_win_obj/*.o \
+              aom_win_build/libaom.a \
+              jxl_win_build/lib/libjxl.a \
+              jxl_win_build/lib/libjxl_cms.a \
+              jxl_win_build/third_party/highway/libhwy.a \
+              jxl_win_build/third_party/brotli/libbrotlienc.a \
+              jxl_win_build/third_party/brotli/libbrotlidec.a \
+              jxl_win_build/third_party/brotli/libbrotlicommon.a \
+              -o imgc_check.dll >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          for sym in imgc_probe imgc_decode_rgb imgc_convert imgc_convert_plan imgc_encode_rgb imgc_encode_rgb_plan imgc_resize_plan imgc_resize_rgb imgc_last_error; do
+            if ! x86_64-w64-mingw32-objdump -p imgc_check.dll \
+                | grep -qE "[[:space:]]${sym}([[:space:]]|$)"; then
+              echo "::error::the image core exports no ${sym}, DynamicLibrary.process() answers null ( IMGC_EXPORT )"
+              rc=1
+            fi
+          done
+          if [ "$rc" -eq 0 ]; then
+            echo "the image exports answer the export table"
+          fi
+          tail -40 native.txt
+          # the compilation error and the failed check become public
+          # annotations of the run, nobody downloads the logs ( lot 381:
+          # a workflow command is ::error::text, the space the fixup of
+          # the lot 380 left before the colons made the line plain text )
+          grep -E 'error|NOT OK' native.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
+          grep -E 'warning:' native.txt | head -10 | while IFS= read -r l; do echo "::warning::$l"; done || true
+          {
+            echo "## native-mingw smoke"
+            echo '```'
+            cat native.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      # lot 531: the mingw tail answers its own comment and branch, and that reason sat in a
+      # log nobody reads from a phone. A red run answers its own pull
+      # request with the tail of the outputs: the diagnosis is one comment
+      # away, the Actions tab is not needed. The step never reddens the run
+      # further ( continue-on-error ): a token without the write leaves an
+      # empty answer without hiding the real failure
+      - name: Answer the failure on the pull request
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr="${{ github.event.pull_request.number }}"
+          if [ -z "$pr" ]; then
+            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
+              --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$pr" ]; then
+            echo 'no pull request answers this push'
+            exit 0
+          fi
+          {
+            echo '### native-mingw: la fin de la sortie'
+            echo '```'
+            tail -60 native.txt 2>/dev/null || true
+            echo '```'
+          } > native-mingw-tail.md
+          gh pr comment "$pr" --body-file native-mingw-tail.md || true
+      # lot 531: the comment above answers nothing when the token or the
+      # CLI says no ( the run of the lot 138 answered none ), and nobody
+      # reads the log of a run from a phone. The tail also rides a branch
+      # of its own, like the analyzer: the diagnosis is a file read from
+      # the API, no log to download, no comment to find
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "===== native.txt ( le compilateur et le smoke )"
+            tail -80 native.txt 2>/dev/null || true
+            echo "===== les erreurs"
+            grep -n -B2 -A6 'error' native.txt 2>/dev/null | head -120 || true
+          } > ci-tail-native-mingw.txt || true
+          d=$(mktemp -d)
+          cp ci-tail-native-mingw.txt "$d/ci-tail-native-mingw.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail-native-mingw.txt
+          git commit -q -m "mingw native tail of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-native-mingw
+
+  # lot 410: the half _WIN32 was COMPILED by mingw on Linux and RUN by
+  # nobody. This job builds the same core with MSVC, the compiler the
+  # runner of Windows really uses, with /W4 /WX ( the warnings mingw never
+  # shows ) and RUNS its smoke on a real Windows kernel: the UTF-16 paths,
+  # the CreateFileW and the ReplaceFile of the clear copy answer there.
+  # lot 468: the cl lines below used to pass /D_CRT_SECURE_NO_WARNINGS and
+  # the CMake build of windows/ never did, so getenv stayed green here and
+  # was a fatal C4996 for the /WX of the user: `flutter run -d windows`
+  # stopped building while the CI smiled. The define is gone, the cores now
+  # read the environment through native/pdf_crypt/pdfc_env.h, and the two
+  # harnesses finally share one warning set.
+  native-msvc:
+    needs: [changes, runners]
+    # lot 538: the variable CI_WINDOWS answers false to silence the
+    # band, the absent variable keeps the walk
+    if: vars.CI_WINDOWS != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # lot 536: the PC of the house answers this half behind the
+    # heartbeat probe, the GitHub runners walk the fallback
+    runs-on: ${{ fromJson(needs.runners.outputs.windows) }}
+    # lot 528: the healthy run answers in eight minutes ( the
+    # serial NMake build of libjxl eats most of it ), the job
+    # cancels itself at thirty instead of hanging on the runner.
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      # lot 540: the ephemeral runner of GitHub answers its
+      # Defender in real time, every object and every exe of the
+      # cl build pays the scan, the runner dies with the job and
+      # the antivirus sleeps for the walk ( the machines of the
+      # house never walk the step, the watch of the PC keeps
+      # its eyes open )
+      - name: Silence the antivirus of the ephemeral runner
+        if: runner.environment == 'github-hosted'
+        shell: powershell
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Compile and run the crypt core with MSVC
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
+            native\pdf_crypt\pdf_crypt_native.cpp ^
+            native\pdf_crypt\pdf_crypt_smoke.cpp /Fe:pdfc_smoke.exe > native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          pdfc_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+      # lot 447: the same profile on a Windows kernel, the machine shape
+      # the 4.8 Mo/s of the lot 435 was measured on
+      - name: Compile and run the profile of the crypt core with MSVC
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
+            native\\pdf_crypt\\pdf_crypt_native.cpp ^
+            native\\pdf_crypt\\pdfc_profile.cpp /Fe:pdfc_profile.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          pdfc_profile.exe > profile-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type profile-msvc.txt >> native-msvc.txt
+          type profile-msvc.txt
+      # lot 498: a real Windows parser round trip proves the quoting,
+      # including quotes and trailing backslashes. shell32 owns
+      # CommandLineToArgvW; the smoke starts no process.
+      - name: Prove the Windows command line round trip with MSVC
+        shell: cmd
+        run: |
+          echo ===== the Windows command line smoke, cl /W4 /WX >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
+            windows\runner\win_command_line_smoke.cpp ^
+            /Fe:win_cmd_smoke.exe shell32.lib >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          win_cmd_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+      # lot 421: the compiler that hit the bug is MSVC, and it compiled
+      # nothing of this core until now. cl builds the smoke with /W4 ( the
+      # warnings mingw never shows ) and RUNS it, then builds the core as
+      # a DLL and READS its export table: DynamicLibrary.process() answers
+      # only what dumpbin lists, a symbol the linker keeps inside the image
+      # answers null and the whole recognition dies on the first click.
+      - name: Compile and run the OCR core with MSVC
+        shell: cmd
+        run: |
+          echo ===== the OCR core and its smoke, cl /W4 >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /W4 /DNOMINMAX ^
+            native\pdf_ocr\pdf_ocr_native.cpp ^
+            native\pdf_ocr\pdf_ocr_ex.cpp ^
+            native\pdf_ocr\pdf_ocr_smoke.cpp /Fe:pdfo_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          pdfo_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          echo ===== the deskew core and its smoke, cl /W4 >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /W4 /DNOMINMAX ^
+            native\pdf_ocr\pdf_ocr_deskew.cpp ^
+            native\pdf_ocr\pdf_ocr_deskew_cache.cpp ^
+            native\pdf_ocr\pdf_ocr_deskew_ex.cpp ^
+            native\pdf_ocr\pdf_ocr_deskew_smoke.cpp /Fe:pdfo_deskew_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          pdfo_deskew_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+      - name: Prove the export table of the OCR core with dumpbin
+        shell: cmd
+        run: |
+          echo ===== the OCR core as a DLL, cl /LD >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX ^
+            native\pdf_ocr\pdf_ocr_native.cpp ^
+            native\pdf_ocr\pdf_ocr_ex.cpp ^
+            native\pdf_ocr\pdf_ocr_deskew.cpp ^
+            native\pdf_ocr\pdf_ocr_deskew_cache.cpp ^
+            native\pdf_ocr\pdf_ocr_deskew_ex.cpp /Fe:pdfo_check.dll >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          echo ===== dumpbin /exports pdfo_check.dll >> native-msvc.txt
+          dumpbin /exports pdfo_check.dll >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+          set MISSING=
+          setlocal enabledelayedexpansion
+          for %%S in (pdfo_dict_size pdfo_dict_entry pdfo_ctc_decode pdfo_step_confidence pdfo_boxes_from_map pdfo_split_band pdfo_prep_det pdfo_prep_rec pdfo_recognize_rgb pdfo_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
+          for %%S in (pdfo_dict_size_ex pdfo_dict_entry_ex pdfo_ctc_decode_ex pdfo_step_confidence_ex pdfo_line_confidence_ex pdfo_boxes_from_map_ex pdfo_split_band_ex pdfo_prep_det_ex pdfo_prep_rec_ex pdfo_recognize_rgb_ex) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
+          for %%S in (pdfo_deskew_default_options pdfo_deskew_estimate_rgb_ex pdfo_deskew_cache_rgb_ex pdfo_deskew_transform_words pdfo_deskew_free pdfo_deskew_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
+          if defined MISSING (
+            echo ::error::the export table of the DLL misses these names, DynamicLibrary.process would answer null:!MISSING!
+            exit /b 1
+          )
+          endlocal
+          echo the exports of the OCR core answer the export table of the DLL
+      # lot 512: the image conversion core, cl /W4 /WX: the warnings the
+      # Linux compilers never show redden the job here first. The smoke
+      # runs, then the core answers its export table through dumpbin.
+      # lot 527: the vendored libwebp compiles as C, without /W4: the
+      # third party sources never answer the warning policy of the core.
+      - name: Compile and run the image core with MSVC
+        shell: cmd
+        run: |
+          echo ===== the vendored libwebp of the lot 527, cl without /W4 >> native-msvc.txt
+          if not exist webpobj mkdir webpobj
+          if exist webp.rsp del webp.rsp
+          setlocal enabledelayedexpansion
+          set VN=0
+          for /f "delims=" %%F in ('dir /s /b native\image_convert\vendor\libwebp\*.c') do (
+            set "N=%%F"
+            set "N=!N:\=.!"
+            set "N=!N:native.image_convert.vendor.libwebp.=!"
+            cl /nologo /O2 /DNOMINMAX /I native\image_convert\vendor\libwebp /c "%%F" /Fo:webpobj\!N!.obj >> native-msvc.txt 2>&1
+            if errorlevel 1 exit /b 1
+            >>webp.rsp echo webpobj\!N!.obj
+            set /a VN+=1
+          )
+          echo ===== the vendor answers %VN% objects, the link reads webp.rsp >> native-msvc.txt
+          echo ===== what webpobj really holds >> native-msvc.txt
+          dir webpobj >> native-msvc.txt 2>&1
+          echo ===== what webp.rsp really holds >> native-msvc.txt
+          type webp.rsp >> native-msvc.txt 2>&1
+          if "%VN%"=="0" (
+            echo ::error::the vendor compiled no object, the webp.rsp answers empty
+            exit /b 1
+          )
+          echo ===== the vendored libaom of the lot 528, its own cmake reads the perl of Git >> native-msvc.txt
+          set "PATH=C:\Program Files\Git\usr\bin;%PATH%"
+          cmake -S native\image_convert\vendor\libaom -B aom_build ^
+            -G "NMake Makefiles" ^
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF ^
+            -DAOM_TARGET_CPU=generic -DCONFIG_LIBYUV=0 ^
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
+            -DENABLE_APPS=OFF -DENABLE_EXAMPLES=OFF -DENABLE_TOOLS=OFF ^
+            -DENABLE_TESTS=OFF -DENABLE_DOCS=OFF >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          cmake --build aom_build --parallel >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          echo ===== what the aom_build really answers >> native-msvc.txt
+          dir /s /b aom_build\*.lib >> native-msvc.txt 2>&1
+          if not exist aom_build\aom.lib (
+            echo ::error::the aom_build answers no aom.lib, the dir search said so
+            exit /b 1
+          )
+          copy /y aom_build\aom.lib libaom.lib >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          echo ===== the vendored libavif of the lot 528, cl without /W4 >> native-msvc.txt
+          set AVIFVN=0
+          if exist avif.rsp del avif.rsp
+          for /f "delims=" %%F in ('dir /b native\image_convert\vendor\libavif\src\*.c ^| findstr /v /i /c:"codec_avm" /c:"codec_dav1d" /c:"codec_libgav1" /c:"codec_rav1e" /c:"codec_svt"') do (
+            cl /nologo /O2 /DNOMINMAX /DAVIF_CODEC_AOM=1 /DAVIF_CODEC_AOM_ENCODE=1 /DAVIF_CODEC_AOM_DECODE=1 ^
+              /I native\image_convert\vendor\libavif\include ^
+              /I native\image_convert\vendor\libaom ^
+              /I native\image_convert\vendor\libyuv\include ^
+              /c "native\image_convert\vendor\libavif\src\%%F" /Fo:avifobj_%%~nF.obj >> native-msvc.txt 2>&1
+            if errorlevel 1 exit /b 1
+            >>avif.rsp echo avifobj_%%~nF.obj
+            set /a AVIFVN+=1
+          )
+          echo ===== the libavif vendor answers %AVIFVN% objects, the link reads avif.rsp >> native-msvc.txt
+          if "%AVIFVN%"=="0" (
+            echo ::error::the libavif vendor compiled no object, the avif.rsp answers empty
+            exit /b 1
+          )
+          echo ===== the vendored libyuv of the lot 528, cl without /W4 >> native-msvc.txt
+          set YUVVN=0
+          if exist yuv.rsp del yuv.rsp
+          for /f "delims=" %%F in ('dir /b native\image_convert\vendor\libyuv\source\*.cc') do (
+            cl /nologo /O2 /DNOMINMAX /EHsc /std:c++17 ^
+              /I native\image_convert\vendor\libyuv\include ^
+              /c "native\image_convert\vendor\libyuv\source\%%F" /Fo:yuvobj_%%~nF.obj >> native-msvc.txt 2>&1
+            if errorlevel 1 exit /b 1
+            >>yuv.rsp echo yuvobj_%%~nF.obj
+            set /a YUVVN+=1
+          )
+          echo ===== the libyuv vendor answers %YUVVN% objects, the link reads yuv.rsp >> native-msvc.txt
+          if "%YUVVN%"=="0" (
+            echo ::error::the libyuv vendor compiled no object, the yuv.rsp answers empty
+            exit /b 1
+          )
+          echo ===== the vendored libjxl of the lot 528, its own cmake answers the multithreaded runtime of the core >> native-msvc.txt
+          cmake -S native\image_convert\vendor\libjxl -B jxl_build ^
+            -G "NMake Makefiles" ^
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF ^
+            -DBUILD_TESTING=OFF ^
+            -DJPEGXL_ENABLE_TOOLS=OFF -DJPEGXL_ENABLE_EXAMPLES=OFF ^
+            -DJPEGXL_ENABLE_BENCHMARK=OFF -DJPEGXL_ENABLE_FUZZERS=OFF ^
+            -DJPEGXL_ENABLE_JNI=OFF -DJPEGXL_ENABLE_SJPEG=OFF ^
+            -DJPEGXL_ENABLE_OPENEXR=OFF -DJPEGXL_ENABLE_VIEWERS=OFF ^
+            -DJPEGXL_ENABLE_PLUGINS=OFF -DJPEGXL_ENABLE_DOXYGEN=OFF ^
+            -DJPEGXL_ENABLE_MANPAGES=OFF -DJPEGXL_ENABLE_DEVTOOLS=OFF ^
+            -DJPEGXL_ENABLE_TCMALLOC=OFF -DJPEGXL_WARNINGS_AS_ERRORS=OFF ^
+            -DJPEGXL_ENABLE_SKCMS=ON ^
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          cmake --build jxl_build --target jxl >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          echo ===== what the jxl_build really answers >> native-msvc.txt
+          dir /s /b jxl_build\*.lib >> native-msvc.txt 2>&1
+          echo ===== the image core and its smoke, cl /W4 /WX >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX /DJXL_STATIC_DEFINE ^
+            /I native\image_convert\vendor\libwebp ^
+            /I native\image_convert\vendor\libavif\include ^
+            /I jxl_build\lib\include ^
+            native\image_convert\image_convert.cpp ^
+            native\image_convert\internal\imgc_detect.cpp ^
+            native\image_convert\internal\imgc_jpeg_scan.cpp ^
+            native\image_convert\internal\imgc_plan.cpp ^
+            native\image_convert\internal\imgc_codec.cpp ^
+            native\image_convert\internal\imgc_meta.cpp ^
+            native\image_convert\internal\imgc_orient.cpp ^
+            native\image_convert\internal\imgc_resample.cpp ^
+            native\image_convert\internal\imgc_codec_stb.cpp ^
+            native\image_convert\internal\imgc_codec_webp.cpp ^
+            native\image_convert\internal\imgc_codec_avif.cpp ^
+            native\image_convert\internal\imgc_codec_jxl.cpp ^
+            native\image_convert\internal\imgc_stb.cpp ^
+            native\image_convert\image_convert_smoke.cpp @webp.rsp @avif.rsp @yuv.rsp libaom.lib jxl_build\lib\jxl.lib jxl_build\lib\jxl_cms.lib jxl_build\third_party\highway\hwy.lib jxl_build\third_party\brotli\brotlienc.lib jxl_build\third_party\brotli\brotlidec.lib jxl_build\third_party\brotli\brotlicommon.lib /Fe:imgc_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          imgc_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+      - name: Prove the export table of the image core with dumpbin
+        shell: cmd
+        run: |
+          echo ===== the image core as a DLL, cl /LD >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX /DJXL_STATIC_DEFINE ^
+            /I native\image_convert\vendor\libwebp ^
+            /I native\image_convert\vendor\libavif\include ^
+            /I jxl_build\lib\include ^
+            native\image_convert\image_convert.cpp ^
+            native\image_convert\internal\imgc_detect.cpp ^
+            native\image_convert\internal\imgc_jpeg_scan.cpp ^
+            native\image_convert\internal\imgc_plan.cpp ^
+            native\image_convert\internal\imgc_codec.cpp ^
+            native\image_convert\internal\imgc_meta.cpp ^
+            native\image_convert\internal\imgc_orient.cpp ^
+            native\image_convert\internal\imgc_resample.cpp ^
+            native\image_convert\internal\imgc_codec_stb.cpp ^
+            native\image_convert\internal\imgc_codec_webp.cpp ^
+            native\image_convert\internal\imgc_codec_avif.cpp ^
+            native\image_convert\internal\imgc_codec_jxl.cpp ^
+            native\image_convert\internal\imgc_stb.cpp @webp.rsp @avif.rsp @yuv.rsp libaom.lib jxl_build\lib\jxl.lib jxl_build\lib\jxl_cms.lib jxl_build\third_party\highway\hwy.lib jxl_build\third_party\brotli\brotlienc.lib jxl_build\third_party\brotli\brotlidec.lib jxl_build\third_party\brotli\brotlicommon.lib /Fe:imgc_check.dll >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          echo ===== dumpbin /exports imgc_check.dll >> native-msvc.txt
+          dumpbin /exports imgc_check.dll >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+          set MISSING=
+          setlocal enabledelayedexpansion
+          for %%S in (imgc_probe imgc_decode_rgb imgc_convert imgc_convert_plan imgc_encode_rgb imgc_encode_rgb_plan imgc_resize_plan imgc_resize_rgb imgc_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
+          if defined MISSING (
+            echo ::error::the export table of the DLL misses these names, DynamicLibrary.process would answer null:!MISSING!
+            exit /b 1
+          )
+          endlocal
+          echo the exports of the image core answer the export table of the DLL
+      # lot 524: the native save policy, cl /W4 /WX: the rules of the
+      # saves live in C++ and the compiler of Windows reads them
+      # here first, the smoke pins the truth table and the export
+      # table answers dumpbin ( the two names
+      # DynamicLibrary.process() reads )
+      - name: Compile and run the save policy with MSVC
+        shell: cmd
+        run: |
+          echo ===== the save policy and its smoke, cl /W4 /WX >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
+            native\pdf_policy\pdf_policy.cpp ^
+            native\pdf_policy\pdf_policy_smoke.cpp /Fe:pdfp_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          pdfp_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+      - name: Prove the export table of the save policy with dumpbin
+        shell: cmd
+        run: |
+          echo ===== the save policy as a DLL, cl /LD >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX ^
+            native\pdf_policy\pdf_policy.cpp /Fe:pdfp_check.dll >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          echo ===== dumpbin /exports pdfp_check.dll >> native-msvc.txt
+          dumpbin /exports pdfp_check.dll >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+          set MISSING=
+          setlocal enabledelayedexpansion
+          for %%S in (pdfp_save_policy pdfp_save_reason) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
+          if defined MISSING (
+            echo ::error::the export table of the DLL misses these names, DynamicLibrary.process would answer null:!MISSING!
+            exit /b 1
+          )
+          endlocal
+          echo the exports of the save policy answer the export table of the DLL
+      # lot 525: the native XMP update, cl /W4 /WX: the metadata flow
+      # of the catalog lives in C++ like every treatment of the PDF
+      # files ( the rule of Olivier ), the smoke pins the three
+      # fields and the export table answers dumpbin ( the name
+      # DynamicLibrary.process() reads )
+      - name: Compile and run the XMP update with MSVC
+        shell: cmd
+        run: |
+          echo ===== the xmp update and its smoke, cl /W4 /WX >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
+            native\pdf_xmp\pdf_xmp.cpp ^
+            native\pdf_xmp\pdf_xmp_smoke.cpp /Fe:pdfx_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          pdfx_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+      - name: Prove the export table of the XMP update with dumpbin
+        shell: cmd
+        run: |
+          echo ===== the xmp update as a DLL, cl /LD >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /LD /DNOMINMAX ^
+            native\pdf_xmp\pdf_xmp.cpp /Fe:pdfx_check.dll >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          echo ===== dumpbin /exports pdfx_check.dll >> native-msvc.txt
+          dumpbin /exports pdfx_check.dll >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type native-msvc.txt
+          set MISSING=
+          setlocal enabledelayedexpansion
+          for %%S in (pdfx_update_metadata) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
+          if defined MISSING (
+            echo ::error::the export table of the DLL misses these names, DynamicLibrary.process would answer null:!MISSING!
+            exit /b 1
+          )
+          endlocal
+          echo the exports of the xmp update answer the export table of the DLL
+      - name: Publish the tail of the smoke
+        if: always()
+        shell: bash
+        run: |
+          tail -40 native-msvc.txt 2>/dev/null || true
+          grep -E "error|warning|NOT OK" native-msvc.txt 2>/dev/null | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
+          {
+            echo "## native-msvc"
+            echo "```"
+            tail -60 native-msvc.txt 2>/dev/null || true
+            echo "```"
+          } >> "$GITHUB_STEP_SUMMARY" || true
+      # lot 410: the diagnosis of a red MSVC run rides a branch of its own,
+      # like the other jobs: nobody reads the log of a run from a phone
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "===== native-msvc.txt"
+            tail -120 native-msvc.txt 2>/dev/null || true
+          } > ci-tail-msvc.txt || true
+          d=$(mktemp -d)
+          cp ci-tail-msvc.txt "$d/ci-tail-msvc.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail-msvc.txt
+          git commit -q -m "msvc tail of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci-log-msvc
+
+      # lot 447: the Windows profile table rides its ci-log branch on
+      # success too, when it exists
+      - name: Publish the profile on the ci-log branch
+        if: always()
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f profile-msvc.txt ] || exit 0
+          d=$(mktemp -d)
+          cp profile-msvc.txt "$d/profile-msvc.txt"
+          # Preserve the failure tail next to the profile instead of
+          # replacing it with a force-push that contains only timings.
+          cp ci-tail-msvc.txt "$d/ci-tail-msvc.txt" 2>/dev/null || true
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add .
+          git commit -q -m "msvc profile of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci-log-msvc
+
+
+  # lot 531: the path filter of the macOS runner: the job answers
+  # ONLY when the files it reads move. Lot 543: native C++ sources
+  # wake every platform that compiles or tests them, while test-only
+  # changes stay out of the application build.
+  # lot 533: the filter answers two homes now: the build keeps
+  # the files of the app, the suite answers the macostest output,
+  # the tests never enter the app a build proves.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # lot 547: workflow_dispatch has no before/after payload for the
+    # path filter. Skip that filter on manual runs and force every
+    # filtered band so a relaunch never skips macOS or Windows.
+    outputs:
+      macos: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.macos == 'true' }}
+      macostest: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.macostest == 'true' }}
+      windows: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.windows == 'true' }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          filters: |
+            # lot 533: the build keeps the files of the app, the
+            # tests walk their own filter below
+            macos:
+              - 'macos/**'
+              - 'native/**'
+              - 'lib/**'
+              - 'assets/**'
+              - 'pubspec.yaml'
+              - 'pubspec.lock'
+              - '.fvmrc'
+              - 'tools/ci/**'
+              - '.github/actions/**'
+              - '.github/workflows/ci.yml'
+            # lot 533: the suite answers the third platform, a
+            # lot of tests never wakes the build for nothing
+            macostest:
+              - 'lib/**'
+              - 'test/**'
+              - 'macos/**'
+              - 'native/**'
+              - 'assets/**'
+              - 'pubspec.yaml'
+              - 'pubspec.lock'
+              - '.fvmrc'
+              - 'tools/ci/**'
+              - '.github/actions/**'
+              - '.github/workflows/ci.yml'
+            # lot 538: the build of the Windows app answers its own
+            # filter, the suite never wakes the build and the
+            # build never wakes the suite
+            windows:
+              - 'windows/**'
+              - 'native/**'
+              - 'lib/**'
+              - 'assets/**'
+              - 'pubspec.yaml'
+              - 'pubspec.lock'
+              - '.fvmrc'
+              - 'tools/ci/**'
+              - '.github/actions/**'
+              - '.github/workflows/ci.yml'
+
+  # lot 531: the macOS target answers the CI before its lot: the
+  # build of the main of the lot 527 was proven green on the
+  # MacBook of Olivier, the runner reads the same walk on the
+  # arm64 image ( Apple Silicon, the family of the machine of
+  # test ). The kernels stay unlinked on macOS today, the build
+  # proves the Dart tree, the plugins and the pods.
+  # lot 533: the suite answers the kernels below ( the dylibs of
+  # the macos-test shards ), the build here proves the app tree.
+  runners:
+    # lot 548: the MacBook answers only the macOS band. The fixed
+    # PC keeps priority for Linux x64 and Windows; the ARM64 VM
+    # answers only compatible native halves when the PC x64 is
+    # unavailable. GitHub runners remain the fallback.
+    # lot 543: changes and runners are independent roots. Every
+    # downstream job needs both, so the probe can run in parallel
+    # without weakening the failure gate.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # lot 539: the preflight reads the runs of the heartbeat,
+    # the read of the actions names the agents of the last ping
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      macos: ${{ steps.probe.outputs.macos }}
+      linux: ${{ steps.probe.outputs.linux }}
+      native_linux: ${{ steps.probe.outputs.native_linux }}
+      native_linux_x64: ${{ steps.probe.outputs.native_linux_x64 }}
+      native_linux_arm64: ${{ steps.probe.outputs.native_linux_arm64 }}
+      windows: ${{ steps.probe.outputs.windows }}
+      linux_shards: ${{ steps.probe.outputs.linux_shards }}
+      linux_total: ${{ steps.probe.outputs.linux_total }}
+    steps:
+      - name: Probe the ages of the heartbeats
+        id: probe
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mac=999
+          win=999
+          x64=999
+          arm64=999
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-macos" --jq .commit.committer.date 2>/dev/null); then
+            mac=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
+          fi
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-windows" --jq .commit.committer.date 2>/dev/null); then
+            win=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
+          fi
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-linux-x64" --jq .commit.committer.date 2>/dev/null); then
+            x64=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
+          fi
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-linux-arm64" --jq .commit.committer.date 2>/dev/null); then
+            arm64=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
+          fi
+          echo "the MacBook answers $mac minutes, the PC Windows answers $win minutes, the PC WSL x64 answers $x64 minutes, the VM ARM64 answers $arm64 minutes"
+          # lot 536: the fallback never walks in silence, the
+          # stale machine answers a warning annotation, the
+          # fresh machine answers a notice
+          if [ "$mac" -lt 15 ]; then
+            echo "::notice::the MacBook answers $mac minutes, the macOS band walks to the house"
+          else
+            echo "::warning::the MacBook walks stale ( $mac minutes ), the macOS band answers the GitHub runners"
+          fi
+          if [ "$win" -lt 15 ]; then
+            echo "::notice::the PC Windows answers $win minutes, the Windows band walks to the house"
+          else
+            echo "::warning::the PC walks stale ( $win minutes ), the Windows band answers the GitHub runners"
+          fi
+          if [ "$x64" -lt 15 ]; then
+            echo "::notice::the PC WSL x64 answers $x64 minutes, the Linux x64 band can walk to the house"
+          else
+            echo "::warning::the PC WSL x64 walks stale ( $x64 minutes ), the Linux x64 band answers GitHub unless the ARM64 fallback answers"
+          fi
+          if [ "$arm64" -lt 15 ]; then
+            echo "::notice::the VM ARM64 answers $arm64 minutes, the native ARM64 fallback is available"
+          else
+            echo "::warning::the VM ARM64 walks stale ( $arm64 minutes ), the native ARM64 fallback answers the GitHub runners"
+          fi
+          # lot 538: the hand of the operator walks above the probe,
+          # the variable CI_ROUTE of the repository ( pc, mac or
+          # github ) forces a band, the absent variable answers the
+          # walk of the heartbeats alone
+          route="${{ vars.CI_ROUTE }}"
+          if [ "$route" = github ]; then
+            echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
+          elif [ "$route" = pc ] || [ "$route" = mac ] || [ "$mac" -lt 15 ]; then
+            echo 'macos=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+          # lot 548: four independent heartbeats. The fixed PC keeps
+          # priority for the x64 bands. The ARM64 VM answers only the
+          # native halves when the PC x64 is unavailable; the Flutter
+          # shards stay on x64 and never walk to the ARM64 VM.
+          pc_x64=0
+          if [ "$route" = pc ] || { [ -z "$route" ] && [ "$x64" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
+            pc_x64=1
+          fi
+          arm64_fallback=0
+          if [ "$pc_x64" -eq 0 ] && [ -z "$route" ] && [ "$arm64" -lt 15 ]; then
+            arm64_fallback=1
+          fi
+
+          # Windows has its own heartbeat and does not wait for WSL.
+          if [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 15 ]; }; then
+            echo 'windows=["self-hosted","Windows"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+
+          # The Flutter band stays x64. WSL_READY remains a secondary
+          # guard, never the proof of the x64 heartbeat.
+          if [ "$pc_x64" -eq 1 ]; then
+            echo 'linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
+            echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
+            echo 'linux_total=8' >> "$GITHUB_OUTPUT"
+            echo 'native_linux_x64=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+            echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
+            echo 'linux_total=8' >> "$GITHUB_OUTPUT"
+            echo 'native_linux_x64=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+
+          # The separate ARM64 output answers GitHub unless the PC
+          # x64 is unavailable and the VM heartbeat is fresh.
+          if [ "$arm64_fallback" -eq 1 ]; then
+            echo 'native_linux_arm64=["self-hosted","LinuxVM"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'native_linux_arm64=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+
+          # native_linux stays the selected output of the three
+          # existing native jobs: PC x64 first, ARM64 second, GitHub last.
+          if [ "$pc_x64" -eq 1 ]; then
+            echo 'native_linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
+          elif [ "$arm64_fallback" -eq 1 ]; then
+            echo 'native_linux=["self-hosted","LinuxVM"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+          # lot 539: the preflight names the agents that answered
+          # the last ping, the queue of a band never stays a
+          # surprise ( the list of the runners of the API asks
+          # the administration the token of the run never
+          # carries, the last run of the heartbeat answers the
+          # names with the read of the actions alone )
+          agents_line="no ping run answered"
+          if last_run=$(gh api "repos/${{ github.repository }}/actions/workflows/heartbeat.yml/runs?per_page=1" --jq '.workflow_runs[0].id // empty' 2>/dev/null) && [ -n "$last_run" ]; then
+            agents_line=$(gh api "repos/${{ github.repository }}/actions/runs/$last_run/jobs" 2>/dev/null |
+              jq -r '[ .jobs[] | select(.conclusion == "success") | (.name + ": " + .runner_name) ] | join(", ")')
+          fi
+          # lot 536: the summary of the run tells where every
+          # band walked, the grep reads the answers of the probe
+          macos_band=$(grep '^macos=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          linux_band=$(grep '^linux=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          native_band=$(grep '^native_linux=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          native_x64_band=$(grep '^native_linux_x64=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          native_arm64_band=$(grep '^native_linux_arm64=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          windows_band=$(grep '^windows=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          {
+            echo '## The bands of the house'
+            echo ''
+            echo "The MacBook answers ${mac} minutes, the PC Windows answers ${win} minutes, the PC WSL x64 answers ${x64} minutes, the VM ARM64 answers ${arm64} minutes."
+            echo ''
+            echo "- the macOS band walks ${macos_band}"
+            echo "- the Linux band walks ${linux_band} ( ${linux_total} shards )"
+            echo "- the native halves walk ${native_band} ( x64 ${native_x64_band}, ARM64 ${native_arm64_band} ) and ${windows_band}"
+            echo "- the last pings answered: ${agents_line:-no ping run answered}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          # lot 538: the hand of the operator answers the summary
+          # too, the forced walk never stays silent
+          if [ -n "$route" ]; then
+            echo "The hand of the operator walks the bands to ${route}." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  macos-build:
+    needs: [changes, runners]
+    # lot 538: the variable CI_MACOS answers false to silence the
+    # band, the absent variable keeps the walk
+    if: vars.CI_MACOS != 'false' && needs.changes.outputs.macos == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
+    # the arm64 runner builds the debug app in a handful of
+    # minutes, the job cancels itself at thirty instead of
+    # hanging on the runner
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Isolate the pub cache
+        run: |
+          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ]; then
+            pub_root="$HOME/.cache/lestang-outils/pub-cache"
+            if [ "$(uname)" = "Darwin" ]; then
+              pub_root="$HOME/Library/Caches/lestang-outils/pub-cache"
+            fi
+            echo "PUB_CACHE=$pub_root/$RUNNER_NAME" >> "$GITHUB_ENV"
+          else
+            echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v5
+      - name: Cache the pub cache
+        uses: actions/cache@v5
+        continue-on-error: true
+        if: runner.environment == 'github-hosted'
+        with:
+          path: ${{ runner.temp }}/pub-cache
+          key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-
+        timeout-minutes: 3
+      - uses: ./.github/actions/flutter
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          # lot 556: the self-hosted Mac reuses its local SDK;
+          # GitHub-hosted shares the OS/arch cache key.
+          cache: ${{ runner.environment == 'github-hosted' }}
+          # lot 556: each self-hosted agent keeps its own local SDK path;
+          # the local action serializes cold WSL installation with flock.
+          cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
+          # the separate pub-cache step above owns the dependencies
+          pub-cache: false
+      # lot 552: the self-hosted Mac keeps CocoaPods and Xcode derived
+      # data locally; the GitHub-hosted fallback rides actions/cache.
+      - name: Cache the CocoaPods artifacts
+        uses: actions/cache@v5
+        continue-on-error: true
+        if: runner.environment == 'github-hosted'
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: cocoapods-macos-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock', 'macos/**') }}
+          restore-keys: cocoapods-macos-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache the Xcode derived data
+        uses: actions/cache@v5
+        continue-on-error: true
+        if: runner.environment == 'github-hosted'
+        with:
+          path: ~/Library/Developer/Xcode/DerivedData
+          key: xcode-macos-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('macos/**', 'pubspec.lock') }}
+          restore-keys: xcode-macos-${{ runner.os }}-${{ runner.arch }}-
+      # lot 533: the third dialect of the C++ cores: MSVC reads the
+      # Windows half, mingw the cross half, g++ the Linux half, and
+      # clang reads the sources here, the compiler of the Apple
+      # machines of the users. -fsyntax-only, no object and no
+      # link: a word the dialect refuses reddens the job before
+      # the build walks. The jxl codec unit stays out ( its headers
+      # are generated by the cmake build of the vendor ), the
+      # mingw job reads the same rule.
+      - name: Check the C++ cores with clang
+        run: |
+          rc=0
+          for f in \
+            native/pdf_crypt/pdf_crypt_native.cpp \
+            native/pdf_ocr/pdf_ocr_native.cpp \
+            native/pdf_ocr/pdf_ocr_ex.cpp \
+            native/pdf_ocr/pdf_ocr_deskew.cpp \
+            native/pdf_ocr/pdf_ocr_deskew_cache.cpp \
+            native/pdf_ocr/pdf_ocr_deskew_ex.cpp \
+            native/pdf_policy/pdf_policy.cpp \
+            native/pdf_xmp/pdf_xmp.cpp \
+            native/image_convert/image_convert.cpp \
+            native/image_convert/internal/imgc_detect.cpp \
+            native/image_convert/internal/imgc_jpeg_scan.cpp \
+            native/image_convert/internal/imgc_plan.cpp \
+            native/image_convert/internal/imgc_codec.cpp \
+            native/image_convert/internal/imgc_meta.cpp \
+            native/image_convert/internal/imgc_orient.cpp \
+            native/image_convert/internal/imgc_resample.cpp \
+            native/image_convert/internal/imgc_codec_stb.cpp \
+            native/image_convert/internal/imgc_codec_webp.cpp \
+            native/image_convert/internal/imgc_codec_avif.cpp \
+            native/image_convert/internal/imgc_stb.cpp; do
+            clang++ -std=c++17 -Wall -Wextra -fsyntax-only \
+              -I native/image_convert/vendor/libwebp \
+              -I native/image_convert/vendor/libavif/include \
+            "$f" >> clang.txt 2>&1 || rc=1
+          done
+          tail -40 clang.txt
+          # the refusal of the dialect becomes a public annotation
+          # of the run, nobody downloads the logs
+          grep -E 'error|warning' clang.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
+          {
+            echo "## clang check"
+            echo '```'
+            cat clang.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - name: Compile and run the common sandbox policy smoke with clang
+        run: |
+          clang++ -std=c++17 -O1 -Wall -Wextra \
+            native/common/resource_limits_smoke.cpp \
+            -o resource_limits_smoke > resource-limits-clang.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ./resource_limits_smoke >> resource-limits-clang.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat resource-limits-clang.txt
+          exit $rc
+      - name: Compile and run the native worker contract smoke with clang
+        run: |
+          clang++ -std=c++17 -O1 -Wall -Wextra \
+            native/worker/job.cpp native/worker/job_smoke.cpp \
+            -o native_worker_smoke > native-worker-smoke.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ./native_worker_smoke >> native-worker-smoke.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat native-worker-smoke.txt
+          exit $rc
+        timeout-minutes: 3
+      - name: Build the macOS app in debug
+        run: |
+          bash tools/ci/pub_get.sh
+          rm -rf "build/macos/Build/Products/Debug/LestangPdfEditor.app"
+          flutter build macos --debug --no-pub > macos.txt 2>&1 && rc=0 || rc=$?
+          tail -40 macos.txt
+          grep -E 'error:|warning:' macos.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
+          {
+            echo "## macos build"
+            echo '```'
+            tail -60 macos.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - name: Validate the macOS helper package and run the native worker self-test
+        run: |
+          helper="$(pwd)/build/macos/Build/Products/Debug/LestangPdfEditor.app/Contents/MacOS/LestangPdfEditorHelper"
+          if [ ! -x "$helper" ]; then
+            echo "::error::the macOS helper was not embedded in the app"
+            exit 1
+          fi
+          {
+            echo '== code signature =='
+            codesign --verify --verbose=4 "$helper"
+            codesign -d --entitlements :- "$helper"
+            echo '== dynamic dependencies =='
+            otool -L "$helper"
+          } > native-worker-self-test.txt 2>&1
+          rc=0
+          if otool -L "$helper" | grep -E 'flutter|Flutter|local_notifier'; then
+            echo '::error::the native helper links an interactive Flutter framework'
+            rc=1
+          fi
+          if [ "$rc" -eq 0 ]; then
+            clang++ -std=c++17 -O1 -Wall -Wextra \
+              native/worker/main.cpp native/worker/job.cpp \
+              native/pdf_crypt/pdf_crypt_native.cpp \
+              -o native_worker_self_test >> native-worker-self-test.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ./native_worker_self_test --self-test >> native-worker-self-test.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat native-worker-self-test.txt
+          exit $rc
+        timeout-minutes: 3
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "===== clang.txt ( le troisieme dialecte )"
+            tail -60 clang.txt 2>/dev/null || true
+            echo "===== macos.txt ( tail )"
+            tail -80 macos.txt 2>/dev/null || true
+            echo "===== native worker self-test"
+            tail -60 native-worker-self-test.txt 2>/dev/null || true
+          } > ci-tail-macos.txt || true
+          d=$(mktemp -d)
+          cp ci-tail-macos.txt "$d/ci-tail-macos.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail-macos.txt
+          git commit -q -m "macos tail of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-macos
+
+
+  # lot 535: the MacBook of the house answers the band behind the
+  # heartbeat probe, and one job answers the whole suite: five
+  # jobs on one agent walked five setups and a sequential band,
+  # the Dart runner walks its own concurrency on the cores of
+  # the machine. The GitHub fallback walks the same job behind
+  # its fifteen-minute guard
+  macos-test:
+    needs: [changes, runners]
+    # lot 538: the variable CI_MACOS answers false to silence the
+    # band, the absent variable keeps the walk
+    if: vars.CI_MACOS != 'false' && needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
+    # lot 534: the plumbing steps die at three minutes, the
+    # tests answer their seven, the whole job cancels itself at
+    # twelve: a sick runner never eats the queue. The lot 535: one job answers
+    # the whole suite on the MacBook, the GitHub fallback keeps
+    # its fifteen and its eighteen
+    timeout-minutes: 18
+    # the tails of a red shard answer the comment of the pull
+    # request and the ci-log-macos-test branch, the token of the
+    # run needs the writes of both
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Isolate the pub cache
+        run: |
+          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ]; then
+            pub_root="$HOME/.cache/lestang-outils/pub-cache"
+            if [ "$(uname)" = "Darwin" ]; then
+              pub_root="$HOME/Library/Caches/lestang-outils/pub-cache"
+            fi
+            echo "PUB_CACHE=$pub_root/$RUNNER_NAME" >> "$GITHUB_ENV"
+          else
+            echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@v5
+        timeout-minutes: 3
+      - name: Cache the pub cache
+        uses: actions/cache@v5
+        continue-on-error: true
+        if: runner.environment == 'github-hosted'
+        with:
+          path: ${{ runner.temp }}/pub-cache
+          key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-
+        timeout-minutes: 3
+      - uses: ./.github/actions/flutter
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          # lot 556: the self-hosted Mac reuses its local SDK;
+          # GitHub-hosted shares the OS/arch cache key.
+          cache: ${{ runner.environment == 'github-hosted' }}
+          # lot 556: each self-hosted agent keeps its own local SDK path;
+          # the local action serializes cold WSL installation with flock.
+          cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
+          # the separate pub-cache step above owns the dependencies
+          pub-cache: false
+        timeout-minutes: 10
+      - run: bash tools/ci/pub_get.sh
+        timeout-minutes: 3
+      # lot 534: the compiler cache of the dylibs, the same ride
+      # as the Linux band: the ccache home of the runner walks
+      # the actions cache, a hit answers seconds and a miss
+      # compiles and stores
+      - run: brew install ccache
+        timeout-minutes: 3
+      # the key of the cache answers the sources of the cores
+      # alone, the shards never share a store with another band
+      # lot 552: each self-hosted agent and job keeps its own
+      # persistent ccache directory, so concurrent compiles never
+      # share a writable cache on WSL.
+      - name: Isolate the compiler cache
+        if: runner.environment == 'self-hosted'
+        run: echo "CCACHE_DIR=$HOME/Library/Caches/lestang-outils/ccache/$RUNNER_NAME/macos-test" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      - name: Restore the compiler cache
+        uses: actions/cache@v5
+        continue-on-error: true
+        if: runner.environment == 'github-hosted'
+        with:
+          path: ~/Library/Caches/ccache
+          key: macos-ccache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}
+          restore-keys: macos-ccache-${{ runner.os }}-${{ runner.arch }}-
+        timeout-minutes: 3
+      - name: Compile the dylibs of the suite
+        run: |
+          # lot 533: the same three shared libraries as the Linux
+          # shards, compiled by clang++ and named .dylib: the FFI
+          # tests read the paths of the PDFC_LIB, PDFP_LIB and
+          # PDFX_LIB variables, the extension answers the platform
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+            native/pdf_crypt/pdf_crypt_native.cpp \
+            -o "$RUNNER_TEMP/libpdfc.dylib" || {
+            echo "::error::le noyau natif refuse de se construire en dylib"
+            exit 1
+          }
+          echo "PDFC_LIB=$RUNNER_TEMP/libpdfc.dylib" >> "$GITHUB_ENV"
+          # the save policy core, the same walk as the crypt core
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+            native/pdf_policy/pdf_policy.cpp \
+            -o "$RUNNER_TEMP/libpdfp.dylib" || {
+            echo "::error::le noyau de la politique de sauvegarde refuse de se construire en dylib"
+            exit 1
+          }
+          echo "PDFP_LIB=$RUNNER_TEMP/libpdfp.dylib" >> "$GITHUB_ENV"
+          # the XMP core, the same walk as the policy core
+          ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib \
+            native/pdf_xmp/pdf_xmp.cpp \
+            -o "$RUNNER_TEMP/libpdfx.dylib" || {
+            echo "::error::le noyau natif du xmp refuse de se construire en dylib"
+            exit 1
+          }
+          echo "PDFX_LIB=$RUNNER_TEMP/libpdfx.dylib" >> "$GITHUB_ENV"
+        timeout-minutes: 3
+      # lot 534: the compiles and the tests answer separate steps,
+      # the first run of the band redened under the cap: the step
+      # that compiled the cores and ran the tests walked over
+      # three minutes cold. Each step walks under its cap alone
+      # ( the tests answer their guard, like the SDK on its cold day ),
+      # and the paths of the libraries ride GITHUB_ENV between
+      # the two
+      - name: Run the whole suite
+        run: |
+          flutter test --no-pub -r expanded > test.txt 2>&1 && rc=0 || rc=$?
+          tail -40 test.txt
+          # the failing test and its expected/actual become public
+          # annotations of the run ( 10 max ), no log download
+          grep -E '\[E\]|Expected:|Actual:|tests passed' test.txt | head -10 | while IFS= read -r l; do echo "::error ::$l"; done || true
+          exit $rc
+        timeout-minutes: 15
+      # lot 340: one step answers ten annotations at most, the
+      # lines 11 to 20 of the failures of the tests land here,
+      # the tail of the diagnosis never stays behind the cap
+      - name: Annotate the tail of the test failures
+        if: always()
+        run: |
+          grep -E '\[E\]|Expected:|Actual:' test.txt | sed -n '11,20p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+        timeout-minutes: 3
+      # lot 349: the widget failures throw exceptions without any
+      # Expected/Actual pair, the first lines after every [E] ride
+      # the annotations the same public way
+      - name: Annotate the exception of the first failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '1,10p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
+      - name: Annotate the exception of the second failure
+        if: always()
+        run: |
+          grep -A12 '\[E\]' test.txt | sed -n '14,23p' | while IFS= read -r l; do echo "::error ::$l"; done || true
+
+        timeout-minutes: 3
+      # lot 401: the probes of the layer test answer their own
+      # annotation, the reason of the expect never stays behind
+      # the window of the exception
+      - name: Annotate the probes of the layer test
+        if: always()
+        run: |
+          grep -A2 'picked:' test.txt | head -12 | while IFS= read -r l; do echo "::error ::$l"; done || true
+        timeout-minutes: 3
+      # lot 405: a red run comments its own pull request with the
+      # tail of the tests of the shard
+      - name: Answer the failure on the pull request
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr="${{ github.event.pull_request.number }}"
+          if [ -z "$pr" ]; then
+            pr=$(gh pr list --head "${{ github.ref_name }}" --state open \
+              --json number --jq '.[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$pr" ]; then
+            echo 'no pull request answers this push'
+            exit 0
+          fi
+          {
+            echo '### macos-test: la fin des sorties'
+            for f in test.txt; do
+              if [ -f "$f" ]; then
+                echo "```  $f"
+                tail -60 "$f"
+                echo '```'
+              fi
+            done
+          } > ci-tail.md
+          gh pr comment "$pr" --body-file ci-tail.md || true
+        timeout-minutes: 3
+      # lot 407: the comment above answers nothing when the token
+      # or the CLI says no, the tail also rides a branch of its
+      # own: the diagnosis is a file read from the API
+      - name: Answer the failure on the ci-log branch
+        if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "===== test.txt ( les suites en echec )"
+            grep -n -B30 -A24 '\[E\]' test.txt 2>/dev/null | head -320 || true
+            echo "===== test.txt ( les lignes Expected / Actual )"
+            grep -n -A3 'Expected:\|Actual:\|Some tests failed\|All tests passed' test.txt 2>/dev/null | head -60 || true
+            echo "===== test.txt ( tail )"
+            tail -25 test.txt 2>/dev/null || true
+          } > ci-tail.txt || true
+          d=$(mktemp -d)
+          cp ci-tail.txt "$d/ci-tail.txt"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail.txt
+          git commit -q -m "macos test tail of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-macos-test
+        timeout-minutes: 3
+
+
+  # lot 538: the Windows app answers the CI at last: the suite
+  # walks under Linux and macOS, the native halves compile the
+  # kernels, nobody ever built the whole app of windows/. The
+  # debug build proves the Dart tree, the plugins and the CMake
+  # of the lot 529 on a real Windows kernel, the same walk the
+  # macOS band answers for its half. The action of Flutter reads
+  # its manifest with jq: the GitHub runners answer it
+  # preinstalled, the house of Windows answers jq on the PATH
+  # of its service or the job dies at the guard ( the same
+  # floor the band of WSL answered in the lot 537 ), the first
+  # run of the house downloads the SDK of Flutter in the cache
+  # of the runner, the walk answers once
+  windows-build:
+    needs: [changes, runners]
+    if: vars.CI_WINDOWS != 'false' && needs.changes.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # lot 536: the PC of the house answers this band behind the
+    # heartbeat probe, the GitHub runners walk the fallback
+    runs-on: ${{ fromJson(needs.runners.outputs.windows) }}
+    # the cold GitHub runner answers in a quarter of an hour (
+    # the SDK and the CMake walk the first run ), the job
+    # cancels itself at fortyfive instead of hanging
+    timeout-minutes: 45
+    # lot 538: the tail of a red build rides the ci-log
+    # branch, the token of the run needs the write
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      # lot 552: the self-hosted PC keeps a persistent pub cache named
+      # after the runner; the GitHub-hosted fallback uses runner.temp
+      # and an actions cache keyed by OS, architecture and lockfile.
+      - name: Isolate the pub cache
+        shell: powershell
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -eq 'self-hosted') {
+            $pubCache = [System.IO.Path]::Combine($env:LOCALAPPDATA, 'lestang-outils', 'pub-cache', $env:RUNNER_NAME)
+            echo "PUB_CACHE=$pubCache" >> $env:GITHUB_ENV
+          } else {
+            echo "PUB_CACHE=$env:RUNNER_TEMP/pub-cache" >> $env:GITHUB_ENV
+          }
+        timeout-minutes: 3
+      - name: Cache the pub cache
+        uses: actions/cache@v5
+        continue-on-error: true
+        if: runner.environment == 'github-hosted'
+        with:
+          path: ${{ runner.temp }}/pub-cache
+          key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-
+        timeout-minutes: 3
+      # lot 540: the same silence of the antivirus walks the
+      # ephemeral runner of the build, the CMake of the app and
+      # the plugins write thousands of files, the scan of the
+      # Defender taxes every one of them
+      - name: Silence the antivirus of the ephemeral runner
+        if: runner.environment == 'github-hosted'
+        shell: powershell
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+      # lot 556: the self-hosted PC reuses its local SDK;
+      # GitHub-hosted shares the OS/arch cache key.
+      - uses: ./.github/actions/flutter
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          cache: ${{ runner.environment == 'github-hosted' }}
+          # lot 556: each self-hosted agent keeps its own local SDK path;
+          # the local action serializes cold WSL installation with flock.
+          cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
+          # the separate pub-cache step above owns the dependencies
+          pub-cache: false
+      - name: Build the Windows app in debug
+        # lot 538: the tee of cmd answers the console and the tail
+        # at once, a red pub get never dies in silence ( the tee of
+        # PowerShell lost the last words of the run 50837884352,
+        # the shell of the native halves never loses a byte ), the
+        # doctor walks first: the toolchain of the machine answers
+        # the tail even when the build dies without a word
+        shell: cmd
+        run: |
+          flutter doctor -v > windows-build.txt 2>&1
+          flutter pub get --offline >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            flutter pub get >> windows-build.txt 2>&1
+            if errorlevel 1 exit /b 1
+          )
+          flutter build windows --debug --no-pub >> windows-build.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type windows-build.txt
+      - name: Publish the failure tail on the ci-log branch
+        # lot 538: the step speaks PowerShell like the ping of
+        # the PC ( the git of the service answers the clone and
+        # the push of the heartbeat ), the tail rides the
+        # branch and the message carries the id of the run
+        if: failure()
+        continue-on-error: true
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-Not (Test-Path windows-build.txt)) { exit 0 }
+          $d = Join-Path $env:RUNNER_TEMP "windows-build-tail"
+          if (Test-Path $d) { Remove-Item -Recurse -Force $d }
+          New-Item -ItemType Directory -Path $d | Out-Null
+          Get-Content windows-build.txt -Tail 160 |
+            Set-Content (Join-Path $d "ci-tail-windows-build.txt")
+          Set-Location $d
+          git init -q .
+          git config user.email "ci@lestang.invalid"
+          git config user.name "ci"
+          git add ci-tail-windows-build.txt
+          git commit -q -m "windows-build tail of run $env:GITHUB_RUN_ID"
+          git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
+
+
