@@ -1,7 +1,7 @@
 /* Lot 540: the source contracts of the PC bands and the
-   fast GitHub fallback. The MacBook VM is retired from CI:
-   Linux and Windows belong to the fixed PC, and the MacBook
-   keeps only the macOS band.
+   fast GitHub fallback. The fixed PC keeps priority for
+   Linux x64 and Windows; the ARM64 VM is a native fallback
+   only when the PC x64 heartbeat is unavailable.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -11,11 +11,12 @@ void main() {
   final ci = File('.github/workflows/ci.yml').readAsStringSync();
   final hb = File('.github/workflows/heartbeat.yml').readAsStringSync();
 
-  test('the MacBook VM is retired from CI routing', () {
+  test('the ARM64 VM is a native fallback, never a Flutter band', () {
     expect(hb, isNot(contains('  ping-vm:')));
     expect(hb, isNot(contains('runner-heartbeat-vm')));
     expect(ci, isNot(contains('runner-heartbeat-vm')));
-    expect(ci, isNot(contains('LinuxVM')));
+    expect(ci, contains(r'native_linux_arm64=["self-hosted","LinuxVM"]'));
+    expect(ci, isNot(contains("echo 'linux=[\"self-hosted\",\"LinuxVM\"]'")));
   });
 
   test('the PC answers Linux and Windows behind the heartbeat', () {
@@ -28,7 +29,7 @@ void main() {
 
   test('the MacBook keeps only the macOS band', () {
     expect(ci, contains(r'macos=["self-hosted","macOS"]'));
-    expect(ci, isNot(contains(r'linux=["self-hosted","macOS"]')));
+    expect(ci, isNot(contains("echo 'linux=[\"self-hosted\",\"macOS\"]'")));
   });
 
   test('the preflight names the agents of the last ping', () {
@@ -55,6 +56,6 @@ void main() {
 
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-540-ci-vm-bands'));
-    expect(ci, contains('311-547'));
+    expect(ci, contains('311-548'));
   });
 }

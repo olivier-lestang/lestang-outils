@@ -2,33 +2,31 @@ name: heartbeat
 
 on:
   schedule:
-    # lot 536: the GitHub cron keeps a five-minute floor ( the
-    # one-minute walk of the lot 535 never fired ), the thirty
-    # seconds of the poll answer the runner of the house by
-    # itself, this workflow feeds the probe of ci.yml: the
-    # MacBook answers an empty commit every five minutes, the
-    # macOS band walks to the house when the answer stays fresh
+    # lot 548: the GitHub cron keeps its five-minute floor, but the
+    # scheduled run answers only the macOS and Windows targets. The
+    # Linux targets answer on workflow_dispatch so a local scheduler
+    # can prove each architecture without a dynamic GitHub cron.
     - cron: '*/5 * * * *'
   workflow_dispatch:
-
-concurrency:
-  group: heartbeat
-  # a slow ping never piles up behind the queue, the fresh
-  # answer wins
-  cancel-in-progress: true
 
 permissions:
   contents: write
 
 jobs:
   ping-macos:
-    # lot 535: the machine of the house answers, the commit rides
-    # the branch runner-heartbeat and never wakes the CI ( the
-    # token of the schedule never runs the workflows )
+    # lot 548: the MacBook answers its own canonical branch. The
+    # target check and the empty commit stay explicit for audit.
     runs-on: [self-hosted, macOS]
     if: github.repository == 'olivier-lestang/lestang-outils'
     timeout-minutes: 3
+    concurrency:
+      group: heartbeat-macos
+      cancel-in-progress: true
     steps:
+      - name: Verify the macOS target
+        timeout-minutes: 3
+        run: |
+          test "$(uname -s)" = "Darwin"
       - name: Push the heartbeat commit
         timeout-minutes: 3
         env:
@@ -39,36 +37,34 @@ jobs:
           git clone -q --depth 1 \
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$d"
           cd "$d"
-          git checkout -q -B runner-heartbeat
+          git checkout -q -B runner-heartbeat-macos
           git config user.name heartbeat
           git config user.email "heartbeat@users.noreply.github.com"
           git commit -q --allow-empty \
             -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          git push -q -f origin runner-heartbeat
+          git push -q -f origin runner-heartbeat-macos
 
   ping-windows:
-    # lot 536: the PC of the house answers, the commit rides
-    # the branch runner-heartbeat-win and never wakes the CI,
-    # the probe of ci.yml walks the Linux and Windows bands to
-    # the PC when the answer stays fresh
+    # lot 548: the fixed PC answers the Windows target through its
+    # native agents. WSL_READY is deliberately not a gate here: the
+    # Windows heartbeat proves Windows, not the Linux agents.
     runs-on: [self-hosted, Windows]
-    # lot 536: the ping never walks alone, the Windows agent
-    # alone would freshen the branch, the probe would walk the
-    # Linux band to a machine without a Linux runner and the
-    # shards would queue forever, the variable WSL_READY of the
-    # repository walks to true when the agents answer Idle on
-    # the page of the runners
-    if: github.repository == 'olivier-lestang/lestang-outils' && vars.WSL_READY == 'true'
+    if: github.repository == 'olivier-lestang/lestang-outils'
     timeout-minutes: 3
+    concurrency:
+      group: heartbeat-windows
+      cancel-in-progress: true
     steps:
+      - name: Verify the Windows target
+        timeout-minutes: 3
+        shell: powershell
+        run: |
+          if ($env:OS -ne 'Windows_NT') { throw "Expected Windows, got $env:OS" }
       - name: Push the heartbeat commit
         timeout-minutes: 3
         # lot 536: the runner of Windows speaks PowerShell by
         # default and the PATH of its service never carries the
-        # bash of Git ( the installer walks only Git\cmd and the
-        # full road of a drive answers the refusal of the host
-        # itself ), the ping of the PC answers the PowerShell of
-        # Windows, the same walk with another tongue
+        # bash of Git. The ping answers the PowerShell of Windows.
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,8 +73,74 @@ jobs:
           if (Test-Path $d) { Remove-Item -Recurse -Force $d }
           git clone -q --depth 1 "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git" $d
           Set-Location $d
-          git checkout -q -B runner-heartbeat-win
+          git checkout -q -B runner-heartbeat-windows
           git config user.name heartbeat
           git config user.email "heartbeat@users.noreply.github.com"
           git commit -q --allow-empty -m "heartbeat $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
-          git push -q -f origin runner-heartbeat-win
+          git push -q -f origin runner-heartbeat-windows
+
+  ping-linux-arm64:
+    # lot 548: the MacBook VM answers only on an explicit dispatch.
+    # LinuxVM is a dedicated label: the agents must never carry the
+    # bare Linux label, or they would steal the x64 bands of the PC.
+    runs-on: [self-hosted, LinuxVM]
+    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch'
+    timeout-minutes: 3
+    concurrency:
+      group: heartbeat-linux-arm64
+      cancel-in-progress: true
+    steps:
+      - name: Verify the ARM64 Linux target
+        timeout-minutes: 3
+        run: |
+          test "$(uname -s)" = "Linux"
+          test "$(uname -m)" = "aarch64"
+      - name: Push the heartbeat commit
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/heartbeat"
+          rm -rf "$d"
+          git clone -q --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$d"
+          cd "$d"
+          git checkout -q -B runner-heartbeat-linux-arm64
+          git config user.name heartbeat
+          git config user.email "heartbeat@users.noreply.github.com"
+          git commit -q --allow-empty \
+            -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push -q -f origin runner-heartbeat-linux-arm64
+
+  ping-linux-x64:
+    # lot 548: the WSL agents of the fixed PC answer the x64 target.
+    # The X64 pin keeps an ARM64 agent out of this band. Like the
+    # ARM64 target, this ping answers on workflow_dispatch only.
+    runs-on: [self-hosted, Linux, X64]
+    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch'
+    timeout-minutes: 3
+    concurrency:
+      group: heartbeat-linux-x64
+      cancel-in-progress: true
+    steps:
+      - name: Verify the x64 Linux target
+        timeout-minutes: 3
+        run: |
+          test "$(uname -s)" = "Linux"
+          test "$(uname -m)" = "x86_64"
+      - name: Push the heartbeat commit
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/heartbeat"
+          rm -rf "$d"
+          git clone -q --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$d"
+          cd "$d"
+          git checkout -q -B runner-heartbeat-linux-x64
+          git config user.name heartbeat
+          git config user.email "heartbeat@users.noreply.github.com"
+          git commit -q --allow-empty \
+            -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push -q -f origin runner-heartbeat-linux-x64
