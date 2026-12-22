@@ -8,7 +8,7 @@
 # null crop never reach the machine of the user ). The desktop
 # targets are built by the releases, the web target by the pages.
 name: ci
-
+# Main CI rerun after lot 546.
 on:
   push:
     # the working branches of the lots 287-291, 311-546
