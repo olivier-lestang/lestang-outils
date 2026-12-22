@@ -45,15 +45,16 @@ void main() {
     expect(smoke, contains('hostile identifiers are refused'));
   });
 
-  test('the sandbox fleet routes Linux and Windows to the PC automatically', () {
+  test('the sandbox fleet keeps PC priority with an ARM64 native fallback', () {
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     expect(ci, contains('CI_ROUTE'));
     expect(ci, contains(r'linux=["self-hosted","Linux","X64"]'));
     expect(ci, contains(r'native_linux=["self-hosted","Linux","X64"]'));
+    expect(ci, contains(r'native_linux_arm64=["self-hosted","LinuxVM"]'));
     expect(ci, contains(r'windows=["self-hosted","Windows"]'));
     expect(ci, contains(r'macos=["self-hosted","macOS"]'));
     expect(ci, isNot(contains('sandbox_route')));
-    expect(ci, isNot(contains('LinuxVM')));
+    expect(ci, isNot(contains(r'linux=["self-hosted","LinuxVM"]')));
     expect(ci, isNot(contains(r'linux=["self-hosted","macOS"]')));
   });
 

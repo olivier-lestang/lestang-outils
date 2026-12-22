@@ -72,10 +72,10 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-536-three-bands'));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-547'));
+    expect(ci, contains('311-548'));
   });
 
-  test('the fallback never walks in silence, the ping waits for the agents', () {
+  test('the fallback never walks in silence, WSL_READY is only a secondary guard', () {
     /* the stale machine answers a warning annotation, the
        summary of the run tells where every band walked */
     expect(ci, contains('::warning::the MacBook walks stale'));
@@ -83,10 +83,9 @@ void main() {
     expect(ci, contains('::notice::the MacBook answers'));
     expect(ci, contains('## The bands of the house'));
     expect(ci, contains('GITHUB_STEP_SUMMARY'));
-    /* the Linux and Windows bands walk to the PC only when the
-       agents of WSL answer Idle, the ping of the PC waits for
-       the same variable */
+    /* the x64 probe keeps WSL_READY as a secondary guard, but
+       each heartbeat proves its own target without the variable */
     expect(ci, contains('vars.WSL_READY'));
-    expect(hb, contains("vars.WSL_READY == 'true'"));
+    expect(hb, isNot(contains('vars.WSL_READY')));
   });
 }

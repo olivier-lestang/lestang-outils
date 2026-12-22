@@ -11,7 +11,7 @@ name: ci
 # Main CI rerun after lot 546.
 on:
   push:
-    # the working branches of the lots 287-291, 311-547
+    # the working branches of the lots 287-291, 311-548
     # answer on every push too, the PC of Olivier may be off
     branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus, lot-512-image-convert-core, lot-513-image-stb-codecs,
         lot-514-image-native-worker,
@@ -27,7 +27,7 @@ on:
         lot-524-save-policy-native,
         lot-525-xmp-native-decode-guard,
         lot-526-case-blind-test,
-        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests, lot-534-ci-eight-shards, lot-536-three-bands, lot-537-ci-selfhosted-floor, lot-538-ci-windows-build, lot-540-ci-vm-bands, lot-541-mac-shards, lot-542-macos-native-sandbox, lot-543-ci-native-filters, lot-544-ci-native-diagnostics, lot-545-macos-runtime-fixes, lot-546-linux-production-sandbox, lot-547-ci-manual-dispatch]
+        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests, lot-534-ci-eight-shards, lot-536-three-bands, lot-537-ci-selfhosted-floor, lot-538-ci-windows-build, lot-540-ci-vm-bands, lot-541-mac-shards, lot-542-macos-native-sandbox, lot-543-ci-native-filters, lot-544-ci-native-diagnostics, lot-545-macos-runtime-fixes, lot-546-linux-production-sandbox, lot-547-ci-manual-dispatch, lot-548-ci-heartbeat-targets]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -2141,9 +2141,10 @@ jobs:
   # lot 533: the suite answers the kernels below ( the dylibs of
   # the macos-test shards ), the build here proves the app tree.
   runners:
-    # lot 542: the MacBook answers only the macOS band. The PC
-    # answers Linux and Windows when its heartbeat stays fresh;
-    # the GitHub runners are the fallback, never the MacBook.
+    # lot 548: the MacBook answers only the macOS band. The fixed
+    # PC keeps priority for Linux x64 and Windows; the ARM64 VM
+    # answers only compatible native halves when the PC x64 is
+    # unavailable. GitHub runners remain the fallback.
     # lot 543: changes and runners are independent roots. Every
     # downstream job needs both, so the probe can run in parallel
     # without weakening the failure gate.
@@ -2158,6 +2159,8 @@ jobs:
       macos: ${{ steps.probe.outputs.macos }}
       linux: ${{ steps.probe.outputs.linux }}
       native_linux: ${{ steps.probe.outputs.native_linux }}
+      native_linux_x64: ${{ steps.probe.outputs.native_linux_x64 }}
+      native_linux_arm64: ${{ steps.probe.outputs.native_linux_arm64 }}
       windows: ${{ steps.probe.outputs.windows }}
       linux_shards: ${{ steps.probe.outputs.linux_shards }}
       linux_total: ${{ steps.probe.outputs.linux_total }}
@@ -2171,13 +2174,21 @@ jobs:
         run: |
           mac=999
           win=999
-          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat" --jq .commit.committer.date 2>/dev/null); then
+          x64=999
+          arm64=999
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-macos" --jq .commit.committer.date 2>/dev/null); then
             mac=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
           fi
-          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-win" --jq .commit.committer.date 2>/dev/null); then
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-windows" --jq .commit.committer.date 2>/dev/null); then
             win=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
           fi
-          echo "the MacBook answers $mac minutes, the PC answers $win minutes"
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-linux-x64" --jq .commit.committer.date 2>/dev/null); then
+            x64=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
+          fi
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-linux-arm64" --jq .commit.committer.date 2>/dev/null); then
+            arm64=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
+          fi
+          echo "the MacBook answers $mac minutes, the PC Windows answers $win minutes, the PC WSL x64 answers $x64 minutes, the VM ARM64 answers $arm64 minutes"
           # lot 536: the fallback never walks in silence, the
           # stale machine answers a warning annotation, the
           # fresh machine answers a notice
@@ -2187,9 +2198,19 @@ jobs:
             echo "::warning::the MacBook walks stale ( $mac minutes ), the macOS band answers the GitHub runners"
           fi
           if [ "$win" -lt 15 ]; then
-            echo "::notice::the PC answers $win minutes, the Linux and Windows bands wait for the agents of WSL"
+            echo "::notice::the PC Windows answers $win minutes, the Windows band walks to the house"
           else
-            echo "::warning::the PC walks stale ( $win minutes ), the Linux and Windows bands answer the GitHub runners"
+            echo "::warning::the PC walks stale ( $win minutes ), the Windows band answers the GitHub runners"
+          fi
+          if [ "$x64" -lt 15 ]; then
+            echo "::notice::the PC WSL x64 answers $x64 minutes, the Linux x64 band can walk to the house"
+          else
+            echo "::warning::the PC WSL x64 walks stale ( $x64 minutes ), the Linux x64 band answers GitHub unless the ARM64 fallback answers"
+          fi
+          if [ "$arm64" -lt 15 ]; then
+            echo "::notice::the VM ARM64 answers $arm64 minutes, the native ARM64 fallback is available"
+          else
+            echo "::warning::the VM ARM64 walks stale ( $arm64 minutes ), the native ARM64 fallback answers the GitHub runners"
           fi
           # lot 538: the hand of the operator walks above the probe,
           # the variable CI_ROUTE of the repository ( pc, mac or
@@ -2203,23 +2224,58 @@ jobs:
           else
             echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
           fi
-          # lot 542: Linux and Windows belong to the fixed PC.
-          # The WSL_READY guard prevents a queue when the Linux
-          # agents are absent; the MacBook is never a Linux fallback.
-          if [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
-            echo 'linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
-            echo 'native_linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
+          # lot 548: four independent heartbeats. The fixed PC keeps
+          # priority for the x64 bands. The ARM64 VM answers only the
+          # native halves when the PC x64 is unavailable; the Flutter
+          # shards stay on x64 and never walk to the ARM64 VM.
+          pc_x64=0
+          if [ "$route" = pc ] || { [ -z "$route" ] && [ "$x64" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
+            pc_x64=1
+          fi
+          arm64_fallback=0
+          if [ "$pc_x64" -eq 0 ] && [ -z "$route" ] && [ "$arm64" -lt 15 ]; then
+            arm64_fallback=1
+          fi
+
+          # Windows has its own heartbeat and does not wait for WSL.
+          if [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 15 ]; }; then
             echo 'windows=["self-hosted","Windows"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+
+          # The Flutter band stays x64. WSL_READY remains a secondary
+          # guard, never the proof of the x64 heartbeat.
+          if [ "$pc_x64" -eq 1 ]; then
+            echo 'linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
             echo 'linux_flutter_cache=false' >> "$GITHUB_OUTPUT"
+            echo 'native_linux_x64=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
           else
             echo 'linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
-            echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
-            echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
             echo 'linux_flutter_cache=true' >> "$GITHUB_OUTPUT"
+            echo 'native_linux_x64=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+
+          # The separate ARM64 output answers GitHub unless the PC
+          # x64 is unavailable and the VM heartbeat is fresh.
+          if [ "$arm64_fallback" -eq 1 ]; then
+            echo 'native_linux_arm64=["self-hosted","LinuxVM"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'native_linux_arm64=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+
+          # native_linux stays the selected output of the three
+          # existing native jobs: PC x64 first, ARM64 second, GitHub last.
+          if [ "$pc_x64" -eq 1 ]; then
+            echo 'native_linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
+          elif [ "$arm64_fallback" -eq 1 ]; then
+            echo 'native_linux=["self-hosted","LinuxVM"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
           fi
           # lot 539: the preflight names the agents that answered
           # the last ping, the queue of a band never stays a
@@ -2237,15 +2293,17 @@ jobs:
           macos_band=$(grep '^macos=' "$GITHUB_OUTPUT" | cut -d= -f2-)
           linux_band=$(grep '^linux=' "$GITHUB_OUTPUT" | cut -d= -f2-)
           native_band=$(grep '^native_linux=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          native_x64_band=$(grep '^native_linux_x64=' "$GITHUB_OUTPUT" | cut -d= -f2-)
+          native_arm64_band=$(grep '^native_linux_arm64=' "$GITHUB_OUTPUT" | cut -d= -f2-)
           windows_band=$(grep '^windows=' "$GITHUB_OUTPUT" | cut -d= -f2-)
           {
             echo '## The bands of the house'
             echo ''
-            echo "The MacBook answers ${mac} minutes, the PC answers ${win} minutes."
+            echo "The MacBook answers ${mac} minutes, the PC Windows answers ${win} minutes, the PC WSL x64 answers ${x64} minutes, the VM ARM64 answers ${arm64} minutes."
             echo ''
             echo "- the macOS band walks ${macos_band}"
             echo "- the Linux band walks ${linux_band} ( ${linux_total} shards )"
-            echo "- the native halves walk ${native_band} and ${windows_band}"
+            echo "- the native halves walk ${native_band} ( x64 ${native_x64_band}, ARM64 ${native_arm64_band} ) and ${windows_band}"
             echo "- the last pings answered: ${agents_line:-no ping run answered}"
           } >> "$GITHUB_STEP_SUMMARY"
           # lot 538: the hand of the operator answers the summary
