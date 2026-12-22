@@ -438,7 +438,10 @@ bool WaitForSandboxChild(pid_t pid,
                    strerror(errno));
       return false;
     }
-    if (timed_out != nullptr) *timed_out = true;
+    // A child that exited just before SIGKILL keeps its natural status.
+    if (WIFSIGNALED(*status) && WTERMSIG(*status) == SIGKILL) {
+      if (timed_out != nullptr) *timed_out = true;
+    }
     return true;
   }
 }

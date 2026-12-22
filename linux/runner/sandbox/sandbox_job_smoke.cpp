@@ -289,6 +289,16 @@ int main() {
       access(timeout_request.output_path.c_str(), F_OK) != 0;
   Pin("wall_clock_timeout_enforced", wall_clock_timeout_enforced);
 
+  lestang::worker::JobRequest quick_request = production_request;
+  quick_request.job_id = "linux-wall-clock-quick-smoke";
+  quick_request.limits.wall_clock_seconds = 1;
+  quick_request.output_path = std::string(workdir) + "/quick-output.txt";
+  const lestang::worker::JobResult quick_result = RunJob(quick_request);
+  const bool quick_wall_clock_not_timeout =
+      quick_result.exit_code == 0 &&
+      access(quick_request.output_path.c_str(), F_OK) == 0;
+  Pin("quick_wall_clock_not_timeout", quick_wall_clock_not_timeout);
+
   lestang::worker::JobRequest small_memory_request = production_request;
   small_memory_request.limits.memory_mib = 512;
   small_memory_request.output_path = std::string(workdir) + "/small-output.txt";
@@ -338,6 +348,7 @@ int main() {
   unlink(many_processes_request.output_path.c_str());
   unlink(missing_handler_request.output_path.c_str());
   unlink(timeout_request.output_path.c_str());
+  unlink(quick_request.output_path.c_str());
   rmdir(workdir);
   return ok ? 0 : 1;
 }
