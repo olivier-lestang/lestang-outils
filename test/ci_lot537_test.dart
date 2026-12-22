@@ -36,6 +36,6 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-537-ci-selfhosted-floor'));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-542'));
+    expect(ci, contains('311-543'));
   });
 }

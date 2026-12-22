@@ -51,7 +51,7 @@ void main() {
   test('the native halves walk behind the probe', () {
     expect(ci, contains(r'runs-on: ${{ fromJson(needs.runners.outputs.native_linux) }}'));
     expect(ci, contains(r'runs-on: ${{ fromJson(needs.runners.outputs.windows) }}'));
-    expect(ci, contains('needs: runners'));
+    expect(ci, contains('needs: [changes, runners]'));
   });
 
   test('the heartbeat of the PC answers its own branch', () {
@@ -72,7 +72,7 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-536-three-bands'));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-542'));
+    expect(ci, contains('311-543'));
   });
 
   test('the fallback never walks in silence, the ping waits for the agents', () {
