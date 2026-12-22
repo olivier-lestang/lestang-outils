@@ -23,10 +23,10 @@ jobs:
   provision:
     name: ${{ matrix.slot }}
     runs-on: ${{ matrix.labels }}
-    max-parallel: 2
     timeout-minutes: 45
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         include:
           - slot: windows-1
@@ -60,7 +60,8 @@ jobs:
       - name: Isolate the pub cache on Unix
         if: runner.os != 'Windows'
         shell: bash
-        run: |
+        run:
+ |
           if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ]; then
             pub_root="$HOME/.cache/lestang-outils/pub-cache"
             if [ "$(uname)" = "Darwin" ]; then
@@ -107,5 +108,6 @@ jobs:
         timeout-minutes: 15
       - name: Verify that the next job can work offline
         shell: bash
-        run: flutter pub get --offline
+        run: flutter pub get --o
+ffline
         timeout-minutes: 5
