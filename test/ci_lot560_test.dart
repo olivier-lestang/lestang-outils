@@ -13,17 +13,23 @@ void main() {
       File('linux/runner/sandbox/sandbox_job_backend.cpp').readAsStringSync();
   final smoke =
       File('linux/runner/sandbox/sandbox_job_smoke.cpp').readAsStringSync();
+  final adr =
+      File('docs/adr/0002-linux-wall-clock-deadline.md').readAsStringSync();
 
   test('the Linux wall-clock deadline fails closed', () {
     expect(limits, contains('std::int64_t wall_clock_seconds = 0;'));
     expect(launcher, contains('--wall-clock-seconds'));
     expect(sandbox, contains('waitpid(pid, status, WNOHANG)'));
     expect(sandbox, contains('kill(pid, SIGKILL)'));
+    expect(sandbox, contains('WTERMSIG(*status) == SIGKILL'));
     expect(backend, contains(
         'execution_limits.wall_clock_seconds = request.limits.wall_clock_seconds;'));
     expect(backend, contains('if (timed_out)'));
     expect(backend, contains('"job_timeout"'));
     expect(smoke, contains('Pin("wall_clock_timeout_enforced"'));
+    expect(smoke, contains('Pin("quick_wall_clock_not_timeout"'));
+    expect(adr, contains('wall_clock_seconds'));
+    expect(adr, contains('job_timeout'));
   });
 
   test('the CI graph and the lot ceiling stay intact', () {
