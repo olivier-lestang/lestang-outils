@@ -399,6 +399,11 @@ jobs:
           fi
           cat resource-limits.txt
           exit $rc
+      - name: Probe Linux user namespace support
+        run: |
+          id
+          unshare -Ur sh -c 'echo userns-ok; id' || true
+          command -v newuidmap || true
       - name: Compile and run the Linux native sandbox escape smoke
         run: |
           g++ -std=c++17 -O1 -Wall -Wextra linux/runner/sandbox/sandbox.cpp linux/runner/sandbox/sandbox_smoke.cpp -o native_sandbox_smoke > native-sandbox.txt 2>&1 && rc=0 || rc=$?
