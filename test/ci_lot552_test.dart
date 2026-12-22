@@ -12,7 +12,7 @@ void main() {
   final ci = File('.github/workflows/ci.yml').readAsStringSync();
   final windowsBuild = ci.split('  windows-build:')[1];
 
-  test('every actions cache stays on the GitHub hosted fallback', () {
+  test('workflow cache fallbacks stay on the GitHub hosted fallback', () {
     expect(
         '        uses: actions/cache@v5\n'
         '        continue-on-error: true\n'
@@ -86,12 +86,12 @@ void main() {
   test('the Windows job reuses the installed Flutter SDK', () {
     expect(
         windowsBuild,
-        contains(r"cache: ${{ runner.environment != 'self-hosted' }}"));
+        contains(r"cache: true"));
     expect(windowsBuild, contains('pub-cache: false'));
   });
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains('lot-552-ci-local-caches'));
-    expect(ci, contains('311-553'));
+    expect(ci, contains('311-555'));
   });
 }

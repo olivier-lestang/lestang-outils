@@ -14,15 +14,15 @@ void main() {
 
   test('the self-hosted macOS jobs reuse the installed SDK', () {
     for (final job in [macosBuild, macosTest]) {
-      expect(job, contains('flutter-version: 3.50.1'));
-      expect(job, contains(r"cache: ${{ runner.environment != 'self-hosted' }}"));
+      expect(job, contains('flutter-version-file: .fvmrc'));
+      expect(job, contains(r"cache: true"));
       expect(job, contains('pub-cache: false'));
     }
   });
 
   test('the separate pub cache and the lot branch stay pinned', () {
     expect(ci, contains('lot-551-macos-preinstalled-flutter'));
-    expect(ci, contains('311-553'));
+    expect(ci, contains('311-555'));
     expect(ci, contains(r'path: ${{ runner.temp }}/pub-cache'));
   });
 }

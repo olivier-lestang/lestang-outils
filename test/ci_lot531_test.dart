@@ -69,14 +69,11 @@ void main() {
     expect(ci, contains('cancel-in-progress: true'));
   });
 
-  test('the SDK caches stay on the GitHub hosted fallback', () {
-    expect(
-        r"cache: ${{ runner.environment != 'self-hosted' }}"
-            .allMatches(ci)
-            .length,
-        3);
-    expect(ci, contains('linux_flutter_cache=true'));
-    expect(ci, contains('linux_flutter_cache=false'));
+  test('the SDK caches stay enabled with isolated self-hosted paths', () {
+    expect(r'cache: true'.allMatches(ci).length, 4);
+    expect(ci.contains("runner.environment != 'self-hosted'"), isFalse);
+    expect(ci.contains('linux_flutter_cache'), isFalse);
+    expect(r'cache-path:'.allMatches(ci).length, 4);
   });
 
   test('the macOS build answers the arm runner behind its path filter', () {
@@ -99,7 +96,7 @@ void main() {
     // the ceiling of the living comment, the pin walks with it,
     // the lot 533 moved it again, the lot 534 moves it once
     // more
-    expect(ci, contains('311-553'));
+    expect(ci, contains('311-555'));
   });
 }
 

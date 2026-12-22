@@ -11,7 +11,7 @@ name: ci
 # Main CI rerun after lot 546.
 on:
   push:
-    # the working branches of the lots 287-291, 311-553
+    # the working branches of the lots 287-291, 311-555
     # answer on every push too, the PC of Olivier may be off
     branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus, lot-512-image-convert-core, lot-513-image-stb-codecs,
         lot-514-image-native-worker,
@@ -30,7 +30,7 @@ on:
         lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests, lot-534-ci-eight-shards, lot-536-three-bands, lot-537-ci-selfhosted-floor, lot-538-ci-windows-build, lot-540-ci-vm-bands, lot-541-mac-shards, lot-542-macos-native-sandbox, lot-543-ci-native-filters, lot-544-ci-native-diagnostics, lot-545-macos-runtime-fixes, lot-546-linux-production-sandbox, lot-547-ci-manual-dispatch, lot-548-ci-heartbeat-targets,
         lot-549-ci-ping-spacing-pub-cache,
         lot-551-macos-preinstalled-flutter, lot-552-ci-local-caches,
-        lot-553-ci-unify-pub-cache]
+        lot-553-ci-unify-pub-cache, lot-555-ci-pub-sdk-cache]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -65,10 +65,9 @@ jobs:
     # lot 538: the variable CI_LINUX answers false to silence the
     # band, the absent variable keeps the walk
     if: vars.CI_LINUX != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    # lot 542: eight shards walk to the PC or to GitHub,
-    # never to the MacBook. The PC disables the shared Flutter
-    # SDK cache because a cold WSL restore can leave an incomplete
-    # SDK; GitHub keeps the cache
+    # lot 555: eight shards walk to the PC or to GitHub, never to
+    # the MacBook. Each self-hosted agent uses its own SDK cache
+    # path; the local action serializes cold WSL installation.
     strategy:
       fail-fast: false
       matrix:
@@ -117,21 +116,25 @@ jobs:
         timeout-minutes: 3
       - name: Remove an incomplete WSL Flutter SDK
         run: |
-          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ] && [ "$(uname)" != "Darwin" ]; then
-            sdk="$RUNNER_TOOL_CACHE/flutter/stable-3.50.1-x64/flutter"
+          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ] && [ "$(uname)" = "Linux" ]; then
+            version=$(jq -r '.flutter' .fvmrc)
+            sdk="$RUNNER_TOOL_CACHE/flutter/$RUNNER_NAME/stable-$version-x64/flutter"
             if [ -d "$sdk" ] && [ ! -f "$sdk/bin/internal/shared.sh" ]; then
               echo "Removing incomplete Flutter SDK: $sdk"
-              rm -rf "$RUNNER_TOOL_CACHE/flutter/stable-3.50.1-x64"
+              rm -rf "$RUNNER_TOOL_CACHE/flutter/$RUNNER_NAME/stable-$version-x64"
             fi
           fi
         timeout-minutes: 3
-      - uses: subosito/flutter-action@v2
+      - uses: ./.github/actions/flutter
         with:
           channel: stable
-          flutter-version: 3.50.1
-          # lot 531: the SDK archive rides the actions cache of the
-          # runner when the GitHub fallback answers
-          cache: ${{ fromJson(needs.runners.outputs.linux_flutter_cache) }}
+          flutter-version-file: .fvmrc
+          # lot 555: the SDK archive rides the actions cache on every
+          # runner; self-hosted paths are isolated per agent
+          cache: true
+          # lot 555: each self-hosted agent restores into its own SDK path;
+          # the local action serializes cold WSL installation with flock.
+          cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
           # lot 553: the separate pub-cache step above owns the
           # dependencies on every runner, including GitHub-hosted
           pub-cache: false
@@ -190,12 +193,12 @@ jobs:
       - name: Get Flutter dependencies
         run: |
           mkdir -p "$HOME/.cache"
-          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ] && [ "$(uname)" != "Darwin" ]; then
-            # lot 542: the WSL agents share /home/olivier; serialize
-            # the first pub get so a cold cache cannot race itself
-            flock "$HOME/.cache/lestang-outils-pub-get.lock" flutter pub get > pub.txt 2>&1 && rc=0 || rc=$?
+          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ] && [ "$(uname)" = "Linux" ]; then
+            # lot 555: the WSL agents share /home/olivier; serialize
+            # the offline attempt and its online fallback as one operation.
+            flock "$HOME/.cache/lestang-outils-pub-get.lock" bash tools/ci/pub_get.sh > pub.txt 2>&1 && rc=0 || rc=$?
           else
-            flutter pub get > pub.txt 2>&1 && rc=0 || rc=$?
+            bash tools/ci/pub_get.sh > pub.txt 2>&1 && rc=0 || rc=$?
           fi
           cat pub.txt
           exit $rc
@@ -216,7 +219,7 @@ jobs:
       - name: Analyze
         if: matrix.shard == 0
         run: |
-          flutter analyze --no-fatal-infos > analyze.txt 2>&1 && rc=0 || rc=$?
+          flutter analyze --no-pub --no-fatal-infos > analyze.txt 2>&1 && rc=0 || rc=$?
           cat analyze.txt
           # every error and warning of the analyzer becomes a public
           # annotation of the run ( file, line, message ): nobody has
@@ -280,7 +283,7 @@ jobs:
       # the two
       - name: Run the shard of the suite
         run: |
-          flutter test -r expanded --total-shards ${{ needs.runners.outputs.linux_total }} --shard-index ${{ matrix.shard }} > test.txt 2>&1 && rc=0 || rc=$?
+          flutter test --no-pub -r expanded --total-shards ${{ needs.runners.outputs.linux_total }} --shard-index ${{ matrix.shard }} > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
           # annotations of the run ( 10 max ), no log download
@@ -2169,6 +2172,8 @@ jobs:
               - 'assets/**'
               - 'pubspec.yaml'
               - 'pubspec.lock'
+              - '.fvmrc'
+              - 'tools/ci/pub_get.sh'
               - '.github/workflows/ci.yml'
             # lot 533: the suite answers the third platform, a
             # lot of tests never wakes the build for nothing
@@ -2180,6 +2185,8 @@ jobs:
               - 'assets/**'
               - 'pubspec.yaml'
               - 'pubspec.lock'
+              - '.fvmrc'
+              - 'tools/ci/pub_get.sh'
               - '.github/workflows/ci.yml'
             # lot 538: the build of the Windows app answers its own
             # filter, the suite never wakes the build and the
@@ -2191,6 +2198,8 @@ jobs:
               - 'assets/**'
               - 'pubspec.yaml'
               - 'pubspec.lock'
+              - '.fvmrc'
+              - 'tools/ci/pub_get.sh'
               - '.github/workflows/ci.yml'
 
   # lot 531: the macOS target answers the CI before its lot: the
@@ -2225,7 +2234,6 @@ jobs:
       windows: ${{ steps.probe.outputs.windows }}
       linux_shards: ${{ steps.probe.outputs.linux_shards }}
       linux_total: ${{ steps.probe.outputs.linux_total }}
-      linux_flutter_cache: ${{ steps.probe.outputs.linux_flutter_cache }}
     steps:
       - name: Probe the ages of the heartbeats
         id: probe
@@ -2311,13 +2319,11 @@ jobs:
             echo 'linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
-            echo 'linux_flutter_cache=false' >> "$GITHUB_OUTPUT"
             echo 'native_linux_x64=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
           else
             echo 'linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
-            echo 'linux_flutter_cache=true' >> "$GITHUB_OUTPUT"
             echo 'native_linux_x64=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
           fi
 
@@ -2407,14 +2413,16 @@ jobs:
           key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-
         timeout-minutes: 3
-      - uses: subosito/flutter-action@v2
+      - uses: ./.github/actions/flutter
         with:
           channel: stable
-          flutter-version: 3.50.1
-          # lot 551: the self-hosted Mac reuses the SDK installed in
-          # RUNNER_TOOL_CACHE instead of restoring the 2.12 GB archive.
-          # The GitHub-hosted fallback keeps its actions cache.
-          cache: ${{ runner.environment != 'self-hosted' }}
+          flutter-version-file: .fvmrc
+          # lot 555: the self-hosted Mac uses its own persistent SDK
+          # cache path; GitHub-hosted shares the OS/arch cache key.
+          cache: true
+          # lot 555: each self-hosted agent restores into its own SDK path;
+          # the local action serializes cold WSL installation with flock.
+          cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
           # the separate pub-cache step above owns the dependencies
           pub-cache: false
       # lot 552: the self-hosted Mac keeps CocoaPods and Xcode derived
@@ -2506,9 +2514,9 @@ jobs:
         timeout-minutes: 3
       - name: Build the macOS app in debug
         run: |
-          flutter pub get
+          bash tools/ci/pub_get.sh
           rm -rf "build/macos/Build/Products/Debug/LestangPdfEditor.app"
-          flutter build macos --debug > macos.txt 2>&1 && rc=0 || rc=$?
+          flutter build macos --debug --no-pub > macos.txt 2>&1 && rc=0 || rc=$?
           tail -40 macos.txt
           grep -E 'error:|warning:' macos.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
           {
@@ -2623,18 +2631,20 @@ jobs:
           key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
           restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-
         timeout-minutes: 3
-      - uses: subosito/flutter-action@v2
+      - uses: ./.github/actions/flutter
         with:
           channel: stable
-          flutter-version: 3.50.1
-          # lot 551: the self-hosted Mac reuses the SDK installed in
-          # RUNNER_TOOL_CACHE instead of restoring the 2.12 GB archive.
-          # The GitHub-hosted fallback keeps its actions cache.
-          cache: ${{ runner.environment != 'self-hosted' }}
+          flutter-version-file: .fvmrc
+          # lot 555: the self-hosted Mac uses its own persistent SDK
+          # cache path; GitHub-hosted shares the OS/arch cache key.
+          cache: true
+          # lot 555: each self-hosted agent restores into its own SDK path;
+          # the local action serializes cold WSL installation with flock.
+          cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
           # the separate pub-cache step above owns the dependencies
           pub-cache: false
         timeout-minutes: 10
-      - run: flutter pub get
+      - run: bash tools/ci/pub_get.sh
         timeout-minutes: 3
       # lot 534: the compiler cache of the dylibs, the same ride
       # as the Linux band: the ccache home of the runner walks
@@ -2699,7 +2709,7 @@ jobs:
       # the two
       - name: Run the whole suite
         run: |
-          flutter test -r expanded > test.txt 2>&1 && rc=0 || rc=$?
+          flutter test --no-pub -r expanded > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
           # annotations of the run ( 10 max ), no log download
@@ -2855,14 +2865,16 @@ jobs:
         if: runner.environment == 'github-hosted'
         shell: powershell
         run: Set-MpPreference -DisableRealtimeMonitoring $true
-      # lot 552: the self-hosted PC reuses the SDK installed in
-      # RUNNER_TOOL_CACHE instead of uploading the 1.89 GB archive.
-      # The GitHub-hosted fallback keeps its actions cache.
-      - uses: subosito/flutter-action@v2
+      # lot 555: the self-hosted PC uses its own persistent SDK cache
+      # path; GitHub-hosted shares the OS/arch cache key.
+      - uses: ./.github/actions/flutter
         with:
           channel: stable
-          flutter-version: 3.50.1
-          cache: ${{ runner.environment != 'self-hosted' }}
+          flutter-version-file: .fvmrc
+          cache: true
+          # lot 555: each self-hosted agent restores into its own SDK path;
+          # the local action serializes cold WSL installation with flock.
+          cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
           # the separate pub-cache step above owns the dependencies
           pub-cache: false
       - name: Build the Windows app in debug
@@ -2875,9 +2887,12 @@ jobs:
         shell: cmd
         run: |
           flutter doctor -v > windows-build.txt 2>&1
-          flutter pub get >> windows-build.txt 2>&1
-          if errorlevel 1 exit /b 1
-          flutter build windows --debug >> windows-build.txt 2>&1
+          flutter pub get --offline >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            flutter pub get >> windows-build.txt 2>&1
+            if errorlevel 1 exit /b 1
+          )
+          flutter build windows --debug --no-pub >> windows-build.txt 2>&1
           if errorlevel 1 exit /b 1
           type windows-build.txt
       - name: Publish the failure tail on the ci-log branch
@@ -2904,4 +2919,5 @@ jobs:
           git add ci-tail-windows-build.txt
           git commit -q -m "windows-build tail of run $env:GITHUB_RUN_ID"
           git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
+
 

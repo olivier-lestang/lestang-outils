@@ -28,7 +28,7 @@ void main() {
     /* the SDK of the build walks the same pin as the other
        bands, the cache answers the pub store of the second
        run */
-    expect(ci, contains('flutter-version: 3.50.1'));
+    expect(ci, contains('flutter-version-file: .fvmrc'));
     expect(ci, contains('    timeout-minutes: 45'));
     /* the tail of a red build rides the ci-log branch, the
        same honesty as the native halves */
@@ -61,7 +61,7 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-538-ci-windows-build'));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-553'));
+    expect(ci, contains('311-555'));
   });
 }
 

@@ -49,7 +49,7 @@ void main() {
     expect(ci, contains('  macos-test:'));
     expect(ci, isNot(contains('  macos-test-0:')));
     expect(ci, isNot(contains('--total-shards 5 --shard-index')));
-    expect(ci, contains('flutter test -r expanded > test.txt'));
+    expect(ci, contains('flutter test --no-pub -r expanded > test.txt'));
   });
 
   test('the forks never wake the machines of the house', () {
@@ -79,7 +79,7 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-534-ci-eight-shards'));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-553'));
+    expect(ci, contains('311-555'));
   });
 }
 
