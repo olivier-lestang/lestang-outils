@@ -76,7 +76,7 @@ void main() {
     expect(ci, contains('lot-533-ci-macos-tests'));
     /* the ceiling of the living comment, the pin walks with it,
        the lot 534 moves it the same way */
-    expect(ci, contains('311-552'));
+    expect(ci, contains('311-553'));
   });
 }
 
