@@ -153,8 +153,10 @@ runs:
       shell: powershell
       run: |
         $sdk = '${{ steps.flutter-action.outputs.CACHE-PATH }}/flutter'
-        if (Test-Path $sdk) -and -not (Test-Path (Join-Path $sdk 'bin/internal/shared.sh')) {
-          Remove-Item -Recurse -Force $sdk
+        if (Test-Path $sdk) {
+          if (-not (Test-Path (Join-Path $sdk 'bin/internal/shared.sh'))) {
+            Remove-Item -Recurse -Force $sdk
+          }
         }
 
     - name: Run setup script
