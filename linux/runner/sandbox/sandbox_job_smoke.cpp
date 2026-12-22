@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 #include <string>
@@ -119,9 +120,11 @@ int ThreadProbe(void* opaque) {
 
 int MemoryProbe(void* opaque) {
   (void)opaque;
-  void* allocation = malloc(1024ULL * 1024ULL * 1024ULL);
-  if (allocation == nullptr) return 0;
-  free(allocation);
+  const size_t size = 1024ULL * 1024ULL * 1024ULL;
+  void* allocation = mmap(nullptr, size, PROT_READ | PROT_WRITE,
+                          MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  if (allocation == MAP_FAILED) return 0;
+  munmap(allocation, size);
   return 1;
 }
 
@@ -227,6 +230,12 @@ int main() {
   const bool memory_launched = lestang::runner::sandbox::RunSandboxedWithLimits(
       workdir, MemoryProbe, nullptr, memory_limits, &memory_exit_code, &error);
   const bool memory_enforced = memory_launched && memory_exit_code == 0;
+  if (!memory_enforced) {
+    std::fprintf(stderr,
+                 "memory diagnostic: launched=%s exit_code=%d error=%s\n",
+                 memory_launched ? "true" : "false", memory_exit_code,
+                 error.c_str());
+  }
   Pin("memory_enforced", memory_enforced);
 
   int propagated_exit_code = -1;
