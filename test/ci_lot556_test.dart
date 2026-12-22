@@ -12,7 +12,7 @@ void main() {
   final setup = File('.github/actions/flutter/setup.sh').readAsStringSync();
 
   test('self hosted SDKs stay local and GitHub hosted keeps the cache', () {
-    final githubCache = r"cache: ${{ runner.environment == 'github-hosted' }}";
+    const githubCache = r"cache: ${{ runner.environment == 'github-hosted' }}";
     expect(githubCache.allMatches(ci).length, 4);
     expect(ci.contains('cache: true'), isFalse);
     expect('cache-path:'.allMatches(ci).length, 4);
