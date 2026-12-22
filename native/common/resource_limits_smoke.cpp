@@ -85,6 +85,32 @@ int main() {
   Pin("invalid platform memory is refused",
       !IsMemoryCompatibilityOk(BuildMode::kRelease, WorkerRole::kRender, 8192, 63));
 
+  std::int64_t address_space_mib = 0;
+  Pin("Linux default keeps the Windows reference",
+      ResolveLinuxAddressSpaceMiB(BuildMode::kRelease, WorkerRole::kRender, 8192,
+                                  0, &address_space_mib, &error) &&
+          address_space_mib == 3072);
+  Pin("Linux explicit reference is accepted",
+      ResolveLinuxAddressSpaceMiB(BuildMode::kRelease, WorkerRole::kRender, 8192,
+                                  1024, &address_space_mib, &error) &&
+          address_space_mib == 3072);
+  Pin("Linux explicit headroom is accepted",
+      ResolveLinuxAddressSpaceMiB(BuildMode::kRelease, WorkerRole::kRender, 8192,
+                                  2048, &address_space_mib, &error) &&
+          address_space_mib == 5120);
+  Pin("Linux below Windows is refused",
+      !ResolveLinuxAddressSpaceMiB(BuildMode::kRelease, WorkerRole::kRender, 8192,
+                                   512, &address_space_mib, &error) &&
+          error.find("Windows compatibility reference") != std::string::npos);
+  Pin("Linux debug fallback keeps the reference",
+      ResolveLinuxAddressSpaceMiB(BuildMode::kDebug, WorkerRole::kRender, 0, 0,
+                                  &address_space_mib, &error) &&
+          address_space_mib == 3072);
+  Pin("Linux invalid build mode is refused",
+      !ResolveLinuxAddressSpaceMiB(static_cast<BuildMode>(99),
+                                   WorkerRole::kRender, 8192, 0,
+                                   &address_space_mib, &error));
+
   // Every published job record keeps its build, origin, and UTC timestamp.
   JobMeasurement measurement;
   measurement.job_id = "ocr-001";

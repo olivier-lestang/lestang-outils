@@ -99,6 +99,7 @@ void main() {
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     final callback =
         File('native/worker/job_callback.cpp').readAsStringSync();
+    final io = File('native/worker/job_io.cpp').readAsStringSync();
     final job = File('native/worker/job.cpp').readAsStringSync();
 
     expect(jobSmoke, contains('RunSandboxed'));
@@ -109,8 +110,8 @@ void main() {
     expect(jobSmoke, contains('cpu_limit_enforced'));
     expect(jobSmoke, contains('process_limit_refused'));
     expect(callback, contains('ValidateJobRequest'));
-    expect(callback, contains('Smoke-only'));
-    expect(callback, contains('kExitInputTooLarge'));
+    expect(callback, contains('role_handler_unavailable'));
+    expect(io, contains('kExitInputTooLarge'));
     expect(job, contains('sandbox_backend_unavailable'));
     expect(job, isNot(contains('RunJobCallback')));
     expect(jobSmoke, contains('output_verified'));

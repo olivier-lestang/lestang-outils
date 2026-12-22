@@ -14,11 +14,11 @@ CI validates the embedded helper signature, entitlements, and dynamic dependenci
 
 ## Linux backend
 
-`linux/runner/sandbox` applies no_new_privs, unprivileged user, mount, network, IPC, and UTS namespaces, a runtime-probed Landlock ruleset, and a seccomp BPF filter. Its isolated smoke pins network refusal, outside-workdir write refusal, inside-workdir write permission, and no_new_privs. The portable worker still fails closed until the job launcher integrates this backend.
+`linux/runner/sandbox` applies no_new_privs, a runtime-probed Landlock ruleset restricted to the dedicated job workdir, and stacked seccomp BPF filters. The profile does not claim user, mount, PID namespace or cgroup isolation. `RLIMIT_AS` enforces the memory policy; with `max_processes = 1`, a second filter refuses new processes while allowing threads. Higher process counts fail closed without a delegable cgroup v2 `pids` controller, and `RLIMIT_NPROC` is never used. The production adapter dispatches to registered native role handlers; a missing adapter or handler fails closed. Its isolated smokes pin network refusal, workdir write boundaries, CPU and address-space limits, fork refusal, thread allowance, and the network SHA-256 callback end to end.
 
 ## Resource and measurement policy
 
-Windows defines the minimum compatible memory policy for the same build mode and worker role. Debug, profile, and release measurements remain separate. Every job record identifies the physical machine or VM, includes a UTC ISO 8601 timestamp, and excludes hostile file contents and secrets.
+Windows defines the minimum compatible memory policy for the same build mode and worker role. Linux resolves an address-space rlimit of two bases plus 1 GiB of runtime headroom and refuses an explicit request below the Windows reference. Debug, profile, and release measurements remain separate. Every job record identifies the physical machine or VM, includes a UTC ISO 8601 timestamp, and excludes hostile file contents and secrets.
 
 `native/common/worker_measurement.h` is the common writer for those records. It validates the job identifier and host metadata, emits `timestamp_utc` as `YYYY-MM-DDTHH:MM:SSZ`, and keeps `build`, `role`, `ram_mib`, `duration_ms`, `peak_memory_mib`, `exit_code`, `respawns`, `timeout`, and `sandbox` in one JSON object. The CI aggregator must preserve these fields when it publishes CSV or JSON artifacts; it must never merge debug and normal-mode measurements silently.
 

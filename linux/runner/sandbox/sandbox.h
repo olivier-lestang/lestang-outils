@@ -23,8 +23,12 @@ typedef int (*SandboxChildMain)(void* context);
 struct SandboxExecutionLimits {
   // Zero means that no explicit CPU timeout is requested.
   std::int64_t cpu_seconds = 0;
-  // The current profile has no per-job process namespace or cgroup. A
-  // nonzero value is refused instead of being silently ignored.
+  // Zero means no address-space rlimit. A positive value is enforced with
+  // RLIMIT_AS and derived from the Windows-compatible memory policy.
+  std::int64_t address_space_mib = 0;
+  // Zero preserves the legacy escape-probe behavior. One allows threads but
+  // refuses new processes with seccomp. More than one is refused because this
+  // unprivileged profile has no delegable cgroup v2 pids controller.
   std::int64_t max_processes = 0;
 };
 

@@ -1,42 +1,53 @@
 # Native worker
 
-The native worker is the headless C++ process that will own hostile PDF,
-OCR, deskew and image jobs. It does not load a nib, does not start Flutter
-and does not fall back to an in-process Dart twin.
+The native worker is the headless C++ process that owns hostile PDF, OCR,
+deskew and image jobs. It does not load a nib, does not start Flutter and does
+not fall back to an in-process Dart twin.
 
 ## Current contract
 
-No production backend is registered yet. Every well-formed job is therefore
-refused by `RunJob` with exit code 3 and the error code
-`sandbox_backend_unavailable`. Invalid requests use exit code 2. No input
-file is opened and no output file is created while the backend is absent.
+`RunJob` fails closed with exit code 3 and `sandbox_backend_unavailable` when
+no production adapter is registered for the current platform. Invalid requests
+use exit code 2. No input file is opened and no output file is created while
+the backend is absent.
 
-`AuthorizeJobBackend` makes backend selection explicit and checks mandatory
-filesystem, network, CPU, memory and per-job process capabilities without
-opening either path. A successful authorization only permits a backend
-adapter to be called; it does not execute a job. Missing memory or process
-capabilities produce distinct refusal codes and never cause a fallback.
+The Linux adapter in `linux/runner/sandbox/sandbox_job_backend.cpp` registers
+`kLinuxLandlockSeccomp` when it is linked. It authorizes mandatory filesystem,
+network, CPU, memory and per-job process capabilities, then runs a registered
+role handler beneath the Linux boundary. A role without a native handler is
+refused with `role_handler_unavailable`; there is no implicit copy handler in
+production.
+
+`AuthorizeJobBackend` keeps backend selection explicit. A successful
+authorization only permits an adapter to be called; it does not execute a job.
+Missing memory or process capabilities produce distinct refusal codes and
+never cause a fallback.
 
 ## Command line
 
 ```text
 LestangPdfEditorHelper --job-id ID --role render|ocr|image|network \
   --input PATH --output PATH [--memory-mib N] [--cpu-seconds N] \
-  [--max-input-bytes N] [--max-processes N]
+  [--max-input-bytes N] [--max-processes N] \
+  [--build-mode debug|profile|release] [--total-ram-mib N]
 ```
+
+`total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
+policy then uses the Windows fallback reference.
 
 ## Logs
 
-Refusals are structured JSON on stderr with an ISO 8601 UTC timestamp,
-job id, pid, role, stage and error code. Hostile paths, file contents and
-secrets are never logged. An unsafe job id is replaced by `invalid`.
+Refusals are structured JSON on stderr with an ISO 8601 UTC timestamp, job id,
+pid, role, stage and error code. Hostile paths, file contents and secrets are
+never logged. An unsafe job id is replaced by `invalid`.
 
 ## Tests
 
-`native/worker/job_smoke.cpp` pins the validation contract, explicit backend
-authorization, mandatory capabilities, the fail-closed exit code and the
-privacy of the refusal log. The macOS CI compiles and runs
-this smoke with clang before building the app.
+`native/worker/job_smoke.cpp` pins validation, explicit backend authorization,
+mandatory capabilities, the fail-closed exit code and refusal-log privacy.
+`native/common/resource_limits_smoke.cpp` pins the Windows-compatible Linux
+address-space policy. The Linux job smoke covers the production adapter and
+the network SHA-256 handler end to end.
 
 ## macOS self-test and packaging
 

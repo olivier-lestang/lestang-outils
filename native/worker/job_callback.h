@@ -1,19 +1,19 @@
-/* Smoke-only portable job callback. SPDX-License-Identifier: MIT. */
+/* Portable job callback registry. SPDX-License-Identifier: MIT. */
 #ifndef LESTANG_NATIVE_WORKER_JOB_CALLBACK_H
 #define LESTANG_NATIVE_WORKER_JOB_CALLBACK_H
 
-#include "job.h"
+#include "job_io.h"
 
 namespace lestang::worker {
 
-constexpr int kExitJobCallbackFailed = 4;
-constexpr int kExitInputTooLarge = 5;
+/* A role handler performs the real transformation of a confined job. Handlers
+   are registered during static initialization; no implicit copy or Dart
+   in-process fallback exists. A missing handler is an explicit refusal. */
+using JobCallbackHandler = JobResult (*)(const JobRequest& request);
 
-/* This function is compiled only into sandbox smoke tests. It validates
-   the portable request, copies input to output and enforces max_input_bytes.
-   The Linux launcher applies CPU limits in the smoke tests; memory and
-   process limits are not enforced here. It must never be used for hostile
-   production jobs; the production RunJob API remains fail-closed. */
+bool RegisterJobCallbackHandler(lestang::sandbox::WorkerRole role,
+                                JobCallbackHandler handler);
+bool HasJobCallbackHandler(lestang::sandbox::WorkerRole role);
 JobResult RunJobCallback(const JobRequest& request);
 
 }  // namespace lestang::worker

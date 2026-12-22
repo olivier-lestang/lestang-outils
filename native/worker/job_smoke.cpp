@@ -42,6 +42,13 @@ int main() {
                            role == lestang::sandbox::WorkerRole::kOcr);
   Pin("reject unknown role", !lestang::worker::ParseJobRole("unknown", &role));
 
+  lestang::sandbox::BuildMode build_mode = lestang::sandbox::BuildMode::kDebug;
+  Pin("parse release build mode",
+      lestang::worker::ParseBuildMode("release", &build_mode) &&
+          build_mode == lestang::sandbox::BuildMode::kRelease);
+  Pin("reject unknown build mode",
+      !lestang::worker::ParseBuildMode("unknown", &build_mode));
+
   const JobRequest valid = ValidRequest();
   std::string error;
   Pin("valid request passes validation",
@@ -78,6 +85,16 @@ int main() {
   invalid = valid;
   invalid.limits.memory_mib = 63;
   Pin("memory below the policy floor is refused",
+      !lestang::worker::ValidateJobRequest(invalid, &error));
+
+  invalid = valid;
+  invalid.total_ram_mib = -1;
+  Pin("negative total RAM is refused",
+      !lestang::worker::ValidateJobRequest(invalid, &error));
+
+  invalid = valid;
+  invalid.build_mode = static_cast<lestang::sandbox::BuildMode>(99);
+  Pin("invalid build mode is refused",
       !lestang::worker::ValidateJobRequest(invalid, &error));
 
   invalid = valid;
