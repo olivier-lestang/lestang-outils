@@ -42,7 +42,7 @@ void main() {
   test('the provisioning parallelism uses the strategy key', () {
     expect(
       provision,
-      contains('  strategy:\n      fail-fast: false\n      max-parallel: 2\n'),
+      contains('    strategy:\n      fail-fast: false\n      max-parallel: 2\n      matrix:\n'),
     );
     expect(provision.contains('\n    max-parallel: 2\n'), isFalse);
   });
