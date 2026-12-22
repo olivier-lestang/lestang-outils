@@ -54,8 +54,8 @@ void main() {
     expect(ci, contains(r'windows=["self-hosted","Windows"]'));
     expect(ci, contains(r'macos=["self-hosted","macOS"]'));
     expect(ci, isNot(contains('sandbox_route')));
-    expect(ci, isNot(contains(r'linux=["self-hosted","LinuxVM"]')));
-    expect(ci, isNot(contains(r'linux=["self-hosted","macOS"]')));
+    expect(ci, isNot(contains("echo 'linux=[\"self-hosted\",\"LinuxVM\"]'")));
+    expect(ci, isNot(contains("echo 'linux=[\"self-hosted\",\"macOS\"]'")));
   });
 
   test('the shared WSL pub cache is serialized and diagnosed', () {

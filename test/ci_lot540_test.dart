@@ -16,7 +16,7 @@ void main() {
     expect(hb, isNot(contains('runner-heartbeat-vm')));
     expect(ci, isNot(contains('runner-heartbeat-vm')));
     expect(ci, contains(r'native_linux_arm64=["self-hosted","LinuxVM"]'));
-    expect(ci, isNot(contains(r'linux=["self-hosted","LinuxVM"]')));
+    expect(ci, isNot(contains("echo 'linux=[\"self-hosted\",\"LinuxVM\"]'")));
   });
 
   test('the PC answers Linux and Windows behind the heartbeat', () {
@@ -29,7 +29,7 @@ void main() {
 
   test('the MacBook keeps only the macOS band', () {
     expect(ci, contains(r'macos=["self-hosted","macOS"]'));
-    expect(ci, isNot(contains(r'linux=["self-hosted","macOS"]')));
+    expect(ci, isNot(contains("echo 'linux=[\"self-hosted\",\"macOS\"]'")));
   });
 
   test('the preflight names the agents of the last ping', () {

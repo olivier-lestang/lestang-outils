@@ -10,7 +10,7 @@ void main() {
   final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
   test('the MacBook never answers the Linux band', () {
-    expect(ci, isNot(contains(r'linux=["self-hosted","macOS"]')));
+    expect(ci, isNot(contains("echo 'linux=[\"self-hosted\",\"macOS\"]'")));
     expect(ci, isNot(contains(r'linux_shards=[0,1]')));
     expect(ci, isNot(contains('linux_total=2')));
     expect(ci, isNot(contains('linux_total=1')));

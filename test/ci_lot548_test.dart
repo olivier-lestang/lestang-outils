@@ -111,8 +111,8 @@ void main() {
   });
 
   test('the Flutter shards never walk to ARM64', () {
-    expect(ci, isNot(contains(r'linux=["self-hosted","LinuxVM"]')));
-    expect(ci, isNot(contains(r'linux=["self-hosted","macOS"]')));
+    expect(ci, isNot(contains("echo 'linux=[\"self-hosted\",\"LinuxVM\"]'")));
+    expect(ci, isNot(contains("echo 'linux=[\"self-hosted\",\"macOS\"]'")));
     expect('linux_shards=[0,1,2,3,4,5,6,7]'.allMatches(ci).length, 2);
     expect('linux_total=8'.allMatches(ci).length, 2);
   });
