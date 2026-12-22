@@ -33,6 +33,8 @@ struct SandboxExecutionLimits {
   // Zero means no wall-clock deadline. The parent kills and reaps the child
   // when a positive deadline expires.
   std::int64_t wall_clock_seconds = 0;
+  // Zero means that the platform default output file-size limit is used.
+  std::int64_t max_output_bytes = 0;
 };
 
 bool RunSandboxedWithLimits(const std::string& workdir,

@@ -376,6 +376,21 @@ bool ApplyExecutionLimits(const SandboxExecutionLimits& limits,
       return false;
     }
   }
+  if (limits.max_output_bytes > 0) {
+    if (static_cast<unsigned long long>(limits.max_output_bytes) >
+        std::numeric_limits<rlim_t>::max()) {
+      SetError(error, "max_output_bytes is too large for RLIMIT_FSIZE");
+      return false;
+    }
+    struct rlimit file_size_limit;
+    file_size_limit.rlim_cur = static_cast<rlim_t>(limits.max_output_bytes);
+    file_size_limit.rlim_max = file_size_limit.rlim_cur;
+    if (setrlimit(RLIMIT_FSIZE, &file_size_limit) != 0) {
+      SetError(error, std::string("cannot apply the file-size limit: ") +
+                          strerror(errno));
+      return false;
+    }
+  }
   return true;
 }
 
@@ -478,6 +493,10 @@ bool RunSandboxedWithLimits(const std::string& workdir,
   }
   if (limits.wall_clock_seconds < 0) {
     SetError(error, "wall_clock_seconds must not be negative");
+    return false;
+  }
+  if (limits.max_output_bytes < 0) {
+    SetError(error, "max_output_bytes must not be negative");
     return false;
   }
   if (timed_out != nullptr) *timed_out = false;

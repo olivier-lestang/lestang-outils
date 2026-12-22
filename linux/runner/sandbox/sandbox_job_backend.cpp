@@ -9,6 +9,7 @@
 #include "../../../native/worker/job_callback.h"
 #include "../../../native/worker/job_io.h"
 
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -150,6 +151,10 @@ lestang::worker::JobResult RunLinuxJobBackend(
   execution_limits.address_space_mib = address_space_mib;
   execution_limits.max_processes = max_processes;
   execution_limits.wall_clock_seconds = request.limits.wall_clock_seconds;
+  execution_limits.max_output_bytes =
+      request.limits.max_output_bytes > 0
+          ? request.limits.max_output_bytes
+          : kDefaultMaxOutputBytes;
   int exit_code = -1;
   bool timed_out = false;
   if (!RunSandboxedWithLimits(workdir, RunLinuxJobChild, &context,
@@ -162,15 +167,17 @@ lestang::worker::JobResult RunLinuxJobBackend(
                      "sandboxed job exceeded wall_clock_seconds"};
   }
 
+  if (exit_code == 128 + SIGXFSZ) {
+    return JobResult{kExitOutputTooLarge, "output_too_large",
+                     "sandboxed job exceeded max_output_bytes"};
+  }
+
   if (exit_code != 0) return ReadChildResult(result_path, exit_code);
 
   JobRequest output_copy = context.request;
   output_copy.input_path = output_path;
   output_copy.output_path = request.output_path;
-  output_copy.limits.max_input_bytes =
-      request.limits.max_input_bytes > 0
-          ? request.limits.max_input_bytes
-          : kDefaultMaxOutputBytes;
+  output_copy.limits.max_input_bytes = JobOutputLimitBytes(request);
   return CopyJobInputToOutput(output_copy);
 }
 
