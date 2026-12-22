@@ -1,4 +1,8 @@
 name: heartbeat
+# The local scheduler tools/ci/heartbeat_scheduler.dart uses
+# tools/ci/ping_schedule.dart for adaptive delays. The GitHub cron is only
+# a best-effort fallback for macOS and Windows; Linux targets require
+# workflow_dispatch so their architecture is always explicit.
 
 on:
   schedule:
