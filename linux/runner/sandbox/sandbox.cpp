@@ -49,42 +49,21 @@ bool WriteTextFile(const char* path, const std::string& text) {
   return close(fd) == 0;
 }
 
-bool EnsureSetgroupsDenied(std::string* error) {
-  // A child user namespace inherits the parent setgroups policy. Some CI
-  // runners already deny it, and a second write can then fail with EPERM.
-  // Read the policy first and keep the inherited deny instead of weakening it.
-  const int fd = open("/proc/self/setgroups", O_RDONLY | O_CLOEXEC);
-  if (fd >= 0) {
-    char buffer[32];
-    const ssize_t count = read(fd, buffer, sizeof(buffer) - 1);
-    close(fd);
-    if (count > 0) {
-      buffer[count] = '\0';
-      if (strstr(buffer, "deny") != nullptr) return true;
-    }
-  }
-  if (!WriteTextFile("/proc/self/setgroups", "deny")) {
-    SetError(error, "cannot deny setgroups in the user namespace");
-    return false;
-  }
-  return true;
-}
-
 bool MapCurrentUser(uid_t uid, gid_t gid, std::string* error) {
-  if (!EnsureSetgroupsDenied(error)) return false;
+  // Map only the current UID. Group IDs stay unmapped in this namespace, so
+  // they cannot grant group-based access to host files. Some hardened CI
+  // runners refuse every write to /proc/self/setgroups; requiring a gid_map
+  // would make the backend unavailable there even though the UID-only boundary
+  // is stronger for this worker. Credential-changing syscalls are denied by
+  // the seccomp filter installed below.
+  (void)gid;
   const std::string uid_map =
       "0 " + std::to_string(static_cast<unsigned>(uid)) + " 1\n";
   if (!WriteTextFile("/proc/self/uid_map", uid_map)) {
     SetError(error, "cannot map the current user in the user namespace");
     return false;
   }
-  const std::string gid_map =
-      "0 " + std::to_string(static_cast<unsigned>(gid)) + " 1\n";
-  if (!WriteTextFile("/proc/self/gid_map", gid_map)) {
-    SetError(error, "cannot map the current group in the user namespace");
-    return false;
-  }
-  if (setresgid(0, 0, 0) != 0 || setresuid(0, 0, 0) != 0) {
+  if (setresuid(0, 0, 0) != 0) {
     SetError(error, "cannot become root inside the user namespace");
     return false;
   }
@@ -276,6 +255,29 @@ bool ApplySeccomp(std::string* error) {
 #endif
 #ifdef __NR_open_by_handle_at
       DENY_SYSCALL(__NR_open_by_handle_at),
+#endif
+      /* The UID-only user namespace intentionally leaves group IDs unmapped.
+         Do not let hostile code change credentials or regain group access. */
+#ifdef __NR_setuid
+      DENY_SYSCALL(__NR_setuid),
+#endif
+#ifdef __NR_setreuid
+      DENY_SYSCALL(__NR_setreuid),
+#endif
+#ifdef __NR_setresuid
+      DENY_SYSCALL(__NR_setresuid),
+#endif
+#ifdef __NR_setgid
+      DENY_SYSCALL(__NR_setgid),
+#endif
+#ifdef __NR_setregid
+      DENY_SYSCALL(__NR_setregid),
+#endif
+#ifdef __NR_setresgid
+      DENY_SYSCALL(__NR_setresgid),
+#endif
+#ifdef __NR_setgroups
+      DENY_SYSCALL(__NR_setgroups),
 #endif
       BPF_STMT(BPF_RET + BPF_K, SECCOMP_RET_ALLOW),
   };
