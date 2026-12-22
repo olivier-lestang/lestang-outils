@@ -2,9 +2,12 @@
    SPDX-License-Identifier: MIT. */
 #include "job.h"
 
+#include "../pdf_crypt/pdf_crypt_native.h"
+
 #include "../common/worker_measurement.h"
 
 #include <cerrno>
+#include <cstring>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -60,6 +63,22 @@ bool ParseNonNegative(const std::string& value, std::int64_t* output) {
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (argc == 2 && std::string(argv[1]) == "--self-test") {
+    const uint8_t input[] = { 'a', 'b', 'c' };
+    const uint8_t expected[16] = {
+        0x90, 0x01, 0x50, 0x98, 0x3c, 0xd2, 0x4f, 0xb0,
+        0xd6, 0x96, 0x3f, 0x7d, 0x28, 0xe1, 0x7f, 0x72};
+    uint8_t digest[16]{};
+    const int rc = pdfc_md5(input, sizeof(input), digest);
+    const bool ok = rc == 0 &&
+                    std::memcmp(digest, expected, sizeof(expected)) == 0;
+    std::fprintf(stderr,
+                 "{\"event\":\"worker_self_test\","
+                 "\"core\":\"pdf_crypt_md5\",\"ok\":%s}\n",
+                 ok ? "true" : "false");
+    return ok ? 0 : 1;
+  }
+
   JobRequest request;
   bool have_role = false;
 

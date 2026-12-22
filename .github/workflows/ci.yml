@@ -2371,6 +2371,15 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
+      - name: Run the macOS native worker self-test
+        run: |
+          helper=$(find "$(pwd)" -path '*LestangPdfEditor.app/Contents/MacOS/LestangPdfEditorHelper' -print -quit)
+          if [ -z "$helper" ]; then
+            echo "::error::the macOS helper was not embedded in the app"
+            exit 1
+          fi
+          "$helper" --self-test
+        timeout-minutes: 3
       - name: Answer the failure on the ci-log branch
         if: failure()
         continue-on-error: true

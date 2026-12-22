@@ -30,3 +30,10 @@ secrets are never logged. An unsafe job id is replaced by `invalid`.
 `native/worker/job_smoke.cpp` pins the validation contract, the fail-closed
 exit code and the privacy of the refusal log. The macOS CI compiles and runs
 this smoke with clang before building the app.
+
+## macOS self-test
+
+`LestangPdfEditorHelper --self-test` computes MD5 of `abc` through the
+linked native crypt core and checks the standard vector. The macOS CI runs
+this command on the helper embedded in the built app, so the test covers the
+real Helper target rather than a separate scratch binary.
