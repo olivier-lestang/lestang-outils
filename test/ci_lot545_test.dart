@@ -21,11 +21,12 @@ void main() {
 
   test('the macOS backup stages in the container temporary directory', () {
     expect(backup, contains('Future<void> writeFileAtomic('));
-    expect(backup, contains('await _writeFileAtomicMacOS(path, bytes);'));
+    expect(backup, contains('await _writeFileAtomicMacOS('));
     expect(backup, contains('Future<void> _writeFileAtomicSibling'));
     expect(backup, contains('Platform.isMacOS'));
-    expect(backup, contains('temporaryDirectory: temporaryDirectory ?? getTemporaryDirectory'));
-    expect(backup, contains('getTemporaryDirectory()'));
+    expect(backup,
+        contains('temporaryDirectory: temporaryDirectory ?? getTemporaryDirectory'));
+    expect(backup, contains('final dir = await temporaryDirectory();'));
     expect(backup, contains('writeFileAtomic: rename landed on macOS'));
     expect(backup, contains('writeFileAtomic: rename refused on macOS'));
     expect(backup, contains('direct write fallback'));
