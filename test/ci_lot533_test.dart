@@ -41,7 +41,7 @@ void main() {
   });
 
   test('the test shards answer the macostest filter, the build does not', () {
-    expect(ci, contains(r'macostest: ${{ steps.filter.outputs.macostest }}'));
+    expect(ci, contains(r"macostest: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.macostest == 'true' }}"));
     /* lot 538: the variable CI_MACOS answers false to silence
        the band, the pin walks with the prefix */
     expect(ci, contains("if: vars.CI_MACOS != 'false' && needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"));
@@ -76,6 +76,6 @@ void main() {
     expect(ci, contains('lot-533-ci-macos-tests'));
     /* the ceiling of the living comment, the pin walks with it,
        the lot 534 moves it the same way */
-    expect(ci, contains('311-546'));
+    expect(ci, contains('311-547'));
   });
 }
