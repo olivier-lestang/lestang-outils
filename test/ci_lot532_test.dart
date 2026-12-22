@@ -43,15 +43,15 @@ void main() {
     expect(
         ci,
         contains(
-            r"key: native-ccache-linux-${{ hashFiles('native/**') }}"));
+            r"key: native-ccache-linux-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}"));
     expect(
         ci,
         contains(
-            r"key: native-ccache-asan-${{ hashFiles('native/**') }}"));
+            r"key: native-ccache-asan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}"));
     expect(
         ci,
         contains(
-            r"key: native-ccache-mingw-${{ hashFiles('native/**') }}"));
+            r"key: native-ccache-mingw-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}"));
     expect(ci, contains('restore-keys: native-ccache-linux-'));
     expect(ci, contains('restore-keys: native-ccache-asan-'));
     expect(ci, contains('restore-keys: native-ccache-mingw-'));
@@ -84,6 +84,7 @@ void main() {
     // the ceiling of the living comment, the pin walks with it,
     // the lot 533 moved it the same way, the lot 534 moves it
     // again
-    expect(ci, contains('311-551'));
+    expect(ci, contains('311-552'));
   });
 }
+

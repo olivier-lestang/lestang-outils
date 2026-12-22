@@ -22,7 +22,8 @@ void main() {
 
   test('the separate pub cache and the lot branch stay pinned', () {
     expect(ci, contains('lot-551-macos-preinstalled-flutter'));
-    expect(ci, contains('311-551'));
+    expect(ci, contains('311-552'));
     expect(ci, contains(r'path: ${{ runner.temp }}/pub-cache'));
   });
 }
+
