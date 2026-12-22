@@ -117,7 +117,7 @@ jobs:
           channel: stable
           flutter-version-file: .fvmrc
           # lot 556: only GitHub-hosted runners use the actions cache;
-          # runner; self-hosted paths are isolated per agent
+          # self-hosted agents reuse their local SDK
           cache: ${{ runner.environment == 'github-hosted' }}
           # lot 556: each self-hosted agent keeps its own local SDK path;
           # the local action serializes cold WSL installation with flock.
@@ -2408,7 +2408,7 @@ jobs:
           channel: stable
           flutter-version-file: .fvmrc
           # lot 556: the self-hosted Mac reuses its local SDK;
-          # cache path; GitHub-hosted shares the OS/arch cache key.
+          # GitHub-hosted shares the OS/arch cache key.
           cache: ${{ runner.environment == 'github-hosted' }}
           # lot 556: each self-hosted agent keeps its own local SDK path;
           # the local action serializes cold WSL installation with flock.
@@ -2626,7 +2626,7 @@ jobs:
           channel: stable
           flutter-version-file: .fvmrc
           # lot 556: the self-hosted Mac reuses its local SDK;
-          # cache path; GitHub-hosted shares the OS/arch cache key.
+          # GitHub-hosted shares the OS/arch cache key.
           cache: ${{ runner.environment == 'github-hosted' }}
           # lot 556: each self-hosted agent keeps its own local SDK path;
           # the local action serializes cold WSL installation with flock.
@@ -2856,7 +2856,7 @@ jobs:
         shell: powershell
         run: Set-MpPreference -DisableRealtimeMonitoring $true
       # lot 556: the self-hosted PC reuses its local SDK;
-      # path; GitHub-hosted shares the OS/arch cache key.
+      # GitHub-hosted shares the OS/arch cache key.
       - uses: ./.github/actions/flutter
         with:
           channel: stable
