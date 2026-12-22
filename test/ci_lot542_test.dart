@@ -65,6 +65,8 @@ void main() {
     expect(ci, contains('linux_flutter_cache'));
     expect(ci, contains('fromJson(needs.runners.outputs.linux_flutter_cache)'));
     expect(ci, contains("echo 'linux_flutter_cache=false'"));
+    expect(ci, contains('RUNNER_TOOL_CACHE'));
+    expect(ci, contains('bin/internal/shared.sh'));
   });
 
   test('the corpus manifest starts without unreviewed hostile fixtures', () {
