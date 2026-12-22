@@ -8,7 +8,7 @@
 
 The application keeps Flutter and Dart in the interactive runner. Security boundaries for untrusted PDF, OCR, deskew, and image data live in native C++ workers. Dart keeps only the Flutter channel and thin orchestration clients.
 
-macOS uses an App Sandboxed headless helper instead of `sandbox-exec` and generated Seatbelt profiles. Linux uses Landlock, seccomp BPF, and unprivileged namespaces, with Bubblewrap only as a non-setuid launcher when needed. Windows remains the resource-limit compatibility reference.
+macOS uses an App Sandboxed headless helper instead of `sandbox-exec` and generated Seatbelt profiles. The helper is embedded in `Contents/MacOS` with Code Sign On Copy. Its signature uses only `com.apple.security.app-sandbox` and `com.apple.security.inherit`; base entitlement injection is disabled and `SKIP_INSTALL` is enabled. Until the backend is ready, every valid job returns `sandbox_backend_unavailable`. Linux uses Landlock, seccomp BPF, and unprivileged namespaces, with Bubblewrap only as a non-setuid launcher when needed. Windows remains the resource-limit compatibility reference.
 
 ## Consequences
 
