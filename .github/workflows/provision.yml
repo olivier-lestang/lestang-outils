@@ -1,0 +1,110 @@
+name: provision-flutter
+# Lot 557: warm the pinned Flutter SDK and the Pub cache on the house agents.
+# The workflow is intentionally separate from ci.yml: the changes/runners
+# graph, the x64/ARM64 routes, the timeouts and heartbeat.yml stay untouched.
+#
+# A slot with shared labels is scheduled on ANY eligible agent. For a hard
+# one-job-per-agent guarantee, assign a unique label to each agent and use
+# that label in its slot. The native ARM64 fallback is not a Flutter target.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.fvmrc'
+      - 'pubspec.lock'
+      - '.github/workflows/provision.yml'
+      - 'tools/ci/provision*/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  provision:
+    name: ${{ matrix.slot }}
+    runs-on: ${{ matrix.labels }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - slot: windows-1
+            labels: [self-hosted, Windows]
+          - slot: windows-2
+            labels: [self-hosted, Windows]
+          - slot: windows-3
+            labels: [self-hosted, Windows]
+          - slot: linux-x64-1
+            labels: [self-hosted, Linux, X64]
+          - slot: linux-x64-2
+            labels: [self-hosted, Linux, X64]
+          - slot: linux-x64-3
+            labels: [self-hosted, Linux, X64]
+          - slot: linux-x64-4
+            labels: [self-hosted, Linux, X64]
+          - slot: linux-x64-5
+            labels: [self-hosted, Linux, X64]
+          - slot: linux-x64-6
+            labels: [self-hosted, Linux, X64]
+          - slot: linux-x64-7
+            labels: [self-hosted, Linux, X64]
+          - slot: linux-x64-8
+            labels: [self-hosted, Linux, X64]
+          - slot: macos-1
+            labels: [self-hosted, macOS]
+          - slot: macos-2
+            labels: [self-hosted, macOS]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Isolate the pub cache on Unix
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ]; then
+            pub_root="$HOME/.cache/lestang-outils/pub-cache"
+            if [ "$(uname)" = "Darwin" ]; then
+              pub_root="$HOME/Library/Caches/lestang-outils/pub-cache"
+            fi
+            echo "PUB_CACHE=$pub_root/$RUNNER_NAME" >> "$GITHUB_ENV"
+          else
+            echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
+          fi
+        timeout-minutes: 3
+      - name: Isolate the pub cache on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -eq 'self-hosted') {
+            $pubCache = [System.IO.Path]::Combine($env:LOCALAPPDATA, 'lestang-outils', 'pub-cache', $env:RUNNER_NAME)
+            echo "PUB_CACHE=$pubCache" >> $env:GITHUB_ENV
+          } else {
+            echo "PUB_CACHE=$env:RUNNER_TEMP/pub-cache" >> $env:GITHUB_ENV
+          }
+        timeout-minutes: 3
+      - name: Install the pinned Flutter SDK
+        uses: ./.github/actions/flutter
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          # Self-hosted SDKs stay local and side by side by version and agent.
+          cache: false
+          cache-path: ${{ format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) }}
+          pub-cache: false
+        timeout-minutes: 30
+      - name: Prime the Pub cache
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            flutter pub get --offline || flutter pub get
+          elif [ "$RUNNER_OS" = "Linux" ]; then
+            # WSL agents share a home directory; serialize the cold fill.
+            mkdir -p "$HOME/.cache"
+            flock "$HOME/.cache/lestang-outils-pub-get.lock" bash tools/ci/pub_get.sh
+          else
+            bash tools/ci/pub_get.sh
+          fi
+        timeout-minutes: 15
+      - name: Verify that the next job can work offline
+        shell: bash
+        run: flutter pub get --offline
+        timeout-minutes: 5
