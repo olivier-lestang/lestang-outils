@@ -54,14 +54,14 @@ jobs:
           unshare -Urpf --mount-proc true 2>unshare-pid.err && echo "pidns=yes" || { echo "pidns=no"; cat unshare-pid.err || true; }
           '@
           $winScript = Join-Path $env:RUNNER_TEMP "lot546-probe.sh"
-          Set-Content -Path $winScript -Value $script -NoNewline
+          Set-Content -Path $winScript -Value $script -NoNewline -Encoding ascii
           $wslScript = wsl wslpath -a $winScript
-          $output = wsl --bash "bash $wslScript" 2>&1
+          $output = wsl -e bash $wslScript 2>&1
           $output | ForEach-Object { Write-Host "::warning::WSLPROBE $_" }
           $d = Join-Path $env:RUNNER_TEMP "lot546-probe"
           if (Test-Path $d) { Remove-Item -Recurse -Force $d }
           New-Item -ItemType Directory -Path $d | Out-Null
-          Set-Content -Path (Join-Path $d "ci-tail-native.txt") -Value ($output -join [Environment]::NewLine)
+          Set-Content -Path (Join-Path $d "ci-tail-native.txt") -Value ($output -join [Environment]::NewLine) -Encoding ascii
           Set-Location $d
           git init -q .
           git config user.email ci@lestang.invalid
