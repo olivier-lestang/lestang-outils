@@ -316,6 +316,35 @@ bool ApplySandboxAfterUserNamespace(const std::string& workdir,
   return ApplySeccomp(error);
 }
 
+struct SandboxLaunchContext {
+  int sync_read;
+  int sync_write;
+  const std::string* workdir;
+  SandboxChildMain child_main;
+  void* child_context;
+};
+
+int SandboxChildEntry(void* opaque) {
+  SandboxLaunchContext* context = static_cast<SandboxLaunchContext*>(opaque);
+  close(context->sync_read);
+  if (prctl(PR_SET_DUMPABLE, 1, 0, 0, 0, 0) != 0) _exit(3);
+  const char ready = 'U';
+  if (write(context->sync_write, &ready, 1) != 1) _exit(3);
+  char go = 0;
+  if (read(context->sync_write, &go, 1) != 1 || go != 'G') _exit(3);
+  close(context->sync_write);
+
+  std::string child_error;
+  if (!ApplySandboxAfterUserNamespace(*context->workdir, &child_error)) {
+    std::fprintf(stderr,
+                 "{\"event\":\"linux_sandbox_child\",\"ok\":false,"
+                 "\"error_code\":\"sandbox_apply_failed\"}\n");
+    std::fprintf(stderr, "linux sandbox diagnostic: %s\n", child_error.c_str());
+    _exit(3);
+  }
+  _exit(context->child_main(context->child_context));
+}
+
 }  // namespace
 
 bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
@@ -347,40 +376,29 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
     return false;
   }
 
-  const pid_t pid = fork();
-  if (pid < 0) {
+  const size_t stack_size = 1024 * 1024;
+  void* stack = malloc(stack_size);
+  if (stack == nullptr) {
     prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0);
     close(sync_fds[0]);
     close(sync_fds[1]);
-    SetError(error, std::string("cannot fork the sandbox child: ") +
-                        strerror(errno));
+    SetError(error, "cannot allocate the sandbox child stack");
     return false;
   }
-
-  if (pid == 0) {
+  SandboxLaunchContext launch{sync_fds[0], sync_fds[1], &workdir, child_main,
+                              context};
+  const pid_t pid = clone(SandboxChildEntry,
+                          static_cast<char*>(stack) + stack_size,
+                          CLONE_NEWUSER | SIGCHLD, &launch);
+  if (pid < 0) {
+    const int clone_errno = errno;
+    free(stack);
+    prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0);
     close(sync_fds[0]);
-    if (unshare(CLONE_NEWUSER) != 0) {
-      std::fprintf(stderr,
-                   "{\"event\":\"linux_sandbox_child\",\"ok\":false,"
-                   "\"error_code\":\"user_namespace_failed\"}\n");
-      _exit(3);
-    }
-    if (prctl(PR_SET_DUMPABLE, 1, 0, 0, 0, 0) != 0) _exit(3);
-    const char ready = 'U';
-    if (write(sync_fds[1], &ready, 1) != 1) _exit(3);
-    char go = 0;
-    if (read(sync_fds[1], &go, 1) != 1 || go != 'G') _exit(3);
     close(sync_fds[1]);
-
-    std::string child_error;
-    if (!ApplySandboxAfterUserNamespace(workdir, &child_error)) {
-      std::fprintf(stderr,
-                   "{\"event\":\"linux_sandbox_child\",\"ok\":false,"
-                   "\"error_code\":\"sandbox_apply_failed\"}\n");
-      std::fprintf(stderr, "linux sandbox diagnostic: %s\n", child_error.c_str());
-      _exit(3);
-    }
-    _exit(child_main(context));
+    SetError(error, std::string("cannot clone the sandbox child: ") +
+                        strerror(clone_errno));
+    return false;
   }
 
   close(sync_fds[1]);
@@ -390,8 +408,9 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
     close(sync_fds[0]);
     int status = 0;
     (void)waitpid(pid, &status, 0);
+    free(stack);
     prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0);
-    SetError(error, "sandbox child could not create the user namespace");
+    SetError(error, "sandbox child could not enter the user namespace");
     return false;
   }
 
@@ -405,6 +424,7 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
     (void)kill(pid, SIGKILL);
     int status = 0;
     (void)waitpid(pid, &status, 0);
+    free(stack);
     prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0);
     SetError(error, std::string("parent cannot map the child user namespace: ") +
                         strerror(map_errno));
@@ -415,6 +435,7 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
     (void)kill(pid, SIGKILL);
     int status = 0;
     (void)waitpid(pid, &status, 0);
+    free(stack);
     SetError(error, "cannot restore the namespace parent state");
     return false;
   }
@@ -425,6 +446,7 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
     (void)kill(pid, SIGKILL);
     int status = 0;
     (void)waitpid(pid, &status, 0);
+    free(stack);
     SetError(error, "cannot release the sandbox child");
     return false;
   }
@@ -432,10 +454,12 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
 
   int status = 0;
   if (waitpid(pid, &status, 0) < 0) {
+    free(stack);
     SetError(error, std::string("cannot wait for the sandbox child: ") +
                         strerror(errno));
     return false;
   }
+  free(stack);
   if (WIFEXITED(status)) {
     *exit_code = WEXITSTATUS(status);
   } else if (WIFSIGNALED(status)) {
