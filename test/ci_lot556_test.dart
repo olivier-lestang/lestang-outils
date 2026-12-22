@@ -1,4 +1,4 @@
-/* Lot 556: self-hosted Flutter SDKs stay local, GitHub-hosted SDK
+successfully downloaded text file (SHA: 025b588f1f9ca4ea12a183d5a5a75a2d68b81872)/* Lot 556: self-hosted Flutter SDKs stay local, GitHub-hosted SDK
    caches are saved only after a valid setup, and the CI contracts stay
    maintainable. SPDX-License-Identifier: MIT. */
 import 'dart:io';
@@ -12,7 +12,7 @@ void main() {
   final setup = File('.github/actions/flutter/setup.sh').readAsStringSync();
 
   test('self hosted SDKs stay local and GitHub hosted keeps the cache', () {
-    final githubCache = r"cache: ${{ runner.environment == 'github-hosted' }}";
+    const githubCache = r"cache: ${{ runner.environment == 'github-hosted' }}";
     expect(githubCache.allMatches(ci).length, 4);
     expect(ci.contains('cache: true'), isFalse);
     expect('cache-path:'.allMatches(ci).length, 4);
