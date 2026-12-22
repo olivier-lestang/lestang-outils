@@ -404,6 +404,16 @@ bool ApplySandbox(const std::string& workdir, std::string* error) {
     SetError(error, std::string("cannot set no_new_privs: ") + strerror(errno));
     return false;
   }
+  // Hardened runners can execute with a non-dumpable credential. In that
+  // state procfs owns the namespace mapping files by root and the process
+  // cannot write its own uid_map after unshare. Make the setup process
+  // dumpable only while creating and mapping the namespace, then restore the
+  // closed state before any untrusted input is opened.
+  if (prctl(PR_SET_DUMPABLE, 1, 0, 0, 0) != 0) {
+    SetError(error, std::string("cannot prepare the user namespace: ") +
+                        strerror(errno));
+    return false;
+  }
   const uid_t uid = getuid();
   const gid_t gid = getgid();
   if (unshare(CLONE_NEWUSER) != 0) {
@@ -411,7 +421,17 @@ bool ApplySandbox(const std::string& workdir, std::string* error) {
                         strerror(errno));
     return false;
   }
+  if (prctl(PR_SET_DUMPABLE, 1, 0, 0, 0) != 0) {
+    SetError(error, std::string("cannot prepare the user namespace maps: ") +
+                        strerror(errno));
+    return false;
+  }
   if (!MapCurrentUser(uid, gid, error)) return false;
+  if (prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0) {
+    SetError(error, std::string("cannot close the user namespace setup: ") +
+                        strerror(errno));
+    return false;
+  }
   if (unshare(CLONE_NEWNS) != 0 ||
       unshare(CLONE_NEWNET | CLONE_NEWIPC | CLONE_NEWUTS) != 0) {
     SetError(error, std::string("cannot create the sandbox namespaces: ") +
