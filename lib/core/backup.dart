@@ -46,7 +46,7 @@ Future<void> _writeFileAtomicMacOS(
 }) async {
   final dir = await temporaryDirectory();
   final tmp = File(
-      '${dir.path}/lestang-${pid}-${DateTime.now().microsecondsSinceEpoch}.tmp');
+      '${dir.path}/lestang-$pid-${DateTime.now().microsecondsSinceEpoch}.tmp');
   await tmp.writeAsBytes(bytes, flush: true);
   try {
     await tmp.rename(path);
