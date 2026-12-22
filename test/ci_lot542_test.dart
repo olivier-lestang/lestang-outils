@@ -74,6 +74,8 @@ void main() {
     expect(sandbox, contains('LANDLOCK_CREATE_RULESET_VERSION'));
     expect(sandbox, contains('SECCOMP_MODE_FILTER'));
     expect(sandbox, contains('PR_SET_NO_NEW_PRIVS'));
+    expect(sandbox, contains('RLIMIT_CPU'));
+    expect(sandbox, contains('process_limit_unavailable'));
     expect(smoke, contains('landlock_seccomp'));
     expect(smoke, contains('outside_write_blocked'));
     expect(smoke, contains('inside_write_allowed'));
@@ -92,8 +94,13 @@ void main() {
     expect(jobSmoke, contains('RunSandboxed'));
     expect(jobSmoke, contains('CopyFileJob'));
     expect(jobSmoke, contains('RunJobCallback'));
+    expect(jobSmoke, contains('RunSandboxedWithLimits'));
+    expect(jobSmoke, contains('input_limit_enforced'));
+    expect(jobSmoke, contains('cpu_limit_enforced'));
+    expect(jobSmoke, contains('process_limit_refused'));
     expect(callback, contains('ValidateJobRequest'));
     expect(callback, contains('Smoke-only'));
+    expect(callback, contains('kExitInputTooLarge'));
     expect(job, contains('sandbox_backend_unavailable'));
     expect(job, isNot(contains('RunJobCallback')));
     expect(jobSmoke, contains('output_verified'));

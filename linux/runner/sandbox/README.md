@@ -29,12 +29,21 @@ child callback, waits for that child, and propagates its exit status. The
 parent process is never sandboxed. A setup failure exits the child instead of
 running the callback without the boundary.
 
+`RunSandboxedWithLimits` applies `RLIMIT_CPU` in the dedicated child. A
+nonzero `max_processes` is refused with `process_limit_unavailable` because
+the `landlock_seccomp` profile has no per-job process namespace or cgroup.
+The compatibility `RunSandboxed` entry point remains for escape probes and
+requests no execution limits.
+
 `sandbox_job_smoke.cpp` also runs the portable, smoke-only
 `RunJobCallback` beneath the workdir boundary and verifies that a
 non-zero callback exit code is propagated to the parent. The callback
-never runs if profile setup fails. It validates the portable job request,
-but it does not enforce resource limits and is not used by the production
-`RunJob` API, which remains fail-closed.
+never runs if profile setup fails. It validates the portable job request
+and enforces `max_input_bytes`; the smoke also pins the CPU timeout and
+the explicit refusal of unsupported process limits. It is not used by the
+production `RunJob` API, which remains fail-closed. Memory limits are
+not enforced by this smoke and must be implemented and measured before
+hostile jobs are enabled.
 
 ## Smoke tests
 
@@ -42,7 +51,8 @@ but it does not enforce resource limits and is not used by the production
 
 - `no_new_privs` is set;
 - `sandbox_job_smoke.cpp` proves the portable smoke-only input/output
-  callback and exit-code propagation; the production `RunJob` remains
+  callback, input-size enforcement, CPU timeout and exit-code propagation;
+  unsupported process limits are refused; the production `RunJob` remains
   fail-closed;
 - network socket creation is refused;
 - writing outside the workdir is refused;

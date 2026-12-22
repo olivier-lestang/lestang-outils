@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/prctl.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
@@ -269,6 +270,20 @@ bool ReadNoNewPrivs(bool* enabled) {
   return true;
 }
 
+bool ApplyExecutionLimits(const SandboxExecutionLimits& limits,
+                         std::string* error) {
+  if (limits.cpu_seconds == 0) return true;
+  struct rlimit cpu_limit;
+  cpu_limit.rlim_cur = static_cast<rlim_t>(limits.cpu_seconds);
+  cpu_limit.rlim_max = cpu_limit.rlim_cur;
+  if (setrlimit(RLIMIT_CPU, &cpu_limit) != 0) {
+    SetError(error, std::string("cannot apply the CPU limit: ") +
+                        strerror(errno));
+    return false;
+  }
+  return true;
+}
+
 // This is the explicit LinuxVM profile. The VM refuses unprivileged user
 // namespace mapping, so this backend does not claim namespace isolation. It
 // still fails closed unless Landlock and seccomp are both installed.
@@ -283,8 +298,12 @@ bool ApplySandbox(const std::string& workdir, std::string* error) {
 
 }  // namespace
 
-bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
-                  void* context, int* exit_code, std::string* error) {
+bool RunSandboxedWithLimits(const std::string& workdir,
+                                           SandboxChildMain child_main,
+                                           void* context,
+                                           const SandboxExecutionLimits& limits,
+                                           int* exit_code,
+                                           std::string* error) {
   if (workdir.empty()) {
     SetError(error, "workdir must not be empty");
     return false;
@@ -294,6 +313,20 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
     return false;
   }
   *exit_code = -1;
+  if (limits.cpu_seconds < 0) {
+    SetError(error, "cpu_seconds must not be negative");
+    return false;
+  }
+  if (limits.max_processes < 0) {
+    SetError(error, "max_processes must not be negative");
+    return false;
+  }
+  if (limits.max_processes > 0) {
+    SetError(error,
+             "process_limit_unavailable: the landlock_seccomp profile has no "
+             "per-job process namespace or cgroup");
+    return false;
+  }
 
   const pid_t pid = fork();
   if (pid < 0) {
@@ -303,6 +336,14 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
   }
   if (pid == 0) {
     std::string child_error;
+    if (!ApplyExecutionLimits(limits, &child_error)) {
+      std::fprintf(stderr,
+                   "{\"event\":\"linux_sandbox_child\",\"ok\":false,"
+                   "\"profile\":\"landlock_seccomp\","
+                   "\"error_code\":\"resource_limit_apply_failed\"}\n");
+      std::fprintf(stderr, "linux sandbox diagnostic: %s\n", child_error.c_str());
+      _exit(3);
+    }
     if (!ApplySandbox(workdir, &child_error)) {
       std::fprintf(stderr,
                    "{\"event\":\"linux_sandbox_child\",\"ok\":false,"
@@ -326,6 +367,13 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
     *exit_code = 128 + WTERMSIG(status);
   }
   return true;
+}
+
+bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
+                  void* context, int* exit_code, std::string* error) {
+  const SandboxExecutionLimits limits{};
+  return RunSandboxedWithLimits(workdir, child_main, context, limits, exit_code,
+                                error);
 }
 
 namespace {

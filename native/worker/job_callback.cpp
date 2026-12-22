@@ -29,11 +29,22 @@ JobResult RunJobCallback(const JobRequest& request) {
     return CallbackFailure("output_unavailable", "cannot open job output");
   }
 
+  std::int64_t total_bytes = 0;
   char buffer[16384];
   while (input) {
     input.read(buffer, sizeof(buffer));
     const std::streamsize count = input.gcount();
-    if (count > 0) output.write(buffer, count);
+    if (count > 0) {
+      const std::int64_t chunk_size = static_cast<std::int64_t>(count);
+      if (request.limits.max_input_bytes > 0 &&
+          chunk_size >
+              request.limits.max_input_bytes - total_bytes) {
+        return JobResult{kExitInputTooLarge, "input_too_large",
+                         "job input exceeds max_input_bytes"};
+      }
+      if (request.limits.max_input_bytes > 0) total_bytes += chunk_size;
+      output.write(buffer, count);
+    }
   }
   if (!input.eof()) {
     return CallbackFailure("input_read_failed", "cannot read job input");

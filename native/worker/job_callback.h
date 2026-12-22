@@ -7,11 +7,13 @@
 namespace lestang::worker {
 
 constexpr int kExitJobCallbackFailed = 4;
+constexpr int kExitInputTooLarge = 5;
 
 /* This function is compiled only into sandbox smoke tests. It validates
-   the portable request and copies input to output, but it does not enforce
-   resource limits. It must never be used for hostile production jobs;
-   the production RunJob API remains fail-closed. */
+   the portable request, copies input to output and enforces max_input_bytes.
+   The Linux launcher applies CPU limits in the smoke tests; memory and
+   process limits are not enforced here. It must never be used for hostile
+   production jobs; the production RunJob API remains fail-closed. */
 JobResult RunJobCallback(const JobRequest& request);
 
 }  // namespace lestang::worker
