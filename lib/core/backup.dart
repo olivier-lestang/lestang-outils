@@ -18,6 +18,50 @@ const _mimes = {
   'json': 'application/json',
 };
 
+/* Lot 545: macOS App Sandbox grants the exact user-selected target,
+   not a sibling of it. Stage the bytes in the container temporary
+   directory, then rename to the granted target. A refused rename falls
+   back to a direct write with a diagnostic: the save is preserved, but
+   atomicity is only promised when the rename lands. */
+Future<void> writeFileAtomic(
+  String path,
+  List<int> bytes, {
+  /* Tests inject a real directory instead of initializing a platform
+     channel; production answers the container temporary directory. */
+  Future<Directory> Function()? temporaryDirectory,
+}) async {
+  if (!kIsWeb && Platform.isMacOS) {
+    await _writeFileAtomicMacOS(
+        path, bytes,
+        temporaryDirectory: temporaryDirectory ?? getTemporaryDirectory);
+    return;
+  }
+  await _writeFileAtomicSibling(path, bytes);
+}
+
+Future<void> _writeFileAtomicMacOS(
+  String path,
+  List<int> bytes, {
+  required Future<Directory> Function() temporaryDirectory,
+}) async {
+  final dir = await temporaryDirectory();
+  final tmp = File(
+      '${dir.path}/lestang-${pid}-${DateTime.now().microsecondsSinceEpoch}.tmp');
+  await tmp.writeAsBytes(bytes, flush: true);
+  try {
+    await tmp.rename(path);
+    debugPrint('writeFileAtomic: rename landed on macOS');
+  } catch (error) {
+    debugPrint(
+        'writeFileAtomic: rename refused on macOS (${error.runtimeType}); '
+        'direct write fallback');
+    try {
+      await tmp.delete();
+    } catch (_) {}
+    await File(path).writeAsBytes(bytes, flush: true);
+  }
+}
+
 /* Lot 348: the atomic dress of every write of the app: the bytes
    land in a temporary SIBLING of the destination first ( the
    rename never crosses a volume ), then one rename replaces the
@@ -30,7 +74,7 @@ const _mimes = {
    locked, a full disk ) throws and the temporary drops: the
    caller answers the error the way a write error always
    answered. */
-Future<void> writeFileAtomic(String path, List<int> bytes) async {
+Future<void> _writeFileAtomicSibling(String path, List<int> bytes) async {
   final tmp = File(
       '$path.lestang-${DateTime.now().millisecondsSinceEpoch}.tmp');
   await tmp.writeAsBytes(bytes, flush: true);

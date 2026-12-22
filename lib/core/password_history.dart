@@ -9,6 +9,7 @@
    list keeps twenty records at most, the newest last.
    SPDX-License-Identifier: MIT. */
 import 'dart:convert' show jsonDecode, jsonEncode;
+import 'dart:io' show Platform;
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -70,13 +71,25 @@ List<PasswordRecord> decodePasswordHistory(String? raw) {
   }
 }
 
+/* macOS App Sandbox does not expose the Data Protection keychain to
+   the runner without a keychain access group. The legacy keychain keeps
+   the existing storage readable; no access group is requested. */
+FlutterSecureStorage _defaultSecureStorage() {
+  if (Platform.isMacOS) {
+    return const FlutterSecureStorage(
+      mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+    );
+  }
+  return const FlutterSecureStorage();
+}
+
 /* the shared store of the app: one key of the secure storage holds
    the whole history, the reads and the writes answer the screen */
 class PasswordHistory {
   static const _key = 'password-history';
   final FlutterSecureStorage _store;
   PasswordHistory([FlutterSecureStorage? store])
-      : _store = store ?? const FlutterSecureStorage();
+      : _store = store ?? _defaultSecureStorage();
 
   /// The stored history, pruned to its bounds.
   Future<List<PasswordRecord>> read() async {

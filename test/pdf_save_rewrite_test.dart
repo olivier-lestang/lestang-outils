@@ -122,7 +122,9 @@ void main() {
     addTearDown(() => dir.delete(recursive: true));
     final target = File('${dir.path}/out.pdf');
     await target.writeAsBytes(const [1, 2, 3], flush: true);
-    await writeFileAtomic(target.path, const [4, 5, 6, 7]);
+    await writeFileAtomic(
+      target.path, const [4, 5, 6, 7],
+      temporaryDirectory: () async => dir);
     expect(await target.readAsBytes(), const [4, 5, 6, 7]);
     final siblings = <String>[];
     await for (final e in dir.list()) {
