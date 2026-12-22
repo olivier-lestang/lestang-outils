@@ -337,7 +337,7 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
     return false;
   }
 
-  const uid_t uid = getuid();
+  const uid_t uid = geteuid();
   const int old_dumpable = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);
   if (old_dumpable < 0 || prctl(PR_SET_DUMPABLE, 1, 0, 0, 0, 0) != 0) {
     close(sync_fds[0]);
@@ -400,12 +400,14 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
   const std::string uid_map =
       "0 " + std::to_string(static_cast<unsigned>(uid)) + " 1\n";
   if (!WriteTextFile(map_path.c_str(), uid_map)) {
+    const int map_errno = errno;
     close(sync_fds[0]);
     (void)kill(pid, SIGKILL);
     int status = 0;
     (void)waitpid(pid, &status, 0);
     prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0);
-    SetError(error, "parent cannot map the child user namespace");
+    SetError(error, std::string("parent cannot map the child user namespace: ") +
+                        strerror(map_errno));
     return false;
   }
   if (prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0) != 0) {
