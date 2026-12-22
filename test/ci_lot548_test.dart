@@ -34,10 +34,10 @@ void main() {
   });
 
   test('the Linux targets prove their architecture', () {
-    expect(hb, contains('test "$(uname -s)" = "Linux"'));
-    expect(hb, contains('test "$(uname -m)" = "aarch64"'));
-    expect(hb, contains('test "$(uname -m)" = "x86_64"'));
-    expect('test "$(uname -s)" = "Linux"'.allMatches(hb).length, 2);
+    expect(hb, contains(r'test "$(uname -s)" = "Linux"'));
+    expect(hb, contains(r'test "$(uname -m)" = "aarch64"'));
+    expect(hb, contains(r'test "$(uname -m)" = "x86_64"'));
+    expect(r'test "$(uname -s)" = "Linux"'.allMatches(hb).length, 2);
   });
 
   test('the concurrency rail is per target', () {
