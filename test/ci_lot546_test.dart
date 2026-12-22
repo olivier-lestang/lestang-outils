@@ -76,7 +76,7 @@ void main() {
   test('the branch and ceiling of the lot answer on every push', () {
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     expect(ci, contains('lot-546-linux-production-sandbox'));
-    expect(ci, contains('311-546'));
+    expect(ci, contains('311-547'));
     expect(ci, isNot(contains('311-545')));
   });
 

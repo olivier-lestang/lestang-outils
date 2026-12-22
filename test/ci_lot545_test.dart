@@ -41,7 +41,7 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains('lot-545-macos-runtime-fixes'));
-    expect(ci, contains('311-546'));
+    expect(ci, contains('311-547'));
     expect(ci, isNot(contains('311-544')));
   });
 

@@ -44,7 +44,7 @@ void main() {
     expect("vars.CI_WINDOWS != 'false'".allMatches(ci).length, 2);
     /* the path filter of the Windows build, the shape of the
        macOS build without the suite */
-    expect(ci, contains(r'windows: ${{ steps.filter.outputs.windows }}'));
+    expect(ci, contains(r"windows: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.windows == 'true' }}"));
     expect(ci, contains("- 'windows/**'"));
   });
 
@@ -61,6 +61,6 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-538-ci-windows-build'));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-546'));
+    expect(ci, contains('311-547'));
   });
 }
