@@ -12,7 +12,7 @@ void main() {
         '        uses: actions/cache@v4\n        continue-on-error: true\n'
             .allMatches(ci)
             .length,
-        7);
+        11);
   });
 
   test('the native Linux failure tail captures the runner', () {
