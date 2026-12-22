@@ -18,7 +18,6 @@
 
 namespace {
 
-using lestang::sandbox::BuildMode;
 using lestang::worker::JobRequest;
 using lestang::worker::JobResult;
 

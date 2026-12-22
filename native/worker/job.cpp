@@ -78,15 +78,15 @@ std::string JobRefusalJson(const JobRequest& request,
   const std::string safe_job_id =
       lestang::sandbox::IsSafeMeasurementId(request.job_id) ? request.job_id : "invalid";
   std::ostringstream out;
-  out << "{\"event\":\"job_refused\",";
-  out << "\"timestamp_utc\":" << lestang::sandbox::JsonString(timestamp_utc) << ",";
-  out << "\"job_id\":" << lestang::sandbox::JsonString(safe_job_id) << ",";
-  out << "\"pid\":" << pid << ",";
-  out << "\"role\":"
+  out << "{\"event\": \"job_refused\",";
+  out << "\"timestamp_utc\": " << lestang::sandbox::JsonString(timestamp_utc) << ",";
+  out << "\"job_id\": " << lestang::sandbox::JsonString(safe_job_id) << ",";
+  out << "\"pid\": " << pid << ",";
+  out << "\"role\": "
       << lestang::sandbox::JsonString(lestang::sandbox::WorkerRoleName(request.role)) << ",";
-  out << "\"stage\":\"sandbox_backend\",";
-  out << "\"error_code\":" << lestang::sandbox::JsonString(result.error_code) << ",";
-  out << "\"message\":" << lestang::sandbox::JsonString(result.message) << "}";
+  out << "\"stage\": \"sandbox_backend\",";
+  out << "\"error_code\": " << lestang::sandbox::JsonString(result.error_code) << ",";
+  out << "\"message\": " << lestang::sandbox::JsonString(result.message) << "}";
   return out.str();
 }
 
