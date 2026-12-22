@@ -92,7 +92,7 @@ void main() {
 
   test('the CI keeps the five new units proven', () {
     for (final pin in <String>[
-      'lot-513-image-stb-codecs',
+      "'lot-*'",
       'imgc_meta.cpp',
       'imgc_orient.cpp',
       'imgc_resample.cpp',

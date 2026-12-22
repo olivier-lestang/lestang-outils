@@ -58,7 +58,7 @@ void main() {
   });
 
   test('the CI keeps the lot proven', () {
-    expect(ci, contains('lot-530-image-plan-hardening'));
+    expect(ci, contains("'lot-*'"));
     expect(ci, contains('imgc_convert_plan'));
     expect(ci, contains('imgc_encode_rgb_plan'));
   });

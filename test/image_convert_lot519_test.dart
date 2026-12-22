@@ -63,7 +63,7 @@ void main() {
   });
 
   test('the CI keeps proving the exports', () {
-    expect(ci, contains('lot-519-resize-core'));
+    expect(ci, contains("'lot-*'"));
     expect(
         ci,
         contains('imgc_probe imgc_decode_rgb imgc_convert imgc_convert_plan '

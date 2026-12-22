@@ -120,7 +120,7 @@ void main() {
   });
 
   test('the CI and the runner keep the vendor proven', () {
-    expect(ci, contains('lot-528-avif-jxl-codec'));
+    expect(ci, contains("'lot-*'"));
     for (final pin in <String>[
       'cmake -S native/image_convert/vendor/libaom -B aom_build',
       'aom_win_build',

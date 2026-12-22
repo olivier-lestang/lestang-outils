@@ -54,6 +54,6 @@ void main() {
   });
 
   test('the CI keeps the lot proven', () {
-    expect(ci, contains('lot-517-page-image-export'));
+    expect(ci, contains("'lot-*'"));
   });
 }

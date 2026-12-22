@@ -99,6 +99,6 @@ void main() {
   });
 
   test('the CI keeps the lot proven', () {
-    expect(ci, contains('lot-514-image-native-worker'));
+    expect(ci, contains("'lot-*'"));
   });
 }

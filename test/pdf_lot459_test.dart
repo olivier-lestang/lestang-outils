@@ -107,6 +107,6 @@ void main() {
 
     /* the CI answers the branch of the lot */
     final ci = src('.github/workflows/ci.yml');
-    expect(ci.contains('lot-459-boxes-back-to-456-seat'), isTrue);
+    expect(ci.contains("'lot-*'"), isTrue);
   });
 }

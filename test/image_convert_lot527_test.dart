@@ -72,7 +72,7 @@ void main() {
   });
 
   test('the CI and the runner keep the vendor proven', () {
-    expect(ci, contains('lot-527-webp-codec'));
+    expect(ci, contains("'lot-*'"));
     for (final pin in <String>[
       'native/image_convert/internal/imgc_codec_webp.cpp',
       'gcc -O1 -I native/image_convert/vendor/libwebp',

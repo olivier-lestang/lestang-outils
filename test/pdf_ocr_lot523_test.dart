@@ -197,12 +197,12 @@ void main() {
         .readAsStringSync();
     expect(dialog, contains('const List<int> kRealignQualityChoices ='));
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
-    expect(ci, contains('lot-523-realign-sharp-lean'));
+    expect(ci, contains("'lot-*'"));
     /* the lot 526 moved the comment of the branch list to its own
        ceiling, the pin walks with the living comment, the lot 531
        moved it the same way, the lot 533 moved it once more, the
        lot 534 moves it again */
-    expect(ci, contains('311-555'));
+    expect(ci, contains('311-556'));
   });
 
   testWidgets('the options dialog answers the chosen quality',

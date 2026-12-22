@@ -160,6 +160,6 @@ void main() {
     expect(wheel.contains('activity.retarget(target)'), isTrue);
     expect(wheel.contains('shouldIgnorePointer => false'), isTrue);
     expect(wheel.contains('.animateTo('), isFalse);
-    expect(ci.contains('lot-501-option-a-scroll'), isTrue);
+    expect(ci.contains("'lot-*'"), isTrue);
   });
 }

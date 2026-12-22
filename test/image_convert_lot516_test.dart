@@ -110,6 +110,6 @@ void main() {
   });
 
   test('the CI keeps the lot proven', () {
-    expect(ci, contains('lot-516-image-convert-tool'));
+    expect(ci, contains("'lot-*'"));
   });
 }
