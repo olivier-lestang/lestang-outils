@@ -1,0 +1,154 @@
+/* Headless entry point of the confined native worker.
+   SPDX-License-Identifier: MIT. */
+#include "job.h"
+
+#include "../common/worker_measurement.h"
+
+#include <cerrno>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+
+#if defined(_WIN32)
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
+
+namespace {
+
+using lestang::sandbox::BuildMode;
+using lestang::worker::JobRequest;
+using lestang::worker::JobResult;
+
+int CurrentPid() {
+#if defined(_WIN32)
+  return _getpid();
+#else
+  return static_cast<int>(getpid());
+#endif
+}
+
+void PrintUsage() {
+  std::fprintf(stderr,
+               "Usage: LestangPdfEditorHelper --job-id ID "
+               "--role render|ocr|image|network --input PATH --output PATH "
+               "[--memory-mib N] [--cpu-seconds N] [--max-input-bytes N] "
+               "[--max-processes N]\n"
+               "The worker refuses every valid job until its sandbox backend is ready.\n");
+}
+
+int EmitRefusal(const JobRequest& request, const JobResult& result) {
+  const std::string json = lestang::worker::JobRefusalJson(
+      request, result, CurrentPid(), lestang::sandbox::NowUtcTimestamp());
+  std::fprintf(stderr, "%s\n", json.c_str());
+  return result.exit_code;
+}
+
+bool ParseNonNegative(const std::string& value, std::int64_t* output) {
+  if (value.empty() || output == nullptr) return false;
+  errno = 0;
+  char* end = nullptr;
+  const long long parsed = std::strtoll(value.c_str(), &end, 10);
+  if (errno == ERANGE || end != value.c_str() + value.size() || parsed < 0) {
+    return false;
+  }
+  *output = static_cast<std::int64_t>(parsed);
+  return true;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  JobRequest request;
+  bool have_role = false;
+
+  for (int i = 1; i < argc; ++i) {
+    const std::string argument = argv[i];
+    if (argument == "--help" || argument == "-h") {
+      PrintUsage();
+      return 0;
+    }
+
+    const auto next_value = [&]() -> const char* {
+      if (i + 1 >= argc) return nullptr;
+      return argv[++i];
+    };
+    const char* value = next_value();
+    if (value == nullptr) {
+      const JobResult result{
+          lestang::worker::kExitInvalidRequest,
+          "invalid_request",
+          "missing value for command-line option"};
+      return EmitRefusal(request, result);
+    }
+
+    if (argument == "--job-id") {
+      request.job_id = value;
+    } else if (argument == "--role") {
+      if (!lestang::worker::ParseJobRole(value, &request.role)) {
+        const JobResult result{
+            lestang::worker::kExitInvalidRequest,
+            "invalid_request",
+            "role must be render, ocr, image or network"};
+        return EmitRefusal(request, result);
+      }
+      have_role = true;
+    } else if (argument == "--input") {
+      request.input_path = value;
+    } else if (argument == "--output") {
+      request.output_path = value;
+    } else if (argument == "--memory-mib") {
+      if (!ParseNonNegative(value, &request.limits.memory_mib)) {
+        const JobResult result{
+            lestang::worker::kExitInvalidRequest,
+            "invalid_request",
+            "memory_mib must be a non-negative integer"};
+        return EmitRefusal(request, result);
+      }
+    } else if (argument == "--cpu-seconds") {
+      if (!ParseNonNegative(value, &request.limits.cpu_seconds)) {
+        const JobResult result{
+            lestang::worker::kExitInvalidRequest,
+            "invalid_request",
+            "cpu_seconds must be a non-negative integer"};
+        return EmitRefusal(request, result);
+      }
+    } else if (argument == "--max-input-bytes") {
+      if (!ParseNonNegative(value, &request.limits.max_input_bytes)) {
+        const JobResult result{
+            lestang::worker::kExitInvalidRequest,
+            "invalid_request",
+            "max_input_bytes must be a non-negative integer"};
+        return EmitRefusal(request, result);
+      }
+    } else if (argument == "--max-processes") {
+      if (!ParseNonNegative(value, &request.limits.max_processes)) {
+        const JobResult result{
+            lestang::worker::kExitInvalidRequest,
+            "invalid_request",
+            "max_processes must be a non-negative integer"};
+        return EmitRefusal(request, result);
+      }
+    } else {
+      const JobResult result{
+          lestang::worker::kExitInvalidRequest,
+          "invalid_request",
+          "unknown command-line option"};
+      return EmitRefusal(request, result);
+    }
+  }
+
+  if (!have_role) {
+    const JobResult result{
+        lestang::worker::kExitInvalidRequest,
+        "invalid_request",
+        "role is required"};
+    return EmitRefusal(request, result);
+  }
+
+  const JobResult result = lestang::worker::RunJob(request);
+  if (result.exit_code == 0) return 0;
+  return EmitRefusal(request, result);
+}

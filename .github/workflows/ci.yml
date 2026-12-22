@@ -2347,6 +2347,17 @@ jobs:
           fi
           cat resource-limits-clang.txt
           exit $rc
+      - name: Compile and run the native worker contract smoke with clang
+        run: |
+          clang++ -std=c++17 -O1 -Wall -Wextra \
+            native/worker/job.cpp native/worker/job_smoke.cpp \
+            -o native_worker_smoke > native-worker-smoke.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ./native_worker_smoke >> native-worker-smoke.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat native-worker-smoke.txt
+          exit $rc
+        timeout-minutes: 3
       - name: Build the macOS app in debug
         run: |
           flutter pub get
