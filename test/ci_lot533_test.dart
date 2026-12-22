@@ -48,9 +48,9 @@ void main() {
     /* the build of the lot 531 loses test/: a lot of tests never
        wakes the dearest runner for its build */
     expect(ci,
-        contains("macos:\n              - 'macos/**'\n              - 'lib/**'\n              - 'assets/**'"));
+        contains("macos:\n              - 'macos/**'\n              - 'native/**'\n              - 'lib/**'\n              - 'assets/**'"));
     expect(ci,
-        contains("macostest:\n              - 'lib/**'\n              - 'test/**'"));
+        contains("macostest:\n              - 'lib/**'\n              - 'test/**'\n              - 'macos/**'\n              - 'native/**'"));
   });
 
   test('the clang dialect reads the C++ cores on the Apple machine', () {
@@ -76,6 +76,6 @@ void main() {
     expect(ci, contains('lot-533-ci-macos-tests'));
     /* the ceiling of the living comment, the pin walks with it,
        the lot 534 moves it the same way */
-    expect(ci, contains('311-542'));
+    expect(ci, contains('311-543'));
   });
 }
