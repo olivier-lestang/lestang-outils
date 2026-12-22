@@ -159,7 +159,7 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains('lot-548-ci-heartbeat-targets'));
-    expect(ci, contains('311-552'));
+    expect(ci, contains('311-553'));
     expect(ci, isNot(contains('311-547')));
   });
 }

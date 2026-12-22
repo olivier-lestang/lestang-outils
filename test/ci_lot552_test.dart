@@ -92,6 +92,6 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains('lot-552-ci-local-caches'));
-    expect(ci, contains('311-552'));
+    expect(ci, contains('311-553'));
   });
 }
