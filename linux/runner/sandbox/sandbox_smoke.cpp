@@ -24,6 +24,7 @@ int main() {
 
   std::fprintf(stderr,
                "{\"event\":\"linux_sandbox_smoke\",\"ok\":%s,"
+               "\"profile\":\"landlock_seccomp\","
                "\"no_new_privs\":%s,\"network_blocked\":%s,"
                "\"outside_write_blocked\":%s,\"inside_write_allowed\":%s,"
                "\"error_code\":\"%s\"}\n",

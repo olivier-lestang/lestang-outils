@@ -5,26 +5,29 @@ not wired to hostile jobs yet: the portable worker still refuses valid jobs
 with `sandbox_backend_unavailable` until the backend is integrated and its
 runtime smoke passes on every Linux runner.
 
-## Current boundary
+## Current `landlock_seccomp` profile
 
-`ApplySandbox` must be called in a dedicated child process before any untrusted
-input is opened. It applies, in order:
+The `LinuxVM` CI runner refuses unprivileged user namespace mapping
+(`unshare -Ur` returns `EPERM`) and does not provide `newuidmap`. This backend
+therefore uses an explicit `landlock_seccomp` profile and does not claim
+user, mount, or PID namespace isolation:
 
-- `no_new_privs`;
-- an unprivileged user namespace mapped to the current user;
-- private mount, network, IPC, and UTS namespaces;
-- a Landlock ruleset that permits the handled write operations only beneath
-  the job workdir;
-- a seccomp BPF filter that refuses socket and administration syscalls.
+- `no_new_privs` is set before any untrusted input is opened;
+- a Landlock ruleset permits the handled write operations only beneath the job
+  workdir;
+- a seccomp BPF filter refuses socket and administration syscalls, including
+  credential-changing calls.
 
-The Landlock ABI is probed at runtime. Newer header flags are requested only
-when the running kernel supports them. Any unavailable mandatory mechanism
-returns `false`; there is no unsandboxed fallback.
+The Landlock ABI is probed at runtime. Any unavailable mandatory mechanism
+returns `false`; there is no unsandboxed fallback. A future profile can add
+namespaces on runners where unprivileged namespace creation is permitted.
 
-The current foundation does not create a PID namespace in `ApplySandbox`.
-The future job launcher must create the PID namespace and fork the actual job
-child after applying this backend, then wait for that child and propagate its
-exit status.
+## Launcher contract
+
+`RunSandboxed` forks a dedicated child, applies the profile before calling the
+child callback, waits for that child, and propagates its exit status. The
+parent process is never sandboxed. A setup failure exits the child instead of
+running the callback without the boundary.
 
 ## Smoke tests
 

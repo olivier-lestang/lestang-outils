@@ -73,7 +73,8 @@ void main() {
 
     expect(sandbox, contains('LANDLOCK_CREATE_RULESET_VERSION'));
     expect(sandbox, contains('SECCOMP_MODE_FILTER'));
-    expect(sandbox, contains('CLONE_NEWUSER'));
+    expect(sandbox, contains('PR_SET_NO_NEW_PRIVS'));
+    expect(smoke, contains('landlock_seccomp'));
     expect(smoke, contains('outside_write_blocked'));
     expect(smoke, contains('inside_write_allowed'));
     expect(ci, contains('native_sandbox_smoke'));

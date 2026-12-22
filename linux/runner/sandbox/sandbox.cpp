@@ -10,12 +10,10 @@
 #include <linux/filter.h>
 #include <linux/landlock.h>
 #include <linux/seccomp.h>
-#include <signal.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/mount.h>
 #include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/syscall.h>
@@ -23,7 +21,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include <sched.h>
 #include <string>
 
 namespace lestang {
@@ -33,21 +30,6 @@ namespace {
 
 void SetError(std::string* error, const std::string& message) {
   if (error != nullptr) *error = message;
-}
-
-bool WriteTextFile(const char* path, const std::string& text) {
-  const int fd = open(path, O_WRONLY | O_CLOEXEC);
-  if (fd < 0) return false;
-  size_t offset = 0;
-  while (offset < text.size()) {
-    const ssize_t written = write(fd, text.data() + offset, text.size() - offset);
-    if (written <= 0) {
-      close(fd);
-      return false;
-    }
-    offset += static_cast<size_t>(written);
-  }
-  return close(fd) == 0;
 }
 
 bool ApplyLandlock(const std::string& workdir, std::string* error) {
@@ -236,8 +218,7 @@ bool ApplySeccomp(std::string* error) {
 #ifdef __NR_open_by_handle_at
       DENY_SYSCALL(__NR_open_by_handle_at),
 #endif
-      /* The UID-only user namespace intentionally leaves group IDs unmapped.
-         Do not let hostile code change credentials or regain group access. */
+      /* Do not let hostile code change credentials or regain group access. */
 #ifdef __NR_setuid
       DENY_SYSCALL(__NR_setuid),
 #endif
@@ -288,61 +269,16 @@ bool ReadNoNewPrivs(bool* enabled) {
   return true;
 }
 
-// Called only after the parent has written the child uid_map. The child keeps
-// no group mapping and cannot change its credentials after seccomp is installed.
-bool ApplySandboxAfterUserNamespace(const std::string& workdir,
-                                    std::string* error) {
-  if (setresuid(0, 0, 0) != 0) {
-    SetError(error, std::string("cannot become root inside the user namespace: ") +
-                        strerror(errno));
-    return false;
-  }
-  if (prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0) {
-    SetError(error, std::string("cannot close the namespace setup: ") +
-                        strerror(errno));
-    return false;
-  }
-  if (unshare(CLONE_NEWNS) != 0 ||
-      unshare(CLONE_NEWNET | CLONE_NEWIPC | CLONE_NEWUTS) != 0) {
-    SetError(error, std::string("cannot create the sandbox namespaces: ") +
-                        strerror(errno));
-    return false;
-  }
-  if (mount(nullptr, "/", nullptr, MS_REC | MS_PRIVATE, nullptr) != 0) {
-    SetError(error, std::string("cannot make mounts private: ") + strerror(errno));
+// This is the explicit LinuxVM profile. The VM refuses unprivileged user
+// namespace mapping, so this backend does not claim namespace isolation. It
+// still fails closed unless Landlock and seccomp are both installed.
+bool ApplySandbox(const std::string& workdir, std::string* error) {
+  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) {
+    SetError(error, std::string("cannot set no_new_privs: ") + strerror(errno));
     return false;
   }
   if (!ApplyLandlock(workdir, error)) return false;
   return ApplySeccomp(error);
-}
-
-struct SandboxLaunchContext {
-  int sync_read;
-  int sync_write;
-  const std::string* workdir;
-  SandboxChildMain child_main;
-  void* child_context;
-};
-
-int SandboxChildEntry(void* opaque) {
-  SandboxLaunchContext* context = static_cast<SandboxLaunchContext*>(opaque);
-  close(context->sync_read);
-  if (prctl(PR_SET_DUMPABLE, 1, 0, 0, 0, 0) != 0) _exit(3);
-  const char ready = 'U';
-  if (write(context->sync_write, &ready, 1) != 1) _exit(3);
-  char go = 0;
-  if (read(context->sync_write, &go, 1) != 1 || go != 'G') _exit(3);
-  close(context->sync_write);
-
-  std::string child_error;
-  if (!ApplySandboxAfterUserNamespace(*context->workdir, &child_error)) {
-    std::fprintf(stderr,
-                 "{\"event\":\"linux_sandbox_child\",\"ok\":false,"
-                 "\"error_code\":\"sandbox_apply_failed\"}\n");
-    std::fprintf(stderr, "linux sandbox diagnostic: %s\n", child_error.c_str());
-    _exit(3);
-  }
-  _exit(context->child_main(context->child_context));
 }
 
 }  // namespace
@@ -359,107 +295,31 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
   }
   *exit_code = -1;
 
-  int sync_fds[2];
-  if (pipe2(sync_fds, O_CLOEXEC) != 0) {
-    SetError(error, std::string("cannot create the namespace sync pipe: ") +
-                        strerror(errno));
-    return false;
-  }
-
-  const uid_t uid = geteuid();
-  const int old_dumpable = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);
-  if (old_dumpable < 0 || prctl(PR_SET_DUMPABLE, 1, 0, 0, 0, 0) != 0) {
-    close(sync_fds[0]);
-    close(sync_fds[1]);
-    SetError(error, std::string("cannot prepare the namespace parent: ") +
-                        strerror(errno));
-    return false;
-  }
-
-  const size_t stack_size = 1024 * 1024;
-  void* stack = malloc(stack_size);
-  if (stack == nullptr) {
-    prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0);
-    close(sync_fds[0]);
-    close(sync_fds[1]);
-    SetError(error, "cannot allocate the sandbox child stack");
-    return false;
-  }
-  SandboxLaunchContext launch{sync_fds[0], sync_fds[1], &workdir, child_main,
-                              context};
-  const pid_t pid = clone(SandboxChildEntry,
-                          static_cast<char*>(stack) + stack_size,
-                          CLONE_NEWUSER | SIGCHLD, &launch);
+  const pid_t pid = fork();
   if (pid < 0) {
-    const int clone_errno = errno;
-    free(stack);
-    prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0);
-    close(sync_fds[0]);
-    close(sync_fds[1]);
-    SetError(error, std::string("cannot clone the sandbox child: ") +
-                        strerror(clone_errno));
+    SetError(error, std::string("cannot fork the sandbox child: ") +
+                        strerror(errno));
     return false;
   }
-
-  close(sync_fds[1]);
-  char ready = 0;
-  const ssize_t ready_count = read(sync_fds[0], &ready, 1);
-  if (ready_count != 1 || ready != 'U') {
-    close(sync_fds[0]);
-    int status = 0;
-    (void)waitpid(pid, &status, 0);
-    free(stack);
-    prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0);
-    SetError(error, "sandbox child could not enter the user namespace");
-    return false;
+  if (pid == 0) {
+    std::string child_error;
+    if (!ApplySandbox(workdir, &child_error)) {
+      std::fprintf(stderr,
+                   "{\"event\":\"linux_sandbox_child\",\"ok\":false,"
+                   "\"profile\":\"landlock_seccomp\","
+                   "\"error_code\":\"sandbox_apply_failed\"}\n");
+      std::fprintf(stderr, "linux sandbox diagnostic: %s\n", child_error.c_str());
+      _exit(3);
+    }
+    _exit(child_main(context));
   }
-
-  const std::string map_path =
-      "/proc/" + std::to_string(static_cast<long long>(pid)) + "/uid_map";
-  const std::string uid_map =
-      "0 " + std::to_string(static_cast<unsigned>(uid)) + " 1\n";
-  if (!WriteTextFile(map_path.c_str(), uid_map)) {
-    const int map_errno = errno;
-    close(sync_fds[0]);
-    (void)kill(pid, SIGKILL);
-    int status = 0;
-    (void)waitpid(pid, &status, 0);
-    free(stack);
-    prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0);
-    SetError(error, std::string("parent cannot map the child user namespace: ") +
-                        strerror(map_errno));
-    return false;
-  }
-  if (prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0) != 0) {
-    close(sync_fds[0]);
-    (void)kill(pid, SIGKILL);
-    int status = 0;
-    (void)waitpid(pid, &status, 0);
-    free(stack);
-    SetError(error, "cannot restore the namespace parent state");
-    return false;
-  }
-
-  const char go = 'G';
-  if (write(sync_fds[0], &go, 1) != 1) {
-    close(sync_fds[0]);
-    (void)kill(pid, SIGKILL);
-    int status = 0;
-    (void)waitpid(pid, &status, 0);
-    free(stack);
-    SetError(error, "cannot release the sandbox child");
-    return false;
-  }
-  close(sync_fds[0]);
 
   int status = 0;
   if (waitpid(pid, &status, 0) < 0) {
-    free(stack);
     SetError(error, std::string("cannot wait for the sandbox child: ") +
                         strerror(errno));
     return false;
   }
-  free(stack);
   if (WIFEXITED(status)) {
     *exit_code = WEXITSTATUS(status);
   } else if (WIFSIGNALED(status)) {

@@ -14,9 +14,9 @@ struct ProbeResult {
   bool no_new_privs = false;
 };
 
-// The parent remains unsandboxed. It creates a user namespace in a dedicated
-// child, writes the child UID mapping, and waits for the child result. The
-// child applies every mandatory boundary before calling child_main.
+// The parent remains unsandboxed. The dedicated child applies the explicit
+// landlock_seccomp profile before calling child_main; every mandatory failure
+// refuses the child instead of falling back to an unsandboxed process.
 typedef int (*SandboxChildMain)(void* context);
 bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
                   void* context, int* exit_code, std::string* error);
