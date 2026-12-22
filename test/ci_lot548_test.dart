@@ -52,7 +52,15 @@ void main() {
   test('the Linux heartbeats wait for an explicit dispatch', () {
     expect(hb, contains("cron: '*/5 * * * *'"));
     expect(
-        "github.event_name == 'workflow_dispatch'".allMatches(hb).length, 2);
+        hb,
+        contains(
+            "github.event_name == 'workflow_dispatch' && "
+            "(inputs.target == 'all' || inputs.target == 'linux-arm64')"));
+    expect(
+        hb,
+        contains(
+            "github.event_name == 'workflow_dispatch' && "
+            "(inputs.target == 'all' || inputs.target == 'linux-x64')"));
     expect(
         hb,
         contains(
@@ -151,7 +159,7 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains('lot-548-ci-heartbeat-targets'));
-    expect(ci, contains('311-548'));
+    expect(ci, contains('311-549'));
     expect(ci, isNot(contains('311-547')));
   });
 }

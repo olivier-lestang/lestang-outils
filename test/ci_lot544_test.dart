@@ -12,7 +12,7 @@ void main() {
         '        uses: actions/cache@v4\n        continue-on-error: true\n'
             .allMatches(ci)
             .length,
-        7);
+        11);
   });
 
   test('the native Linux failure tail captures the runner', () {
@@ -26,7 +26,7 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains('lot-544-ci-native-diagnostics'));
-    expect(ci, contains('311-548'));
+    expect(ci, contains('311-549'));
     expect(ci, isNot(contains('311-543')));
   });
 

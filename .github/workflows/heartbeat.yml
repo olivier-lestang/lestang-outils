@@ -8,6 +8,18 @@ on:
     # can prove each architecture without a dynamic GitHub cron.
     - cron: '*/5 * * * *'
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Ping one target, or all targets'
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - macos
+          - windows
+          - linux-arm64
+          - linux-x64
 
 permissions:
   contents: write
@@ -17,7 +29,7 @@ jobs:
     # lot 548: the MacBook answers its own canonical branch. The
     # target check and the empty commit stay explicit for audit.
     runs-on: [self-hosted, macOS]
-    if: github.repository == 'olivier-lestang/lestang-outils'
+    if: github.repository == 'olivier-lestang/lestang-outils' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'macos')
     timeout-minutes: 3
     concurrency:
       group: heartbeat-macos
@@ -49,7 +61,7 @@ jobs:
     # native agents. WSL_READY is deliberately not a gate here: the
     # Windows heartbeat proves Windows, not the Linux agents.
     runs-on: [self-hosted, Windows]
-    if: github.repository == 'olivier-lestang/lestang-outils'
+    if: github.repository == 'olivier-lestang/lestang-outils' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows')
     timeout-minutes: 3
     concurrency:
       group: heartbeat-windows
@@ -84,7 +96,7 @@ jobs:
     # LinuxVM is a dedicated label: the agents must never carry the
     # bare Linux label, or they would steal the x64 bands of the PC.
     runs-on: [self-hosted, LinuxVM]
-    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch'
+    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'linux-arm64')
     timeout-minutes: 3
     concurrency:
       group: heartbeat-linux-arm64
@@ -117,7 +129,7 @@ jobs:
     # The X64 pin keeps an ARM64 agent out of this band. Like the
     # ARM64 target, this ping answers on workflow_dispatch only.
     runs-on: [self-hosted, Linux, X64]
-    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch'
+    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'linux-x64')
     timeout-minutes: 3
     concurrency:
       group: heartbeat-linux-x64

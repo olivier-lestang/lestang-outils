@@ -84,6 +84,6 @@ void main() {
     // the ceiling of the living comment, the pin walks with it,
     // the lot 533 moved it the same way, the lot 534 moves it
     // again
-    expect(ci, contains('311-548'));
+    expect(ci, contains('311-549'));
   });
 }
