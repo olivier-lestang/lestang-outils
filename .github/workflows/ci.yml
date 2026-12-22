@@ -2361,6 +2361,7 @@ jobs:
       - name: Build the macOS app in debug
         run: |
           flutter pub get
+          rm -rf "build/macos/Build/Products/Debug/LestangPdfEditor.app"
           flutter build macos --debug > macos.txt 2>&1 && rc=0 || rc=$?
           tail -40 macos.txt
           grep -E 'error:|warning:' macos.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
@@ -2373,13 +2374,20 @@ jobs:
           exit $rc
       - name: Run the macOS native worker self-test
         run: |
-          helper=$(find "$(pwd)" -path '*LestangPdfEditor.app/Contents/MacOS/LestangPdfEditorHelper' -print -quit)
-          if [ -z "$helper" ]; then
+          helper="$(pwd)/build/macos/Build/Products/Debug/LestangPdfEditor.app/Contents/MacOS/LestangPdfEditorHelper"
+          if [ ! -x "$helper" ]; then
             echo "::error::the macOS helper was not embedded in the app"
             exit 1
           fi
+          {
+            echo '== code signature =='
+            codesign --verify --verbose=4 "$helper"
+            codesign -d --entitlements :- "$helper"
+            echo '== dynamic dependencies =='
+            otool -L "$helper"
+          } > native-worker-self-test.txt 2>&1
           rc=0
-          "$helper" --self-test > native-worker-self-test.txt 2>&1 || rc=$?
+          "$helper" --self-test >> native-worker-self-test.txt 2>&1 || rc=$?
           cat native-worker-self-test.txt
           exit $rc
         timeout-minutes: 3
