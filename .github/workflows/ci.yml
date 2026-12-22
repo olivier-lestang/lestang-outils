@@ -160,6 +160,13 @@ jobs:
       # compiler cache, their own key: the shards never share a
       # store with the native halves, a hit answers seconds and
       # a miss compiles and stores
+      # lot 552: each self-hosted agent and job keeps its own
+      # persistent ccache directory, so concurrent compiles never
+      # share a writable cache on WSL.
+      - name: Isolate the compiler cache
+        if: runner.environment == 'self-hosted'
+        run: echo "CCACHE_DIR=$HOME/.cache/lestang-outils/ccache/$RUNNER_NAME/analyze-${{ matrix.shard }}" >> "$GITHUB_ENV"
+        timeout-minutes: 3
       - name: Restore the compiler cache
         uses: actions/cache@v5
         continue-on-error: true
@@ -435,6 +442,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ccache
+      # lot 552: each self-hosted agent and job keeps its own
+      # persistent ccache directory, so concurrent compiles never
+      # share a writable cache on WSL.
+      - name: Isolate the compiler cache
+        if: runner.environment == 'self-hosted'
+        run: echo "CCACHE_DIR=$HOME/.cache/lestang-outils/ccache/$RUNNER_NAME/native-linux" >> "$GITHUB_ENV"
+        timeout-minutes: 3
       - name: Restore the compiler cache
         uses: actions/cache@v5
         continue-on-error: true
@@ -869,6 +883,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ccache
+      # lot 552: each self-hosted agent and job keeps its own
+      # persistent ccache directory, so concurrent compiles never
+      # share a writable cache on WSL.
+      - name: Isolate the compiler cache
+        if: runner.environment == 'self-hosted'
+        run: echo "CCACHE_DIR=$HOME/.cache/lestang-outils/ccache/$RUNNER_NAME/native-asan" >> "$GITHUB_ENV"
+        timeout-minutes: 3
       - name: Restore the compiler cache
         uses: actions/cache@v5
         continue-on-error: true
@@ -1206,6 +1227,13 @@ jobs:
       # never replays an entry of the native toolchain and the
       # other way around, the install answered the apt step of
       # the cross compiler above
+      # lot 552: each self-hosted agent and job keeps its own
+      # persistent ccache directory, so concurrent compiles never
+      # share a writable cache on WSL.
+      - name: Isolate the compiler cache
+        if: runner.environment == 'self-hosted'
+        run: echo "CCACHE_DIR=$HOME/.cache/lestang-outils/ccache/$RUNNER_NAME/native-mingw" >> "$GITHUB_ENV"
+        timeout-minutes: 3
       - name: Restore the compiler cache
         uses: actions/cache@v5
         continue-on-error: true
@@ -2613,6 +2641,13 @@ jobs:
         timeout-minutes: 3
       # the key of the cache answers the sources of the cores
       # alone, the shards never share a store with another band
+      # lot 552: each self-hosted agent and job keeps its own
+      # persistent ccache directory, so concurrent compiles never
+      # share a writable cache on WSL.
+      - name: Isolate the compiler cache
+        if: runner.environment == 'self-hosted'
+        run: echo "CCACHE_DIR=$HOME/Library/Caches/lestang-outils/ccache/$RUNNER_NAME/macos-test" >> "$GITHUB_ENV"
+        timeout-minutes: 3
       - name: Restore the compiler cache
         uses: actions/cache@v5
         continue-on-error: true

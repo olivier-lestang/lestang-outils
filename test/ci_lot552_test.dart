@@ -1,7 +1,8 @@
 /* Lot 552: the self-hosted machines keep their caches locally while
    the GitHub-hosted fallback keeps actions/cache v5 (Node 24) with
    keys separated by OS and architecture. The pub cache of each agent
-   is persistent, and the Windows job reuses its installed Flutter SDK.
+   is persistent, ccache is isolated per agent and job, and the Windows
+   job reuses its installed Flutter SDK.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -55,6 +56,28 @@ void main() {
         3);
     expect(
         r"[System.IO.Path]::Combine($env:LOCALAPPDATA, 'lestang-outils', 'pub-cache', $env:RUNNER_NAME)"
+            .allMatches(ci)
+            .length,
+        1);
+  });
+
+  test('self hosted ccache directories are isolated per agent and job', () {
+    expect('- name: Isolate the compiler cache'.allMatches(ci).length, 5);
+    expect(
+        r'CCACHE_DIR=$HOME/.cache/lestang-outils/ccache/$RUNNER_NAME/analyze-${{ matrix.shard }}'
+            .allMatches(ci)
+            .length,
+        1);
+    for (final job in ['native-linux', 'native-asan', 'native-mingw']) {
+      expect(
+          r'CCACHE_DIR=$HOME/.cache/lestang-outils/ccache/$RUNNER_NAME/$job'
+              .replaceAll(r'$job', job)
+              .allMatches(ci)
+              .length,
+          1);
+    }
+    expect(
+        r'CCACHE_DIR=$HOME/Library/Caches/lestang-outils/ccache/$RUNNER_NAME/macos-test'
             .allMatches(ci)
             .length,
         1);
