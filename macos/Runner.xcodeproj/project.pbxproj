@@ -865,6 +865,7 @@
 				FRAMEWORK_SEARCH_PATHS = ();
 				LD_RUNPATH_SEARCH_PATHS = ();
 				OTHER_LDFLAGS = ();
+				OTHER_CODE_SIGN_FLAGS = "$(inherited) -i $(PRODUCT_BUNDLE_IDENTIFIER)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.lestangOutils.Helper;
 				PRODUCT_NAME = LestangPdfEditorHelper;
 				SKIP_INSTALL = YES;
@@ -885,6 +886,7 @@
 				FRAMEWORK_SEARCH_PATHS = ();
 				LD_RUNPATH_SEARCH_PATHS = ();
 				OTHER_LDFLAGS = ();
+				OTHER_CODE_SIGN_FLAGS = "$(inherited) -i $(PRODUCT_BUNDLE_IDENTIFIER)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.lestangOutils.Helper;
 				PRODUCT_NAME = LestangPdfEditorHelper;
 				SKIP_INSTALL = YES;
@@ -905,6 +907,7 @@
 				FRAMEWORK_SEARCH_PATHS = ();
 				LD_RUNPATH_SEARCH_PATHS = ();
 				OTHER_LDFLAGS = ();
+				OTHER_CODE_SIGN_FLAGS = "$(inherited) -i $(PRODUCT_BUNDLE_IDENTIFIER)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.lestangOutils.Helper;
 				PRODUCT_NAME = LestangPdfEditorHelper;
 				SKIP_INSTALL = YES;

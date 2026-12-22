@@ -2372,7 +2372,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
-      - name: Run the macOS native worker self-test
+      - name: Validate the macOS helper package and run the native worker self-test
         run: |
           helper="$(pwd)/build/macos/Build/Products/Debug/LestangPdfEditor.app/Contents/MacOS/LestangPdfEditorHelper"
           if [ ! -x "$helper" ]; then
@@ -2387,7 +2387,19 @@ jobs:
             otool -L "$helper"
           } > native-worker-self-test.txt 2>&1
           rc=0
-          "$helper" --self-test >> native-worker-self-test.txt 2>&1 || rc=$?
+          if otool -L "$helper" | grep -E 'flutter|Flutter|local_notifier'; then
+            echo '::error::the native helper links an interactive Flutter framework'
+            rc=1
+          fi
+          if [ "$rc" -eq 0 ]; then
+            clang++ -std=c++17 -O1 -Wall -Wextra \
+              native/worker/main.cpp native/worker/job.cpp \
+              native/pdf_crypt/pdf_crypt_native.cpp \
+              -o native_worker_self_test >> native-worker-self-test.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ./native_worker_self_test --self-test >> native-worker-self-test.txt 2>&1 && rc=0 || rc=$?
+          fi
           cat native-worker-self-test.txt
           exit $rc
         timeout-minutes: 3
