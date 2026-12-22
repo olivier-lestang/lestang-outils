@@ -167,6 +167,6 @@ void main() {
 
     /* the CI answers the branch of the lot */
     final ci = src('.github/workflows/ci.yml');
-    expect(ci.contains('lot-451-fluid-wheel-zoom-fields'), isTrue);
+    expect(ci.contains("'lot-*'"), isTrue);
   });
 }

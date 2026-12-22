@@ -121,6 +121,6 @@ void main() {
 
     /* the CI answers the branch of the lot */
     final ci = src('.github/workflows/ci.yml');
-    expect(ci.contains('lot-454-blue-centered-stage'), isTrue);
+    expect(ci.contains("'lot-*'"), isTrue);
   });
 }

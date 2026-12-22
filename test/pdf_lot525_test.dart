@@ -486,8 +486,8 @@ void main() {
        the tests answer separate steps */
     expect(ci, contains(r'"PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"'));
     expect(ci, contains('native/pdf_xmp/pdf_xmp_smoke.cpp'));
-    expect(ci, contains('lot-525-xmp-native-decode-guard'));
-    expect(ci, contains('311-555'));
+    expect(ci, contains("'lot-*'"));
+    expect(ci, contains('311-556'));
     final win = File('windows/runner/CMakeLists.txt').readAsStringSync();
     expect(win,
         contains(r'"${CMAKE_SOURCE_DIR}/../native/pdf_xmp/pdf_xmp.cpp"'));

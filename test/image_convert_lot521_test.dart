@@ -69,7 +69,7 @@ void main() {
   });
 
   test('the CI keeps the lot proven', () {
-    expect(ci, contains('lot-521-resize-card'));
+    expect(ci, contains("'lot-*'"));
     expect(
         ci,
         contains('imgc_probe imgc_decode_rgb imgc_convert imgc_convert_plan '

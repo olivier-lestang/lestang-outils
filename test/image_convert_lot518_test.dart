@@ -60,7 +60,7 @@ void main() {
   });
 
   test('the CI keeps proving the fifth export', () {
-    expect(ci, contains('lot-518-realign-image-core'));
+    expect(ci, contains("'lot-*'"));
     expect(
         ci,
         // lot 519: the resize twins join the exported names

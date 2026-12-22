@@ -65,12 +65,12 @@ void main() {
     expect(
         ci,
         contains(
-            r"group: ci-${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.event.pull_request.head.ref) || github.ref }}"));
+            r"group: ci-${{ github.event_name == 'pull_request' && format('{0}:{1}', github.event.pull_request.head.repo.full_name, github.event.pull_request.head.ref) || format('{0}:{1}', github.repository, github.ref_name) }}"));
     expect(ci, contains('cancel-in-progress: true'));
   });
 
-  test('the SDK caches stay enabled with isolated self-hosted paths', () {
-    expect(r'cache: true'.allMatches(ci).length, 4);
+  test('SDK caches stay on GitHub-hosted with isolated local paths', () {
+    expect(r"cache: ${{ runner.environment == 'github-hosted' }}".allMatches(ci).length, 4);
     expect(ci.contains("runner.environment != 'self-hosted'"), isFalse);
     expect(ci.contains('linux_flutter_cache'), isFalse);
     expect(r'cache-path:'.allMatches(ci).length, 4);
@@ -92,11 +92,11 @@ void main() {
   });
 
   test('the branch of the lot answers on every push', () {
-    expect(ci, contains('lot-531-ci-parallel-native'));
+    expect(ci, contains("'lot-*'"));
     // the ceiling of the living comment, the pin walks with it,
     // the lot 533 moved it again, the lot 534 moves it once
     // more
-    expect(ci, contains('311-555'));
+    expect(ci, contains('311-556'));
   });
 }
 

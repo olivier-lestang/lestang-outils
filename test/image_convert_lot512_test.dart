@@ -105,7 +105,7 @@ void main() {
     expect(smoke, contains('IMGC_ERR_BOMB'));
     expect(smoke, contains('30000, 30000'));
     for (final pin in <String>[
-      'lot-512-image-convert-core',
+      "'lot-*'",
       'imgc_check.dll',
       // lot 518: imgc_encode_rgb joins the exported names, lot 519
       // answers the resize twins

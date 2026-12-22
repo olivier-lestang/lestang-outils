@@ -126,6 +126,6 @@ void main() {
   });
 
   test('the CI keeps the lot proven', () {
-    expect(ci, contains('lot-515-import-plan'));
+    expect(ci, contains("'lot-*'"));
   });
 }

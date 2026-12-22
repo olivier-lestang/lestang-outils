@@ -147,6 +147,6 @@ void main() {
 
     /* the CI answers the branch of the lot */
     final ci = src('.github/workflows/ci.yml');
-    expect(ci.contains('lot-455-flat-ground-framed-pages'), isTrue);
+    expect(ci.contains("'lot-*'"), isTrue);
   });
 }
