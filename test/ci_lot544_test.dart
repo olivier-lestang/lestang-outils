@@ -9,7 +9,7 @@ void main() {
 
   test('cache restores never gate the build', () {
     expect(
-        '        uses: actions/cache@v4\n        continue-on-error: true\n'
+        '        uses: actions/cache@v5\n        continue-on-error: true\n'
             .allMatches(ci)
             .length,
         11);
@@ -26,7 +26,7 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains('lot-544-ci-native-diagnostics'));
-    expect(ci, contains('311-551'));
+    expect(ci, contains('311-552'));
     expect(ci, isNot(contains('311-543')));
   });
 
@@ -36,3 +36,4 @@ void main() {
         greaterThanOrEqualTo(4));
   });
 }
+

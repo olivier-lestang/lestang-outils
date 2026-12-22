@@ -49,18 +49,19 @@ void main() {
     expect('- name: Cache the pub cache'.allMatches(ci).length, 4);
     expect(r'path: ${{ runner.temp }}/pub-cache'.allMatches(ci).length, 4);
     expect(
-        r"key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}"
+        r"key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}"
             .allMatches(ci)
             .length,
         4);
-    expect(r'restore-keys: pub-${{ runner.os }}-'.allMatches(ci).length, 4);
+    expect(r'restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-'.allMatches(ci).length, 4);
     expect(r'PUB_CACHE=$RUNNER_TEMP/pub-cache'.allMatches(ci).length, 3);
     expect(r'PUB_CACHE=$env:RUNNER_TEMP/pub-cache'.allMatches(ci).length, 1);
   });
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains('lot-549-ci-ping-spacing-pub-cache'));
-    expect(ci, contains('311-551'));
+    expect(ci, contains('311-552'));
     expect(ci, isNot(contains('311-548')));
   });
 }
+

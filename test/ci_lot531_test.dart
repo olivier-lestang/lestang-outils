@@ -42,19 +42,19 @@ void main() {
     // replays the exact preprocessed bytes, a miss compiles and
     // stores, the key walks the whole native tree and the three
     // native jobs never share a store
-    expect(ci, contains('actions/cache@v4'));
+    expect(ci, contains('actions/cache@v5'));
     expect(
         ci,
         contains(
-            r"key: native-ccache-linux-${{ hashFiles('native/**') }}"));
+            r"key: native-ccache-linux-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}"));
     expect(
         ci,
         contains(
-            r"key: native-ccache-asan-${{ hashFiles('native/**') }}"));
+            r"key: native-ccache-asan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}"));
     expect(
         ci,
         contains(
-            r"key: native-ccache-mingw-${{ hashFiles('native/**') }}"));
+            r"key: native-ccache-mingw-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}"));
     expect(ci, contains('restore-keys: native-ccache-linux-'));
     expect(ci, contains('restore-keys: native-ccache-asan-'));
     expect(ci, contains('restore-keys: native-ccache-mingw-'));
@@ -69,8 +69,14 @@ void main() {
     expect(ci, contains('cancel-in-progress: true'));
   });
 
-  test('the SDK of the analyzer rides the actions cache', () {
-    expect(ci, contains('cache: true'));
+  test('the SDK caches stay on the GitHub hosted fallback', () {
+    expect(
+        r"cache: ${{ runner.environment != 'self-hosted' }}"
+            .allMatches(ci)
+            .length,
+        3);
+    expect(ci, contains('linux_flutter_cache=true'));
+    expect(ci, contains('linux_flutter_cache=false'));
   });
 
   test('the macOS build answers the arm runner behind its path filter', () {
@@ -93,6 +99,7 @@ void main() {
     // the ceiling of the living comment, the pin walks with it,
     // the lot 533 moved it again, the lot 534 moves it once
     // more
-    expect(ci, contains('311-551'));
+    expect(ci, contains('311-552'));
   });
 }
+

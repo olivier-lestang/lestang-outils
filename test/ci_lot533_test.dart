@@ -67,7 +67,7 @@ void main() {
 
   test('the shared libs of the band ride the compiler cache', () {
     expect(ci,
-        contains(r"key: analyze-ccache-${{ hashFiles('native/**') }}"));
+        contains(r"key: analyze-ccache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}"));
     expect(ci, contains('restore-keys: analyze-ccache-'));
     expect(ci, contains('ccache g++ -std=c++17 -O1 -fPIC -shared'));
   });
@@ -76,6 +76,7 @@ void main() {
     expect(ci, contains('lot-533-ci-macos-tests'));
     /* the ceiling of the living comment, the pin walks with it,
        the lot 534 moves it the same way */
-    expect(ci, contains('311-551'));
+    expect(ci, contains('311-552'));
   });
 }
+

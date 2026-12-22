@@ -11,7 +11,7 @@ name: ci
 # Main CI rerun after lot 546.
 on:
   push:
-    # the working branches of the lots 287-291, 311-551
+    # the working branches of the lots 287-291, 311-552
     # answer on every push too, the PC of Olivier may be off
     branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus, lot-512-image-convert-core, lot-513-image-stb-codecs,
         lot-514-image-native-worker,
@@ -29,7 +29,7 @@ on:
         lot-526-case-blind-test,
         lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests, lot-534-ci-eight-shards, lot-536-three-bands, lot-537-ci-selfhosted-floor, lot-538-ci-windows-build, lot-540-ci-vm-bands, lot-541-mac-shards, lot-542-macos-native-sandbox, lot-543-ci-native-filters, lot-544-ci-native-diagnostics, lot-545-macos-runtime-fixes, lot-546-linux-production-sandbox, lot-547-ci-manual-dispatch, lot-548-ci-heartbeat-targets,
         lot-549-ci-ping-spacing-pub-cache,
-        lot-551-macos-preinstalled-flutter]
+        lot-551-macos-preinstalled-flutter, lot-552-ci-local-caches]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -90,19 +90,29 @@ jobs:
       # node 24, the runner deprecates the node 20 of v4
       - uses: actions/checkout@v5
         timeout-minutes: 3
-      # lot 549: the pub cache is isolated in the runner temp and
-      # cached by OS and lockfile, so every shard answers the same
-      # packages without a shared WSL cache race.
+      # lot 552: self-hosted agents keep a persistent pub cache named
+      # after the runner; the GitHub-hosted fallback uses runner.temp
+      # and an actions cache keyed by OS, architecture and lockfile.
       - name: Isolate the pub cache
-        run: echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
+        run: |
+          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ]; then
+            pub_root="$HOME/.cache/lestang-outils/pub-cache"
+            if [ "$(uname)" = "Darwin" ]; then
+              pub_root="$HOME/Library/Caches/lestang-outils/pub-cache"
+            fi
+            echo "PUB_CACHE=$pub_root/$RUNNER_NAME" >> "$GITHUB_ENV"
+          else
+            echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
+          fi
         timeout-minutes: 3
       - name: Cache the pub cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         continue-on-error: true
+        if: runner.environment == 'github-hosted'
         with:
           path: ${{ runner.temp }}/pub-cache
-          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
-          restore-keys: pub-${{ runner.os }}-
+          key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-
         timeout-minutes: 3
       - name: Remove an incomplete WSL Flutter SDK
         run: |
@@ -151,16 +161,17 @@ jobs:
       # store with the native halves, a hit answers seconds and
       # a miss compiles and stores
       - name: Restore the compiler cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         continue-on-error: true
+        if: runner.environment == 'github-hosted'
         with:
           # lot 536: the home of ccache answers the machine, the
           # Linux home and the Apple home ride the same store
           path: |
             ~/.cache/ccache
             ~/Library/Caches/ccache
-          key: analyze-ccache-${{ hashFiles('native/**') }}
-          restore-keys: analyze-ccache-
+          key: analyze-ccache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}
+          restore-keys: analyze-ccache-${{ runner.os }}-${{ runner.arch }}-
         timeout-minutes: 3
       # lot 402: the onnxruntime download of the lot 338 walked the
       # slow ONNX smoke of the Dart suite ( ~5 minutes every run ),
@@ -425,12 +436,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ccache
       - name: Restore the compiler cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         continue-on-error: true
+        if: runner.environment == 'github-hosted'
         with:
           path: ~/.cache/ccache
-          key: native-ccache-linux-${{ hashFiles('native/**') }}
-          restore-keys: native-ccache-linux-
+          key: native-ccache-linux-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}
+          restore-keys: native-ccache-linux-${{ runner.os }}-${{ runner.arch }}-
       - name: Compile and run the common sandbox policy smoke
         run: |
           g++ -std=c++17 -O1 -Wall -Wextra \
@@ -858,12 +870,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ccache
       - name: Restore the compiler cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         continue-on-error: true
+        if: runner.environment == 'github-hosted'
         with:
           path: ~/.cache/ccache
-          key: native-ccache-asan-${{ hashFiles('native/**') }}
-          restore-keys: native-ccache-asan-
+          key: native-ccache-asan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}
+          restore-keys: native-ccache-asan-${{ runner.os }}-${{ runner.arch }}-
       # lot 531: the inflate fuzz of the core links zlib, the
       # suite of the lot 532 walks its own runner, the fuzz moved
       # with it
@@ -1194,12 +1207,13 @@ jobs:
       # other way around, the install answered the apt step of
       # the cross compiler above
       - name: Restore the compiler cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         continue-on-error: true
+        if: runner.environment == 'github-hosted'
         with:
           path: ~/.cache/ccache
-          key: native-ccache-mingw-${{ hashFiles('native/**') }}
-          restore-keys: native-ccache-mingw-
+          key: native-ccache-mingw-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}
+          restore-keys: native-ccache-mingw-${{ runner.os }}-${{ runner.arch }}-
       - name: Cross-compile the native cores with mingw
         run: |
           # lot 531: the job walks the mingw half of the old
@@ -2342,15 +2356,25 @@ jobs:
       contents: write
     steps:
       - name: Isolate the pub cache
-        run: echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
+        run: |
+          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ]; then
+            pub_root="$HOME/.cache/lestang-outils/pub-cache"
+            if [ "$(uname)" = "Darwin" ]; then
+              pub_root="$HOME/Library/Caches/lestang-outils/pub-cache"
+            fi
+            echo "PUB_CACHE=$pub_root/$RUNNER_NAME" >> "$GITHUB_ENV"
+          else
+            echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
+          fi
       - uses: actions/checkout@v5
       - name: Cache the pub cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         continue-on-error: true
+        if: runner.environment == 'github-hosted'
         with:
           path: ${{ runner.temp }}/pub-cache
-          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
-          restore-keys: pub-${{ runner.os }}-
+          key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-
         timeout-minutes: 3
       - uses: subosito/flutter-action@v2
         with:
@@ -2362,23 +2386,24 @@ jobs:
           cache: ${{ runner.environment != 'self-hosted' }}
           # the separate pub-cache step above owns the dependencies
           pub-cache: false
-      # lot 531: the CocoaPods artifacts of the pod install and
-      # the derived data of Xcode ride the actions cache, the
-      # pods of the plugins answer once instead of once a run
+      # lot 552: the self-hosted Mac keeps CocoaPods and Xcode derived
+      # data locally; the GitHub-hosted fallback rides actions/cache.
       - name: Cache the CocoaPods artifacts
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         continue-on-error: true
+        if: runner.environment == 'github-hosted'
         with:
           path: ~/Library/Caches/CocoaPods
-          key: cocoapods-macos-${{ hashFiles('pubspec.lock', 'macos/**') }}
-          restore-keys: cocoapods-macos-
+          key: cocoapods-macos-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock', 'macos/**') }}
+          restore-keys: cocoapods-macos-${{ runner.os }}-${{ runner.arch }}-
       - name: Cache the Xcode derived data
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         continue-on-error: true
+        if: runner.environment == 'github-hosted'
         with:
           path: ~/Library/Developer/Xcode/DerivedData
-          key: xcode-macos-${{ hashFiles('macos/**', 'pubspec.lock') }}
-          restore-keys: xcode-macos-
+          key: xcode-macos-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('macos/**', 'pubspec.lock') }}
+          restore-keys: xcode-macos-${{ runner.os }}-${{ runner.arch }}-
       # lot 533: the third dialect of the C++ cores: MSVC reads the
       # Windows half, mingw the cross half, g++ the Linux half, and
       # clang reads the sources here, the compiler of the Apple
@@ -2546,16 +2571,26 @@ jobs:
       pull-requests: write
     steps:
       - name: Isolate the pub cache
-        run: echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
+        run: |
+          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ]; then
+            pub_root="$HOME/.cache/lestang-outils/pub-cache"
+            if [ "$(uname)" = "Darwin" ]; then
+              pub_root="$HOME/Library/Caches/lestang-outils/pub-cache"
+            fi
+            echo "PUB_CACHE=$pub_root/$RUNNER_NAME" >> "$GITHUB_ENV"
+          else
+            echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
+          fi
       - uses: actions/checkout@v5
         timeout-minutes: 3
       - name: Cache the pub cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         continue-on-error: true
+        if: runner.environment == 'github-hosted'
         with:
           path: ${{ runner.temp }}/pub-cache
-          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
-          restore-keys: pub-${{ runner.os }}-
+          key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-
         timeout-minutes: 3
       - uses: subosito/flutter-action@v2
         with:
@@ -2579,12 +2614,13 @@ jobs:
       # the key of the cache answers the sources of the cores
       # alone, the shards never share a store with another band
       - name: Restore the compiler cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         continue-on-error: true
+        if: runner.environment == 'github-hosted'
         with:
           path: ~/Library/Caches/ccache
-          key: macos-ccache-${{ hashFiles('native/**') }}
-          restore-keys: macos-ccache-
+          key: macos-ccache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}
+          restore-keys: macos-ccache-${{ runner.os }}-${{ runner.arch }}-
         timeout-minutes: 3
       - name: Compile the dylibs of the suite
         run: |
@@ -2751,20 +2787,27 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v5
-      # lot 549: the pub cache is isolated in the runner temp and
-      # cached by OS and lockfile, so the second Windows run reuses
-      # the same packages without sharing a cache with Linux or macOS.
+      # lot 552: the self-hosted PC keeps a persistent pub cache named
+      # after the runner; the GitHub-hosted fallback uses runner.temp
+      # and an actions cache keyed by OS, architecture and lockfile.
       - name: Isolate the pub cache
         shell: powershell
-        run: echo "PUB_CACHE=$env:RUNNER_TEMP/pub-cache" >> $env:GITHUB_ENV
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -eq 'self-hosted') {
+            $pubCache = [System.IO.Path]::Combine($env:LOCALAPPDATA, 'lestang-outils', 'pub-cache', $env:RUNNER_NAME)
+            echo "PUB_CACHE=$pubCache" >> $env:GITHUB_ENV
+          } else {
+            echo "PUB_CACHE=$env:RUNNER_TEMP/pub-cache" >> $env:GITHUB_ENV
+          }
         timeout-minutes: 3
       - name: Cache the pub cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         continue-on-error: true
+        if: runner.environment == 'github-hosted'
         with:
           path: ${{ runner.temp }}/pub-cache
-          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
-          restore-keys: pub-${{ runner.os }}-
+          key: pub-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: pub-${{ runner.os }}-${{ runner.arch }}-
         timeout-minutes: 3
       # lot 540: the same silence of the antivirus walks the
       # ephemeral runner of the build, the CMake of the app and
@@ -2774,13 +2817,16 @@ jobs:
         if: runner.environment == 'github-hosted'
         shell: powershell
         run: Set-MpPreference -DisableRealtimeMonitoring $true
-      # the same SDK as the other bands, the cache answers the
-      # pub store of the second run
+      # lot 552: the self-hosted PC reuses the SDK installed in
+      # RUNNER_TOOL_CACHE instead of uploading the 1.89 GB archive.
+      # The GitHub-hosted fallback keeps its actions cache.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.50.1
-          cache: true
+          cache: ${{ runner.environment != 'self-hosted' }}
+          # the separate pub-cache step above owns the dependencies
+          pub-cache: false
       - name: Build the Windows app in debug
         # lot 538: the tee of cmd answers the console and the tail
         # at once, a red pub get never dies in silence ( the tee of
@@ -2820,3 +2866,4 @@ jobs:
           git add ci-tail-windows-build.txt
           git commit -q -m "windows-build tail of run $env:GITHUB_RUN_ID"
           git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
+

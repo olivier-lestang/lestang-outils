@@ -96,13 +96,14 @@ void main() {
        job, the ccache home of the runner walks the actions
        cache like the Linux band */
     expect(ci, contains('brew install ccache'));
-    expect(ci, contains(r"key: macos-ccache-${{ hashFiles('native/**') }}"));
+    expect(ci, contains(r"key: macos-ccache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('native/**') }}"));
     expect(ci, contains(r'ccache clang++ -std=c++17 -O1 -fPIC -dynamiclib'));
   });
 
   test('the branch of the lot answers on every push', () {
     expect(ci, contains('lot-534-ci-eight-shards'));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-551'));
+    expect(ci, contains('311-552'));
   });
 }
+
