@@ -2172,7 +2172,7 @@ jobs:
           # the administration the token of the run never
           # carries, the last run of the heartbeat answers the
           # names with the read of the actions alone )
-          agents_line=""
+          agents_line="no ping run answered"
           if last_run=$(gh api "repos/${{ github.repository }}/actions/workflows/heartbeat.yml/runs?per_page=1" --jq '.workflow_runs[0].id' 2>/dev/null); then
             agents_line=$(gh api "repos/${{ github.repository }}/actions/runs/$last_run/jobs" 2>/dev/null |
               jq -r '[ .jobs[] | select(.conclusion == "success") | (.name + ": " + .runner_name) ] | join(", ")')
