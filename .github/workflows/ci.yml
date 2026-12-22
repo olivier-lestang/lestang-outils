@@ -2275,8 +2275,6 @@ jobs:
     # band, the absent variable keeps the walk
     if: vars.CI_MACOS != 'false' && needs.changes.outputs.macos == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
-    env:
-      PUB_CACHE: ${{ runner.temp }}/pub-cache
     # the arm64 runner builds the debug app in a handful of
     # minutes, the job cancels itself at thirty instead of
     # hanging on the runner
@@ -2284,6 +2282,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Isolate the pub cache
+        run: echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
@@ -2458,8 +2458,6 @@ jobs:
     # band, the absent variable keeps the walk
     if: vars.CI_MACOS != 'false' && needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ${{ fromJson(needs.runners.outputs.macos) }}
-    env:
-      PUB_CACHE: ${{ runner.temp }}/pub-cache
     # lot 534: the plumbing steps die at three minutes, the
     # tests answer their seven, the whole job cancels itself at
     # twelve: a sick runner never eats the queue. The lot 535: one job answers
@@ -2473,6 +2471,8 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      - name: Isolate the pub cache
+        run: echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         timeout-minutes: 3
       - uses: subosito/flutter-action@v2
