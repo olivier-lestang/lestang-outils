@@ -11,7 +11,7 @@ name: ci
 
 on:
   push:
-    # the working branches of the lots 287-291, 311-541
+    # the working branches of the lots 287-291, 311-542
     # answer on every push too, the PC of Olivier may be off
     branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus, lot-512-image-convert-core, lot-513-image-stb-codecs,
         lot-514-image-native-worker,
@@ -27,7 +27,7 @@ on:
         lot-524-save-policy-native,
         lot-525-xmp-native-decode-guard,
         lot-526-case-blind-test,
-        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests, lot-534-ci-eight-shards, lot-536-three-bands, lot-537-ci-selfhosted-floor, lot-538-ci-windows-build, lot-540-ci-vm-bands, lot-541-mac-shards]
+        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests, lot-534-ci-eight-shards, lot-536-three-bands, lot-537-ci-selfhosted-floor, lot-538-ci-windows-build, lot-540-ci-vm-bands, lot-541-mac-shards, lot-542-macos-native-sandbox]
   pull_request:
     branches: [main]
 
@@ -60,11 +60,10 @@ jobs:
     # lot 538: the variable CI_LINUX answers false to silence the
     # band, the absent variable keeps the walk
     if: vars.CI_LINUX != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    # lot 536: the probe walks eight shards to the GitHub runners
-    # and to the PC of the house, one whole-suite job to the
-    # MacBook: one agent never answers a sequential band of
-    # setups, the Dart runner walks its own concurrency on the
-    # cores of the machine
+    # lot 542: eight shards walk to the PC or to GitHub,
+    # never to the MacBook. The PC disables the shared Flutter
+    # SDK cache because a cold WSL restore can leave an incomplete
+    # SDK; GitHub keeps the cache
     strategy:
       fail-fast: false
       matrix:
@@ -87,6 +86,16 @@ jobs:
       # node 24, the runner deprecates the node 20 of v4
       - uses: actions/checkout@v5
         timeout-minutes: 3
+      - name: Remove an incomplete WSL Flutter SDK
+        run: |
+          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ] && [ "$(uname)" != "Darwin" ]; then
+            sdk="$RUNNER_TOOL_CACHE/flutter/stable-3.50.1-x64/flutter"
+            if [ -d "$sdk" ] && [ ! -f "$sdk/bin/internal/shared.sh" ]; then
+              echo "Removing incomplete Flutter SDK: $sdk"
+              rm -rf "$RUNNER_TOOL_CACHE/flutter/stable-3.50.1-x64"
+            fi
+          fi
+        timeout-minutes: 3
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -94,8 +103,8 @@ jobs:
           # lot 531: the SDK archive and the pub cache ride the
           # actions cache of the runner, the download of the
           # tarball answers once instead of once a run
-          cache: true
-        timeout-minutes: 5
+          cache: ${{ fromJson(needs.runners.outputs.linux_flutter_cache) }}
+        timeout-minutes: 10
       # the native assets of the desktop ( window_manager ) ask the
       # GTK, X11 and Xi development packages of the runner
       # lot 536: the band walks to the MacBook when the PC
@@ -138,7 +147,18 @@ jobs:
       # slow ONNX smoke of the Dart suite ( ~5 minutes every run ),
       # the native OCR core and its smoke answer the audit now, the
       # runner keeps its minutes
-      - run: flutter pub get
+      - name: Get Flutter dependencies
+        run: |
+          mkdir -p "$HOME/.cache"
+          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ] && [ "$(uname)" != "Darwin" ]; then
+            # lot 542: the WSL agents share /home/olivier; serialize
+            # the first pub get so a cold cache cannot race itself
+            flock "$HOME/.cache/lestang-outils-pub-get.lock" flutter pub get > pub.txt 2>&1 && rc=0 || rc=$?
+          else
+            flutter pub get > pub.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat pub.txt
+          exit $rc
         timeout-minutes: 3
       # lot 293: the stroke table is generated from tools/maps/map-traits.csv,
       # a stale map_traits.g.dart fails the run before the analyzer
@@ -278,7 +298,7 @@ jobs:
           fi
           {
             echo '### analyze-and-test-${{ matrix.shard }}: la fin des sorties'
-            for f in analyze.txt test.txt; do
+            for f in pub.txt analyze.txt test.txt; do
               if [ -f "$f" ]; then
                 echo "```  $f"
                 tail -60 "$f"
@@ -301,6 +321,8 @@ jobs:
           {
             echo "===== analyze.txt ( tail )"
             tail -40 analyze.txt 2>/dev/null || true
+            echo "===== pub.txt ( tail )"
+            tail -80 pub.txt 2>/dev/null || true
             echo "===== test.txt ( les suites en echec )"
             # lot 430: the exception of a widget test prints ABOVE its
             # [E] line, one line of context lost it ( the run 49821344469
@@ -389,6 +411,37 @@ jobs:
           path: ~/.cache/ccache
           key: native-ccache-linux-${{ hashFiles('native/**') }}
           restore-keys: native-ccache-linux-
+      - name: Compile and run the common sandbox policy smoke
+        run: |
+          g++ -std=c++17 -O1 -Wall -Wextra \
+            native/common/resource_limits_smoke.cpp \
+            -o resource_limits_smoke > resource-limits.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            timeout 60 ./resource_limits_smoke >> resource-limits.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat resource-limits.txt
+          exit $rc
+      - name: Compile and run the Linux native sandbox escape smoke
+        run: |
+          g++ -std=c++17 -O1 -Wall -Wextra linux/runner/sandbox/sandbox.cpp linux/runner/sandbox/sandbox_smoke.cpp -o native_sandbox_smoke > native-sandbox.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            timeout 120 ./native_sandbox_smoke >> native-sandbox.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat native-sandbox.txt
+          exit $rc
+      - name: Compile and run the Linux native sandbox job smoke
+        run: |
+          g++ -std=c++17 -O1 -Wall -Wextra \
+            linux/runner/sandbox/sandbox.cpp \
+            linux/runner/sandbox/sandbox_job_smoke.cpp \
+            native/worker/job.cpp \
+            native/worker/job_callback.cpp \
+            -o native_sandbox_job_smoke > native-sandbox-job.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            timeout 120 ./native_sandbox_job_smoke >> native-sandbox-job.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat native-sandbox-job.txt
+          exit $rc
       - name: Compile and run the native crypt core
         run: |
           # the run of the shell stops on a false command, the pattern
@@ -664,6 +717,10 @@ jobs:
             echo '```'
             tail -60 native.txt 2>/dev/null || true
             echo '```'
+            echo '### native sandbox smoke'
+            echo '```'
+            tail -60 native-sandbox.txt 2>/dev/null || true
+            echo '```'
           } > native-tail.md
           gh pr comment "$pr" --body-file native-tail.md || true
       # lot 409: the comment above answers nothing when the token or the
@@ -680,6 +737,8 @@ jobs:
           {
             echo "===== native.txt ( le compilateur et le smoke )"
             tail -80 native.txt 2>/dev/null || true
+            echo "===== native-sandbox.txt ( le smoke du backend Linux )"
+            tail -80 native-sandbox.txt 2>/dev/null || true
             echo "===== les erreurs"
             grep -n -B2 -A6 'error' native.txt 2>/dev/null | head -120 || true
           } > ci-tail-native.txt || true
@@ -780,6 +839,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y zlib1g-dev
+      - name: Compile and run the common sandbox policy smoke with sanitizers
+        run: |
+          g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -Wall -Wextra \
+            native/common/resource_limits_smoke.cpp \
+            -o resource_limits_san > resource-limits-san.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              timeout 60 ./resource_limits_san >> resource-limits-san.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat resource-limits-san.txt
+          exit $rc
       - name: Compile and run the sanitizer suite
         run: |
           # the rc pattern of the halves, the run stops on a false
@@ -1993,7 +2064,7 @@ jobs:
   # the tests never enter the app a build proves.
   changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       macos: ${{ steps.filter.outputs.macos }}
       macostest: ${{ steps.filter.outputs.macostest }}
@@ -2042,14 +2113,9 @@ jobs:
   # lot 533: the suite answers the kernels below ( the dylibs of
   # the macos-test shards ), the build here proves the app tree.
   runners:
-    # lot 535: the MacBook of the house answers the macOS band,
-    # the heartbeat workflow of the same lot pushes an empty
-    # commit every five minutes when the machine answers. The lot 536
-    # walks the three bands behind the same probe: the PC of the
-    # house answers the Linux and Windows bands ( the branch
-    # runner-heartbeat-win ), the MacBook answers the macOS band
-    # and the Linux band when the PC sleeps, the stale answers
-    # walk the GitHub runners of the fallback
+    # lot 542: the MacBook answers only the macOS band. The PC
+    # answers Linux and Windows when its heartbeat stays fresh;
+    # the GitHub runners are the fallback, never the MacBook.
     needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -2065,6 +2131,7 @@ jobs:
       windows: ${{ steps.probe.outputs.windows }}
       linux_shards: ${{ steps.probe.outputs.linux_shards }}
       linux_total: ${{ steps.probe.outputs.linux_total }}
+      linux_flutter_cache: ${{ steps.probe.outputs.linux_flutter_cache }}
     steps:
       - name: Probe the ages of the heartbeats
         id: probe
@@ -2074,50 +2141,30 @@ jobs:
         run: |
           mac=999
           win=999
-          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat" \
-              --jq .commit.committer.date 2>/dev/null); then
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat" --jq .commit.committer.date 2>/dev/null); then
             mac=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
           fi
-          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-win" \
-              --jq .commit.committer.date 2>/dev/null); then
+          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-win" --jq .commit.committer.date 2>/dev/null); then
             win=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
           fi
-          vm=999
-          # lot 540: the VM of the MacBook answers the ping of the
-          # LinuxVM agents, the branch runner-heartbeat-vm walks the
-          # same five minutes ( the ping of heartbeat.yml runs ON
-          # the agents of the VM, a fresh branch proves the agents )
-          if date=$(gh api "repos/${{ github.repository }}/commits/runner-heartbeat-vm" \
-              --jq .commit.committer.date 2>/dev/null); then
-            vm=$(( ($(date -u +%s) - $(date -u -d "$date" +%s)) / 60 ))
-          fi
-          echo "the MacBook answers ${mac} minutes, the PC answers ${win} minutes, the VM answers ${vm} minutes"
+          echo "the MacBook answers $mac minutes, the PC answers $win minutes"
           # lot 536: the fallback never walks in silence, the
           # stale machine answers a warning annotation, the
           # fresh machine answers a notice
           if [ "$mac" -lt 15 ]; then
-            echo "::notice::the MacBook answers ${mac} minutes, the macOS band walks to the house"
+            echo "::notice::the MacBook answers $mac minutes, the macOS band walks to the house"
           else
-            echo "::warning::the MacBook walks stale ( ${mac} minutes ), the macOS band answers the GitHub runners"
+            echo "::warning::the MacBook walks stale ( $mac minutes ), the macOS band answers the GitHub runners"
           fi
           if [ "$win" -lt 15 ]; then
-            echo "::notice::the PC answers ${win} minutes, the Linux and Windows bands wait for the agents of WSL"
+            echo "::notice::the PC answers $win minutes, the Linux and Windows bands wait for the agents of WSL"
           else
-            echo "::warning::the PC walks stale ( ${win} minutes ), the Linux and Windows bands answer the GitHub runners"
-          fi
-          # lot 540: the VM walks a fallback, a stale answer never
-          # warns: the native halves keep the route of the bands
-          if [ "$vm" -lt 15 ]; then
-            echo "::notice::the VM answers ${vm} minutes, the native halves of the Linux band wait for the agents of the VM"
-          else
-            echo "::notice::the VM walks stale ( ${vm} minutes ), the native halves keep the route of the bands"
+            echo "::warning::the PC walks stale ( $win minutes ), the Linux and Windows bands answer the GitHub runners"
           fi
           # lot 538: the hand of the operator walks above the probe,
           # the variable CI_ROUTE of the repository ( pc, mac or
-          # github ) forces the bands to a chosen fleet, the absent
-          # variable answers the walk of the heartbeats alone. A
-          # forced route to a sleeping machine queues honestly: the
-          # hand says the machine answers, the queue waits for it
+          # github ) forces a band, the absent variable answers the
+          # walk of the heartbeats alone
           route="${{ vars.CI_ROUTE }}"
           if [ "$route" = github ]; then
             echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
@@ -2126,49 +2173,23 @@ jobs:
           else
             echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
           fi
-          # lot 536: the PC answers the Linux band only when the
-          # agents of WSL answer Idle too, the variable WSL_READY
-          # of the repository walks to true when they answer, a
-          # fresh branch without a Linux runner would queue the
-          # shards forever
-          # lot 540: the VM of the MacBook walks ARM64 and shared the
-          # Linux name ( the re-registration answered the labels of
-          # the system ), the pin of X64 keeps the bands of the PC on
-          # the agents of WSL alone: a band never walks to a machine
-          # whose tools never speak it ( the SDK of Flutter never
-          # answered linux-arm64 )
+          # lot 542: Linux and Windows belong to the fixed PC.
+          # The WSL_READY guard prevents a queue when the Linux
+          # agents are absent; the MacBook is never a Linux fallback.
           if [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
             echo 'linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
             echo 'native_linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
             echo 'windows=["self-hosted","Windows"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
-          elif [ "$route" = mac ] || { [ -z "$route" ] && [ "$mac" -lt 15 ]; }; then
-            echo 'linux=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
-            # lot 540: the PC sleeps, the native halves of the
-            # Linux band walk to the VM of the MacBook when its
-            # ping answers fresh ( the agents prove themselves,
-            # the stale VM keeps the GitHub runners, the jobs
-            # never queue behind a dead machine )
-            if [ "$vm" -lt 15 ]; then
-              echo 'native_linux=["self-hosted","LinuxVM"]' >> "$GITHUB_OUTPUT"
-            else
-              echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
-            fi
-            echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"
-            # lot 541: the MacBook answers the Linux band
-            # with two agents, the suite walks two halves in
-            # parallel ( the lone shard of the old fallback paid
-            # one agent for the whole wall, the house never
-            # asks a single worker what two can carry )
-            echo 'linux_shards=[0,1]' >> "$GITHUB_OUTPUT"
-            echo 'linux_total=2' >> "$GITHUB_OUTPUT"
+            echo 'linux_flutter_cache=false' >> "$GITHUB_OUTPUT"
           else
             echo 'linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
             echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
             echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
+            echo 'linux_flutter_cache=true' >> "$GITHUB_OUTPUT"
           fi
           # lot 539: the preflight names the agents that answered
           # the last ping, the queue of a band never stays a
@@ -2176,14 +2197,10 @@ jobs:
           # the administration the token of the run never
           # carries, the last run of the heartbeat answers the
           # names with the read of the actions alone )
-          agents_line=""
-          if last_run=$(gh api \
-              "repos/${{ github.repository }}/actions/workflows/heartbeat.yml/runs?per_page=1" \
-              --jq '.workflow_runs[0].id' 2>/dev/null); then
-            agents_line=$(gh api \
-              "repos/${{ github.repository }}/actions/runs/${last_run}/jobs" 2>/dev/null |
-              jq -r '[ .jobs[] | select(.conclusion == "success") |
-                       "\(.name): \(.runner_name)" ] | join(", ")')
+          agents_line="no ping run answered"
+          if last_run=$(gh api "repos/${{ github.repository }}/actions/workflows/heartbeat.yml/runs?per_page=1" --jq '.workflow_runs[0].id' 2>/dev/null); then
+            agents_line=$(gh api "repos/${{ github.repository }}/actions/runs/$last_run/jobs" 2>/dev/null |
+              jq -r '[ .jobs[] | select(.conclusion == "success") | (.name + ": " + .runner_name) ] | join(", ")')
           fi
           # lot 536: the summary of the run tells where every
           # band walked, the grep reads the answers of the probe
@@ -2194,7 +2211,7 @@ jobs:
           {
             echo '## The bands of the house'
             echo ''
-            echo "The MacBook answers ${mac} minutes, the PC answers ${win} minutes, the VM answers ${vm} minutes."
+            echo "The MacBook answers ${mac} minutes, the PC answers ${win} minutes."
             echo ''
             echo "- the macOS band walks ${macos_band}"
             echo "- the Linux band walks ${linux_band} ( ${linux_total} shards )"
@@ -2220,6 +2237,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Isolate the pub cache
+        run: echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
@@ -2289,9 +2308,31 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
+      - name: Compile and run the common sandbox policy smoke with clang
+        run: |
+          clang++ -std=c++17 -O1 -Wall -Wextra \
+            native/common/resource_limits_smoke.cpp \
+            -o resource_limits_smoke > resource-limits-clang.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ./resource_limits_smoke >> resource-limits-clang.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat resource-limits-clang.txt
+          exit $rc
+      - name: Compile and run the native worker contract smoke with clang
+        run: |
+          clang++ -std=c++17 -O1 -Wall -Wextra \
+            native/worker/job.cpp native/worker/job_smoke.cpp \
+            -o native_worker_smoke > native-worker-smoke.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ./native_worker_smoke >> native-worker-smoke.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat native-worker-smoke.txt
+          exit $rc
+        timeout-minutes: 3
       - name: Build the macOS app in debug
         run: |
           flutter pub get
+          rm -rf "build/macos/Build/Products/Debug/LestangPdfEditor.app"
           flutter build macos --debug > macos.txt 2>&1 && rc=0 || rc=$?
           tail -40 macos.txt
           grep -E 'error:|warning:' macos.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
@@ -2302,6 +2343,37 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
+      - name: Validate the macOS helper package and run the native worker self-test
+        run: |
+          helper="$(pwd)/build/macos/Build/Products/Debug/LestangPdfEditor.app/Contents/MacOS/LestangPdfEditorHelper"
+          if [ ! -x "$helper" ]; then
+            echo "::error::the macOS helper was not embedded in the app"
+            exit 1
+          fi
+          {
+            echo '== code signature =='
+            codesign --verify --verbose=4 "$helper"
+            codesign -d --entitlements :- "$helper"
+            echo '== dynamic dependencies =='
+            otool -L "$helper"
+          } > native-worker-self-test.txt 2>&1
+          rc=0
+          if otool -L "$helper" | grep -E 'flutter|Flutter|local_notifier'; then
+            echo '::error::the native helper links an interactive Flutter framework'
+            rc=1
+          fi
+          if [ "$rc" -eq 0 ]; then
+            clang++ -std=c++17 -O1 -Wall -Wextra \
+              native/worker/main.cpp native/worker/job.cpp \
+              native/pdf_crypt/pdf_crypt_native.cpp \
+              -o native_worker_self_test >> native-worker-self-test.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ./native_worker_self_test --self-test >> native-worker-self-test.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat native-worker-self-test.txt
+          exit $rc
+        timeout-minutes: 3
       - name: Answer the failure on the ci-log branch
         if: failure()
         continue-on-error: true
@@ -2313,6 +2385,8 @@ jobs:
             tail -60 clang.txt 2>/dev/null || true
             echo "===== macos.txt ( tail )"
             tail -80 macos.txt 2>/dev/null || true
+            echo "===== native worker self-test"
+            tail -60 native-worker-self-test.txt 2>/dev/null || true
           } > ci-tail-macos.txt || true
           d=$(mktemp -d)
           cp ci-tail-macos.txt "$d/ci-tail-macos.txt"
@@ -2352,6 +2426,8 @@ jobs:
       contents: write
       pull-requests: write
     steps:
+      - name: Isolate the pub cache
+        run: echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
         timeout-minutes: 3
       - uses: subosito/flutter-action@v2
@@ -2361,7 +2437,7 @@ jobs:
           # the SDK archive and the pub cache ride the actions
           # cache of the runner, the same rule as the Linux band
           cache: true
-        timeout-minutes: 5
+        timeout-minutes: 10
       - run: flutter pub get
         timeout-minutes: 3
       # lot 534: the compiler cache of the dylibs, the same ride
@@ -2598,4 +2674,3 @@ jobs:
           git add ci-tail-windows-build.txt
           git commit -q -m "windows-build tail of run $env:GITHUB_RUN_ID"
           git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
-

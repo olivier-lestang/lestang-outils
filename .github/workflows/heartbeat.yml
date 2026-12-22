@@ -82,32 +82,3 @@ jobs:
           git config user.email "heartbeat@users.noreply.github.com"
           git commit -q --allow-empty -m "heartbeat $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
           git push -q -f origin runner-heartbeat-win
-
-  ping-vm:
-    # lot 540: the VM of the MacBook answers, the commit rides
-    # the branch runner-heartbeat-vm and never wakes the CI, the
-    # probe of ci.yml walks the native halves of the Linux band
-    # to the VM when the PC sleeps and the answer stays fresh (
-    # the ping walks ON the agents of the VM, a fresh branch
-    # proves the agents, the jobs never queue behind a dead
-    # machine, the same honesty as the ping of the MacBook )
-    runs-on: [self-hosted, LinuxVM]
-    if: github.repository == 'olivier-lestang/lestang-outils'
-    timeout-minutes: 3
-    steps:
-      - name: Push the heartbeat commit
-        timeout-minutes: 3
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          d="$RUNNER_TEMP/heartbeat-vm"
-          rm -rf "$d"
-          git clone -q --depth 1 \
-            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "$d"
-          cd "$d"
-          git checkout -q -B runner-heartbeat-vm
-          git config user.name heartbeat
-          git config user.email "heartbeat@users.noreply.github.com"
-          git commit -q --allow-empty \
-            -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          git push -q -f origin runner-heartbeat-vm

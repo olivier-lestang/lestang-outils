@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "description": "Shared native-worker corpus manifest. Hostile fixtures are added with their expected sandbox result; no file contents are stored in CI measurements.",
+  "jobs": []
+}
