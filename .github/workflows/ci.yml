@@ -2378,7 +2378,10 @@ jobs:
             echo "::error::the macOS helper was not embedded in the app"
             exit 1
           fi
-          "$helper" --self-test
+          rc=0
+          "$helper" --self-test > native-worker-self-test.txt 2>&1 || rc=$?
+          cat native-worker-self-test.txt
+          exit $rc
         timeout-minutes: 3
       - name: Answer the failure on the ci-log branch
         if: failure()
@@ -2391,6 +2394,8 @@ jobs:
             tail -60 clang.txt 2>/dev/null || true
             echo "===== macos.txt ( tail )"
             tail -80 macos.txt 2>/dev/null || true
+            echo "===== native worker self-test"
+            tail -60 native-worker-self-test.txt 2>/dev/null || true
           } > ci-tail-macos.txt || true
           d=$(mktemp -d)
           cp ci-tail-macos.txt "$d/ci-tail-macos.txt"
