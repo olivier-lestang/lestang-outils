@@ -49,6 +49,10 @@ int main() {
   negative_wall_clock.wall_clock_seconds = -1;
   Pin("negative wall clock is rejected",
       !ValidateResourceLimits(negative_wall_clock, &error));
+  ResourceLimits negative_output;
+  negative_output.max_output_bytes = -1;
+  Pin("negative output size is rejected",
+      !ValidateResourceLimits(negative_output, &error));
   Pin("invalid memory names the field",
       !ValidateResourceLimits(ResourceLimits{63, 0, 0, 0}, &error) &&
       error.find("memory_mib") != std::string::npos);
