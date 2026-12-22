@@ -1,0 +1,71 @@
+name: sandbox-probe-wsl
+on: push
+permissions:
+  contents: write
+jobs:
+  probe-pc:
+    runs-on: [self-hosted, Windows]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Probe WSL cgroup v2 and namespaces
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $script = @'
+          echo "===== lot 546 capability probe (PC WSL)"
+          date -u +%Y-%m-%dT%H:%M:%SZ
+          uname -a
+          echo "--- distro"
+          cat /etc/os-release | head -8 || true
+          echo "--- /proc/self/cgroup"
+          cat /proc/self/cgroup || true
+          echo "--- cgroup mounts"
+          grep cgroup /proc/self/mountinfo || true
+          echo "--- filesystem type"
+          stat -f -c %T /sys/fs/cgroup || true
+          echo "--- /sys/fs/cgroup"
+          ls -ld /sys/fs/cgroup || true
+          ls -la /sys/fs/cgroup | head -40 || true
+          for f in /sys/fs/cgroup/cgroup.controllers /sys/fs/cgroup/memory.max /sys/fs/cgroup/pids.max /sys/fs/cgroup/cgroup.procs; do
+            echo "--- $f"; ls -l "$f" || true; cat "$f" || true
+          done
+          current=$(awk -F: '{print $3}' /proc/self/cgroup | head -1)
+          echo "current_cgroup=$current"
+          if [ -n "$current" ] && [ "$current" != "/" ]; then dir="/sys/fs/cgroup$current"; else dir="/sys/fs/cgroup"; fi
+          echo "probe_parent=$dir"
+          ls -ld "$dir" || true
+          if [ -w "$dir" ]; then echo "cgroup_dir_writable=yes"; else echo "cgroup_dir_writable=no"; fi
+          probe="$dir/lestang-probe-$$"
+          if mkdir "$probe" 2>probe-mkdir.err; then
+            echo "cgroup_mkdir=yes"
+            ls -la "$probe" | head -30 || true
+            if [ -w "$probe/memory.max" ]; then echo 1048576 > "$probe/memory.max" && echo "memory_max_write=yes" || echo "memory_max_write=no"; else echo "memory_max_write=no"; fi
+            if [ -w "$probe/pids.max" ]; then echo 4 > "$probe/pids.max" && echo "pids_max_write=yes" || echo "pids_max_write=no"; else echo "pids_max_write=no"; fi
+            if sh -c 'echo $$ > "$1"' sh "$probe/cgroup.procs" 2>probe-procs.err; then echo "cgroup_procs_write=yes"; else echo "cgroup_procs_write=no"; cat probe-procs.err || true; fi
+            rmdir "$probe" 2>/dev/null && echo "cgroup_rmdir=yes" || echo "cgroup_rmdir=no_or_busy"
+          else
+            echo "cgroup_mkdir=no"; cat probe-mkdir.err || true
+          fi
+          echo "--- user namespace probe"
+          unshare -Ur true 2>unshare-user.err && echo "userns=yes" || { echo "userns=no"; cat unshare-user.err || true; }
+          echo "--- pid namespace probe"
+          unshare -Urpf --mount-proc true 2>unshare-pid.err && echo "pidns=yes" || { echo "pidns=no"; cat unshare-pid.err || true; }
+          '@
+          $winScript = Join-Path $env:RUNNER_TEMP "lot546-probe.sh"
+          Set-Content -Path $winScript -Value $script -NoNewline
+          $wslScript = wsl wslpath -a $winScript
+          $output = wsl --bash "bash $wslScript" 2>&1
+          $output | ForEach-Object { Write-Host "::warning::WSLPROBE $_" }
+          $d = Join-Path $env:RUNNER_TEMP "lot546-probe"
+          if (Test-Path $d) { Remove-Item -Recurse -Force $d }
+          New-Item -ItemType Directory -Path $d | Out-Null
+          Set-Content -Path (Join-Path $d "ci-tail-native.txt") -Value ($output -join [Environment]::NewLine)
+          Set-Location $d
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add ci-tail-native.txt
+          git commit -q -m "lot 546 WSL capability probe $env:GITHUB_RUN_ID"
+          git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-native-wsl
