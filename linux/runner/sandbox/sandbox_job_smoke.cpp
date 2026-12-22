@@ -87,6 +87,13 @@ lestang::worker::JobResult SmokeCopyHandler(
   return lestang::worker::CopyJobInputToOutput(request);
 }
 
+lestang::worker::JobResult SleepHandler(
+    const lestang::worker::JobRequest& request) {
+  (void)request;
+  sleep(5);
+  return lestang::worker::JobResult{};
+}
+
 int Return37(void* opaque) {
   (void)opaque;
   return 37;
@@ -143,6 +150,9 @@ int main() {
   const bool handler_registered =
       lestang::worker::RegisterJobCallbackHandler(
           lestang::sandbox::WorkerRole::kRender, SmokeCopyHandler);
+  const bool timeout_handler_registered =
+      lestang::worker::RegisterJobCallbackHandler(
+          lestang::sandbox::WorkerRole::kImage, SleepHandler);
 
   CopyJobContext context{};
   context.request.job_id = "linux-job-smoke";
@@ -266,6 +276,29 @@ int main() {
       ReadFile(output_path, &actual) && actual == kExpectedSha256;
   Pin("production_sha256_verified", production_verified);
 
+  lestang::worker::JobRequest timeout_request = production_request;
+  timeout_request.job_id = "linux-wall-clock-smoke";
+  timeout_request.role = lestang::sandbox::WorkerRole::kImage;
+  timeout_request.limits.wall_clock_seconds = 1;
+  timeout_request.output_path = std::string(workdir) + "/timeout-output.txt";
+  const lestang::worker::JobResult timeout_result = RunJob(timeout_request);
+  const bool wall_clock_timeout_enforced =
+      timeout_handler_registered &&
+      timeout_result.exit_code == lestang::worker::kExitJobTimeout &&
+      timeout_result.error_code == "job_timeout" &&
+      access(timeout_request.output_path.c_str(), F_OK) != 0;
+  Pin("wall_clock_timeout_enforced", wall_clock_timeout_enforced);
+
+  lestang::worker::JobRequest quick_request = production_request;
+  quick_request.job_id = "linux-wall-clock-quick-smoke";
+  quick_request.limits.wall_clock_seconds = 1;
+  quick_request.output_path = std::string(workdir) + "/quick-output.txt";
+  const lestang::worker::JobResult quick_result = RunJob(quick_request);
+  const bool quick_wall_clock_not_timeout =
+      quick_result.exit_code == 0 &&
+      access(quick_request.output_path.c_str(), F_OK) == 0;
+  Pin("quick_wall_clock_not_timeout", quick_wall_clock_not_timeout);
+
   lestang::worker::JobRequest small_memory_request = production_request;
   small_memory_request.limits.memory_mib = 512;
   small_memory_request.output_path = std::string(workdir) + "/small-output.txt";
@@ -301,7 +334,8 @@ int main() {
       missing_handler_result.error_code == "role_handler_unavailable";
   Pin("role_handler_refused", role_handler_refused);
 
-  Pin("setup", setup && large_setup && production_setup && handler_registered);
+  Pin("setup", setup && large_setup && production_setup && handler_registered &&
+                   timeout_handler_registered);
   const bool ok = g_failures == 0;
   std::fprintf(stderr,
                R"json({"event":"linux_sandbox_job_smoke","ok":%s,"profile":"landlock_seccomp","error_code":"%s"})json",
@@ -313,6 +347,8 @@ int main() {
   unlink(small_memory_request.output_path.c_str());
   unlink(many_processes_request.output_path.c_str());
   unlink(missing_handler_request.output_path.c_str());
+  unlink(timeout_request.output_path.c_str());
+  unlink(quick_request.output_path.c_str());
   rmdir(workdir);
   return ok ? 0 : 1;
 }

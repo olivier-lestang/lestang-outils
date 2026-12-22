@@ -149,10 +149,17 @@ lestang::worker::JobResult RunLinuxJobBackend(
   execution_limits.cpu_seconds = request.limits.cpu_seconds;
   execution_limits.address_space_mib = address_space_mib;
   execution_limits.max_processes = max_processes;
+  execution_limits.wall_clock_seconds = request.limits.wall_clock_seconds;
   int exit_code = -1;
+  bool timed_out = false;
   if (!RunSandboxedWithLimits(workdir, RunLinuxJobChild, &context,
-                              execution_limits, &exit_code, &error)) {
+                              execution_limits, &exit_code, &error,
+                              &timed_out)) {
     return JobResult{kExitSandboxUnavailable, "sandbox_launch_failed", error};
+  }
+  if (timed_out) {
+    return JobResult{kExitJobTimeout, "job_timeout",
+                     "sandboxed job exceeded wall_clock_seconds"};
   }
 
   if (exit_code != 0) return ReadChildResult(result_path, exit_code);

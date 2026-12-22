@@ -30,12 +30,16 @@ struct SandboxExecutionLimits {
   // refuses new processes with seccomp. More than one is refused because this
   // unprivileged profile has no delegable cgroup v2 pids controller.
   std::int64_t max_processes = 0;
+  // Zero means no wall-clock deadline. The parent kills and reaps the child
+  // when a positive deadline expires.
+  std::int64_t wall_clock_seconds = 0;
 };
 
 bool RunSandboxedWithLimits(const std::string& workdir,
                             SandboxChildMain child_main, void* context,
                             const SandboxExecutionLimits& limits,
-                            int* exit_code, std::string* error);
+                            int* exit_code, std::string* error,
+                            bool* timed_out = nullptr);
 
 // Compatibility entry point for the existing escape probes. It requests no
 // execution limits; new job paths must use RunSandboxedWithLimits.
