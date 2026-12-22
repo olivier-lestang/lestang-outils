@@ -138,7 +138,18 @@ jobs:
       # slow ONNX smoke of the Dart suite ( ~5 minutes every run ),
       # the native OCR core and its smoke answer the audit now, the
       # runner keeps its minutes
-      - run: flutter pub get
+      - name: Get Flutter dependencies
+        run: |
+          mkdir -p "$HOME/.cache"
+          if [ "${RUNNER_ENVIRONMENT:-}" = "self-hosted" ] && [ "$(uname)" != "Darwin" ]; then
+            # lot 542: the WSL agents share /home/olivier; serialize
+            # the first pub get so a cold cache cannot race itself
+            flock "$HOME/.cache/lestang-outils-pub-get.lock" flutter pub get > pub.txt 2>&1 && rc=0 || rc=$?
+          else
+            flutter pub get > pub.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat pub.txt
+          exit $rc
         timeout-minutes: 3
       # lot 293: the stroke table is generated from tools/maps/map-traits.csv,
       # a stale map_traits.g.dart fails the run before the analyzer
@@ -278,7 +289,7 @@ jobs:
           fi
           {
             echo '### analyze-and-test-${{ matrix.shard }}: la fin des sorties'
-            for f in analyze.txt test.txt; do
+            for f in pub.txt analyze.txt test.txt; do
               if [ -f "$f" ]; then
                 echo "```  $f"
                 tail -60 "$f"
@@ -301,6 +312,8 @@ jobs:
           {
             echo "===== analyze.txt ( tail )"
             tail -40 analyze.txt 2>/dev/null || true
+            echo "===== pub.txt ( tail )"
+            tail -80 pub.txt 2>/dev/null || true
             echo "===== test.txt ( les suites en echec )"
             # lot 430: the exception of a widget test prints ABOVE its
             # [E] line, one line of context lost it ( the run 49821344469

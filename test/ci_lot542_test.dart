@@ -57,6 +57,13 @@ void main() {
     expect(ci, isNot(contains(r'linux=["self-hosted","macOS"]')));
   });
 
+  test('the shared WSL pub cache is serialized and diagnosed', () {
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    expect(ci, contains('flock'));
+    expect(ci, contains('lestang-outils-pub-get.lock'));
+    expect(ci, contains('pub.txt'));
+  });
+
   test('the corpus manifest starts without unreviewed hostile fixtures', () {
     final manifest = File('test/corpus/manifest.json').readAsStringSync();
     expect(manifest, contains('"version": 1'));
