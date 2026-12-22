@@ -10,6 +10,12 @@ The common native contract lives in `native/common`. Platform backends live in `
 
 The Xcode project embeds `LestangPdfEditorHelper` in the app bundle and links the non-image native cores. The helper uses App Sandbox inheritance and currently refuses every valid job with `sandbox_backend_unavailable`; it opens no input and uses no Dart twin while the backend is absent.
 
+CI validates the embedded helper signature, entitlements, and dynamic dependencies. It runs the worker self-test as a standalone unsandboxed binary because App Sandbox inheritance is intended to be launched by the app, not from a terminal.
+
+## Linux backend
+
+`linux/runner/sandbox` applies no_new_privs, unprivileged user, mount, network, IPC, and UTS namespaces, a runtime-probed Landlock ruleset, and a seccomp BPF filter. Its isolated smoke pins network refusal, outside-workdir write refusal, inside-workdir write permission, and no_new_privs. The portable worker still fails closed until the job launcher integrates this backend.
+
 ## Resource and measurement policy
 
 Windows defines the minimum compatible memory policy for the same build mode and worker role. Debug, profile, and release measurements remain separate. Every job record identifies the physical machine or VM, includes a UTC ISO 8601 timestamp, and excludes hostile file contents and secrets.

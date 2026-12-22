@@ -31,9 +31,10 @@ secrets are never logged. An unsafe job id is replaced by `invalid`.
 exit code and the privacy of the refusal log. The macOS CI compiles and runs
 this smoke with clang before building the app.
 
-## macOS self-test
+## macOS self-test and packaging
 
-`LestangPdfEditorHelper --self-test` computes MD5 of `abc` through the
-linked native crypt core and checks the standard vector. The macOS CI runs
-this command on the helper embedded in the built app, so the test covers the
-real Helper target rather than a separate scratch binary.
+The macOS CI validates the embedded helper signature, entitlements, and dynamic
+dependencies. It also compiles and runs `native/worker/main.cpp --self-test`
+as a standalone unsandboxed binary, because a helper with App Sandbox
+inheritance is intended to be launched by the sandboxed app rather than from a
+terminal. The embedded helper itself is not executed by CI.

@@ -64,4 +64,19 @@ void main() {
     expect(manifest, contains('"version": 1'));
     expect(manifest, contains('"jobs": []'));
   });
+
+  test('the Linux backend and its escape smoke are wired into CI', () {
+    final sandbox = File('linux/runner/sandbox/sandbox.cpp').readAsStringSync();
+    final smoke =
+        File('linux/runner/sandbox/sandbox_smoke.cpp').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    expect(sandbox, contains('LANDLOCK_CREATE_RULESET_VERSION'));
+    expect(sandbox, contains('SECCOMP_MODE_FILTER'));
+    expect(sandbox, contains('CLONE_NEWUSER'));
+    expect(smoke, contains('outside_write_blocked'));
+    expect(smoke, contains('inside_write_allowed'));
+    expect(ci, contains('native_sandbox_smoke'));
+    expect(ci, contains('linux/runner/sandbox/sandbox.cpp'));
+  });
 }

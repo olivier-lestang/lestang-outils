@@ -399,6 +399,14 @@ jobs:
           fi
           cat resource-limits.txt
           exit $rc
+      - name: Compile and run the Linux native sandbox escape smoke
+        run: |
+          g++ -std=c++17 -O1 -Wall -Wextra linux/runner/sandbox/sandbox.cpp linux/runner/sandbox/sandbox_smoke.cpp -o native_sandbox_smoke > native-sandbox.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            timeout 120 ./native_sandbox_smoke >> native-sandbox.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat native-sandbox.txt
+          exit $rc
       - name: Compile and run the native crypt core
         run: |
           # the run of the shell stops on a false command, the pattern
@@ -674,6 +682,10 @@ jobs:
             echo '```'
             tail -60 native.txt 2>/dev/null || true
             echo '```'
+            echo '### native sandbox smoke'
+            echo '```'
+            tail -60 native-sandbox.txt 2>/dev/null || true
+            echo '```'
           } > native-tail.md
           gh pr comment "$pr" --body-file native-tail.md || true
       # lot 409: the comment above answers nothing when the token or the
@@ -690,6 +702,8 @@ jobs:
           {
             echo "===== native.txt ( le compilateur et le smoke )"
             tail -80 native.txt 2>/dev/null || true
+            echo "===== native-sandbox.txt ( le smoke du backend Linux )"
+            tail -80 native-sandbox.txt 2>/dev/null || true
             echo "===== les erreurs"
             grep -n -B2 -A6 'error' native.txt 2>/dev/null | head -120 || true
           } > ci-tail-native.txt || true
