@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: 025b588f1f9ca4ea12a183d5a5a75a2d68b81872)/* Lot 556: self-hosted Flutter SDKs stay local, GitHub-hosted SDK
+/* Lot 556: self-hosted Flutter SDKs stay local, GitHub-hosted SDK
    caches are saved only after a valid setup, and the CI contracts stay
    maintainable. SPDX-License-Identifier: MIT. */
 import 'dart:io';
