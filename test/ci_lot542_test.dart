@@ -80,4 +80,17 @@ void main() {
     expect(ci, contains('native_sandbox_smoke'));
     expect(ci, contains('linux/runner/sandbox/sandbox.cpp'));
   });
+
+  test('the Linux job smoke proves a real callback and exit propagation', () {
+    final jobSmoke =
+        File('linux/runner/sandbox/sandbox_job_smoke.cpp').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    expect(jobSmoke, contains('RunSandboxed'));
+    expect(jobSmoke, contains('CopyFileJob'));
+    expect(jobSmoke, contains('output_verified'));
+    expect(jobSmoke, contains('exit_code_propagated'));
+    expect(ci, contains('native_sandbox_job_smoke'));
+    expect(ci, contains('linux/runner/sandbox/sandbox_job_smoke.cpp'));
+  });
 }

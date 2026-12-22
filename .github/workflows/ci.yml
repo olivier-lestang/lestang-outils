@@ -407,6 +407,17 @@ jobs:
           fi
           cat native-sandbox.txt
           exit $rc
+      - name: Compile and run the Linux native sandbox job smoke
+        run: |
+          g++ -std=c++17 -O1 -Wall -Wextra \
+            linux/runner/sandbox/sandbox.cpp \
+            linux/runner/sandbox/sandbox_job_smoke.cpp \
+            -o native_sandbox_job_smoke > native-sandbox-job.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            timeout 120 ./native_sandbox_job_smoke >> native-sandbox-job.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat native-sandbox-job.txt
+          exit $rc
       - name: Compile and run the native crypt core
         run: |
           # the run of the shell stops on a false command, the pattern

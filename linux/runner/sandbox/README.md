@@ -29,11 +29,16 @@ child callback, waits for that child, and propagates its exit status. The
 parent process is never sandboxed. A setup failure exits the child instead of
 running the callback without the boundary.
 
+`sandbox_job_smoke.cpp` also runs a real file-copy callback beneath
+the workdir boundary and verifies that a non-zero callback exit code is
+propagated to the parent. The callback never runs if profile setup fails.
+
 ## Smoke tests
 
 `sandbox_smoke.cpp` runs isolated children and pins four runtime properties:
 
 - `no_new_privs` is set;
+- `sandbox_job_smoke.cpp` proves a real input/output callback and exit-code propagation;
 - network socket creation is refused;
 - writing outside the workdir is refused;
 - writing inside the workdir is allowed.
