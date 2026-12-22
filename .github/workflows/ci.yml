@@ -2199,17 +2199,17 @@ jobs:
           {
             echo '## The bands of the house'
             echo ''
-            echo "The MacBook answers $mac minutes, the PC answers $win minutes."
+            echo "The MacBook answers ${mac} minutes, the PC answers ${win} minutes."
             echo ''
-            echo "- the macOS band walks $macos_band"
-            echo "- the Linux band walks $linux_band ( $linux_total shards )"
-            echo "- the native halves walk $native_band and $windows_band"
-            echo "- the last pings answered: $agents_line"
+            echo "- the macOS band walks ${macos_band}"
+            echo "- the Linux band walks ${linux_band} ( ${linux_total} shards )"
+            echo "- the native halves walk ${native_band} and ${windows_band}"
+            echo "- the last pings answered: ${agents_line:-no ping run answered}"
           } >> "$GITHUB_STEP_SUMMARY"
           # lot 538: the hand of the operator answers the summary
           # too, the forced walk never stays silent
           if [ -n "$route" ]; then
-            echo "The hand of the operator walks the bands to $route." >> "$GITHUB_STEP_SUMMARY"
+            echo "The hand of the operator walks the bands to ${route}." >> "$GITHUB_STEP_SUMMARY"
           fi
 
   macos-build:
