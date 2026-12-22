@@ -8,6 +8,11 @@
 # null crop never reach the machine of the user ). The desktop
 # targets are built by the releases, the web target by the pages.
 name: ci
+# Operational CI polling guidance for local agents (not workflow runtime):
+# When waiting for a GitHub Actions run, use sleep slices of at most 120 seconds,
+# re-read check runs between slices, and report progress to the user.
+# Do not use one long wait. HTML run pages can be cached; prefer API check runs
+# or add a cache-buster before concluding that a run is still in progress.
 # Main CI rerun after lot 546.
 on:
   push:
