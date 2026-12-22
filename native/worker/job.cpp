@@ -57,14 +57,68 @@ bool ValidateJobRequest(const JobRequest& request, std::string* error) {
   return lestang::sandbox::ValidateResourceLimits(request.limits, error);
 }
 
-JobResult RunJob(const JobRequest& request) {
+const char* SandboxBackendName(SandboxBackend backend) {
+  switch (backend) {
+    case SandboxBackend::kUnavailable:
+      return "unavailable";
+    case SandboxBackend::kLinuxLandlockSeccomp:
+      return "linux_landlock_seccomp";
+    case SandboxBackend::kMacOSAppSandbox:
+      return "macos_app_sandbox";
+    case SandboxBackend::kWindowsAppContainer:
+      return "windows_app_container";
+  }
+  return "unknown";
+}
+
+bool AuthorizeJobBackend(const JobRequest& request, SandboxBackend backend,
+                         const SandboxBackendCapabilities& capabilities,
+                         JobResult* refusal) {
+  if (refusal == nullptr) return false;
+  *refusal = JobResult{};
+
   std::string error;
   if (!ValidateJobRequest(request, &error)) {
-    return JobResult{kExitInvalidRequest, "invalid_request", error};
+    *refusal = JobResult{kExitInvalidRequest, "invalid_request", error};
+    return false;
+  }
+  const auto refuse = [refusal](const char* error_code, const char* message) {
+    *refusal = JobResult{kExitSandboxUnavailable, error_code, message};
+    return false;
+  };
+
+  const bool known_backend =
+      backend == SandboxBackend::kLinuxLandlockSeccomp ||
+      backend == SandboxBackend::kMacOSAppSandbox ||
+      backend == SandboxBackend::kWindowsAppContainer;
+  if (!known_backend) {
+    return refuse("sandbox_backend_unavailable",
+                  "native sandbox backend is not ready; input was not processed");
+  }
+  if (!capabilities.filesystem_isolation ||
+      !capabilities.network_isolation || !capabilities.cpu_limit) {
+    return refuse("sandbox_capability_unavailable",
+                  "selected backend lacks a mandatory sandbox capability");
+  }
+  if (!capabilities.memory_limit) {
+    return refuse("memory_limit_unavailable",
+                  "selected backend does not enforce the memory policy");
+  }
+  if (!capabilities.process_limit) {
+    return refuse("process_limit_unavailable",
+                  "selected backend does not enforce a per-job process limit");
+  }
+  return true;
+}
+
+JobResult RunJob(const JobRequest& request) {
+  JobResult refusal;
+  if (!AuthorizeJobBackend(request, SandboxBackend::kUnavailable,
+                           SandboxBackendCapabilities{}, &refusal)) {
+    return refusal;
   }
 
-  // The macOS App Sandbox backend is not ready yet. A valid hostile job is
-  // refused explicitly; there is no silent in-process fallback.
+  // Defense in depth: no unavailable backend can authorize execution.
   return JobResult{
       kExitSandboxUnavailable,
       "sandbox_backend_unavailable",

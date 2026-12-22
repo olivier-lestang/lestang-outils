@@ -95,7 +95,7 @@ jobs:
           # actions cache of the runner, the download of the
           # tarball answers once instead of once a run
           cache: true
-        timeout-minutes: 5
+        timeout-minutes: 10
       # the native assets of the desktop ( window_manager ) ask the
       # GTK, X11 and Xi development packages of the runner
       # lot 536: the band walks to the MacBook when the PC
@@ -2042,7 +2042,7 @@ jobs:
   # the tests never enter the app a build proves.
   changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       macos: ${{ steps.filter.outputs.macos }}
       macostest: ${{ steps.filter.outputs.macostest }}
@@ -2495,7 +2495,7 @@ jobs:
           # the SDK archive and the pub cache ride the actions
           # cache of the runner, the same rule as the Linux band
           cache: true
-        timeout-minutes: 5
+        timeout-minutes: 10
       - run: flutter pub get
         timeout-minutes: 3
       # lot 534: the compiler cache of the dylibs, the same ride

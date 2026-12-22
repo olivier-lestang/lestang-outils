@@ -13,6 +13,9 @@ macOS uses an App Sandboxed headless helper instead of `sandbox-exec` and genera
 ## Consequences
 
 - A missing mandatory security backend fails closed for untrusted input.
+- Backend selection is explicit. Filesystem, network, CPU, memory and per-job
+  process capabilities are mandatory; authorization never opens job files and
+  never executes a job by itself.
 - An unavailable optional resource limit produces a diagnostic and never causes a silent in-process fallback.
 - Memory policy is never more restrictive than the Windows reference for the same build and role.
 - Native workers emit structured English logs and UTC JSON measurements without file contents or secrets.

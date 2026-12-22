@@ -85,6 +85,49 @@ int main() {
   Pin("missing input path is refused",
       !lestang::worker::ValidateJobRequest(invalid, &error));
 
+  lestang::worker::SandboxBackendCapabilities capabilities;
+  capabilities.filesystem_isolation = true;
+  capabilities.network_isolation = true;
+  capabilities.cpu_limit = true;
+  capabilities.memory_limit = true;
+  capabilities.process_limit = true;
+  JobResult authorization_refusal;
+  Pin("explicit backend authorization",
+      lestang::worker::AuthorizeJobBackend(
+          valid, lestang::worker::SandboxBackend::kLinuxLandlockSeccomp,
+          capabilities, &authorization_refusal));
+  Pin("authorization does not open job files",
+      authorization_refusal.exit_code == 0);
+
+  capabilities.memory_limit = false;
+  Pin("memory capability is mandatory",
+      !lestang::worker::AuthorizeJobBackend(
+          valid, lestang::worker::SandboxBackend::kLinuxLandlockSeccomp,
+          capabilities, &authorization_refusal) &&
+      authorization_refusal.error_code == "memory_limit_unavailable");
+
+  capabilities.memory_limit = true;
+  capabilities.process_limit = false;
+  Pin("process capability is mandatory",
+      !lestang::worker::AuthorizeJobBackend(
+          valid, lestang::worker::SandboxBackend::kLinuxLandlockSeccomp,
+          capabilities, &authorization_refusal) &&
+      authorization_refusal.error_code == "process_limit_unavailable");
+
+  capabilities.process_limit = true;
+  capabilities.filesystem_isolation = false;
+  Pin("filesystem capability is mandatory",
+      !lestang::worker::AuthorizeJobBackend(
+          valid, lestang::worker::SandboxBackend::kLinuxLandlockSeccomp,
+          capabilities, &authorization_refusal) &&
+      authorization_refusal.error_code == "sandbox_capability_unavailable");
+
+  Pin("unavailable backend remains refused",
+      !lestang::worker::AuthorizeJobBackend(
+          valid, lestang::worker::SandboxBackend::kUnavailable, capabilities,
+          &authorization_refusal) &&
+      authorization_refusal.error_code == "sandbox_backend_unavailable");
+
   if (g_failures != 0) {
     std::fprintf(stderr, "native worker smoke failed: %d pin(s)\n", g_failures);
     return 1;

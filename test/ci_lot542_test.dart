@@ -109,4 +109,22 @@ void main() {
     expect(ci, contains('linux/runner/sandbox/sandbox_job_smoke.cpp'));
     expect(ci, contains('native/worker/job_callback.cpp'));
   });
+
+
+  test('the worker authorizes explicit backends without opening input', () {
+    final header = File('native/worker/job.h').readAsStringSync();
+    final job = File('native/worker/job.cpp').readAsStringSync();
+    final smoke = File('native/worker/job_smoke.cpp').readAsStringSync();
+
+    expect(header, contains('AuthorizeJobBackend'));
+    expect(job, contains('memory_limit_unavailable'));
+    expect(job, contains('process_limit_unavailable'));
+    expect(smoke, contains('explicit backend authorization'));
+  });
+
+  test('the CI timeout floor is ten minutes', () {
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    expect(ci.contains('timeout-minutes: 5'), isFalse);
+    expect(ci.contains('timeout-minutes: 10'), isTrue);
+  });
 }

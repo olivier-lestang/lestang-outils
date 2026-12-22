@@ -12,6 +12,23 @@ namespace lestang::worker {
 constexpr int kExitInvalidRequest = 2;
 constexpr int kExitSandboxUnavailable = 3;
 
+enum class SandboxBackend {
+  kUnavailable,
+  kLinuxLandlockSeccomp,
+  kMacOSAppSandbox,
+  kWindowsAppContainer,
+};
+
+struct SandboxBackendCapabilities {
+  bool filesystem_isolation = false;
+  bool network_isolation = false;
+  bool cpu_limit = false;
+  // Memory enforcement includes the Windows compatibility policy.
+  bool memory_limit = false;
+  // This means a per-job process limit, never a per-user RLIMIT_NPROC.
+  bool process_limit = false;
+};
+
 struct JobRequest {
   std::string job_id;
   lestang::sandbox::WorkerRole role = lestang::sandbox::WorkerRole::kRender;
@@ -29,6 +46,15 @@ struct JobResult {
 bool ParseJobRole(const std::string& value, lestang::sandbox::WorkerRole* role);
 bool ValidateJobRequest(const JobRequest& request, std::string* error);
 JobResult RunJob(const JobRequest& request);
+
+/* Authorizes an explicitly selected backend without opening input or output.
+   A true result only authorizes a backend adapter; it does not execute a job.
+   Every mandatory capability must be present, including memory and per-job
+   process limits, before hostile input can be enabled. */
+bool AuthorizeJobBackend(const JobRequest& request, SandboxBackend backend,
+                         const SandboxBackendCapabilities& capabilities,
+                         JobResult* refusal);
+const char* SandboxBackendName(SandboxBackend backend);
 
 /* Structured refusal log. Hostile paths never enter the record. */
 std::string JobRefusalJson(const JobRequest& request,

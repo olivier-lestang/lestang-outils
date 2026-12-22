@@ -6,10 +6,16 @@ and does not fall back to an in-process Dart twin.
 
 ## Current contract
 
-The macOS App Sandbox backend is not ready yet. Every well-formed job is
-therefore refused with exit code 3 and the error code
+No production backend is registered yet. Every well-formed job is therefore
+refused by `RunJob` with exit code 3 and the error code
 `sandbox_backend_unavailable`. Invalid requests use exit code 2. No input
 file is opened and no output file is created while the backend is absent.
+
+`AuthorizeJobBackend` makes backend selection explicit and checks mandatory
+filesystem, network, CPU, memory and per-job process capabilities without
+opening either path. A successful authorization only permits a backend
+adapter to be called; it does not execute a job. Missing memory or process
+capabilities produce distinct refusal codes and never cause a fallback.
 
 ## Command line
 
@@ -27,8 +33,9 @@ secrets are never logged. An unsafe job id is replaced by `invalid`.
 
 ## Tests
 
-`native/worker/job_smoke.cpp` pins the validation contract, the fail-closed
-exit code and the privacy of the refusal log. The macOS CI compiles and runs
+`native/worker/job_smoke.cpp` pins the validation contract, explicit backend
+authorization, mandatory capabilities, the fail-closed exit code and the
+privacy of the refusal log. The macOS CI compiles and runs
 this smoke with clang before building the app.
 
 ## macOS self-test and packaging
