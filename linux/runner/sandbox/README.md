@@ -1,64 +1,67 @@
 # Linux native sandbox backend
 
-This directory contains the Linux security boundary for native workers. It is
-not wired to hostile jobs yet: the portable worker still refuses valid jobs
-with `sandbox_backend_unavailable` until the backend is integrated and its
-runtime smoke passes on every Linux runner.
+This directory contains the Linux security boundary for native workers. The
+production adapter registers `kLinuxLandlockSeccomp` with the portable worker
+when it is linked. A job still fails closed when the adapter or its role
+handler is absent.
 
 ## Current `landlock_seccomp` profile
 
-The `LinuxVM` CI runner refuses unprivileged user namespace mapping
-(`unshare -Ur` returns `EPERM`) and does not provide `newuidmap`. This backend
-therefore uses an explicit `landlock_seccomp` profile and does not claim
-user, mount, or PID namespace isolation:
+The unprivileged profile does not claim user, mount, PID namespace or cgroup
+isolation:
 
 - `no_new_privs` is set before any untrusted input is opened;
-- a Landlock ruleset permits the handled write operations only beneath the job
-  workdir;
+- a Landlock ruleset permits the handled write operations only beneath the
+  dedicated job workdir;
 - a seccomp BPF filter refuses socket and administration syscalls, including
-  credential-changing calls.
+  credential-changing calls;
+- `RLIMIT_AS` enforces the address-space limit derived from the Windows
+  compatibility reference;
+- with `max_processes = 1`, a stacked seccomp filter refuses `fork`, `vfork`
+  and `clone` without `CLONE_THREAD`. `clone3` answers `ENOSYS` so the C library
+  falls back to the filtered `clone` path. Threads remain allowed.
+
+`RLIMIT_NPROC` is never used: it is a per-user limit, not a per-job limit.
+`max_processes > 1` is refused with `process_limit_unavailable` because this
+profile has no delegable cgroup v2 `pids` controller. The compatibility
+`RunSandboxed` entry point keeps `max_processes = 0` for escape probes only.
 
 The Landlock ABI is probed at runtime. Any unavailable mandatory mechanism
-returns `false`; there is no unsandboxed fallback. A future profile can add
-namespaces on runners where unprivileged namespace creation is permitted.
+returns `false`; there is no unsandboxed fallback.
 
-## Launcher contract
+## Launcher and production adapter contract
 
-`RunSandboxed` forks a dedicated child, applies the profile before calling the
-child callback, waits for that child, and propagates its exit status. The
-parent process is never sandboxed. A setup failure exits the child instead of
-running the callback without the boundary.
+`RunSandboxedWithLimits` forks a dedicated child, applies CPU, address-space,
+Landlock and seccomp limits before calling the child callback, waits for that
+child, and propagates its exit status. The parent process is never sandboxed.
+A setup failure exits the child instead of running the callback without the
+boundary.
 
-`RunSandboxedWithLimits` applies `RLIMIT_CPU` in the dedicated child. A
-nonzero `max_processes` is refused with `process_limit_unavailable` because
-the `landlock_seccomp` profile has no per-job process namespace or cgroup.
-The compatibility `RunSandboxed` entry point remains for escape probes and
-requests no execution limits.
+`RunLinuxJobBackend` validates the request, resolves the Windows-compatible
+memory policy and refuses unsupported process counts before opening job files.
+The parent copies bounded input into a dedicated workdir. The child runs
+`RunJobCallback`; a bounded result file preserves structured callback refusals.
+On success, the parent copies the bounded output to the requested path and
+removes the workdir.
 
-`sandbox_job_smoke.cpp` also runs the portable, smoke-only
-`RunJobCallback` beneath the workdir boundary and verifies that a
-non-zero callback exit code is propagated to the parent. The callback
-never runs if profile setup fails. It validates the portable job request
-and enforces `max_input_bytes`; the smoke also pins the CPU timeout and
-the explicit refusal of unsupported process limits. It is not used by the
-production `RunJob` API, which remains fail-closed. Memory limits are
-not enforced by this smoke and must be implemented and measured before
-hostile jobs are enabled.
+`native/worker/job_callback.cpp` is a role-handler registry, not an implicit
+copy implementation. The network role links a real SHA-256 hex handler. Render,
+OCR and image roles remain `role_handler_unavailable` until their native
+handlers are linked.
 
 ## Smoke tests
 
-`sandbox_smoke.cpp` runs isolated children and pins four runtime properties:
+`sandbox_smoke.cpp` runs isolated children and pins `no_new_privs`, network
+refusal, outside-workdir write refusal and inside-workdir write permission.
 
-- `no_new_privs` is set;
-- `sandbox_job_smoke.cpp` proves the portable smoke-only input/output
-  callback, input-size enforcement, CPU timeout and exit-code propagation;
-  unsupported process limits are refused; the production `RunJob` remains
-  fail-closed;
-- network socket creation is refused;
-- writing outside the workdir is refused;
-- writing inside the workdir is allowed.
+`sandbox_job_smoke.cpp` pins bounded copy, input-size enforcement, CPU timeout,
+exit-code propagation and the explicit refusal of `max_processes > 1`. It also
+proves that `fork` is refused, a thread is allowed, a large allocation fails
+under `RLIMIT_AS`, and the production adapter computes the expected SHA-256 for
+a hostile job. Missing handlers and memory below the Windows reference are
+refused without creating output.
 
-Logs are structured English diagnostics. Hostile paths, file contents, and
-secrets are never included. CI compiles and runs this smoke before the native
+Logs are structured English diagnostics. Hostile paths, file contents and
+secrets are never included. CI compiles and runs these smokes before the native
 crypt core so an unavailable kernel security mechanism reddens the run instead
 of silently disabling the sandbox.

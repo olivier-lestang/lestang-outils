@@ -35,6 +35,9 @@ struct JobRequest {
   std::string input_path;
   std::string output_path;
   lestang::sandbox::ResourceLimits limits;
+  lestang::sandbox::BuildMode build_mode = lestang::sandbox::BuildMode::kRelease;
+  // Zero means that the machine RAM probe failed or is unavailable.
+  std::int64_t total_ram_mib = 0;
 };
 
 struct JobResult {
@@ -44,8 +47,15 @@ struct JobResult {
 };
 
 bool ParseJobRole(const std::string& value, lestang::sandbox::WorkerRole* role);
+bool ParseBuildMode(const std::string& value, lestang::sandbox::BuildMode* mode);
 bool ValidateJobRequest(const JobRequest& request, std::string* error);
 JobResult RunJob(const JobRequest& request);
+
+/* Production backends register one adapter per sandbox backend. Registration
+   happens during static initialization; without a registered adapter RunJob
+   remains fail-closed. The registry is not mutated while jobs are running. */
+using JobBackendAdapter = JobResult (*)(const JobRequest& request);
+bool RegisterJobBackend(SandboxBackend backend, JobBackendAdapter adapter);
 
 /* Authorizes an explicitly selected backend without opening input or output.
    A true result only authorizes a backend adapter; it does not execute a job.

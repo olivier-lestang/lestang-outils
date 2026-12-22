@@ -10,6 +10,7 @@
 #include <linux/filter.h>
 #include <linux/landlock.h>
 #include <linux/seccomp.h>
+#include <sched.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,7 +23,9 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <limits>
 #include <string>
+#include <vector>
 
 namespace lestang {
 namespace runner {
@@ -124,6 +127,76 @@ bool ApplyLandlock(const std::string& workdir, std::string* error) {
 #define DENY_SYSCALL(name)                                                       \
   BPF_JUMP(BPF_JMP + BPF_JEQ + BPF_K, name, 0, 1),                               \
       BPF_STMT(BPF_RET + BPF_K, SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA))
+
+sock_filter MakeStmt(unsigned short code, unsigned int value) {
+  sock_filter filter;
+  filter.code = code;
+  filter.jt = 0;
+  filter.jf = 0;
+  filter.k = value;
+  return filter;
+}
+
+sock_filter MakeJump(unsigned short code, unsigned int value,
+                     unsigned char jt, unsigned char jf) {
+  sock_filter filter;
+  filter.code = code;
+  filter.jt = jt;
+  filter.jf = jf;
+  filter.k = value;
+  return filter;
+}
+
+void AppendDenySyscall(std::vector<sock_filter>* filter, int syscall_number,
+                       int error_number) {
+  filter->push_back(MakeJump(BPF_JMP + BPF_JEQ + BPF_K, syscall_number, 0, 1));
+  filter->push_back(MakeStmt(BPF_RET + BPF_K,
+                             SECCOMP_RET_ERRNO |
+                                 (error_number & SECCOMP_RET_DATA)));
+}
+
+/* A stacked filter for max_processes == 1. Threads remain allowed: clone with
+   CLONE_THREAD and clone3 answering ENOSYS so glibc falls back to clone. */
+bool ApplyProcessSeccomp(std::string* error) {
+  std::vector<sock_filter> filter;
+  filter.push_back(MakeStmt(BPF_LD + BPF_W + BPF_ABS,
+                            offsetof(struct seccomp_data, arch)));
+  filter.push_back(MakeJump(BPF_JMP + BPF_JEQ + BPF_K, AUDIT_ARCH_X86_64, 2, 0));
+  filter.push_back(MakeJump(BPF_JMP + BPF_JEQ + BPF_K, AUDIT_ARCH_AARCH64, 1, 0));
+  filter.push_back(MakeStmt(BPF_RET + BPF_K, SECCOMP_RET_KILL_PROCESS));
+  filter.push_back(MakeStmt(BPF_LD + BPF_W + BPF_ABS,
+                            offsetof(struct seccomp_data, nr)));
+#ifdef __NR_fork
+  AppendDenySyscall(&filter, __NR_fork, EPERM);
+#endif
+#ifdef __NR_vfork
+  AppendDenySyscall(&filter, __NR_vfork, EPERM);
+#endif
+#ifdef __NR_clone3
+  // ENOSYS forces the C library to use the filtered clone syscall instead.
+  AppendDenySyscall(&filter, __NR_clone3, ENOSYS);
+#endif
+#ifdef __NR_clone
+  // If nr != clone, skip the three clone-block instructions to ALLOW.
+  filter.push_back(MakeJump(BPF_JMP + BPF_JEQ + BPF_K, __NR_clone, 0, 3));
+  filter.push_back(MakeStmt(BPF_LD + BPF_W + BPF_ABS,
+                            offsetof(struct seccomp_data, args[0])));
+  filter.push_back(MakeJump(BPF_JMP + BPF_JSET + BPF_K, CLONE_THREAD, 1, 0));
+  filter.push_back(MakeStmt(BPF_RET + BPF_K,
+                            SECCOMP_RET_ERRNO | (EPERM & SECCOMP_RET_DATA)));
+#endif
+  filter.push_back(MakeStmt(BPF_RET + BPF_K, SECCOMP_RET_ALLOW));
+
+  sock_fprog program;
+  program.len = static_cast<unsigned short>(filter.size());
+  program.filter = filter.data();
+  if (prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &program) != 0) {
+    SetError(error, std::string("cannot install the process seccomp filter: ") +
+                        strerror(errno));
+    return false;
+  }
+  return true;
+}
 
 bool ApplySeccomp(std::string* error) {
   struct sock_filter filter[] = {
@@ -272,28 +345,48 @@ bool ReadNoNewPrivs(bool* enabled) {
 
 bool ApplyExecutionLimits(const SandboxExecutionLimits& limits,
                          std::string* error) {
-  if (limits.cpu_seconds == 0) return true;
-  struct rlimit cpu_limit;
-  cpu_limit.rlim_cur = static_cast<rlim_t>(limits.cpu_seconds);
-  cpu_limit.rlim_max = cpu_limit.rlim_cur;
-  if (setrlimit(RLIMIT_CPU, &cpu_limit) != 0) {
-    SetError(error, std::string("cannot apply the CPU limit: ") +
-                        strerror(errno));
-    return false;
+  if (limits.cpu_seconds > 0) {
+    struct rlimit cpu_limit;
+    cpu_limit.rlim_cur = static_cast<rlim_t>(limits.cpu_seconds);
+    cpu_limit.rlim_max = cpu_limit.rlim_cur;
+    if (setrlimit(RLIMIT_CPU, &cpu_limit) != 0) {
+      SetError(error, std::string("cannot apply the CPU limit: ") +
+                          strerror(errno));
+      return false;
+    }
+  }
+  if (limits.address_space_mib > 0) {
+    constexpr std::int64_t kMiB = 1024 * 1024;
+    if (limits.address_space_mib >
+            std::numeric_limits<std::int64_t>::max() / kMiB ||
+        static_cast<unsigned long long>(limits.address_space_mib) >
+            std::numeric_limits<rlim_t>::max() / kMiB) {
+      SetError(error, "address_space_mib is too large for RLIMIT_AS");
+      return false;
+    }
+    struct rlimit address_space_limit;
+    address_space_limit.rlim_cur = static_cast<rlim_t>(limits.address_space_mib * kMiB);
+    address_space_limit.rlim_max = address_space_limit.rlim_cur;
+    if (setrlimit(RLIMIT_AS, &address_space_limit) != 0) {
+      SetError(error, std::string("cannot apply the address-space limit: ") +
+                          strerror(errno));
+      return false;
+    }
   }
   return true;
 }
 
-// This is the explicit LinuxVM profile. The VM refuses unprivileged user
-// namespace mapping, so this backend does not claim namespace isolation. It
-// still fails closed unless Landlock and seccomp are both installed.
-bool ApplySandbox(const std::string& workdir, std::string* error) {
+// Unprivileged landlock_seccomp profile. It does not claim namespace or
+// cgroup isolation; every mandatory failure refuses the child.
+bool ApplySandbox(const std::string& workdir, bool restrict_processes,
+                  std::string* error) {
   if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) {
     SetError(error, std::string("cannot set no_new_privs: ") + strerror(errno));
     return false;
   }
   if (!ApplyLandlock(workdir, error)) return false;
-  return ApplySeccomp(error);
+  if (!ApplySeccomp(error)) return false;
+  return !restrict_processes || ApplyProcessSeccomp(error);
 }
 
 }  // namespace
@@ -317,16 +410,21 @@ bool RunSandboxedWithLimits(const std::string& workdir,
     SetError(error, "cpu_seconds must not be negative");
     return false;
   }
+  if (limits.address_space_mib < 0) {
+    SetError(error, "address_space_mib must not be negative");
+    return false;
+  }
   if (limits.max_processes < 0) {
     SetError(error, "max_processes must not be negative");
     return false;
   }
-  if (limits.max_processes > 0) {
+  if (limits.max_processes > 1) {
     SetError(error,
-             "process_limit_unavailable: the landlock_seccomp profile has no "
-             "per-job process namespace or cgroup");
+             "process_limit_unavailable: the unprivileged landlock_seccomp "
+             "profile enforces one process only without a delegable cgroup");
     return false;
   }
+  const bool restrict_processes = limits.max_processes == 1;
 
   const pid_t pid = fork();
   if (pid < 0) {
@@ -344,7 +442,7 @@ bool RunSandboxedWithLimits(const std::string& workdir,
       std::fprintf(stderr, "linux sandbox diagnostic: %s\n", child_error.c_str());
       _exit(3);
     }
-    if (!ApplySandbox(workdir, &child_error)) {
+    if (!ApplySandbox(workdir, restrict_processes, &child_error)) {
       std::fprintf(stderr,
                    "{\"event\":\"linux_sandbox_child\",\"ok\":false,"
                    "\"profile\":\"landlock_seccomp\","

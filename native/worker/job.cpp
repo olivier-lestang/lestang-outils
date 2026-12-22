@@ -14,6 +14,36 @@ bool IsKnownRole(lestang::sandbox::WorkerRole role) {
   return std::string(lestang::sandbox::WorkerRoleName(role)) != "unknown";
 }
 
+struct BackendRegistryEntry {
+  SandboxBackend backend;
+  JobBackendAdapter adapter;
+};
+
+BackendRegistryEntry g_backend_registry[] = {
+    {SandboxBackend::kLinuxLandlockSeccomp, nullptr},
+    {SandboxBackend::kMacOSAppSandbox, nullptr},
+    {SandboxBackend::kWindowsAppContainer, nullptr},
+};
+
+JobBackendAdapter FindJobBackend(SandboxBackend backend) {
+  for (auto& entry : g_backend_registry) {
+    if (entry.backend == backend) return entry.adapter;
+  }
+  return nullptr;
+}
+
+SandboxBackend CurrentPlatformBackend() {
+#if defined(__linux__)
+  return SandboxBackend::kLinuxLandlockSeccomp;
+#elif defined(__APPLE__)
+  return SandboxBackend::kMacOSAppSandbox;
+#elif defined(_WIN32)
+  return SandboxBackend::kWindowsAppContainer;
+#else
+  return SandboxBackend::kUnavailable;
+#endif
+}
+
 }  // namespace
 
 bool ParseJobRole(const std::string& value, lestang::sandbox::WorkerRole* role) {
@@ -37,6 +67,23 @@ bool ParseJobRole(const std::string& value, lestang::sandbox::WorkerRole* role) 
   return false;
 }
 
+bool ParseBuildMode(const std::string& value, lestang::sandbox::BuildMode* mode) {
+  if (mode == nullptr) return false;
+  if (value == "debug") {
+    *mode = lestang::sandbox::BuildMode::kDebug;
+    return true;
+  }
+  if (value == "profile") {
+    *mode = lestang::sandbox::BuildMode::kProfile;
+    return true;
+  }
+  if (value == "release") {
+    *mode = lestang::sandbox::BuildMode::kRelease;
+    return true;
+  }
+  return false;
+}
+
 bool ValidateJobRequest(const JobRequest& request, std::string* error) {
   const auto fail = [error](const char* message) {
     if (error != nullptr) *error = message;
@@ -54,6 +101,12 @@ bool ValidateJobRequest(const JobRequest& request, std::string* error) {
   if (request.output_path.empty()) {
     return fail("output_path is required");
   }
+  if (!lestang::sandbox::IsValidBuildMode(request.build_mode)) {
+    return fail("build_mode must be debug, profile or release");
+  }
+  if (request.total_ram_mib < 0) {
+    return fail("total_ram_mib cannot be negative");
+  }
   return lestang::sandbox::ValidateResourceLimits(request.limits, error);
 }
 
@@ -69,6 +122,17 @@ const char* SandboxBackendName(SandboxBackend backend) {
       return "windows_app_container";
   }
   return "unknown";
+}
+
+bool RegisterJobBackend(SandboxBackend backend, JobBackendAdapter adapter) {
+  if (adapter == nullptr || backend == SandboxBackend::kUnavailable) return false;
+  for (auto& entry : g_backend_registry) {
+    if (entry.backend == backend) {
+      entry.adapter = adapter;
+      return true;
+    }
+  }
+  return false;
 }
 
 bool AuthorizeJobBackend(const JobRequest& request, SandboxBackend backend,
@@ -112,17 +176,21 @@ bool AuthorizeJobBackend(const JobRequest& request, SandboxBackend backend,
 }
 
 JobResult RunJob(const JobRequest& request) {
-  JobResult refusal;
-  if (!AuthorizeJobBackend(request, SandboxBackend::kUnavailable,
-                           SandboxBackendCapabilities{}, &refusal)) {
-    return refusal;
+  std::string error;
+  if (!ValidateJobRequest(request, &error)) {
+    return JobResult{kExitInvalidRequest, "invalid_request", error};
   }
 
-  // Defense in depth: no unavailable backend can authorize execution.
-  return JobResult{
-      kExitSandboxUnavailable,
-      "sandbox_backend_unavailable",
-      "native sandbox backend is not ready; input was not processed"};
+  const SandboxBackend backend = CurrentPlatformBackend();
+  const JobBackendAdapter adapter = FindJobBackend(backend);
+  if (backend == SandboxBackend::kUnavailable || adapter == nullptr) {
+    // Defense in depth: no unregistered backend can execute a hostile job.
+    return JobResult{
+        kExitSandboxUnavailable,
+        "sandbox_backend_unavailable",
+        "native sandbox backend is not ready; input was not processed"};
+  }
+  return adapter(request);
 }
 
 std::string JobRefusalJson(const JobRequest& request,

@@ -4,6 +4,7 @@
 #define LESTANG_NATIVE_COMMON_RESOURCE_LIMITS_H
 
 #include <cstdint>
+#include <limits>
 #include <string>
 
 namespace lestang::sandbox {
@@ -47,6 +48,11 @@ inline const char* BuildModeName(BuildMode mode) {
       return "release";
   }
   return "unknown";
+}
+
+inline bool IsValidBuildMode(BuildMode mode) {
+  return mode == BuildMode::kDebug || mode == BuildMode::kProfile ||
+         mode == BuildMode::kRelease;
 }
 
 inline const char* WorkerRoleName(WorkerRole role) {
@@ -120,6 +126,45 @@ inline bool IsMemoryCompatibilityOk(BuildMode mode,
   if (!IsValidMemoryMiB(platform_memory_mib)) return false;
   return platform_memory_mib >=
          WindowsReferenceMemoryMiB(mode, role, total_ram_mib);
+}
+
+/* Linux enforces an address-space rlimit, not an RSS cgroup. The rlimit keeps
+   headroom for the runtime, thread stacks and allocator arenas, so it is
+   deliberately larger than the Windows compatibility reference. An explicit
+   request below that reference is refused instead of being silently raised. */
+inline bool ResolveLinuxAddressSpaceMiB(BuildMode mode, WorkerRole role,
+                                        std::int64_t total_ram_mib,
+                                        std::int64_t requested_memory_mib,
+                                        std::int64_t* address_space_mib,
+                                        std::string* error) {
+  const auto fail = [error](const char* message) {
+    if (error != nullptr) *error = message;
+    return false;
+  };
+  if (address_space_mib == nullptr) return fail("address_space_mib is null");
+  if (!IsValidBuildMode(mode)) return fail("build_mode is invalid");
+  if (total_ram_mib < 0) return fail("total_ram_mib cannot be negative");
+  if (requested_memory_mib != 0 && !IsValidMemoryMiB(requested_memory_mib)) {
+    return fail("memory_mib must be zero or between 64 and 65536 MiB");
+  }
+
+  const std::int64_t reference =
+      WindowsReferenceMemoryMiB(mode, role, total_ram_mib);
+  if (requested_memory_mib != 0 && requested_memory_mib < reference) {
+    return fail("memory_mib is below the Windows compatibility reference");
+  }
+  const std::int64_t base =
+      requested_memory_mib == 0 ? reference : requested_memory_mib;
+  if (base < reference) {
+    return fail("memory_mib is below the Windows compatibility reference");
+  }
+
+  // Two bases plus 1 GiB of runtime headroom.
+  if (base > (std::numeric_limits<std::int64_t>::max() - 1024) / 2) {
+    return fail("memory_mib is too large for the address-space rlimit");
+  }
+  *address_space_mib = 2 * base + 1024;
+  return true;
 }
 
 }  // namespace lestang::sandbox

@@ -37,8 +37,9 @@ void PrintUsage() {
                "Usage: LestangPdfEditorHelper --job-id ID "
                "--role render|ocr|image|network --input PATH --output PATH "
                "[--memory-mib N] [--cpu-seconds N] [--max-input-bytes N] "
-               "[--max-processes N]\n"
-               "The worker refuses every valid job until its sandbox backend is ready.\n");
+               "[--max-processes N] [--build-mode debug|profile|release] "
+               "[--total-ram-mib N]\n"
+               "The worker fails closed when no sandbox backend is registered.\n");
 }
 
 int EmitRefusal(const JobRequest& request, const JobResult& result) {
@@ -113,6 +114,23 @@ int main(int argc, char** argv) {
         return EmitRefusal(request, result);
       }
       have_role = true;
+    } else if (argument == "--build-mode") {
+      if (!lestang::worker::ParseBuildMode(
+              value, &request.build_mode)) {
+        const JobResult result{
+            lestang::worker::kExitInvalidRequest,
+            "invalid_request",
+            "build_mode must be debug, profile or release"};
+        return EmitRefusal(request, result);
+      }
+    } else if (argument == "--total-ram-mib") {
+      if (!ParseNonNegative(value, &request.total_ram_mib)) {
+        const JobResult result{
+            lestang::worker::kExitInvalidRequest,
+            "invalid_request",
+            "total_ram_mib must be a non-negative integer"};
+        return EmitRefusal(request, result);
+      }
     } else if (argument == "--input") {
       request.input_path = value;
     } else if (argument == "--output") {
