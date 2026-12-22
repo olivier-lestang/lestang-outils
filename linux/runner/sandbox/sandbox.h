@@ -14,9 +14,12 @@ struct ProbeResult {
   bool no_new_privs = false;
 };
 
-// Apply the mandatory Linux boundary in a dedicated child process before any
-// untrusted input is opened. Every failure is fail-closed.
-bool ApplySandbox(const std::string& workdir, std::string* error);
+// The parent remains unsandboxed. It creates a user namespace in a dedicated
+// child, writes the child UID mapping, and waits for the child result. The
+// child applies every mandatory boundary before calling child_main.
+typedef int (*SandboxChildMain)(void* context);
+bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
+                  void* context, int* exit_code, std::string* error);
 
 // Run isolated escape probes. The caller process is never sandboxed.
 bool RunSandboxSmoke(const std::string& workdir, ProbeResult* result,

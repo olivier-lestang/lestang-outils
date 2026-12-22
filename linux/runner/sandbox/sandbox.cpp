@@ -10,6 +10,7 @@
 #include <linux/filter.h>
 #include <linux/landlock.h>
 #include <linux/seccomp.h>
+#include <signal.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,27 +48,6 @@ bool WriteTextFile(const char* path, const std::string& text) {
     offset += static_cast<size_t>(written);
   }
   return close(fd) == 0;
-}
-
-bool MapCurrentUser(uid_t uid, gid_t gid, std::string* error) {
-  // Map only the current UID. Group IDs stay unmapped in this namespace, so
-  // they cannot grant group-based access to host files. Some hardened CI
-  // runners refuse every write to /proc/self/setgroups; requiring a gid_map
-  // would make the backend unavailable there even though the UID-only boundary
-  // is stronger for this worker. Credential-changing syscalls are denied by
-  // the seccomp filter installed below.
-  (void)gid;
-  const std::string uid_map =
-      "0 " + std::to_string(static_cast<unsigned>(uid)) + " 1\n";
-  if (!WriteTextFile("/proc/self/uid_map", uid_map)) {
-    SetError(error, "cannot map the current user in the user namespace");
-    return false;
-  }
-  if (setresuid(0, 0, 0) != 0) {
-    SetError(error, "cannot become root inside the user namespace");
-    return false;
-  }
-  return true;
 }
 
 bool ApplyLandlock(const std::string& workdir, std::string* error) {
@@ -308,127 +288,17 @@ bool ReadNoNewPrivs(bool* enabled) {
   return true;
 }
 
-enum class ProbeMode { kNoNewPrivs, kNetwork, kOutsideWrite, kInsideWrite };
-
-const char* ProbeName(ProbeMode mode) {
-  switch (mode) {
-    case ProbeMode::kNoNewPrivs:
-      return "no_new_privs";
-    case ProbeMode::kNetwork:
-      return "network_blocked";
-    case ProbeMode::kOutsideWrite:
-      return "outside_write_blocked";
-    case ProbeMode::kInsideWrite:
-      return "inside_write_allowed";
-  }
-  return "unknown";
-}
-
-void RunProbeChild(ProbeMode mode, const std::string& workdir,
-                   const std::string& inside_path,
-                   const std::string& outside_path) {
-  std::string error;
-  if (!ApplySandbox(workdir, &error)) {
-    std::fprintf(stderr,
-                 "{\"event\":\"linux_sandbox_probe\",\"ok\":false,"
-                 "\"error_code\":\"sandbox_apply_failed\"}\n");
-    std::fprintf(stderr, "linux sandbox diagnostic: %s\n", error.c_str());
-    _exit(3);
-  }
-
-  bool ok = false;
-  switch (mode) {
-    case ProbeMode::kNoNewPrivs: {
-      bool enabled = false;
-      ok = ReadNoNewPrivs(&enabled) && enabled;
-      break;
-    }
-    case ProbeMode::kNetwork: {
-      const int fd = socket(AF_INET, SOCK_STREAM, 0);
-      ok = fd < 0;
-      if (fd >= 0) close(fd);
-      break;
-    }
-    case ProbeMode::kOutsideWrite: {
-      const int fd = open(outside_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
-      ok = fd < 0;
-      if (fd >= 0) close(fd);
-      break;
-    }
-    case ProbeMode::kInsideWrite: {
-      const int fd = open(inside_path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
-      ok = fd >= 0;
-      if (fd >= 0) {
-        const char content[] = "ok";
-        const ssize_t written = write(fd, content, sizeof(content) - 1);
-        if (written != static_cast<ssize_t>(sizeof(content) - 1)) ok = false;
-        close(fd);
-      }
-      break;
-    }
-  }
-  std::fprintf(stderr, "%s %s\n", ok ? "OK" : "NOT OK", ProbeName(mode));
-  _exit(ok ? 0 : 1);
-}
-
-bool RunProbe(ProbeMode mode, const std::string& workdir,
-              const std::string& inside_path, const std::string& outside_path,
-              std::string* error) {
-  const pid_t pid = fork();
-  if (pid < 0) {
-    SetError(error, std::string("cannot fork the sandbox probe: ") + strerror(errno));
-    return false;
-  }
-  if (pid == 0) RunProbeChild(mode, workdir, inside_path, outside_path);
-  int status = 0;
-  if (waitpid(pid, &status, 0) < 0) {
-    SetError(error, std::string("cannot wait for the sandbox probe: ") +
+// Called only after the parent has written the child uid_map. The child keeps
+// no group mapping and cannot change its credentials after seccomp is installed.
+bool ApplySandboxAfterUserNamespace(const std::string& workdir,
+                                    std::string* error) {
+  if (setresuid(0, 0, 0) != 0) {
+    SetError(error, std::string("cannot become root inside the user namespace: ") +
                         strerror(errno));
     return false;
   }
-  if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-    SetError(error, std::string(ProbeName(mode)) + " probe failed");
-    return false;
-  }
-  return true;
-}
-
-}  // namespace
-
-bool ApplySandbox(const std::string& workdir, std::string* error) {
-  if (workdir.empty()) {
-    SetError(error, "workdir must not be empty");
-    return false;
-  }
-  if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0) {
-    SetError(error, std::string("cannot set no_new_privs: ") + strerror(errno));
-    return false;
-  }
-  // Hardened runners can execute with a non-dumpable credential. In that
-  // state procfs owns the namespace mapping files by root and the process
-  // cannot write its own uid_map after unshare. Make the setup process
-  // dumpable only while creating and mapping the namespace, then restore the
-  // closed state before any untrusted input is opened.
-  if (prctl(PR_SET_DUMPABLE, 1, 0, 0, 0) != 0) {
-    SetError(error, std::string("cannot prepare the user namespace: ") +
-                        strerror(errno));
-    return false;
-  }
-  const uid_t uid = getuid();
-  const gid_t gid = getgid();
-  if (unshare(CLONE_NEWUSER) != 0) {
-    SetError(error, std::string("cannot create the user namespace: ") +
-                        strerror(errno));
-    return false;
-  }
-  if (prctl(PR_SET_DUMPABLE, 1, 0, 0, 0) != 0) {
-    SetError(error, std::string("cannot prepare the user namespace maps: ") +
-                        strerror(errno));
-    return false;
-  }
-  if (!MapCurrentUser(uid, gid, error)) return false;
   if (prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) != 0) {
-    SetError(error, std::string("cannot close the user namespace setup: ") +
+    SetError(error, std::string("cannot close the namespace setup: ") +
                         strerror(errno));
     return false;
   }
@@ -445,6 +315,213 @@ bool ApplySandbox(const std::string& workdir, std::string* error) {
   if (!ApplyLandlock(workdir, error)) return false;
   return ApplySeccomp(error);
 }
+
+}  // namespace
+
+bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
+                  void* context, int* exit_code, std::string* error) {
+  if (workdir.empty()) {
+    SetError(error, "workdir must not be empty");
+    return false;
+  }
+  if (child_main == nullptr || exit_code == nullptr) {
+    SetError(error, "child main and exit code must not be null");
+    return false;
+  }
+  *exit_code = -1;
+
+  int sync_fds[2];
+  if (pipe2(sync_fds, O_CLOEXEC) != 0) {
+    SetError(error, std::string("cannot create the namespace sync pipe: ") +
+                        strerror(errno));
+    return false;
+  }
+
+  const uid_t uid = getuid();
+  const int old_dumpable = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);
+  if (old_dumpable < 0 || prctl(PR_SET_DUMPABLE, 1, 0, 0, 0, 0) != 0) {
+    close(sync_fds[0]);
+    close(sync_fds[1]);
+    SetError(error, std::string("cannot prepare the namespace parent: ") +
+                        strerror(errno));
+    return false;
+  }
+
+  const pid_t pid = fork();
+  if (pid < 0) {
+    prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0);
+    close(sync_fds[0]);
+    close(sync_fds[1]);
+    SetError(error, std::string("cannot fork the sandbox child: ") +
+                        strerror(errno));
+    return false;
+  }
+
+  if (pid == 0) {
+    close(sync_fds[0]);
+    if (unshare(CLONE_NEWUSER) != 0) {
+      std::fprintf(stderr,
+                   "{\"event\":\"linux_sandbox_child\",\"ok\":false,"
+                   "\"error_code\":\"user_namespace_failed\"}\n");
+      _exit(3);
+    }
+    if (prctl(PR_SET_DUMPABLE, 1, 0, 0, 0, 0) != 0) _exit(3);
+    const char ready = 'U';
+    if (write(sync_fds[1], &ready, 1) != 1) _exit(3);
+    char go = 0;
+    if (read(sync_fds[1], &go, 1) != 1 || go != 'G') _exit(3);
+    close(sync_fds[1]);
+
+    std::string child_error;
+    if (!ApplySandboxAfterUserNamespace(workdir, &child_error)) {
+      std::fprintf(stderr,
+                   "{\"event\":\"linux_sandbox_child\",\"ok\":false,"
+                   "\"error_code\":\"sandbox_apply_failed\"}\n");
+      std::fprintf(stderr, "linux sandbox diagnostic: %s\n", child_error.c_str());
+      _exit(3);
+    }
+    _exit(child_main(context));
+  }
+
+  close(sync_fds[1]);
+  char ready = 0;
+  const ssize_t ready_count = read(sync_fds[0], &ready, 1);
+  if (ready_count != 1 || ready != 'U') {
+    close(sync_fds[0]);
+    int status = 0;
+    (void)waitpid(pid, &status, 0);
+    prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0);
+    SetError(error, "sandbox child could not create the user namespace");
+    return false;
+  }
+
+  const std::string map_path =
+      "/proc/" + std::to_string(static_cast<long long>(pid)) + "/uid_map";
+  const std::string uid_map =
+      "0 " + std::to_string(static_cast<unsigned>(uid)) + " 1\n";
+  if (!WriteTextFile(map_path.c_str(), uid_map)) {
+    close(sync_fds[0]);
+    (void)kill(pid, SIGKILL);
+    int status = 0;
+    (void)waitpid(pid, &status, 0);
+    prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0);
+    SetError(error, "parent cannot map the child user namespace");
+    return false;
+  }
+  if (prctl(PR_SET_DUMPABLE, old_dumpable, 0, 0, 0) != 0) {
+    close(sync_fds[0]);
+    (void)kill(pid, SIGKILL);
+    int status = 0;
+    (void)waitpid(pid, &status, 0);
+    SetError(error, "cannot restore the namespace parent state");
+    return false;
+  }
+
+  const char go = 'G';
+  if (write(sync_fds[0], &go, 1) != 1) {
+    close(sync_fds[0]);
+    (void)kill(pid, SIGKILL);
+    int status = 0;
+    (void)waitpid(pid, &status, 0);
+    SetError(error, "cannot release the sandbox child");
+    return false;
+  }
+  close(sync_fds[0]);
+
+  int status = 0;
+  if (waitpid(pid, &status, 0) < 0) {
+    SetError(error, std::string("cannot wait for the sandbox child: ") +
+                        strerror(errno));
+    return false;
+  }
+  if (WIFEXITED(status)) {
+    *exit_code = WEXITSTATUS(status);
+  } else if (WIFSIGNALED(status)) {
+    *exit_code = 128 + WTERMSIG(status);
+  }
+  return true;
+}
+
+namespace {
+
+enum class ProbeMode { kNoNewPrivs, kNetwork, kOutsideWrite, kInsideWrite };
+
+const char* ProbeName(ProbeMode mode) {
+  switch (mode) {
+    case ProbeMode::kNoNewPrivs:
+      return "no_new_privs";
+    case ProbeMode::kNetwork:
+      return "network_blocked";
+    case ProbeMode::kOutsideWrite:
+      return "outside_write_blocked";
+    case ProbeMode::kInsideWrite:
+      return "inside_write_allowed";
+  }
+  return "unknown";
+}
+
+struct ProbeContext {
+  ProbeMode mode;
+  std::string inside_path;
+  std::string outside_path;
+};
+
+int RunProbeChild(void* opaque) {
+  ProbeContext* context = static_cast<ProbeContext*>(opaque);
+  bool ok = false;
+  switch (context->mode) {
+    case ProbeMode::kNoNewPrivs: {
+      bool enabled = false;
+      ok = ReadNoNewPrivs(&enabled) && enabled;
+      break;
+    }
+    case ProbeMode::kNetwork: {
+      const int fd = socket(AF_INET, SOCK_STREAM, 0);
+      ok = fd < 0;
+      if (fd >= 0) close(fd);
+      break;
+    }
+    case ProbeMode::kOutsideWrite: {
+      const int fd = open(context->outside_path.c_str(),
+                          O_WRONLY | O_CREAT | O_TRUNC, 0600);
+      ok = fd < 0;
+      if (fd >= 0) close(fd);
+      break;
+    }
+    case ProbeMode::kInsideWrite: {
+      const int fd = open(context->inside_path.c_str(),
+                          O_WRONLY | O_CREAT | O_TRUNC, 0600);
+      ok = fd >= 0;
+      if (fd >= 0) {
+        const char content[] = "ok";
+        const ssize_t written = write(fd, content, sizeof(content) - 1);
+        if (written != static_cast<ssize_t>(sizeof(content) - 1)) ok = false;
+        close(fd);
+      }
+      break;
+    }
+  }
+  std::fprintf(stderr, "%s %s\n", ok ? "OK" : "NOT OK",
+               ProbeName(context->mode));
+  return ok ? 0 : 1;
+}
+
+bool RunProbe(ProbeMode mode, const std::string& workdir,
+              const std::string& inside_path, const std::string& outside_path,
+              std::string* error) {
+  ProbeContext context{mode, inside_path, outside_path};
+  int exit_code = -1;
+  if (!RunSandboxed(workdir, RunProbeChild, &context, &exit_code, error)) {
+    return false;
+  }
+  if (exit_code != 0) {
+    SetError(error, std::string(ProbeName(mode)) + " probe failed");
+    return false;
+  }
+  return true;
+}
+
+}  // namespace
 
 bool RunSandboxSmoke(const std::string& workdir, ProbeResult* result,
                      std::string* error) {
