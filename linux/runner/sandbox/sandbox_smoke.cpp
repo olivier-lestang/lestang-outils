@@ -33,6 +33,9 @@ int main() {
                result.outside_write_blocked ? "true" : "false",
                result.inside_write_allowed ? "true" : "false",
                error.empty() ? "none" : "sandbox_probe_failed");
+  if (!ok && !error.empty()) {
+    std::fprintf(stderr, "linux sandbox diagnostic: %s\n", error.c_str());
+  }
 
   rmdir(workdir);
   return all_pins ? 0 : 1;
