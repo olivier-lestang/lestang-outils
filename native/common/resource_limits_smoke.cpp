@@ -45,6 +45,10 @@ int main() {
       !ValidateResourceLimits(ResourceLimits{0, 0, -1, 0}, &error));
   Pin("negative process count is rejected",
       !ValidateResourceLimits(ResourceLimits{0, 0, 0, -1}, &error));
+  ResourceLimits negative_wall_clock;
+  negative_wall_clock.wall_clock_seconds = -1;
+  Pin("negative wall clock is rejected",
+      !ValidateResourceLimits(negative_wall_clock, &error));
   Pin("invalid memory names the field",
       !ValidateResourceLimits(ResourceLimits{63, 0, 0, 0}, &error) &&
       error.find("memory_mib") != std::string::npos);

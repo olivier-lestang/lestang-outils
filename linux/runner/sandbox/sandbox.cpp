@@ -11,6 +11,7 @@
 #include <linux/landlock.h>
 #include <linux/seccomp.h>
 #include <sched.h>
+#include <signal.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,8 +22,10 @@
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
+#include <chrono>
 #include <limits>
 #include <string>
 #include <vector>
@@ -389,6 +392,57 @@ bool ApplySandbox(const std::string& workdir, bool restrict_processes,
   return !restrict_processes || ApplyProcessSeccomp(error);
 }
 
+bool WaitForSandboxChild(pid_t pid,
+                         const SandboxExecutionLimits& limits, int* status,
+                         bool* timed_out, std::string* error) {
+  if (timed_out != nullptr) *timed_out = false;
+  if (limits.wall_clock_seconds <= 0) {
+    while (waitpid(pid, status, 0) < 0) {
+      if (errno == EINTR) continue;
+      SetError(error, std::string("cannot wait for the sandbox child: ") +
+                          strerror(errno));
+      return false;
+    }
+    return true;
+  }
+
+  const auto deadline = std::chrono::steady_clock::now() +
+                        std::chrono::seconds(limits.wall_clock_seconds);
+  while (true) {
+    const pid_t waited = waitpid(pid, status, WNOHANG);
+    if (waited == pid) return true;
+    if (waited < 0) {
+      if (errno == EINTR) continue;
+      SetError(error, std::string("cannot wait for the sandbox child: ") +
+                          strerror(errno));
+      return false;
+    }
+    if (std::chrono::steady_clock::now() < deadline) {
+      struct timespec delay;
+      delay.tv_sec = 0;
+      delay.tv_nsec = 10000000;  // 10 ms
+      nanosleep(&delay, nullptr);
+      continue;
+    }
+
+    if (kill(pid, SIGKILL) != 0 && errno != ESRCH) {
+      SetError(error,
+               std::string("cannot kill the timed-out sandbox child: ") +
+                   strerror(errno));
+      return false;
+    }
+    while (waitpid(pid, status, 0) < 0) {
+      if (errno == EINTR) continue;
+      SetError(error,
+               std::string("cannot reap the timed-out sandbox child: ") +
+                   strerror(errno));
+      return false;
+    }
+    if (timed_out != nullptr) *timed_out = true;
+    return true;
+  }
+}
+
 }  // namespace
 
 bool RunSandboxedWithLimits(const std::string& workdir,
@@ -396,7 +450,8 @@ bool RunSandboxedWithLimits(const std::string& workdir,
                                            void* context,
                                            const SandboxExecutionLimits& limits,
                                            int* exit_code,
-                                           std::string* error) {
+                                           std::string* error,
+                                           bool* timed_out) {
   if (workdir.empty()) {
     SetError(error, "workdir must not be empty");
     return false;
@@ -418,6 +473,11 @@ bool RunSandboxedWithLimits(const std::string& workdir,
     SetError(error, "max_processes must not be negative");
     return false;
   }
+  if (limits.wall_clock_seconds < 0) {
+    SetError(error, "wall_clock_seconds must not be negative");
+    return false;
+  }
+  if (timed_out != nullptr) *timed_out = false;
   if (limits.max_processes > 1) {
     SetError(error,
              "process_limit_unavailable: the unprivileged landlock_seccomp "
@@ -454,9 +514,7 @@ bool RunSandboxedWithLimits(const std::string& workdir,
   }
 
   int status = 0;
-  if (waitpid(pid, &status, 0) < 0) {
-    SetError(error, std::string("cannot wait for the sandbox child: ") +
-                        strerror(errno));
+  if (!WaitForSandboxChild(pid, limits, &status, timed_out, error)) {
     return false;
   }
   if (WIFEXITED(status)) {

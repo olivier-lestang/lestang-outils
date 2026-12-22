@@ -26,6 +26,7 @@ lestang::worker::JobRequest ValidRequest() {
   request.output_path = "/tmp/hostile-output.pdf";
   request.limits.memory_mib = 1024;
   request.limits.cpu_seconds = 30;
+  request.limits.wall_clock_seconds = 30;
   request.limits.max_input_bytes = 104857600;
   request.limits.max_processes = 4;
   return request;
@@ -90,6 +91,11 @@ int main() {
   invalid = valid;
   invalid.total_ram_mib = -1;
   Pin("negative total RAM is refused",
+      !lestang::worker::ValidateJobRequest(invalid, &error));
+
+  invalid = valid;
+  invalid.limits.wall_clock_seconds = -1;
+  Pin("negative wall clock is refused",
       !lestang::worker::ValidateJobRequest(invalid, &error));
 
   invalid = valid;
