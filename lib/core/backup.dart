@@ -23,16 +23,28 @@ const _mimes = {
    directory, then rename to the granted target. A refused rename falls
    back to a direct write with a diagnostic: the save is preserved, but
    atomicity is only promised when the rename lands. */
-Future<void> writeFileAtomic(String path, List<int> bytes) async {
+Future<void> writeFileAtomic(
+  String path,
+  List<int> bytes, {
+  /* Tests inject a real directory instead of initializing a platform
+     channel; production answers the container temporary directory. */
+  Future<Directory> Function()? temporaryDirectory,
+}) async {
   if (!kIsWeb && Platform.isMacOS) {
-    await _writeFileAtomicMacOS(path, bytes);
+    await _writeFileAtomicMacOS(
+        path, bytes,
+        temporaryDirectory: temporaryDirectory ?? getTemporaryDirectory);
     return;
   }
   await _writeFileAtomicSibling(path, bytes);
 }
 
-Future<void> _writeFileAtomicMacOS(String path, List<int> bytes) async {
-  final dir = await getTemporaryDirectory();
+Future<void> _writeFileAtomicMacOS(
+  String path,
+  List<int> bytes, {
+  required Future<Directory> Function() temporaryDirectory,
+}) async {
+  final dir = await temporaryDirectory();
   final tmp = File(
       '${dir.path}/lestang-${pid}-${DateTime.now().microsecondsSinceEpoch}.tmp');
   await tmp.writeAsBytes(bytes, flush: true);

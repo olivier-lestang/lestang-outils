@@ -25,6 +25,7 @@ void main() {
     expect(backup, contains('await _writeFileAtomicMacOS(path, bytes);'));
     expect(backup, contains('Future<void> _writeFileAtomicSibling'));
     expect(backup, contains('Platform.isMacOS'));
+    expect(backup, contains('temporaryDirectory: temporaryDirectory ?? getTemporaryDirectory'));
     expect(backup, contains('getTemporaryDirectory()'));
     expect(backup, contains('writeFileAtomic: rename landed on macOS'));
     expect(backup, contains('writeFileAtomic: rename refused on macOS'));
