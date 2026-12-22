@@ -1,4 +1,6 @@
-/* Lot 423: the row of the ribbon tabs folds the strip on a double
+/* Lot 550: the double click reads an injected clock, so this test no
+   longer depends on the real time of a loaded macOS runner.
+   Lot 423: the row of the ribbon tabs folds the strip on a double
    click, the Deplier button of the right end brings it back and
    only shows while the strip is folded. The row reads Affichage
    after the rename, Protéger right after it.
@@ -22,6 +24,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final tr = Translator('fr');
     var open = true;
+    var fakeNow = DateTime.utc(2026);
 
     await tester.pumpWidget(_host(StatefulBuilder(
       builder: (context, setLocal) => RibbonTabStrip(
@@ -34,6 +37,7 @@ void main() {
         onOpenFile: () {},
         collapsed: !open,
         onToggle: () => setLocal(() => open = !open),
+        now: () => fakeNow,
       ),
     )));
 
@@ -42,6 +46,7 @@ void main() {
 
     /* the double click of a tab folds the strip */
     await tester.tap(find.text(tr.t('home')));
+    fakeNow = fakeNow.add(const Duration(milliseconds: 60));
     await tester.pump(const Duration(milliseconds: 60));
     await tester.tap(find.text(tr.t('home')));
     await tester.pumpAndSettle();

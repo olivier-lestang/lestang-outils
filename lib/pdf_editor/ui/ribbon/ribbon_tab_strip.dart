@@ -41,6 +41,7 @@ class RibbonTabStrip extends StatelessWidget {
     required this.onOpenFile,
     this.collapsed = false,
     this.onToggle,
+    this.now = DateTime.now,
   });
 
   final Translator translator;
@@ -57,6 +58,10 @@ class RibbonTabStrip extends StatelessWidget {
   /// Lot 423: folds and unfolds the strip ( double click, button,
   /// Ctrl+F1 ).
   final VoidCallback? onToggle;
+
+  /// Lot 550: injected clock for the double-click window, so widget
+  /// tests do not depend on the real time of a loaded runner.
+  final DateTime Function() now;
 
   @override
   Widget build(BuildContext context) {
@@ -111,6 +116,7 @@ class RibbonTabStrip extends StatelessWidget {
       onTap: onTap,
       palette: p,
       onDoubleTap: onToggle,
+      now: now,
     );
   }
 
@@ -155,6 +161,7 @@ class _StripTab extends StatefulWidget {
     required this.onTap,
     required this.palette,
     this.onDoubleTap,
+    required this.now,
   });
 
   final String label;
@@ -164,6 +171,8 @@ class _StripTab extends StatefulWidget {
 
   /// Lot 423: folds or unfolds the strip.
   final VoidCallback? onDoubleTap;
+
+  final DateTime Function() now;
 
   @override
   State<_StripTab> createState() => _StripTabState();
@@ -182,10 +191,10 @@ class _StripTabState extends State<_StripTab> {
   static const _doubleWindow = Duration(milliseconds: 350);
 
   void _tap() {
-    final now = DateTime.now();
+    final current = widget.now();
     final last = _lastTap;
-    final isDouble = last != null && now.difference(last) < _doubleWindow;
-    _lastTap = isDouble ? null : now;
+    final isDouble = last != null && current.difference(last) < _doubleWindow;
+    _lastTap = isDouble ? null : current;
     widget.onTap();
     if (isDouble) widget.onDoubleTap?.call();
   }
