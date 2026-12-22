@@ -15,7 +15,7 @@ void main() {
 
   test('the analyze Flutter action leaves the pub cache to the separate step', () {
     expect(analyze, contains('pub-cache: false'));
-    expect(analyze, contains(r'cache: true'));
+    expect(analyze, contains(r"cache: ${{ runner.environment == 'github-hosted' }}"));
     expect(
         analyze.indexOf('Cache the pub cache') <
             analyze.indexOf('./.github/actions/flutter'),
@@ -27,7 +27,7 @@ void main() {
   });
 
   test('the branch and ceiling of the lot answer on every push', () {
-    expect(ci, contains('lot-553-ci-unify-pub-cache'));
-    expect(ci, contains('311-555'));
+    expect(ci, contains("'lot-*'"));
+    expect(ci, contains('311-556'));
   });
 }

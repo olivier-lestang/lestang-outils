@@ -1,8 +1,8 @@
 /* Lot 555: Pub uses its persistent cache first and refreshes it online
    only when that cache cannot satisfy the lockfile. The Flutter SDK has
-   one version file, its cache is enabled on every runner, and self-hosted
-   agents use separate SDK paths while the local action serializes cold
-   WSL installation. SPDX-License-Identifier: MIT. */
+   one version file. Lot 556 limits its actions cache to GitHub-hosted
+   runners; self-hosted agents reuse local SDK paths while the local action
+   serializes cold WSL installation. SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -35,8 +35,8 @@ void main() {
     expect(ci, contains('flutter build windows --debug --no-pub'));
   });
 
-  test('SDK caches are enabled without sharing a writable WSL path', () {
-    expect('cache: true'.allMatches(ci).length, 4);
+  test('SDK caches stay on GitHub-hosted with isolated local paths', () {
+    expect(r"cache: ${{ runner.environment == 'github-hosted' }}".allMatches(ci).length, 4);
     expect(ci.contains("runner.environment != 'self-hosted'"), isFalse);
     expect('cache-path:'.allMatches(ci).length, 4);
     expect(ci.contains('runner.tool_cache'), isTrue);
@@ -47,7 +47,7 @@ void main() {
   });
 
   test('the branch and ceiling of the lot answer on every push', () {
-    expect(ci, contains('lot-555-ci-pub-sdk-cache'));
-    expect(ci, contains('311-555'));
+    expect(ci, contains("'lot-*'"));
+    expect(ci, contains('311-556'));
   });
 }

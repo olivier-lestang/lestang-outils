@@ -135,7 +135,8 @@ fi
 [ -z "$VERSION" ] && VERSION=any
 [ -z "$ARCH" ] && ARCH=x64
 [ -z "$CACHE_PATH" ] && CACHE_PATH="$RUNNER_TOOL_CACHE/flutter/:channel:-:version:-:arch:"
-[ -z "$CACHE_KEY" ] && CACHE_KEY="flutter-:os:-:channel:-:version:-:arch:-:hash:"
+# Cache schema v2 invalidates archives written before validated explicit saves.
+[ -z "$CACHE_KEY" ] && CACHE_KEY="flutter-v2-:os:-:channel:-:version:-:arch:-:hash:"
 [ -z "$PUB_CACHE_KEY" ] && PUB_CACHE_KEY="flutter-pub-:os:-:channel:-:version:-:arch:-:hash:"
 [ -z "$PUB_CACHE_PATH" ] && PUB_CACHE_PATH="default"
 [ -z "$GIT_SOURCE" ] && GIT_SOURCE="https://github.com/flutter/flutter.git"
@@ -256,6 +257,11 @@ if [ ! -x "$CACHE_PATH/flutter/bin/flutter" ]; then
 		archive_url=$(echo "$VERSION_MANIFEST" | jq -r '.archive')
 		download_archive "$archive_url" "$CACHE_PATH"
 	fi
+fi
+
+if [ ! -x "$CACHE_PATH/flutter/bin/flutter" ] || [ ! -f "$CACHE_PATH/flutter/bin/internal/shared.sh" ]; then
+	echo "Flutter SDK is incomplete at $CACHE_PATH/flutter"
+	exit 1
 fi
 
 {

@@ -11,26 +11,13 @@ name: ci
 # Main CI rerun after lot 546.
 on:
   push:
-    # the working branches of the lots 287-291, 311-555
-    # answer on every push too, the PC of Olivier may be off
-    branches: [main, pdf-162, lot-287-291-v2-features, lot-311-312, lot-313, lot-314, lot-315, lot-316, lot-317, lot-318, lot-319, lot-320, lot-321, lot-322, lot-323, lot-324, lot-325, lot-326, lot-327, lot-328, lot-333, lot-334, lot-335, lot-336, lot-337, lot-338, lot-338b, lot-339-rotation, lot-341-ocr-count, lot-342-memory-veto, lot-340-rotation, lot-343-assets-eol, lot-344-analyze-infos, lot-345-l10n-gen, lot-346-window-recent, lot-347-format-categories, lot-348-save-rewrite, lot-349-ocr-languages, lot-350-ocr-pack-load, lot-351-marker-alpha, lot-352-review-states, lot-353-open-refusal, lot-354-readonly-banner, lot-355-freed-probe, lot-359-session-lock, lot-353-opacity-steps, lot-354-session-marks, lot-355-protected-save, lot-356-trackpad-pinch, lot-357-screen-parts, lot-358-format-actions, lot-360-pinch-arm, lot-361-ocr-flow, lot-362-save-lock-return, lot-363-save-follow, lot-364-server-toast, lot-365-dialog-template, lot-366-ui-review, lot-367-crypt-panel, lot-368-crypt-pieges, lot-369-crypt-cpp-complet, lot-370-worker-crypt-timeout, lot-371-signed-incremental-save, lot-372-crypt-pieges-residuels, lot-373-locked-refusal, lots-374-376-crypt-fixes, lot-377-dart-twin-guards, lot-378-ffi-keylen-cap, lot-379-defense-en-profondeur, lot-380-encodage-et-xref, lot-381-object-key-salt, lot-382-crypto-audit-gcm, lot-383-protected-open, lot-384-ui-pieges, lot-385-shared-naming, lot-386-ocr-model-dialog, lot-387-tools-dialogs, lot-390-crypt-hardening, lot-391-crypt-memory, lot-392-ocr-walk, lot-393-ocr-walk-pages, lot-394-window-base, lot-395-ort-and-shape, lot-397-ocr-scores, lot-398-ocr-scale, lot-399-ocr-ink-band, lot-400-ocr-select-page, lot-401-ocr-select-drag, lot-402-ocr-cpp-core, lot-403-ocr-ffi, lot-404-crypt-metadata-parite, lot-405-crypt-export-chemin, lot-406-ci-windows, lot-407-length-indirect, lot-408-cipher-balayage, lot-409-objstm-xref-stream, lot-410-frontiere-ffi, lot-411-cle-en-session, lot-412-copie-claire, lot-413-2b-une-verification, lot-414-refus-certificat, lot-415-page-zero-onglets, lot-416-balayage-sandbox, lot-417-reseau-et-onglet-actif, lot-418-ouverture-paresseuse, lot-419-comment-threads, lot-420-comment-threads, lot-421-ocr-export, lot-424-det-tiles, lot-425-tile-dedup, lot-426-line-merge, lot-427-ocr-line-bands, lot-428-ocr-column-gap, lot-429-rail-priorite, lot-430-balayage-ocr, lot-431-noyau-diagnostic, lot-432-cle-adoptee-et-inflate, lot-433-clair-en-memoire, lot-434-mesure-du-clair, lot-435-sonde-sans-session, lot-424-barre-titre-onglets, lot-425-barre-separateurs, lot-426-defilement-vignettes, lot-427-carres-et-liens, lot-428-onglets-et-vignettes, lot-430-barre-recherche, lot-436-ui-finitions, lot-437-chrome-finitions-2, lot-438-search-caret-fix, lot-439-ink-measured, lot-440-words-ride-the-invite, lot-441-invite-inside-the-field, lot-442-rec-frame, lot-443-rec-score, lot-444-det-boxes-2, lot-445-det-resize-2, lot-446-rec-cap-guard, lot-447-profil-noyau, lot-448-ghash-par-quartets, lot-449-ghash-mots-64-bits, lot-450-hand-tool-and-smooth-scroll, lot-451-fluid-wheel-zoom-fields, lot-452-debug-logs, lot-453-box-field-wheel-glide, lot-454-blue-centered-stage, lot-455-flat-ground-framed-pages, lot-456-conj-bar-flywheel, lot-457-sealed-wheel-ink-digits, lot-458-loupe-seat-ink-follow, lot-459-boxes-back-to-456-seat, lot-460-encrypt-par-offset, lot-461-crypt-par-marqueur, lot-462-worker-relance, lot-463-tuiles-prioritaires, lot-464-delai-mesure, lot-465-chromium-flight, lot-466-plain-boot-first-frame, lot-469-couts-fixes, lot-470-aes-ni, lot-471-refus-schema, lot-472-perms-docmdp-v2, lot-473-ruban-permissions, lot-474-mot-de-passe-octets-v2, lot-475-un-shard-par-document, lot-489-ocr-job-memory, lot-490-client-start-flight, lot-491-status-progress-dialog, lot-492-ocr-exceptions, lot-493-diagnostic-mort-v2, lot-494-durcissement-crypt, lot-495-ocr-buffer-scopes, lot-496-crypt-native-lengths, lot-497-ocr-native-lengths, lot-498-sandbox-raii-paths, lot-500-image-sandbox, lot-501-option-a-scroll, lot-502-deskew-consensus, lot-512-image-convert-core, lot-513-image-stb-codecs,
-        lot-514-image-native-worker,
-        lot-515-import-plan,
-        lot-516-image-convert-tool,
-        lot-517-page-image-export,
-        lot-518-realign-image-core,
-        lot-519-resize-core,
-        lot-520-resize-worker,
-        lot-521-resize-card,
-        lot-522-realign-naps2-group,
-        lot-523-realign-sharp-lean,
-        lot-524-save-policy-native,
-        lot-525-xmp-native-decode-guard,
-        lot-526-case-blind-test,
-        lot-527-webp-codec, lot-528-avif-jxl-codec, lot-529-win10-floor, lot-530-image-plan-hardening, lot-531-ci-parallel-native, lot-532-ci-ccache-shards, lot-533-ci-macos-tests, lot-534-ci-eight-shards, lot-536-three-bands, lot-537-ci-selfhosted-floor, lot-538-ci-windows-build, lot-540-ci-vm-bands, lot-541-mac-shards, lot-542-macos-native-sandbox, lot-543-ci-native-filters, lot-544-ci-native-diagnostics, lot-545-macos-runtime-fixes, lot-546-linux-production-sandbox, lot-547-ci-manual-dispatch, lot-548-ci-heartbeat-targets,
-        lot-549-ci-ping-spacing-pub-cache,
-        lot-551-macos-preinstalled-flutter, lot-552-ci-local-caches,
-        lot-553-ci-unify-pub-cache, lot-555-ci-pub-sdk-cache]
+    # lot 556: lot and lots patterns cover current and future work branches.
+    # The ceiling of the living comment is 311-556.
+    branches:
+      - main
+      - pdf-162
+      - 'lot-*'
+      - 'lots-*'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -43,7 +30,7 @@ on:
 # request stay the honest ones, the runs of main answer the
 # same rail.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.event.pull_request.head.ref) || github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && format('{0}:{1}', github.event.pull_request.head.repo.full_name, github.event.pull_request.head.ref) || format('{0}:{1}', github.repository, github.ref_name) }}
   cancel-in-progress: true
 
 jobs:
@@ -129,10 +116,10 @@ jobs:
         with:
           channel: stable
           flutter-version-file: .fvmrc
-          # lot 555: the SDK archive rides the actions cache on every
+          # lot 556: only GitHub-hosted runners use the actions cache;
           # runner; self-hosted paths are isolated per agent
-          cache: true
-          # lot 555: each self-hosted agent restores into its own SDK path;
+          cache: ${{ runner.environment == 'github-hosted' }}
+          # lot 556: each self-hosted agent keeps its own local SDK path;
           # the local action serializes cold WSL installation with flock.
           cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
           # lot 553: the separate pub-cache step above owns the
@@ -2173,7 +2160,8 @@ jobs:
               - 'pubspec.yaml'
               - 'pubspec.lock'
               - '.fvmrc'
-              - 'tools/ci/pub_get.sh'
+              - 'tools/ci/**'
+              - '.github/actions/**'
               - '.github/workflows/ci.yml'
             # lot 533: the suite answers the third platform, a
             # lot of tests never wakes the build for nothing
@@ -2186,7 +2174,8 @@ jobs:
               - 'pubspec.yaml'
               - 'pubspec.lock'
               - '.fvmrc'
-              - 'tools/ci/pub_get.sh'
+              - 'tools/ci/**'
+              - '.github/actions/**'
               - '.github/workflows/ci.yml'
             # lot 538: the build of the Windows app answers its own
             # filter, the suite never wakes the build and the
@@ -2199,7 +2188,8 @@ jobs:
               - 'pubspec.yaml'
               - 'pubspec.lock'
               - '.fvmrc'
-              - 'tools/ci/pub_get.sh'
+              - 'tools/ci/**'
+              - '.github/actions/**'
               - '.github/workflows/ci.yml'
 
   # lot 531: the macOS target answers the CI before its lot: the
@@ -2351,7 +2341,7 @@ jobs:
           # carries, the last run of the heartbeat answers the
           # names with the read of the actions alone )
           agents_line="no ping run answered"
-          if last_run=$(gh api "repos/${{ github.repository }}/actions/workflows/heartbeat.yml/runs?per_page=1" --jq '.workflow_runs[0].id' 2>/dev/null); then
+          if last_run=$(gh api "repos/${{ github.repository }}/actions/workflows/heartbeat.yml/runs?per_page=1" --jq '.workflow_runs[0].id // empty' 2>/dev/null) && [ -n "$last_run" ]; then
             agents_line=$(gh api "repos/${{ github.repository }}/actions/runs/$last_run/jobs" 2>/dev/null |
               jq -r '[ .jobs[] | select(.conclusion == "success") | (.name + ": " + .runner_name) ] | join(", ")')
           fi
@@ -2417,10 +2407,10 @@ jobs:
         with:
           channel: stable
           flutter-version-file: .fvmrc
-          # lot 555: the self-hosted Mac uses its own persistent SDK
+          # lot 556: the self-hosted Mac reuses its local SDK;
           # cache path; GitHub-hosted shares the OS/arch cache key.
-          cache: true
-          # lot 555: each self-hosted agent restores into its own SDK path;
+          cache: ${{ runner.environment == 'github-hosted' }}
+          # lot 556: each self-hosted agent keeps its own local SDK path;
           # the local action serializes cold WSL installation with flock.
           cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
           # the separate pub-cache step above owns the dependencies
@@ -2635,10 +2625,10 @@ jobs:
         with:
           channel: stable
           flutter-version-file: .fvmrc
-          # lot 555: the self-hosted Mac uses its own persistent SDK
+          # lot 556: the self-hosted Mac reuses its local SDK;
           # cache path; GitHub-hosted shares the OS/arch cache key.
-          cache: true
-          # lot 555: each self-hosted agent restores into its own SDK path;
+          cache: ${{ runner.environment == 'github-hosted' }}
+          # lot 556: each self-hosted agent keeps its own local SDK path;
           # the local action serializes cold WSL installation with flock.
           cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
           # the separate pub-cache step above owns the dependencies
@@ -2865,14 +2855,14 @@ jobs:
         if: runner.environment == 'github-hosted'
         shell: powershell
         run: Set-MpPreference -DisableRealtimeMonitoring $true
-      # lot 555: the self-hosted PC uses its own persistent SDK cache
+      # lot 556: the self-hosted PC reuses its local SDK;
       # path; GitHub-hosted shares the OS/arch cache key.
       - uses: ./.github/actions/flutter
         with:
           channel: stable
           flutter-version-file: .fvmrc
-          cache: true
-          # lot 555: each self-hosted agent restores into its own SDK path;
+          cache: ${{ runner.environment == 'github-hosted' }}
+          # lot 556: each self-hosted agent keeps its own local SDK path;
           # the local action serializes cold WSL installation with flock.
           cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
           # the separate pub-cache step above owns the dependencies

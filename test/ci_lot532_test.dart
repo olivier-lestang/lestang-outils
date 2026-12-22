@@ -80,11 +80,11 @@ void main() {
   });
 
   test('the branch of the lot answers on every push', () {
-    expect(ci, contains('lot-532-ci-ccache-shards'));
+    expect(ci, contains("'lot-*'"));
     // the ceiling of the living comment, the pin walks with it,
     // the lot 533 moved it the same way, the lot 534 moves it
     // again
-    expect(ci, contains('311-555'));
+    expect(ci, contains('311-556'));
   });
 }
 

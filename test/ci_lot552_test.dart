@@ -86,12 +86,12 @@ void main() {
   test('the Windows job reuses the installed Flutter SDK', () {
     expect(
         windowsBuild,
-        contains(r"cache: true"));
+        contains(r"cache: ${{ runner.environment == 'github-hosted' }}"));
     expect(windowsBuild, contains('pub-cache: false'));
   });
 
   test('the branch and ceiling of the lot answer on every push', () {
-    expect(ci, contains('lot-552-ci-local-caches'));
-    expect(ci, contains('311-555'));
+    expect(ci, contains("'lot-*'"));
+    expect(ci, contains('311-556'));
   });
 }

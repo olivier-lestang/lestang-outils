@@ -1,7 +1,7 @@
 name: Set up Flutter
 description: Setup your runner with Flutter environment
 # Vendored from subosito/flutter-action dce6fd18e4e2f1f9160041ef1d1949010143672a (MIT).
-# Lot 555 serializes self-hosted Linux setup and keeps cache writes best-effort.
+# Lot 556 keeps self-hosted SDKs local and saves SDK caches only after validation.
 author: Alif Rachmawadi
 branding:
   icon: maximize
@@ -39,7 +39,7 @@ inputs:
   pub-cache:
     description: Cache the Dart pub dependencies
     required: false
-    default: ""
+    default: "false"
   pub-cache-key:
     description: Identifier for the Dart .pub-cache cache
     required: false
@@ -120,10 +120,10 @@ runs:
           -g '${{ inputs.git-source }}' \
           ${{ inputs.channel }}
 
-    - name: Cache Flutter
+    - name: Restore Flutter SDK cache
       id: cache-flutter
-      uses: actions/cache@v5
-      if: ${{ inputs.cache == 'true' }}
+      uses: actions/cache/restore@v5
+      if: ${{ inputs.cache == 'true' && inputs.dry-run != 'true' && inputs.dry-run != true }}
       continue-on-error: true
       with:
         path: ${{ steps.flutter-action.outputs.CACHE-PATH }}
@@ -133,7 +133,7 @@ runs:
       uses: actions/cache@v5
       id: cache-pub
       continue-on-error: true
-      if: ${{ (inputs.pub-cache == '' && inputs.cache == 'true') || inputs.pub-cache == 'true' }}
+      if: ${{ inputs.pub-cache == 'true' && inputs.dry-run != 'true' && inputs.dry-run != true }}
       with:
         path: ${{ steps.flutter-action.outputs.PUB-CACHE-PATH }}
         key: ${{ steps.flutter-action.outputs.PUB-CACHE-KEY }}-${{ hashFiles('**/pubspec.lock') }}
@@ -177,3 +177,12 @@ runs:
         else
           "${setup[@]}"
         fi
+
+    # Save only a complete SDK; a failed setup must not poison the cache.
+    - name: Save Flutter SDK cache
+      if: ${{ success() && inputs.cache == 'true' && inputs.dry-run != 'true' && inputs.dry-run != true && steps.cache-flutter.outputs.cache-hit != 'true' }}
+      uses: actions/cache/save@v5
+      continue-on-error: true
+      with:
+        path: ${{ steps.flutter-action.outputs.CACHE-PATH }}
+        key: ${{ steps.flutter-action.outputs.CACHE-KEY }}

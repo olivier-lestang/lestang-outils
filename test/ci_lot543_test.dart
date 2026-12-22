@@ -23,8 +23,8 @@ void main() {
   });
 
   test('the branch and ceiling of the lot answer on every push', () {
-    expect(ci, contains('lot-543-ci-native-filters'));
-    expect(ci, contains('311-555'));
+    expect(ci, contains("'lot-*'"));
+    expect(ci, contains('311-556'));
     expect(ci, isNot(contains('311-542')));
   });
 
