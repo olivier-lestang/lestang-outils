@@ -62,6 +62,9 @@ void main() {
     expect(ci, contains('flock'));
     expect(ci, contains('lestang-outils-pub-get.lock'));
     expect(ci, contains('pub.txt'));
+    expect(ci, contains('linux_flutter_cache'));
+    expect(ci, contains('fromJson(needs.runners.outputs.linux_flutter_cache)'));
+    expect(ci, contains("echo 'linux_flutter_cache=false'"));
   });
 
   test('the corpus manifest starts without unreviewed hostile fixtures', () {

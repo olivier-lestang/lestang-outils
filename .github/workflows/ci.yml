@@ -60,11 +60,10 @@ jobs:
     # lot 538: the variable CI_LINUX answers false to silence the
     # band, the absent variable keeps the walk
     if: vars.CI_LINUX != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    # lot 536: the probe walks eight shards to the GitHub runners
-    # and to the PC of the house, one whole-suite job to the
-    # MacBook: one agent never answers a sequential band of
-    # setups, the Dart runner walks its own concurrency on the
-    # cores of the machine
+    # lot 542: eight shards walk to the PC or to GitHub,
+    # never to the MacBook. The PC disables the shared Flutter
+    # SDK cache because a cold WSL restore can leave an incomplete
+    # SDK; GitHub keeps the cache
     strategy:
       fail-fast: false
       matrix:
@@ -94,7 +93,7 @@ jobs:
           # lot 531: the SDK archive and the pub cache ride the
           # actions cache of the runner, the download of the
           # tarball answers once instead of once a run
-          cache: true
+          cache: ${{ fromJson(needs.runners.outputs.linux_flutter_cache) }}
         timeout-minutes: 10
       # the native assets of the desktop ( window_manager ) ask the
       # GTK, X11 and Xi development packages of the runner
@@ -2122,6 +2121,7 @@ jobs:
       windows: ${{ steps.probe.outputs.windows }}
       linux_shards: ${{ steps.probe.outputs.linux_shards }}
       linux_total: ${{ steps.probe.outputs.linux_total }}
+      linux_flutter_cache: ${{ steps.probe.outputs.linux_flutter_cache }}
     steps:
       - name: Probe the ages of the heartbeats
         id: probe
@@ -2172,12 +2172,14 @@ jobs:
             echo 'windows=["self-hosted","Windows"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
+            echo 'linux_flutter_cache=false' >> "$GITHUB_OUTPUT"
           else
             echo 'linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
             echo 'native_linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
             echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"
             echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
             echo 'linux_total=8' >> "$GITHUB_OUTPUT"
+            echo 'linux_flutter_cache=true' >> "$GITHUB_OUTPUT"
           fi
           # lot 539: the preflight names the agents that answered
           # the last ping, the queue of a band never stays a
