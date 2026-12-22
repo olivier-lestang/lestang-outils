@@ -7,6 +7,8 @@ const int pingInitialDelaySeconds = 60;
 /// Returns the delay in seconds between two heartbeat triggers.
 ///
 /// [jobCount] is the number of jobs the local scheduler must ping.
+/// heartbeat_scheduler.dart must call this function instead of
+/// hard-coding delays in workflow files or scheduler scripts.
 int pingIntervalSeconds(int jobCount) {
   if (jobCount < 1) {
     throw ArgumentError.value(
