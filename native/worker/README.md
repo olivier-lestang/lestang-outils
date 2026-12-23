@@ -68,6 +68,9 @@ The standalone `windows/worker/CMakeLists.txt` project defines
 `worker-build`, compiles it explicitly with MSVC and runs `--self-test`.
 The target links the portable worker sources and the native crypt core, but no
 role handler translation unit.
+If CMake is unavailable, the CI selects the MSVC developer environment and
+compiles the same sources directly with the same warning policy.
+
 No Windows production backend or role handler is registered.
 
 ## macOS self-test and packaging
@@ -82,3 +85,6 @@ The Helper target links the portable callback registry, bounded job I/O and
 the native network SHA-256 handler. No macOS production backend is registered
 by this linkage: RunJob still fails closed, and render, OCR and image handlers
 remain unavailable.
+
+The standalone self-test also pins that render, OCR and image handlers are
+absent and that a render job is refused with `role_handler_unavailable`.

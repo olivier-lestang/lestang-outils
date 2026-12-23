@@ -1,6 +1,7 @@
 /* Headless entry point of the confined native worker.
    SPDX-License-Identifier: MIT. */
 #include "job.h"
+#include "job_callback.h"
 
 #include "../pdf_crypt/pdf_crypt_native.h"
 
@@ -116,12 +117,30 @@ int main(int argc, char** argv) {
     const bool limits_ok = valid_limits && negative_cpu_refused &&
                            negative_wall_clock_refused &&
                            negative_output_refused;
-    const bool ok = md5_ok && cli_ok && limits_ok;
+
+    const bool hostile_handlers_absent =
+        !lestang::worker::HasJobCallbackHandler(
+            lestang::sandbox::WorkerRole::kRender) &&
+        !lestang::worker::HasJobCallbackHandler(
+            lestang::sandbox::WorkerRole::kOcr) &&
+        !lestang::worker::HasJobCallbackHandler(
+            lestang::sandbox::WorkerRole::kImage);
+    self_test_request.limits.max_output_bytes = 1024;
+    self_test_request.role = lestang::sandbox::WorkerRole::kRender;
+    const JobResult callback_refusal =
+        lestang::worker::RunJobCallback(self_test_request);
+    const bool callback_fail_closed =
+        callback_refusal.exit_code ==
+            lestang::worker::kExitJobCallbackFailed &&
+        callback_refusal.error_code == "role_handler_unavailable";
+    const bool callbacks_ok = hostile_handlers_absent && callback_fail_closed;
+    const bool ok = md5_ok && cli_ok && limits_ok && callbacks_ok;
     std::fprintf(stderr,
-                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"ok":%s}
+                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"ok":%s}
 )json",
                  cli_ok ? "true" : "false",
                  limits_ok ? "true" : "false",
+                 callbacks_ok ? "true" : "false",
                  ok ? "true" : "false");
     return ok ? 0 : 1;
   }
