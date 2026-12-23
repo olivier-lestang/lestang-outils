@@ -2904,19 +2904,41 @@ jobs:
           type windows-build.txt
       - name: Add the Flutter-bundled CMake to PATH
         # lot 568: the self-hosted Windows runner does not expose cmake;
-        # the Flutter SDK already carries the desktop CMake. GitHub-hosted
-        # runners keep their existing cmake and never take this branch.
+        # probe the Flutter SDK and Visual Studio without changing routing.
         shell: powershell
         run: |
-          if ($null -eq (Get-Command cmake -ErrorAction SilentlyContinue)) {
-            $flutterPath = (Get-Command flutter).Path
+          $log = 'windows-build.txt'
+          Add-Content $log '===== Windows worker CMake probe ====='
+          $cmake = Get-Command cmake -ErrorAction SilentlyContinue
+          if ($null -ne $cmake) {
+            Add-Content $log "cmake already available: $($cmake.Source)"
+            return
+          }
+          Add-Content $log 'cmake not on PATH; probing Flutter SDK'
+          $flutterPath = where.exe flutter | Select-Object -First 1
+          Add-Content $log "flutter path: $flutterPath"
+          if ($flutterPath) {
             $flutterRoot = Split-Path (Split-Path $flutterPath -Parent) -Parent
             $cmakeDir = Join-Path $flutterRoot 'bin/cache/cmake/bin'
-            if (-not (Test-Path (Join-Path $cmakeDir 'cmake.exe'))) {
-              throw "Flutter-bundled CMake not found at $cmakeDir"
+            Add-Content $log "Flutter CMake candidate: $cmakeDir"
+            if (Test-Path (Join-Path $cmakeDir 'cmake.exe')) {
+              echo "PATH=$cmakeDir;$env:PATH" >> $env:GITHUB_ENV
+              return
             }
-            echo "PATH=$cmakeDir;$env:PATH" >> $env:GITHUB_ENV
           }
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (Test-Path $vswhere) {
+            $vsRoot = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild.CMake -property installationPath
+            if ($vsRoot) {
+              $cmakeDir = Join-Path $vsRoot 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin'
+              Add-Content $log "Visual Studio CMake candidate: $cmakeDir"
+              if (Test-Path (Join-Path $cmakeDir 'cmake.exe')) {
+                echo "PATH=$cmakeDir;$env:PATH" >> $env:GITHUB_ENV
+                return
+              }
+            }
+          }
+          throw 'CMake not found; see windows-build.txt'
       - name: Build and run the Windows native worker self-test
         # lot 567: the standalone worker project stays out of the app build;
         # this explicit target proves the MSVC compilation and self-test.
