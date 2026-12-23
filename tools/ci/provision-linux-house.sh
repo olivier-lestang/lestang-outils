@@ -1,6 +1,6 @@
 #!/bin/bash
-# Lot 537: the floor of the Linux house of the CI. The four
-# agents of the WSL band of the PC ( 9800X3D-WSL-1..4 ) share
+# Lot 537: the floor of the Linux house of the CI. The six
+# agents of the WSL band of the PC ( 9800X3D-WSL-1..6 ) share
 # one system, the jobs of the band skip their apt provisioning
 # on the machines of the house ( the gates runner.environment
 # of ci.yml ), this script answers the floor ONCE: after a
@@ -8,6 +8,9 @@
 # of the band. Run by hand from the home of the WSL user, the
 # sudoers of ci-apt answers the apt without a password:
 #   bash tools/ci/provision-linux-house.sh
+# Lot 579: the count of the band lives in
+# tools/ci/setup-wsl-agents.sh, this script never counts the
+# agents again.
 # The jq of the floor answers the manifest: the setup.sh of
 # flutter-action reads the versions of the channel through
 # jq, a bare agent answers "jq not found" and the whole
