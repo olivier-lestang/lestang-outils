@@ -34,7 +34,7 @@ void main() {
   });
 
   test('the CI graph and the lot ceiling stay intact', () {
-    expect(ci, contains('311-563'));
+    expect(ci, contains('311-564'));
     expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
     expect(ci.contains('timeout-minutes: 5'), isFalse);
   });
