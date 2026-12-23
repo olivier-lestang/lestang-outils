@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <string>
 
 #if defined(_WIN32)
@@ -146,6 +147,38 @@ int main(int argc, char** argv) {
                            negative_process_refused && low_memory_refused &&
                            high_memory_refused && negative_ram_refused;
 
+    JobRequest network_request = self_test_request;
+    network_request.job_id = "self-test-network";
+    network_request.role = lestang::sandbox::WorkerRole::kNetwork;
+    network_request.input_path = "lestang_worker_self_test_input.bin";
+    network_request.output_path = "lestang_worker_self_test_output.bin";
+    network_request.limits.max_input_bytes = 3;
+    network_request.limits.max_output_bytes = 64;
+    {
+      std::ofstream input(network_request.input_path, std::ios::binary);
+      input.write("abc", 3);
+      input.close();
+    }
+    const JobResult network_result =
+        lestang::worker::RunJobCallback(network_request);
+    std::string network_digest;
+    {
+      std::ifstream output(network_request.output_path, std::ios::binary);
+      char buffer[64]{};
+      output.read(buffer, sizeof(buffer));
+      if (output.gcount() == static_cast<std::streamsize>(sizeof(buffer))) {
+        network_digest.assign(buffer, sizeof(buffer));
+      }
+    }
+    std::remove(network_request.input_path.c_str());
+    std::remove(network_request.output_path.c_str());
+    const bool network_ok =
+        lestang::worker::HasJobCallbackHandler(
+            lestang::sandbox::WorkerRole::kNetwork) &&
+        network_result.exit_code == 0 &&
+        network_digest ==
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
     const bool hostile_handlers_absent =
         !lestang::worker::HasJobCallbackHandler(
             lestang::sandbox::WorkerRole::kRender) &&
@@ -161,13 +194,15 @@ int main(int argc, char** argv) {
             lestang::worker::kExitJobCallbackFailed &&
         callback_refusal.error_code == "role_handler_unavailable";
     const bool callbacks_ok = hostile_handlers_absent && callback_fail_closed;
-    const bool ok = md5_ok && cli_ok && limits_ok && callbacks_ok;
+    const bool ok =
+        md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok;
     std::fprintf(stderr,
-                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"ok":%s}
+                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"network_handler":%s,"ok":%s}
 )json",
                  cli_ok ? "true" : "false",
                  limits_ok ? "true" : "false",
                  callbacks_ok ? "true" : "false",
+                 network_ok ? "true" : "false",
                  ok ? "true" : "false");
     return ok ? 0 : 1;
   }

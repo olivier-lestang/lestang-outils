@@ -13,6 +13,7 @@ add_executable(LestangPdfEditorWorker
   "${CMAKE_CURRENT_SOURCE_DIR}/../../native/worker/job.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../native/worker/job_callback.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../native/worker/job_io.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../native/worker/job_network_callback.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../native/pdf_crypt/pdf_crypt_native.cpp"
 )
 target_include_directories(LestangPdfEditorWorker PRIVATE

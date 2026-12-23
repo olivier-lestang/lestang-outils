@@ -470,6 +470,7 @@ jobs:
           g++ -std=c++17 -O1 -Wall -Wextra \
             native/worker/main.cpp native/worker/job.cpp \
             native/worker/job_callback.cpp native/worker/job_io.cpp \
+            native/worker/job_network_callback.cpp \
             native/pdf_crypt/pdf_crypt_native.cpp \
             -o native_worker_self_test > native-worker-self-test.txt 2>&1 && rc=0 || rc=$?
           if [ "$rc" -eq 0 ]; then
@@ -2577,6 +2578,7 @@ jobs:
             clang++ -std=c++17 -O1 -Wall -Wextra \
               native/worker/main.cpp native/worker/job.cpp \
               native/worker/job_callback.cpp native/worker/job_io.cpp \
+              native/worker/job_network_callback.cpp \
               native/pdf_crypt/pdf_crypt_native.cpp \
               -o native_worker_self_test >> native-worker-self-test.txt 2>&1 && rc=0 || rc=$?
           fi
@@ -2974,6 +2976,7 @@ jobs:
             native\worker\job.cpp ^
             native\worker\job_callback.cpp ^
             native\worker\job_io.cpp ^
+            native\worker\job_network_callback.cpp ^
             native\pdf_crypt\pdf_crypt_native.cpp ^
             /Fe:worker-build\worker\LestangPdfEditorWorker.exe >> windows-build.txt 2>&1
           if errorlevel 1 (
