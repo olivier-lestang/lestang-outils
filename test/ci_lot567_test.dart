@@ -14,11 +14,11 @@ void main() {
     expect(ci, contains('--target LestangPdfEditorWorker'));
     expect(ci, contains(r'worker-build\worker\LestangPdfEditorWorker.exe --self-test'));
     expect(cmake, contains('add_executable(LestangPdfEditorWorker'));
-    expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../native/worker/main.cpp'));
-    expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../native/worker/job.cpp'));
-    expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../native/worker/job_callback.cpp'));
-    expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../native/worker/job_io.cpp'));
-    expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../native/pdf_crypt/pdf_crypt_native.cpp'));
+    expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../../native/worker/main.cpp'));
+    expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../../native/worker/job.cpp'));
+    expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../../native/worker/job_callback.cpp'));
+    expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../../native/worker/job_io.cpp'));
+    expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../../native/pdf_crypt/pdf_crypt_native.cpp'));
     expect(cmake, isNot(contains('native/worker/job_network_callback.cpp')));
     expect(readme, contains('Windows self-test target'));
     expect(readme, contains('No Windows production backend or role handler is registered'));
