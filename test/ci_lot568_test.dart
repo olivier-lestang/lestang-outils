@@ -8,6 +8,7 @@ void main() {
   final ci = File('.github/workflows/ci.yml').readAsStringSync();
   final workerMain = File('native/worker/main.cpp').readAsStringSync();
   final readme = File('native/worker/README.md').readAsStringSync();
+  final adr = File('docs/adr/0005-windows-worker-self-test.md').readAsStringSync();
 
   test('the standalone self-test pins hostile role handler refusal', () {
     expect(workerMain, contains('hostile_handlers_absent'));
@@ -23,6 +24,8 @@ void main() {
     expect(ci, contains('WORKER_DIRECT_MSVC'));
     expect(ci, contains('Build and run the Windows native worker self-test with MSVC directly'));
     expect(ci, contains('cl /nologo /std:c++17 /EHsc /W4 /WX /wd4100'));
+    expect(readme, contains('If CMake is unavailable'));
+    expect(adr, contains('No production backend or role handler is registered'));
   });
 
   test('the CI graph and the lot ceiling stay intact', () {
