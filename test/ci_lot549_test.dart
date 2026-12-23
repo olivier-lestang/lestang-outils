@@ -21,7 +21,7 @@ void main() {
     expect(
         hb,
         contains("github.event_name == 'workflow_dispatch' && " +
-            "(inputs.target == 'all' || inputs.target == 'windows')"));
+            "(inputs.target == 'all' || inputs.target == 'windows' || inputs.target == 'house')"));
     expect(
         hb,
         contains("inputs.target == 'all' || " +
@@ -41,7 +41,7 @@ void main() {
     expect(
         hb,
         contains("github.event_name == 'workflow_dispatch' && " +
-            "(inputs.target == 'all' || inputs.target == 'linux-x64')"));
+            "(inputs.target == 'all' || inputs.target == 'linux-x64' || inputs.target == 'house')"));
   });
 
   test('the Flutter jobs isolate and cache the pub cache', () {

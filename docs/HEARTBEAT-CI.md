@@ -13,9 +13,10 @@ Every five minutes, a launchd timer on the MacBook runs
 1. The script proves the local agents ( the `Runner.Listener`
    processes ) and pushes the empty commit to
    `runner-heartbeat-macos` itself.
-2. The script dispatches the Windows and x64 pings through
-   `gh workflow run`; those jobs still run on the agents of the
-   fixed PC, so the Windows and x64 proofs stay end to end.
+2. The script dispatches ONE run through `gh workflow run`, with
+   `-f target=house -f source=house`: inside that single run the
+   `ping-windows` and `ping-linux-x64` jobs still run on the agents
+   of the fixed PC, so the Windows and x64 proofs stay end to end.
 3. The ARM64 target is never dispatched: the VM is retired, and a
    dead label would only stack a mute queue.
 
@@ -29,6 +30,18 @@ and a stale branch still walks the band to the GitHub runners.
 A machine that is off, or whose agents are dead, lets its branch
 stale: the routing falls back to GitHub, honestly. The house
 script pushes the macOS branch only when the local agents answer.
+
+## Provenance of the ticks and pings
+
+Every heartbeat commit carries its origin next to its UTC time:
+`heartbeat <time> from <source>`. The house script stamps its own
+push of `runner-heartbeat-macos` with `house`, and its dispatch
+passes `-f target=house -f source=house`, so a `git log` on a
+heartbeat branch answers where a ping came from. The `source`
+input is optional: a manual Run workflow answers `manual` by
+default, and the run page shows both inputs. The local journal
+`/tmp/lestang-heartbeat.log` writes one line per tick with the
+UTC time and the host, including the ticks that push nothing.
 
 ## The clock on the MacBook
 

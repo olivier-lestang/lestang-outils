@@ -13,6 +13,8 @@ set -euo pipefail
 
 repository='olivier-lestang/lestang-outils'
 
+echo "heartbeat house tick $(date -u +%Y-%m-%dT%H:%M:%SZ) host $(hostname -s)"
+
 # The local proof: the runner agents must live on this machine,
 # or the macOS branch would prove a dead band.
 test "$(uname -s)" = "Darwin"
@@ -31,11 +33,11 @@ cd "$work"
 git checkout -q -B runner-heartbeat-macos
 git config user.name heartbeat
 git config user.email "heartbeat@users.noreply.github.com"
-git commit -q --allow-empty -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+git commit -q --allow-empty -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ) house"
 git push -q -f origin runner-heartbeat-macos
 
 # The Windows and x64 proofs keep walking on the agents of the
-# fixed PC: a dispatched ping that runs there is the end-to-end
-# proof; a machine that answers nothing lets its branch stale.
-gh workflow run heartbeat.yml --repo "$repository" --ref main -f target=windows
-gh workflow run heartbeat.yml --repo "$repository" --ref main -f target=linux-x64
+# fixed PC: one dispatch with the house target walks both targets
+# in a single run; a machine that answers nothing lets its
+# branch stale.
+gh workflow run heartbeat.yml --repo "$repository" --ref main -f target=house -f source=house
