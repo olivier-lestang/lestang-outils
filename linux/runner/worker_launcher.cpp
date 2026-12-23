@@ -61,9 +61,16 @@ struct TempDirCleanup {
    bytes in the structured result. */
 void DrainDescriptor(int fd) {
   char buffer[1024];
-  for (;;) {
+  std::size_t drained = 0;
+  // A verbose child must not keep this loop busy forever. Returning after a
+  // bounded amount lets WaitForChild check waitpid and its deadline again.
+  constexpr std::size_t kMaxDrainBytesPerPass = 65536;
+  while (drained < kMaxDrainBytesPerPass) {
     const ssize_t count = read(fd, buffer, sizeof(buffer));
-    if (count > 0) continue;
+    if (count > 0) {
+      drained += static_cast<std::size_t>(count);
+      continue;
+    }
     if (count < 0 && errno == EINTR) continue;
     break;
   }

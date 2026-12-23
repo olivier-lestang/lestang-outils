@@ -6,6 +6,11 @@ import 'package:flutter/services.dart';
 
 const MethodChannel linuxWorkerChannel = MethodChannel('linux_worker');
 
+int _launchExitCode(Map<String, dynamic> map) {
+  final dynamic value = map['exitCode'];
+  return value is num ? value.toInt() : -1;
+}
+
 class LinuxWorkerRequest {
   const LinuxWorkerRequest({
     required this.jobId,
@@ -82,10 +87,11 @@ class LinuxWorkerResult {
         raw: json,
       );
     }
+    final dynamic message = json['message'];
     return LinuxWorkerResult(
       exitCode: exitCode.toInt(),
       errorCode: errorCode,
-      message: json['message'] is String ? json['message'] as String : '',
+      message: message is String ? message : '',
       raw: json,
       hasStructuredResult: true,
     );
@@ -96,7 +102,7 @@ class LinuxWorkerResult {
     if (encoded is String && encoded.isNotEmpty) {
       try {
         final dynamic decoded = jsonDecode(encoded);
-        if (decoded is Map) {
+        if (decoded is Map<dynamic, dynamic>) {
           return LinuxWorkerResult.fromJson(
               Map<String, dynamic>.from(decoded));
         }
@@ -104,19 +110,22 @@ class LinuxWorkerResult {
         // The explicit protocol error below keeps the refusal fail-closed.
       }
       return LinuxWorkerResult(
-        exitCode: map['exitCode'] is num ? (map['exitCode'] as num).toInt() : -1,
+        exitCode: _launchExitCode(map),
         errorCode: 'worker_result_invalid',
         message: 'the native worker returned malformed result JSON',
         raw: map,
       );
     }
+    final Object? rawErrorCode = map['errorCode'];
+    final Object? rawMessage = map['message'];
+    final String errorCode = rawErrorCode is String && rawErrorCode.isNotEmpty
+        ? rawErrorCode
+        : 'linux_worker_failed';
+    final String message = rawMessage is String ? rawMessage : '';
     return LinuxWorkerResult(
-      exitCode: map['exitCode'] is num ? (map['exitCode'] as num).toInt() : -1,
-      errorCode: map['errorCode'] is String &&
-              (map['errorCode'] as String).isNotEmpty
-          ? map['errorCode'] as String
-          : 'linux_worker_failed',
-      message: map['message'] is String ? map['message'] as String : '',
+      exitCode: _launchExitCode(map),
+      errorCode: errorCode,
+      message: message,
       raw: map,
     );
   }
