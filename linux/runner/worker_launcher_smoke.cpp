@@ -1,138 +1,163 @@
-# Native worker
+/* Runtime contract tests for the native Linux worker launcher.
+   SPDX-License-Identifier: MIT. */
+#include "worker_launcher.h"
 
-The native worker is the headless C++ process that owns hostile PDF, OCR,
-deskew and image jobs. It does not load a nib, does not start Flutter and does
-not fall back to an in-process Dart twin.
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
-## Current contract
+#include <fstream>
+#include <string>
+#include <vector>
 
-`RunJob` fails closed with exit code 3 and `sandbox_backend_unavailable` when
-no production adapter is registered for the current platform. Invalid requests
-use exit code 2. No input file is opened and no output file is created while
-the backend is absent.
+namespace {
 
-The Linux adapter in `linux/runner/sandbox/sandbox_job_backend.cpp` registers
-`kLinuxLandlockSeccomp` when it is linked. It authorizes mandatory filesystem,
-network, CPU, memory and per-job process capabilities, then runs a registered
-role handler beneath the Linux boundary. A role without a native handler is
-refused with `role_handler_unavailable`; there is no implicit copy handler in
-production.
+int g_failures = 0;
 
-`AuthorizeJobBackend` keeps backend selection explicit. A successful
-authorization only permits an adapter to be called; it does not execute a job.
-Missing memory or process capabilities produce distinct refusal codes and
-never cause a fallback.
+void Pin(const char* name, bool condition) {
+  if (condition) {
+    std::fprintf(stderr, "OK %s\n", name);
+  } else {
+    std::fprintf(stderr, "NOT OK %s\n", name);
+    ++g_failures;
+  }
+}
 
-## Linux production worker target (lot 577)
+bool FileExists(const std::string& path) {
+  struct stat status {};
+  return stat(path.c_str(), &status) == 0;
+}
 
-The real `linux/runner/CMakeLists.txt` builds `LestangPdfEditorWorker` with
-`sandbox.cpp`, `sandbox_job_backend.cpp` and the portable worker sources, then
-copies the executable to `bundle/lib/LestangPdfEditorWorker` beside the runner.
-The `native-linux` CI job also compiles the same translation units as a
-standalone production CLI and executes the network role through `RunJob` beneath
-Landlock and seccomp. That CLI verifies the SHA-256 of synthetic `abc` input and
-refuses a render job with exit code 3 and `role_handler_unavailable`, without
-creating output. Render, OCR and image handlers remain unregistered.
+std::string ReadSmallFile(const std::string& path) {
+  std::ifstream input(path, std::ios::binary);
+  char buffer[128]{};
+  input.read(buffer, sizeof(buffer));
+  return std::string(buffer, static_cast<std::size_t>(input.gcount()));
+}
 
-## Linux worker launcher (lot 578)
+lestang::worker::JobRequest ValidRequest(const std::string& input,
+                                         const std::string& output,
+                                         lestang::sandbox::WorkerRole role) {
+  lestang::worker::JobRequest request;
+  request.job_id = "launcher-smoke";
+  request.role = role;
+  request.input_path = input;
+  request.output_path = output;
+  request.limits.memory_mib = 1024;
+  request.limits.cpu_seconds = 5;
+  request.limits.max_input_bytes = 3;
+  request.limits.max_output_bytes = 64;
+  request.limits.max_processes = 1;
+  request.limits.wall_clock_seconds = 30;
+  request.build_mode = lestang::sandbox::BuildMode::kRelease;
+  request.total_ram_mib = 8192;
+  return request;
+}
 
-The `linux_worker` Flutter channel uses `linux/runner/worker_launcher.cpp` to
-start only the packaged `bundle/lib/LestangPdfEditorWorker`. Dart never supplies
-an executable path. The launcher validates the request, creates a private
-temporary directory below an absolute `TMPDIR` with `/tmp` as the fallback, forks
-the worker in a new process group, drains stdout and
-stderr without retaining hostile text, enforces an outer wall-clock watchdog
-and kills the process group on timeout.
+}  // namespace
 
-With `--result-json PATH`, the worker writes a bounded structured result with
-the job id, role, pid, exit code, error code and message. It never writes input
-or output paths into that record. The launcher accepts at most 16 KiB and
-reports `worker_unavailable`, `worker_result_missing`, `worker_result_invalid`
-or `job_timeout` explicitly. There is no Dart or in-process fallback. Render,
-OCR and image handlers remain unregistered.
+int main(int argc, char** argv) {
+  if (argc != 3) {
+    std::fprintf(stderr,
+                 "Usage: worker_launcher_smoke WORKER SLEEP_HELPER\n");
+    return 2;
+  }
+  const std::string worker = argv[1];
+  const std::string sleep_helper = argv[2];
 
-## Command line
+  const char* temp_root = getenv("TMPDIR");
+  if (temp_root == nullptr || temp_root[0] != '/') temp_root = "/tmp";
+  std::string directory_template(temp_root);
+  if (directory_template.back() != '/') directory_template.push_back('/');
+  directory_template += "lestang-launcher-smoke-XXXXXX";
+  std::vector<char> directory_buffer(directory_template.begin(),
+                                     directory_template.end());
+  directory_buffer.push_back(0);
+  if (mkdtemp(directory_buffer.data()) == nullptr) {
+    std::fprintf(stderr, "cannot create smoke directory\n");
+    return 1;
+  }
+  const std::string root = directory_buffer.data();
+  const std::string input = root + "/input.bin";
+  const std::string network_output = root + "/network.bin";
+  const std::string render_output = root + "/render.bin";
+  const std::string missing_output = root + "/missing.bin";
+  const std::string true_output = root + "/true.bin";
+  const std::string timeout_output = root + "/timeout.bin";
+  {
+    std::ofstream output(input, std::ios::binary | std::ios::trunc);
+    output << "abc";
+  }
 
-```text
-LestangPdfEditorHelper --job-id ID --role render|ocr|image|network \
-  --input PATH --output PATH [--memory-mib N] [--cpu-seconds N] \
-  [--max-input-bytes N] [--max-output-bytes N] [--max-processes N] \
-  [--wall-clock-seconds N] [--build-mode debug|profile|release] \
-  [--total-ram-mib N] [--result-json PATH]
-```
+  lestang::worker::JobRequest invalid =
+      ValidRequest(input, missing_output, lestang::sandbox::WorkerRole::kNetwork);
+  invalid.job_id = "unsafe job id";
+  const auto invalid_result = lestang::runner::RunLinuxWorker(worker, invalid);
+  Pin("invalid request is refused before exec",
+      invalid_result.exit_code == lestang::worker::kExitInvalidRequest &&
+          invalid_result.error_code == "invalid_request" &&
+          !invalid_result.has_structured_result);
 
-`total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
-policy then uses the Windows fallback reference.
+  const auto missing_worker = lestang::runner::RunLinuxWorker(
+      "/tmp/lestang-worker-does-not-exist-578",
+      ValidRequest(input, missing_output, lestang::sandbox::WorkerRole::kNetwork));
+  Pin("missing packaged worker fails closed",
+      missing_worker.error_code == "worker_unavailable" &&
+          !missing_worker.has_structured_result &&
+          !FileExists(missing_output));
 
-`max_output_bytes = 0` selects the 1 MiB platform default. Linux enforces a
-`RLIMIT_FSIZE`; `SIGXFSZ` returns `output_too_large`.
-`wall_clock_seconds = 0` means that no worker-internal wall-clock deadline is
-requested. The lot 578 launcher still applies its own 300-second outer watchdog
-when the caller leaves this value at zero.
+  const auto network = lestang::runner::RunLinuxWorker(
+      worker,
+      ValidRequest(input, network_output, lestang::sandbox::WorkerRole::kNetwork));
+  Pin("network role returns a bounded structured success",
+      network.exit_code == 0 && network.has_structured_result &&
+          network.result_json.find("\"exit_code\": 0") != std::string::npos &&
+          ReadSmallFile(network_output) ==
+              "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
 
-`cpu_seconds = 0` means that no CPU limit is requested. Linux sets the soft
-`RLIMIT_CPU` deadline to `cpu_seconds` and the hard deadline one second later.
-A soft `SIGXCPU` result returns `cpu_timeout`; a hard `SIGKILL` remains a refused job.
+  const auto render = lestang::runner::RunLinuxWorker(
+      worker,
+      ValidRequest(input, render_output, lestang::sandbox::WorkerRole::kRender));
+  Pin("hostile render role stays refused without output",
+      render.exit_code == lestang::worker::kExitSandboxUnavailable &&
+          render.has_structured_result &&
+          render.result_json.find("role_handler_unavailable") !=
+              std::string::npos &&
+          !FileExists(render_output));
 
-## Logs
+  const char* true_path =
+      access("/bin/true", X_OK) == 0 ? "/bin/true" : "/usr/bin/true";
+  const auto missing_result = lestang::runner::RunLinuxWorker(
+      true_path,
+      ValidRequest(input, true_output, lestang::sandbox::WorkerRole::kNetwork));
+  Pin("a worker without a structured result is an explicit protocol error",
+      !missing_result.has_structured_result &&
+          missing_result.error_code == "worker_result_missing");
 
-Refusals are structured JSON on stderr with an ISO 8601 UTC timestamp, job id,
-pid, role, stage and error code. Hostile paths, file contents and secrets are
-never logged. An unsafe job id is replaced by `invalid`.
+  auto timeout_request =
+      ValidRequest(input, timeout_output, lestang::sandbox::WorkerRole::kNetwork);
+  timeout_request.job_id = "launcher-smoke-timeout";
+  timeout_request.limits.wall_clock_seconds = 1;
+  const auto timeout =
+      lestang::runner::RunLinuxWorker(sleep_helper, timeout_request);
+  Pin("the watchdog kills a stuck worker process group",
+      timeout.timed_out && timeout.error_code == "job_timeout" &&
+          !timeout.has_structured_result && !FileExists(timeout_output));
 
-## Tests
+  unlink(input.c_str());
+  unlink(network_output.c_str());
+  unlink(render_output.c_str());
+  unlink(missing_output.c_str());
+  unlink(true_output.c_str());
+  unlink(timeout_output.c_str());
+  rmdir(root.c_str());
 
-`native/worker/job_smoke.cpp` pins validation, explicit backend authorization,
-mandatory capabilities, the fail-closed exit code and refusal-log privacy.
-`native/common/resource_limits_smoke.cpp` pins the Windows-compatible Linux
-address-space policy. The Linux job smoke covers the production adapter and
-the network SHA-256 handler end to end. The lot 578 launcher smoke covers the
-structured result protocol, missing worker, missing result, hostile render
-refusal and process-group watchdog, and the Flutter Linux build packages and
-executes the worker self-test.
-
-The Windows native-msvc job also compiles and runs this smoke with MSVC, so
-the shared memory policy and measurement JSON are validated on that toolchain.
-
-The Linux native CI job also compiles and runs the standalone
-`native/worker/main.cpp --self-test` binary. It links no production backend
-and no render, OCR or image handler. The standalone self-test links the native
-network SHA-256 handler and checks its bounded input/output contract with a
-synthetic input.
-The native-mingw CI job cross-compiles the portable worker translation units
-with the Windows ABI. This is a compile-only alignment check: it does not
-register a Windows production backend or enable a role handler.
-
-## Windows self-test target
-
-The standalone `windows/worker/CMakeLists.txt` project defines
-`LestangPdfEditorWorker`. The `windows-build` CI job configures it in
-`worker-build`, compiles it explicitly with MSVC and runs `--self-test`.
-The target links the portable worker sources, bounded job I/O, the native
-network SHA-256 handler and the native crypt core. It registers no production
-backend and no render, OCR or image handler.
-If CMake is unavailable, the CI selects the MSVC developer environment and
-compiles the same sources directly with the same warning policy.
-
-No Windows production backend or role handler is registered.
-
-## macOS self-test and packaging
-
-The macOS CI validates the embedded helper signature, entitlements, and dynamic
-dependencies. It also compiles and runs `native/worker/main.cpp --self-test`
-as a standalone unsandboxed binary, because a helper with App Sandbox
-inheritance is intended to be launched by the sandboxed app rather than from a
-terminal. The embedded helper itself is not executed by CI.
-
-The Helper target links the portable callback registry, bounded job I/O and
-the native network SHA-256 handler. No macOS production backend is registered
-by this linkage: RunJob still fails closed, and render, OCR and image handlers
-remain unavailable.
-
-The standalone self-test also exercises the native network SHA-256 handler
-with synthetic bounded input and output files. It also covers CLI overflow and
-the remaining resource limit validation pins for
-input size, process count, memory range and total RAM.
-
-The standalone self-test also pins that render, OCR and image handlers are
-absent and that a render job is refused with `role_handler_unavailable`.
+  if (g_failures != 0) {
+    std::fprintf(stderr, "Linux worker launcher smoke failed: %d pin(s)\n",
+                 g_failures);
+    return 1;
+  }
+  std::fprintf(stderr, "Linux worker launcher smoke answered all its pins\n");
+  return 0;
+}
