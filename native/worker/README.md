@@ -65,3 +65,8 @@ dependencies. It also compiles and runs `native/worker/main.cpp --self-test`
 as a standalone unsandboxed binary, because a helper with App Sandbox
 inheritance is intended to be launched by the sandboxed app rather than from a
 terminal. The embedded helper itself is not executed by CI.
+
+The Helper target links the portable callback registry, bounded job I/O and
+the native network SHA-256 handler. No macOS production backend is registered
+by this linkage: RunJob still fails closed, and render, OCR and image handlers
+remain unavailable.

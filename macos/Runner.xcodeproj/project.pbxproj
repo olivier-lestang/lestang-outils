@@ -30,6 +30,9 @@
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		5A5420000000000000000002 /* main.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000001 /* main.cpp */; };
 		5A5420000000000000000004 /* job.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000003 /* job.cpp */; };
+		5A5420000000000000000031 /* job_callback.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000030 /* job_callback.cpp */; };
+		5A5420000000000000000033 /* job_io.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000032 /* job_io.cpp */; };
+		5A5420000000000000000035 /* job_network_callback.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000034 /* job_network_callback.cpp */; };
 		5A5420000000000000000006 /* pdf_crypt_native.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000005 /* pdf_crypt_native.cpp */; };
 		5A5420000000000000000008 /* pdf_ocr_native.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000007 /* pdf_ocr_native.cpp */; };
 		5A542000000000000000000A /* pdf_ocr_ex.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000009 /* pdf_ocr_ex.cpp */; };
@@ -128,6 +131,9 @@
 		5A542000000000000000001E /* Helper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Helper.entitlements; sourceTree = "<group>"; };
 		5A5420000000000000000001 /* main.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = main.cpp; path = ../native/worker/main.cpp; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000003 /* job.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = job.cpp; path = ../native/worker/job.cpp; sourceTree = SOURCE_ROOT; };
+		5A5420000000000000000030 /* job_callback.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = job_callback.cpp; path = ../native/worker/job_callback.cpp; sourceTree = SOURCE_ROOT; };
+		5A5420000000000000000032 /* job_io.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = job_io.cpp; path = ../native/worker/job_io.cpp; sourceTree = SOURCE_ROOT; };
+		5A5420000000000000000034 /* job_network_callback.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = job_network_callback.cpp; path = ../native/worker/job_network_callback.cpp; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000005 /* pdf_crypt_native.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = pdf_crypt_native.cpp; path = ../native/pdf_crypt/pdf_crypt_native.cpp; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000007 /* pdf_ocr_native.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = pdf_ocr_native.cpp; path = ../native/pdf_ocr/pdf_ocr_native.cpp; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000009 /* pdf_ocr_ex.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = pdf_ocr_ex.cpp; path = ../native/pdf_ocr/pdf_ocr_ex.cpp; sourceTree = SOURCE_ROOT; };
@@ -265,6 +271,9 @@
 			children = (
 				5A5420000000000000000001 /* main.cpp */,
 				5A5420000000000000000003 /* job.cpp */,
+				5A5420000000000000000030 /* job_callback.cpp */,
+				5A5420000000000000000032 /* job_io.cpp */,
+				5A5420000000000000000034 /* job_network_callback.cpp */,
 				5A5420000000000000000005 /* pdf_crypt_native.cpp */,
 				5A5420000000000000000007 /* pdf_ocr_native.cpp */,
 				5A5420000000000000000009 /* pdf_ocr_ex.cpp */,
@@ -510,6 +519,9 @@
 			files = (
 				5A5420000000000000000002 /* main.cpp in Sources */,
 				5A5420000000000000000004 /* job.cpp in Sources */,
+				5A5420000000000000000031 /* job_callback.cpp in Sources */,
+				5A5420000000000000000033 /* job_io.cpp in Sources */,
+				5A5420000000000000000035 /* job_network_callback.cpp in Sources */,
 				5A5420000000000000000006 /* pdf_crypt_native.cpp in Sources */,
 				5A5420000000000000000008 /* pdf_ocr_native.cpp in Sources */,
 				5A542000000000000000000A /* pdf_ocr_ex.cpp in Sources */,
