@@ -56,7 +56,7 @@ void main() {
 
   test('the branch of the lot answers on every push', () {
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-578'));
+    expect(ci, contains('311-579'));
   });
 }
 

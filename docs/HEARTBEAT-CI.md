@@ -116,6 +116,29 @@ one named after the runner, and drops the stale siblings left by
 a version bump. A failed setup never prunes anything, and the
 saved cache stays the only SDK of the agent on the disk.
 
+## The band of the PC: memory and units
+
+Lot 579 arbitrates the band of the PC on paper and in one script. The
+agents live inside one VM of WSL: the `.wslconfig` of the profile
+arbitrates the VM ( `memory=20GB`, `swap=8GB` ) and
+`tools/ci/setup-wsl-agents.sh` arbitrates the band ( `AGENT_COUNT=6` ).
+The OOM of the 23rd of December killed a listener of the eight-agent
+band on the invisible default of 15 GiB, and the jobs answered
+"The operation was canceled" without a failed test.
+
+Doctrine: a fast `Restart=` never saves the running job, a restart of
+a service with a job in flight cancels the job. The units exist to
+prevent the death of the listener, not to resurrect it fast. Each unit
+carries the versioned drop-in of the installer:
+`OOMPolicy=continue` and `OOMScoreAdjust=-500` ( the kernel never
+feeds a shard with the listener ), `Restart=on-failure` and
+`RestartSec=10`, `StartLimitBurst=5` and
+`StartLimitIntervalSec=60`, `After=` and `Wants=network-online.target`,
+and an `ExecStart` under `flock -n` on the agent directory. The
+installer is idempotent and never restarts an active unit; the ADR 0008
+records the boundary. The CI never counts the band: the eight shards
+and the three native jobs queue behind six agents in two waves.
+
 ## Prerequisites
 
 - `gh` authenticated on the MacBook ( `gh auth token` answers ).
