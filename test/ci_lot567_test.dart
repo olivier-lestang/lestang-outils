@@ -19,13 +19,14 @@ void main() {
     expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../../native/worker/job_callback.cpp'));
     expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../../native/worker/job_io.cpp'));
     expect(cmake, contains(r'${CMAKE_CURRENT_SOURCE_DIR}/../../native/pdf_crypt/pdf_crypt_native.cpp'));
-    expect(cmake, isNot(contains('native/worker/job_network_callback.cpp')));
+    // Lot 572 links the existing network handler into this target.
+    expect(cmake, contains('native/worker/job_network_callback.cpp'));
     expect(readme, contains('Windows self-test target'));
     expect(readme, contains('No Windows production backend or role handler is registered'));
   });
 
   test('the CI graph and the lot ceiling stay intact', () {
-    expect(ci, contains('311-571'));
+    expect(ci, contains('311-572'));
     expect(ci.split('    needs: [changes, runners]').length - 1, 8);
   });
 }

@@ -63,7 +63,9 @@ the shared memory policy and measurement JSON are validated on that toolchain.
 
 The Linux native CI job also compiles and runs the standalone
 `native/worker/main.cpp --self-test` binary. It links no production backend
-and no hostile role handler.
+and no render, OCR or image handler. The standalone self-test links the native
+network SHA-256 handler and checks its bounded input/output contract with a
+synthetic input.
 The native-mingw CI job cross-compiles the portable worker translation units
 with the Windows ABI. This is a compile-only alignment check: it does not
 register a Windows production backend or enable a role handler.
@@ -73,8 +75,9 @@ register a Windows production backend or enable a role handler.
 The standalone `windows/worker/CMakeLists.txt` project defines
 `LestangPdfEditorWorker`. The `windows-build` CI job configures it in
 `worker-build`, compiles it explicitly with MSVC and runs `--self-test`.
-The target links the portable worker sources and the native crypt core, but no
-role handler translation unit.
+The target links the portable worker sources, bounded job I/O, the native
+network SHA-256 handler and the native crypt core. It registers no production
+backend and no render, OCR or image handler.
 If CMake is unavailable, the CI selects the MSVC developer environment and
 compiles the same sources directly with the same warning policy.
 
@@ -93,8 +96,10 @@ the native network SHA-256 handler. No macOS production backend is registered
 by this linkage: RunJob still fails closed, and render, OCR and image handlers
 remain unavailable.
 
-The standalone self-test also covers CLI overflow and the remaining resource
-limit validation pins for input size, process count, memory range and total RAM.
+The standalone self-test also exercises the native network SHA-256 handler
+with synthetic bounded input and output files. It also covers CLI overflow and
+the remaining resource limit validation pins for
+input size, process count, memory range and total RAM.
 
 The standalone self-test also pins that render, OCR and image handlers are
 absent and that a render job is refused with `role_handler_unavailable`.
