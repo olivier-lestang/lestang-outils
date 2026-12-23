@@ -19,6 +19,8 @@ void main() {
     expect(
       readme,
       contains('The standalone self-test also pins that render, OCR and image'));
+    expect(ci, contains('Add the Flutter-bundled CMake to PATH'));
+    expect(ci, contains('bin/cache/cmake/bin'));
   });
 
   test('the CI graph and the lot ceiling stay intact', () {
