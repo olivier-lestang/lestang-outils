@@ -32,6 +32,12 @@ import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 import 'package:lestang_outils/pdf_editor/ui/doctabs/doc_tabs.dart';
 import 'package:lestang_outils/render_worker/pdf_worker_main.dart' show pdfiumHopeless;
 
+ffi.Pointer<ffi.Uint8> _bytes(List<int> values) {
+  final pointer = malloc<ffi.Uint8>(values.length);
+  pointer.asTypedList(values.length).setAll(0, values);
+  return pointer;
+}
+
 class _Releases {
   int secureCalls = 0;
   int plainCalls = 0;
@@ -1923,12 +1929,6 @@ void main() {
     /* Lot 496: dynamic proofs for native buffer metadata and release.
        Only synthetic bytes are used. No password, key, personal document,
        network or secret log takes part in these tests. */
-
-    ffi.Pointer<ffi.Uint8> _bytes(List<int> values) {
-      final pointer = malloc<ffi.Uint8>(values.length);
-      pointer.asTypedList(values.length).setAll(0, values);
-      return pointer;
-    }
 
       test('fixed native lengths never exceed their Dart allocation', () {
         expect(cryptFixedLengthValid(0, 32), isTrue);

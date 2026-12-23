@@ -892,7 +892,7 @@ void main() {
 
       test('the CI timeout floor is ten minutes', () {
         final ci = File('.github/workflows/ci.yml').readAsStringSync();
-        final lot534 = File('test/ci_lot534_test.dart').readAsStringSync();
+        final lot534 = File('test/ci_contract_test.dart').readAsStringSync();
         expect(ci.contains('timeout-minutes: 5'), isFalse);
         expect(RegExp('timeout-minutes: 10').allMatches(ci).length,
             greaterThanOrEqualTo(4));

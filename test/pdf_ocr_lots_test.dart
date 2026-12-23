@@ -38,6 +38,32 @@ import 'package:lestang_outils/pdf_editor/ui/dialogs/realign_options_dialog.dart
 import 'package:lestang_outils/pdf_editor/ui/viewer/ocr_text_layer.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart';
 
+OcrRealignResult _Lot504result() => OcrRealignResult(
+      applied: true,
+      status: 0,
+      angleDeg: 1,
+      correctionDeg: -1,
+      validZones: 6,
+      inlierZones: 6,
+      dispersionDeg: 0,
+      inlierWeightRatio: 1,
+      sourceWidth: 100,
+      sourceHeight: 200,
+      outputWidth: 100,
+      outputHeight: 200,
+      sourcePageWidthPt: 100,
+      sourcePageHeightPt: 200,
+      outputPageWidthPt: 100,
+      outputPageHeightPt: 200,
+      dpi: 72,
+      jpegBytes: Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]),
+    );
+Future<void> _Lot504flush() async {
+  for (var i = 0; i < 5; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
 class _FakeDeskewWorker implements OcrPoolWorker, OcrDeskewWorker {
   _FakeDeskewWorker(this.id);
 
@@ -92,7 +118,7 @@ class _FakeDeskewWorker implements OcrPoolWorker, OcrDeskewWorker {
     }
     final pending = gate;
     if (pending != null) return pending.future;
-    return _result();
+    return _Lot504result();
   }
 
   @override
@@ -129,6 +155,36 @@ class _Script {
         workers.add(worker);
         return worker;
       }, ceiling: ceiling, memoryPressed: () => false);
+}
+
+Future<void> _Lot509flush() async {
+  for (var i = 0; i < 8; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+OcrRealignResult _Lot509result(bool applied) {
+  return OcrRealignResult(
+    applied: applied,
+    status: applied ? 1 : 0,
+    angleDeg: 1.25,
+    correctionDeg: -1.25,
+    validZones: 6,
+    inlierZones: 6,
+    dispersionDeg: 0.01,
+    inlierWeightRatio: 0.95,
+    sourceWidth: 100,
+    sourceHeight: 200,
+    outputWidth: applied ? 101 : 100,
+    outputHeight: applied ? 201 : 200,
+    sourcePageWidthPt: 100,
+    sourcePageHeightPt: 200,
+    outputPageWidthPt: applied ? 101 : 100,
+    outputPageHeightPt: applied ? 201 : 200,
+    dpi: 72,
+    jpegBytes: applied
+        ? Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9])
+        : null,
+  );
 }
 
 class _Harness {
@@ -189,6 +245,81 @@ class _Harness {
   int cancelCalls = 0;
   int publishes = 0;
   bool current = true;
+}
+
+/// A minimal JPEG marker sequence with a SOF0 header; the component
+/// count of the frame answers the [components] argument.
+Uint8List _jpeg(int width, int height, {int components = 3}) =>
+    Uint8List.fromList(<int>[
+      0xff, 0xd8,
+      0xff, 0xc0, 0x00, 0x11, 0x08,
+      (height >> 8) & 0xff, height & 0xff,
+      (width >> 8) & 0xff, width & 0xff,
+      components,
+      0x01, 0x11, 0x00,
+      0x02, 0x11, 0x00,
+      0x03, 0x11, 0x00,
+      0xff, 0xd9,
+    ]);
+/// One scanned page whose single full-page image may carry an array
+/// filter; the optional orphan and info objects answer the rewrite
+/// tests.
+Uint8List _scanPdf(
+    {bool arrayFilter = false, bool orphan = false, bool info = false}) {
+  final jpeg = _jpeg(4, 2);
+  final filter = arrayFilter ? '/Filter [/DCTDecode]' : '/Filter /DCTDecode';
+  final out = BytesBuilder();
+  void ascii(String value) => out.add(latin1.encode(value));
+  final offsets = <int, int>{};
+  void object(int number, String dictionary, [Uint8List? data]) {
+    offsets[number] = out.length;
+    ascii('$number 0 obj\n');
+    if (data == null) {
+      ascii('$dictionary\nendobj\n');
+    } else {
+      ascii('$dictionary\nstream\n');
+      out.add(data);
+      ascii('\nendstream\nendobj\n');
+    }
+  }
+  ascii('%PDF-1.4\n');
+  object(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  object(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  object(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] '
+      '/Resources << /XObject << /Im1 5 0 R >> >> /Contents 4 0 R >>');
+  const content = 'q\n200 0 0 100 0 0 cm\n/Im1 Do\nQ\n';
+  object(4, '<< /Length ${latin1.encode(content).length} >>',
+      Uint8List.fromList(latin1.encode(content)));
+  object(5, '<< /Type /XObject /Subtype /Image /Width 4 /Height 2 '
+      '/ColorSpace /DeviceRGB /BitsPerComponent 8 $filter '
+      '/Length ${jpeg.length} >>', jpeg);
+  if (orphan) {
+    object(6, '<< /Type /XObject /Subtype /Image /Width 4 /Height 2 '
+        '/OrphanMarker (ORPHANSCAN) /ColorSpace /DeviceRGB '
+        '/BitsPerComponent 8 $filter /Length ${jpeg.length} >>', jpeg);
+  }
+  if (info) {
+    object(7, '<< /Producer (KeepMeProducer) >>');
+  }
+  /* the xref rows cover every seat up to the highest number written
+     ( a gap answers a free row, the walk of the rewrite never
+     guesses ); the no-root test writes the orphan without the info
+     object, the seat 7 stays free */
+  final top = info ? 8 : (orphan ? 7 : 6);
+  final xrefAt = out.length;
+  ascii('xref\n0 $top\n0000000000 65535 f \n');
+  for (var number = 1; number < top; number++) {
+    final at = offsets[number];
+    ascii(at == null
+        ? '0000000000 65535 f \n'
+        : '${at.toString().padLeft(10, '0')} 00000 n \n');
+  }
+  final trailerDict = info
+      ? '<< /Size $top /Root 1 0 R /Info 7 0 R >>'
+      : '<< /Size $top /Root 1 0 R >>';
+  ascii('trailer\n$trailerDict\n');
+  ascii('startxref\n$xrefAt\n%%EOF\n');
+  return out.toBytes();
 }
 
 /// The echo translator of the widget test: every key answers itself.
@@ -3590,32 +3721,6 @@ void main() {
     // original file: pdf_ocr_lot504_test.dart
     /* Lot 504: parallel realign cancellation, crash retry and progress accounting. */
 
-    OcrRealignResult _result() => OcrRealignResult(
-          applied: true,
-          status: 0,
-          angleDeg: 1,
-          correctionDeg: -1,
-          validZones: 6,
-          inlierZones: 6,
-          dispersionDeg: 0,
-          inlierWeightRatio: 1,
-          sourceWidth: 100,
-          sourceHeight: 200,
-          outputWidth: 100,
-          outputHeight: 200,
-          sourcePageWidthPt: 100,
-          sourcePageHeightPt: 200,
-          outputPageWidthPt: 100,
-          outputPageHeightPt: 200,
-          dpi: 72,
-          jpegBytes: Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]),
-        );
-    Future<void> _flush() async {
-      for (var i = 0; i < 5; i++) {
-        await Future<void>.delayed(Duration.zero);
-      }
-    }
-
       final bytes = Uint8List(0);
 
       test('cancel stops active and queued pages without any retry', () async {
@@ -3628,7 +3733,7 @@ void main() {
           pool.realign(2, bytes, pageWidthPt: 100, pageHeightPt: 200),
           pool.realign(3, bytes, pageWidthPt: 100, pageHeightPt: 200),
         ];
-        await _flush();
+        await _Lot504flush();
         expect(script.workers.length, 2);
         expect(script.workers[0].realignCalls, 1);
         expect(script.workers[1].realignCalls, 1);
@@ -3649,12 +3754,12 @@ void main() {
         });
         final pool = script.build();
         final call = pool.realign(7, bytes, pageWidthPt: 100, pageHeightPt: 200);
-        await _flush();
+        await _Lot504flush();
         final worker = script.workers.single;
         expect(worker.realignCalls, 1);
 
         await pool.cancelRealign();
-        worker.gate!.complete(_result());
+        worker.gate!.complete(_Lot504result());
         expect(await call.timeout(const Duration(seconds: 1)), isNull);
         expect(worker.realignCalls, 1);
         expect(script.workers.length, 1);
@@ -3672,7 +3777,7 @@ void main() {
           pool.recognize(bytes),
           pool.recognize(bytes),
         ];
-        await _flush();
+        await _Lot504flush();
         expect(script.workers.length, 2);
         for (final worker in script.workers) {
           worker.recognizeGate!.complete(const []);
@@ -3695,13 +3800,13 @@ void main() {
           return spawnGate.future;
         }, ceiling: 1, memoryPressed: () => false);
         final first = pool.realign(1, bytes, pageWidthPt: 100, pageHeightPt: 200);
-        await _flush();
+        await _Lot504flush();
         expect(spawns, 1);
 
         await pool.cancelRealign();
         expect(await first.timeout(const Duration(seconds: 1)), isNull);
         final second = pool.realign(2, bytes, pageWidthPt: 100, pageHeightPt: 200);
-        await _flush();
+        await _Lot504flush();
         expect(worker.realignCalls, 0);
 
         spawnGate.complete(worker);
@@ -3723,7 +3828,7 @@ void main() {
         for (var page = 1; page <= 4; page++) {
           final call = pool.realign(page, bytes,
               pageWidthPt: 100, pageHeightPt: 200);
-          await _flush();
+          await _Lot504flush();
           await pool.cancelRealign();
           expect(await call.timeout(const Duration(seconds: 1)), isNull);
         }
@@ -4018,36 +4123,6 @@ void main() {
        worker. Realign produces JPEG pixels, never OCR words or text.
        SPDX-License-Identifier: MIT. */
 
-    Future<void> _flush() async {
-      for (var i = 0; i < 8; i++) {
-        await Future<void>.delayed(Duration.zero);
-      }
-    }
-    OcrRealignResult _result(bool applied) {
-      return OcrRealignResult(
-        applied: applied,
-        status: applied ? 1 : 0,
-        angleDeg: 1.25,
-        correctionDeg: -1.25,
-        validZones: 6,
-        inlierZones: 6,
-        dispersionDeg: 0.01,
-        inlierWeightRatio: 0.95,
-        sourceWidth: 100,
-        sourceHeight: 200,
-        outputWidth: applied ? 101 : 100,
-        outputHeight: applied ? 201 : 200,
-        sourcePageWidthPt: 100,
-        sourcePageHeightPt: 200,
-        outputPageWidthPt: applied ? 101 : 100,
-        outputPageHeightPt: applied ? 201 : 200,
-        dpi: 72,
-        jpegBytes: applied
-            ? Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9])
-            : null,
-      );
-    }
-
       test('each page gets its own realign plan and duplicate ids are refused', () {
         final plan = ocrRealignPlanOf(100, 200, renderScaleFactor: 0.5);
         expect(plan.pageWidthPt, 100);
@@ -4061,22 +4136,22 @@ void main() {
           () async {
         final h = _Harness([1, 2, 3]);
         final running = h.walk.run();
-        await _flush();
+        await _Lot509flush();
         expect(h.events, ['render:1']);
         expect(h.tracker.snapshot.fraction, 0);
 
         h.renders[1]!.complete(Uint8List.fromList([1]));
-        await _flush();
+        await _Lot509flush();
         expect(h.events, ['render:1', 'submit:1', 'render:2']);
         expect(h.applied, isEmpty);
         expect(h.pageSizes[1], [100, 200]);
 
         h.renders[2]!.complete(Uint8List.fromList([2]));
-        await _flush();
+        await _Lot509flush();
         expect(h.events,
             ['render:1', 'submit:1', 'render:2', 'submit:2', 'render:3']);
         h.renders[3]!.complete(Uint8List.fromList([3]));
-        await _flush();
+        await _Lot509flush();
         expect(h.events.last, 'submit:3');
         expect(h.answers.keys, containsAll([1, 2, 3]));
 
@@ -4089,16 +4164,16 @@ void main() {
         expect(h.publishes, greaterThan(0));
 
         /* Page 2 answers first: it is applied while pages 1 and 3 still wait. */
-        h.answers[2]!.complete(_result(true));
-        await _flush();
+        h.answers[2]!.complete(_Lot509result(true));
+        await _Lot509flush();
         expect(h.applied, [2]);
         expect(h.walk.processed, 1);
         expect(h.walk.applied, 1);
         expect(h.walk.failed, 0);
 
         /* A usable answer with applied=false is processed, not failed. */
-        h.answers[1]!.complete(_result(false));
-        await _flush();
+        h.answers[1]!.complete(_Lot509result(false));
+        await _Lot509flush();
         expect(h.applied, [2]);
         expect(h.results.containsKey(1), isTrue);
         expect(h.walk.processed, 2);
@@ -4118,21 +4193,21 @@ void main() {
       test('at most four native calls wait before the next render', () async {
         final h = _Harness([1, 2, 3, 4, 5]);
         final running = h.walk.run();
-        await _flush();
+        await _Lot509flush();
         for (var page = 1; page <= 4; page++) {
           h.renders[page]!.complete(Uint8List.fromList([page]));
-          await _flush();
+          await _Lot509flush();
         }
         expect(h.answers.keys, containsAll([1, 2, 3, 4]));
         expect(h.renders.containsKey(5), isFalse);
 
-        h.answers[1]!.complete(_result(true));
-        await _flush();
+        h.answers[1]!.complete(_Lot509result(true));
+        await _Lot509flush();
         expect(h.renders.containsKey(5), isTrue);
         h.renders[5]!.complete(Uint8List.fromList([5]));
-        await _flush();
+        await _Lot509flush();
         for (final page in [2, 3, 4, 5]) {
-          h.answers[page]!.complete(_result(true));
+          h.answers[page]!.complete(_Lot509result(true));
         }
         final summary = await running.timeout(const Duration(seconds: 1));
         expect(summary.processed, 5);
@@ -4148,17 +4223,17 @@ void main() {
           finished = true;
           return summary;
         });
-        await _flush();
+        await _Lot509flush();
         h.renders[1]!.complete(Uint8List.fromList([1]));
-        await _flush();
+        await _Lot509flush();
         h.renders[2]!.complete(Uint8List.fromList([2]));
-        await _flush();
+        await _Lot509flush();
         expect(h.events, contains('render:3'));
 
         h.progress[1]!(const OcrRealignPoolProgress(
             pageId: 1, workerId: 1, generation: 0, phase: 'estimate', fraction: 0.4));
-        h.answers[1]!.complete(_result(true));
-        await _flush();
+        h.answers[1]!.complete(_Lot509result(true));
+        await _Lot509flush();
         expect(h.applied, [1]);
         h.progress[2]!(const OcrRealignPoolProgress(
             pageId: 2, workerId: 2, generation: 0, phase: 'transform', fraction: 0.6));
@@ -4173,8 +4248,8 @@ void main() {
 
         /* The JPEG of page 3 and the late answer of page 2 arrive after Cancel. */
         h.renders[3]!.complete(Uint8List.fromList([3]));
-        h.answers[2]!.complete(_result(true));
-        await _flush();
+        h.answers[2]!.complete(_Lot509result(true));
+        await _Lot509flush();
         expect(h.answers.containsKey(3), isFalse);
         expect(h.applied, [1]);
         expect(h.walk.processed, 1);
@@ -4196,13 +4271,13 @@ void main() {
           () async {
         final h = _Harness([1]);
         final running = h.walk.run();
-        await _flush();
+        await _Lot509flush();
         h.renders[1]!.complete(Uint8List.fromList([1]));
-        await _flush();
+        await _Lot509flush();
         expect(h.answers.keys, [1]);
 
         h.current = false;
-        h.answers[1]!.complete(_result(true));
+        h.answers[1]!.complete(_Lot509result(true));
         final summary = await running.timeout(const Duration(seconds: 1));
         expect(summary.cancelled, isTrue);
         expect(summary.applied, 0);
@@ -4217,15 +4292,15 @@ void main() {
           finished = true;
           return summary;
         });
-        await _flush();
+        await _Lot509flush();
         h.renders[1]!.complete(Uint8List.fromList([1]));
-        await _flush();
+        await _Lot509flush();
         expect(h.answers.keys, [1]);
 
         h.cancelGate = Completer<void>();
         h.walk.cancel();
         h.answers[1]!.complete(null);
-        await _flush();
+        await _Lot509flush();
         expect(finished, isFalse);
         expect(h.walk.processed, 0);
         expect(h.walk.failed, 0);
@@ -4243,9 +4318,9 @@ void main() {
           () async {
         final h = _Harness([1, 2]);
         final running = h.walk.run();
-        await _flush();
+        await _Lot509flush();
         h.renders[1]!.complete(null);
-        await _flush();
+        await _Lot509flush();
         expect(h.answers.containsKey(1), isFalse);
         expect(h.events, contains('render:2'));
         expect(h.walk.processed, 1);
@@ -4671,81 +4746,6 @@ void main() {
        its reachability walk never meets and the final JPEG answers the
        quality of the fold-out menu of the screen.
        SPDX-License-Identifier: MIT. */
-
-    /// A minimal JPEG marker sequence with a SOF0 header; the component
-    /// count of the frame answers the [components] argument.
-    Uint8List _jpeg(int width, int height, {int components = 3}) =>
-        Uint8List.fromList(<int>[
-          0xff, 0xd8,
-          0xff, 0xc0, 0x00, 0x11, 0x08,
-          (height >> 8) & 0xff, height & 0xff,
-          (width >> 8) & 0xff, width & 0xff,
-          components,
-          0x01, 0x11, 0x00,
-          0x02, 0x11, 0x00,
-          0x03, 0x11, 0x00,
-          0xff, 0xd9,
-        ]);
-    /// One scanned page whose single full-page image may carry an array
-    /// filter; the optional orphan and info objects answer the rewrite
-    /// tests.
-    Uint8List _scanPdf(
-        {bool arrayFilter = false, bool orphan = false, bool info = false}) {
-      final jpeg = _jpeg(4, 2);
-      final filter = arrayFilter ? '/Filter [/DCTDecode]' : '/Filter /DCTDecode';
-      final out = BytesBuilder();
-      void ascii(String value) => out.add(latin1.encode(value));
-      final offsets = <int, int>{};
-      void object(int number, String dictionary, [Uint8List? data]) {
-        offsets[number] = out.length;
-        ascii('$number 0 obj\n');
-        if (data == null) {
-          ascii('$dictionary\nendobj\n');
-        } else {
-          ascii('$dictionary\nstream\n');
-          out.add(data);
-          ascii('\nendstream\nendobj\n');
-        }
-      }
-      ascii('%PDF-1.4\n');
-      object(1, '<< /Type /Catalog /Pages 2 0 R >>');
-      object(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
-      object(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] '
-          '/Resources << /XObject << /Im1 5 0 R >> >> /Contents 4 0 R >>');
-      const content = 'q\n200 0 0 100 0 0 cm\n/Im1 Do\nQ\n';
-      object(4, '<< /Length ${latin1.encode(content).length} >>',
-          Uint8List.fromList(latin1.encode(content)));
-      object(5, '<< /Type /XObject /Subtype /Image /Width 4 /Height 2 '
-          '/ColorSpace /DeviceRGB /BitsPerComponent 8 $filter '
-          '/Length ${jpeg.length} >>', jpeg);
-      if (orphan) {
-        object(6, '<< /Type /XObject /Subtype /Image /Width 4 /Height 2 '
-            '/OrphanMarker (ORPHANSCAN) /ColorSpace /DeviceRGB '
-            '/BitsPerComponent 8 $filter /Length ${jpeg.length} >>', jpeg);
-      }
-      if (info) {
-        object(7, '<< /Producer (KeepMeProducer) >>');
-      }
-      /* the xref rows cover every seat up to the highest number written
-         ( a gap answers a free row, the walk of the rewrite never
-         guesses ); the no-root test writes the orphan without the info
-         object, the seat 7 stays free */
-      final top = info ? 8 : (orphan ? 7 : 6);
-      final xrefAt = out.length;
-      ascii('xref\n0 $top\n0000000000 65535 f \n');
-      for (var number = 1; number < top; number++) {
-        final at = offsets[number];
-        ascii(at == null
-            ? '0000000000 65535 f \n'
-            : '${at.toString().padLeft(10, '0')} 00000 n \n');
-      }
-      final trailerDict = info
-          ? '<< /Size $top /Root 1 0 R /Info 7 0 R >>'
-          : '<< /Size $top /Root 1 0 R >>';
-      ascii('trailer\n$trailerDict\n');
-      ascii('startxref\n$xrefAt\n%%EOF\n');
-      return out.toBytes();
-    }
 
       test('the inspection answers the raw DCT span of a bare full-page image',
           () {

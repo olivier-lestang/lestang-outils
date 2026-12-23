@@ -56,6 +56,24 @@ import 'package:lestang_outils/shared/fit_text.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'package:lestang_outils/shared/visible_page.dart';
 
+PageSnapshot _Lot426snap(String path, {int current = 1, bool temp = false}) =>
+    PageSnapshot(
+      path: path,
+      marks: const [PdfMarkModel(type: PdfMarkType.rect, page: 1)],
+      selection: const [false],
+      currentPage: current,
+      savedMarks: 0,
+      modified: false,
+      temp: temp,
+    );
+Widget _Lot426host(Widget child) => MaterialApp(home: Scaffold(body: child));
+Future<void> _wide(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1600, 600);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
 class _Lot426FakeActions implements PdfEditorActions {
   final calls = <String>[];
 
@@ -69,15 +87,94 @@ class _Lot426FakeActions implements PdfEditorActions {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+Widget _Lot427host(Widget child) => MaterialApp(home: Scaffold(body: child));
+PageSnapshot _Lot427snap(String path) => PageSnapshot(
+      path: path,
+      marks: const [PdfMarkModel(type: PdfMarkType.rect, page: 1)],
+      selection: const [false],
+      currentPage: 1,
+      savedMarks: 0,
+      modified: false,
+      temp: false,
+    );
+PdfMarkModel _text() => const PdfMarkModel(
+    type: PdfMarkType.typewriter, page: 1, x: 10, y: 10, w: 80, h: 20,
+    text: 'bonjour');
+
 class _Lot427FakeActions implements PdfEditorActions {
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+Widget _Lot430host(Widget child) => MaterialApp(home: Scaffold(body: child));
+PdfEditorViewState _Lot430state({String? name = 'rapport.pdf', bool modified = true}) =>
+    PdfEditorViewState(
+      busy: false,
+      hasDocument: true,
+      documentPath: '/a.pdf',
+      pageCount: 3,
+      selectedCount: 0,
+      marksCount: 0,
+      recentPaths: const [],
+      canMakeDefault: false,
+      searchOpen: false,
+      outlineOpen: false,
+      railOpen: false,
+      viewMode: 1,
+      formatVisible: false,
+      dpi: 150,
+      quality: 90,
+      activeTool: 'select',
+      docName: name,
+      modified: modified,
+      zoomPercent: 100,
+      currentPage: 1,
+      fileSizeLabel: '1 Ko',
+      isProtected: false,
+      interfaceLang: 'fr',
+    );
+EditorCommand? _q(
+  LogicalKeyboardKey key, {
+  bool ctrl = false,
+  bool shift = false,
+  bool alt = false,
+  bool meta = false,
+  bool isMac = false,
+}) =>
+    commandOf(key,
+        ctrl: ctrl, shift: shift, alt: alt, meta: meta, isMac: isMac);
+
 class _Lot430FakeActions implements PdfEditorActions {
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
+
+PdfEditorViewState _Lot436state({bool modified = true}) => PdfEditorViewState(
+      busy: false,
+      hasDocument: true,
+      documentPath: '/tmp/contrat.pdf',
+      pageCount: 3,
+      selectedCount: 0,
+      marksCount: 0,
+      recentPaths: const [],
+      canMakeDefault: false,
+      searchOpen: false,
+      outlineOpen: false,
+      railOpen: false,
+      viewMode: 0,
+      formatVisible: false,
+      dpi: 150,
+      quality: 90,
+      activeTool: 'select',
+      docName: 'contrat.pdf',
+      modified: modified,
+      zoomPercent: 100,
+      currentPage: 1,
+      fileSizeLabel: '2.4 Mo',
+      isProtected: false,
+      interfaceLang: 'fr',
+    );
+Widget _Lot436host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 class _Lot436FakeActions implements PdfEditorActions {
   final calls = <String>[];
@@ -87,6 +184,9 @@ class _Lot436FakeActions implements PdfEditorActions {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+Widget _Lot437host(Widget child) =>
+    MaterialApp(home: Scaffold(body: SizedBox(width: 452, child: child)));
+
 class _Lot437FakeActions implements PdfEditorActions {
   final calls = <String>[];
   @override
@@ -95,6 +195,9 @@ class _Lot437FakeActions implements PdfEditorActions {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+Widget _Lot438host(Widget child) =>
+    MaterialApp(home: Scaffold(body: SizedBox(width: 452, child: child)));
+
 class _Lot438FakeActions implements PdfEditorActions {
   final calls = <String>[];
   @override
@@ -102,6 +205,7 @@ class _Lot438FakeActions implements PdfEditorActions {
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
+
 
 class _Lot456FakeActions implements PdfEditorActions {
   @override
@@ -123,24 +227,6 @@ void main() {
        fields of the status bar of the charte and the search box of the
        title bar back on its 24 px.
        SPDX-License-Identifier: MIT. */
-
-    PageSnapshot _snap(String path, {int current = 1, bool temp = false}) =>
-        PageSnapshot(
-          path: path,
-          marks: const [PdfMarkModel(type: PdfMarkType.rect, page: 1)],
-          selection: const [false],
-          currentPage: current,
-          savedMarks: 0,
-          modified: false,
-          temp: temp,
-        );
-    Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
-    Future<void> _wide(WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1600, 600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-    }
 
       /* ------------------------------------------------- the page shown */
 
@@ -184,7 +270,7 @@ void main() {
       testWidgets('the scroll of the stage tells the page it shows',
           (tester) async {
         final seen = <int>[];
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot426host(Center(
           child: SizedBox(
             width: 500,
             height: 600,
@@ -220,17 +306,17 @@ void main() {
 
       test('the history keeps one wording per step, newest last', () {
         final h = DocHistory();
-        h.base(_snap('a.pdf'));
+        h.base(_Lot426snap('a.pdf'));
         expect(h.undoLabels, isEmpty);
         expect(h.topUndoLabel, '');
-        h.push(_snap('a.pdf', current: 2), label: kOpBold);
-        h.push(_snap('a.pdf', current: 3), label: kOpText);
+        h.push(_Lot426snap('a.pdf', current: 2), label: kOpBold);
+        h.push(_Lot426snap('a.pdf', current: 3), label: kOpText);
         expect(h.undoLabels, [kOpBold, kOpText]);
         expect(h.topUndoLabel, kOpText);
 
         /* the undo trades the name with the state: the redo branch
            answers the very same word */
-        h.undo(_snap('a.pdf', current: 3), label: h.topUndoLabel);
+        h.undo(_Lot426snap('a.pdf', current: 3), label: h.topUndoLabel);
         expect(h.undoLabels, [kOpBold]);
         expect(h.redoLabels, [kOpText]);
         expect(h.topUndoLabel, kOpBold);
@@ -241,8 +327,8 @@ void main() {
         expect(h.redoLabels, isEmpty);
 
         /* a new walk kills the redo branch and its words */
-        h.undo(_snap('a.pdf', current: 3), label: h.topUndoLabel);
-        h.push(_snap('a.pdf', current: 9), label: kOpTextBox);
+        h.undo(_Lot426snap('a.pdf', current: 3), label: h.topUndoLabel);
+        h.push(_Lot426snap('a.pdf', current: 9), label: kOpTextBox);
         expect(h.redoLabels, isEmpty);
         expect(h.undoLabels, [kOpBold, kOpTextBox]);
 
@@ -281,7 +367,7 @@ void main() {
         final tr = Translator('fr');
         var picked = 0;
         await _wide(tester);
-        await tester.pumpWidget(_host(QatButtons(
+        await tester.pumpWidget(_Lot426host(QatButtons(
           translator: tr,
           palette: editorPalette(false),
           actions: _Lot426FakeActions(),
@@ -311,7 +397,7 @@ void main() {
           (tester) async {
         final tr = Translator('fr');
         await _wide(tester);
-        await tester.pumpWidget(_host(QatButtons(
+        await tester.pumpWidget(_Lot426host(QatButtons(
           translator: tr,
           palette: editorPalette(false),
           actions: _Lot426FakeActions(),
@@ -351,7 +437,7 @@ void main() {
 
       testWidgets('the status field wears the ground of the charte',
           (tester) async {
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot426host(Center(
           child: StatusNumberField(
             palette: editorPalette(false),
             width: 34,
@@ -396,20 +482,6 @@ void main() {
        the steps of the history that always carry a wording ( a copy, a
        paste, a bold, a text, a move ).
        SPDX-License-Identifier: MIT. */
-
-    Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
-    PageSnapshot _snap(String path) => PageSnapshot(
-          path: path,
-          marks: const [PdfMarkModel(type: PdfMarkType.rect, page: 1)],
-          selection: const [false],
-          currentPage: 1,
-          savedMarks: 0,
-          modified: false,
-          temp: false,
-        );
-    PdfMarkModel _text() => const PdfMarkModel(
-        type: PdfMarkType.typewriter, page: 1, x: 10, y: 10, w: 80, h: 20,
-        text: 'bonjour');
 
       /* ------------------------------------------ the tie of the pages */
 
@@ -461,7 +533,7 @@ void main() {
            The Align hands the sized box LOOSE constraints, the seat
            below really measures 700 by 400 ( a sized box under the
            tight constraints of a scaffold takes the whole window ) */
-        await tester.pumpWidget(_host(Align(
+        await tester.pumpWidget(_Lot427host(Align(
           alignment: Alignment.topLeft,
           child: SizedBox(
             width: 700,
@@ -503,7 +575,7 @@ void main() {
 
       testWidgets('the digits of the status field walk the whole width',
           (tester) async {
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot427host(Center(
           child: StatusNumberField(
             palette: editorPalette(false),
             width: 34,
@@ -532,7 +604,7 @@ void main() {
           (tester) async {
         /* a seat of 40, the height of the title bar, laid out LOOSE
            ( the tight constraints of a scaffold would stretch it ) */
-        await tester.pumpWidget(_host(Align(
+        await tester.pumpWidget(_Lot427host(Align(
           alignment: Alignment.topLeft,
           child: SizedBox(
             key: const ValueKey('bar'),
@@ -567,10 +639,10 @@ void main() {
           () {
         final store = MarksStore(author: 'test');
         final history = DocHistory();
-        history.base(_snap('/a.pdf'));
+        history.base(_Lot427snap('/a.pdf'));
         /* the closure of the screen: one step of the history per walk,
            the wording of the walk rides with it */
-        store.onOp = () => history.push(_snap('/a.pdf'), label: store.lastOp);
+        store.onOp = () => history.push(_Lot427snap('/a.pdf'), label: store.lastOp);
 
         store.add(_text());
         expect(store.lastOp, kOpTextBox);
@@ -872,44 +944,6 @@ void main() {
        keyboard of the window, Ctrl on Windows and Cmd on the Mac.
        SPDX-License-Identifier: MIT. */
 
-    Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
-    PdfEditorViewState _state({String? name = 'rapport.pdf', bool modified = true}) =>
-        PdfEditorViewState(
-          busy: false,
-          hasDocument: true,
-          documentPath: '/a.pdf',
-          pageCount: 3,
-          selectedCount: 0,
-          marksCount: 0,
-          recentPaths: const [],
-          canMakeDefault: false,
-          searchOpen: false,
-          outlineOpen: false,
-          railOpen: false,
-          viewMode: 1,
-          formatVisible: false,
-          dpi: 150,
-          quality: 90,
-          activeTool: 'select',
-          docName: name,
-          modified: modified,
-          zoomPercent: 100,
-          currentPage: 1,
-          fileSizeLabel: '1 Ko',
-          isProtected: false,
-          interfaceLang: 'fr',
-        );
-    EditorCommand? _q(
-      LogicalKeyboardKey key, {
-      bool ctrl = false,
-      bool shift = false,
-      bool alt = false,
-      bool meta = false,
-      bool isMac = false,
-    }) =>
-        commandOf(key,
-            ctrl: ctrl, shift: shift, alt: alt, meta: meta, isMac: isMac);
-
       /* ------------------------------------- the ONE table of the chords */
 
       test('no exact chord answers two commands', () {
@@ -999,7 +1033,7 @@ void main() {
 
       testWidgets('the frame of the box is centred, the invite on its middle',
           (tester) async {
-        await tester.pumpWidget(_host(Align(
+        await tester.pumpWidget(_Lot430host(Align(
           alignment: Alignment.topLeft,
           child: SizedBox(
             key: const ValueKey('bar'),
@@ -1048,7 +1082,7 @@ void main() {
 
       testWidgets('the badge rides right after the name, not at the far right',
           (tester) async {
-        await tester.pumpWidget(_host(Align(
+        await tester.pumpWidget(_Lot430host(Align(
           alignment: Alignment.topLeft,
           child: SizedBox(
             key: const ValueKey('bar'),
@@ -1059,7 +1093,7 @@ void main() {
                 child: DocNameBadge(
                   translator: Translator('fr'),
                   palette: editorPalette(false),
-                  state: _state(),
+                  state: _Lot430state(),
                 ),
               ),
               const SizedBox(width: 200),
@@ -1081,7 +1115,7 @@ void main() {
       });
 
       testWidgets('a saved document carries no badge', (tester) async {
-        await tester.pumpWidget(_host(Align(
+        await tester.pumpWidget(_Lot430host(Align(
           alignment: Alignment.topLeft,
           child: SizedBox(
             height: 40,
@@ -1089,7 +1123,7 @@ void main() {
             child: DocNameBadge(
               translator: Translator('fr'),
               palette: editorPalette(false),
-              state: _state(modified: false),
+              state: _Lot430state(modified: false),
             ),
           ),
         )));
@@ -1101,7 +1135,7 @@ void main() {
 
       testWidgets('the field of the status bar reads 28 px, its digits centred',
           (tester) async {
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot430host(Center(
           child: SizedBox(
             key: const ValueKey('statusbar'),
             height: 45,
@@ -1138,7 +1172,7 @@ void main() {
 
       testWidgets('the invite of the comment panel reads without the dots',
           (tester) async {
-        await tester.pumpWidget(_host(SizedBox(
+        await tester.pumpWidget(_Lot430host(SizedBox(
           width: 320,
           height: 420,
           child: CommentsPanel(
@@ -1171,38 +1205,11 @@ void main() {
        digits of the status bar and the badges of the family.
        SPDX-License-Identifier: MIT. */
 
-    PdfEditorViewState _state({bool modified = true}) => PdfEditorViewState(
-          busy: false,
-          hasDocument: true,
-          documentPath: '/tmp/contrat.pdf',
-          pageCount: 3,
-          selectedCount: 0,
-          marksCount: 0,
-          recentPaths: const [],
-          canMakeDefault: false,
-          searchOpen: false,
-          outlineOpen: false,
-          railOpen: false,
-          viewMode: 0,
-          formatVisible: false,
-          dpi: 150,
-          quality: 90,
-          activeTool: 'select',
-          docName: 'contrat.pdf',
-          modified: modified,
-          zoomPercent: 100,
-          currentPage: 1,
-          fileSizeLabel: '2.4 Mo',
-          isProtected: false,
-          interfaceLang: 'fr',
-        );
-    Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
-
       /* --------------------------------------------- the search box */
 
       testWidgets('the box of the bar carries a caret before any letter',
           (tester) async {
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot436host(Center(
           child: SizedBox(
             width: 240,
             child: TitleSearchBox(
@@ -1227,7 +1234,7 @@ void main() {
 
       testWidgets('the invite and the letters share the line of the frame',
           (tester) async {
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot436host(Center(
           child: SizedBox(
             width: 600,
             child: TitleSearchBox(
@@ -1249,13 +1256,13 @@ void main() {
 
       testWidgets('the badge of the name is framed, bold and centred',
           (tester) async {
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot436host(Center(
           child: SizedBox(
             width: 320,
             child: DocNameBadge(
               translator: Translator('fr'),
               palette: editorPalette(false),
-              state: _state(),
+              state: _Lot436state(),
             ),
           ),
         )));
@@ -1293,7 +1300,7 @@ void main() {
             last: last,
             translator: tr,
             palette: editorPalette(false),
-            state: _state(),
+            state: _Lot436state(),
             actions: _Lot436FakeActions(),
           );
 
@@ -1301,7 +1308,7 @@ void main() {
           (tester) async {
         final tr = Translator('fr');
         final spec = homeTabSpec();
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot436host(Center(
           child: SizedBox(
             height: kRibbonHeight,
             width: 900,
@@ -1341,7 +1348,7 @@ void main() {
 
       testWidgets('the digits of the page field read the line of the ink',
           (tester) async {
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot436host(Center(
           child: StatusNumberField(
             palette: editorPalette(false),
             width: 34,
@@ -1365,7 +1372,7 @@ void main() {
 
       testWidgets('a badge of the bar reads bold, framed and centred',
           (tester) async {
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot436host(Center(
           child: StatusBadge(
             icon: Icons.lock,
             label: 'Protégé',
@@ -1402,9 +1409,6 @@ void main() {
        stronger bands of the stage shadow.
        SPDX-License-Identifier: MIT. */
 
-    Widget _host(Widget child) =>
-        MaterialApp(home: Scaffold(body: SizedBox(width: 452, child: child)));
-
       TestWidgetsFlutterBinding.ensureInitialized();
 
       /* ------------------------------------------- the shared badge */
@@ -1423,7 +1427,7 @@ void main() {
       testWidgets('the shared badge: semibold, framed, centred on both axes',
           (tester) async {
         final p = editorPalette(false);
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot437host(Center(
           child: InkBadge(
             label: 'Modifié',
             short: 'M',
@@ -1463,7 +1467,7 @@ void main() {
       testWidgets('the tab wears the compact M of the modified badge',
           (tester) async {
         final tr = Translator('fr');
-        await tester.pumpWidget(_host(DocTabs(
+        await tester.pumpWidget(_Lot437host(DocTabs(
           translator: tr,
           dark: false,
           docs: const [DocTabData('/a.pdf', 'a.pdf', modified: true)],
@@ -1490,7 +1494,7 @@ void main() {
         final focus = FocusNode();
         var frameTaps = 0;
         const border = Color(0xFF6B7280);
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot437host(Center(
           child: SizedBox(
             width: 600,
             child: SearchBarTemplate(
@@ -1554,7 +1558,7 @@ void main() {
         final p = editorPalette(false);
         final focus = FocusNode();
         final actions = _Lot437FakeActions();
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot437host(Center(
           child: SizedBox(
             width: 600,
             child: TitleSearchBox(
@@ -1602,7 +1606,7 @@ void main() {
 
       testWidgets('the digits of the status field fill the inner box and sit '
           'on its middle, on both axes', (tester) async {
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot437host(Center(
           child: StatusNumberField(
             palette: editorPalette(false),
             width: 34,
@@ -1641,7 +1645,7 @@ void main() {
             now: DateTime(2026, 12, 15, 9, 40));
         s.sendRoot(t.id, 'Le client a déjà accepté trente jours.');
         final sent = <List<dynamic>>[];
-        await tester.pumpWidget(_host(CommentThreadsPanel(
+        await tester.pumpWidget(_Lot437host(CommentThreadsPanel(
           dark: false,
           translator: tr,
           threads: s.threads,
@@ -1745,9 +1749,6 @@ void main() {
        ink-centred height of the charter.
        SPDX-License-Identifier: MIT. */
 
-    Widget _host(Widget child) =>
-        MaterialApp(home: Scaffold(body: SizedBox(width: 452, child: child)));
-
       TestWidgetsFlutterBinding.ensureInitialized();
 
       testWidgets('the words keep their element and their input when the '
@@ -1755,7 +1756,7 @@ void main() {
           (tester) async {
         final ctl = TextEditingController();
         final focus = FocusNode();
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot438host(Center(
           child: SizedBox(
             width: 600,
             child: SearchBarTemplate(
@@ -1811,7 +1812,7 @@ void main() {
         final ctl = TextEditingController();
         final focus = FocusNode();
         final actions = _Lot438FakeActions();
-        await tester.pumpWidget(_host(Center(
+        await tester.pumpWidget(_Lot438host(Center(
           child: SizedBox(
             width: 600,
             child: TitleSearchBox(
@@ -2976,7 +2977,7 @@ void main() {
        the stage, the glide reads the logarithmic tail Olivier asked.
        Lot 459: the measured seat of the digits walks back out (
        Olivier asks the geometry of the 456 back, see
-       pdf_lot459_test.dart ), the field never measures the ink of its
+       the Lot 459 group of test/pdf_lots_test.dart ), the field never measures the ink of its
        words again. The SEALED WHEEL of this lot stays: the listeners
        walk OPAQUE above the stage, the rebase abandons its landing
        target, the flywheel keeps its glide.
@@ -3108,7 +3109,7 @@ void main() {
        same ), the field listens to its controller and retells its
        bar at every change of its words.
        Lot 459: both walks walk back out ( Olivier asks the geometry
-       of the 456 back, see pdf_lot459_test.dart ): the loupe keeps
+       of the 456 back, see the Lot 459 group of test/pdf_lots_test.dart ): the loupe keeps
        the fixed 12 of the first day after its icon, the field never
        listens to the words of its controller.
        SPDX-License-Identifier: MIT. */
@@ -3175,7 +3176,7 @@ void main() {
 
         /* lot 459: the words ride the controller itself, the bar reads
            the very node the caller hands ( the ear of the 458 walked
-           out with the measured seat, see pdf_lot459_test.dart ) */
+           out with the measured seat, see the Lot 459 group of test/pdf_lots_test.dart ) */
         await tester.enterText(find.byType(TextField), '200');
         await tester.pump();
         expect(barOf().controller.text, '200');
@@ -3339,7 +3340,7 @@ void main() {
     /* Lot 465 contract, carried by lot 501: a wheel notch reads the
        viewport, the impulse target is retargetable and the viewer owns no
        velocity integrator or ticker. The pure contract tests live in
-       pdf_lot501_test.dart. SPDX-License-Identifier: MIT. */
+       the Lot 501 group of test/pdf_lots_test.dart. SPDX-License-Identifier: MIT. */
 
       test('the sources carry the wiring of the lot', () {
         String src(String p) =>

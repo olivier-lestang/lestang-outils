@@ -28,10 +28,65 @@ import 'package:lestang_outils/shared/mock_slider.dart';
 import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
+PdfEditorViewState _Lot424Ribbonstate() => const PdfEditorViewState(
+      busy: false,
+      hasDocument: true,
+      documentPath: '/tmp/rapport-283.pdf',
+      pageCount: 3,
+      selectedCount: 0,
+      marksCount: 0,
+      recentPaths: ['/tmp/rapport-283.pdf'],
+      canMakeDefault: false,
+      searchOpen: false,
+      outlineOpen: false,
+      railOpen: false,
+      viewMode: 0,
+      formatVisible: false,
+      dpi: 150,
+      quality: 90,
+      activeTool: 'select',
+      docName: 'rapport-283.pdf',
+      modified: false,
+      zoomPercent: 100,
+      currentPage: 1,
+      fileSizeLabel: '1.0 Mo',
+      isProtected: false,
+      interfaceLang: 'fr',
+    );
+Widget _Lot424Ribbonhost(Widget child) => MaterialApp(home: Scaffold(body: child));
+
 class _Lot424RibbonFakeActions implements PdfEditorActions {
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
+
+PdfEditorViewState _Lot424Titlebarstate({String name = 'rapport-283.pdf', bool modified = false}) =>
+    PdfEditorViewState(
+      busy: false,
+      hasDocument: true,
+      documentPath: '/tmp/$name',
+      pageCount: 3,
+      selectedCount: 0,
+      marksCount: 0,
+      recentPaths: ['/tmp/$name'],
+      canMakeDefault: false,
+      searchOpen: false,
+      outlineOpen: false,
+      railOpen: false,
+      viewMode: 0,
+      formatVisible: false,
+      dpi: 150,
+      quality: 90,
+      activeTool: 'select',
+      docName: name,
+      modified: modified,
+      zoomPercent: 100,
+      currentPage: 1,
+      fileSizeLabel: '1.0 Mo',
+      isProtected: false,
+      interfaceLang: 'fr',
+    );
+Widget _Lot424Titlebarhost(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 class _Lot424TitlebarFakeActions implements PdfEditorActions {
   final calls = <String>[];
@@ -44,6 +99,51 @@ class _Lot424TitlebarFakeActions implements PdfEditorActions {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+PdfEditorViewState _Lot425Chromestate({
+  String name = 'rapport-425.pdf',
+  bool modified = false,
+  bool canUndo = true,
+  bool canRedo = true,
+  int undoDepth = 3,
+  int redoDepth = 2,
+}) =>
+    PdfEditorViewState(
+      busy: false,
+      hasDocument: true,
+      documentPath: '/tmp/$name',
+      pageCount: 3,
+      selectedCount: 0,
+      marksCount: 2,
+      canUndo: canUndo,
+      canRedo: canRedo,
+      undoDepth: undoDepth,
+      redoDepth: redoDepth,
+      recentPaths: ['/tmp/$name'],
+      canMakeDefault: false,
+      searchOpen: false,
+      outlineOpen: false,
+      railOpen: false,
+      viewMode: 0,
+      formatVisible: false,
+      dpi: 150,
+      quality: 90,
+      activeTool: 'select',
+      docName: name,
+      modified: modified,
+      zoomPercent: 100,
+      currentPage: 1,
+      fileSizeLabel: '1.0 Mo',
+      isProtected: false,
+      interfaceLang: 'fr',
+    );
+Widget _Lot425Chromehost(Widget child) => MaterialApp(home: Scaffold(body: child));
+Future<void> _wide(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1600, 600);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
 }
 
 class _Lot425ChromeFakeActions implements PdfEditorActions {
@@ -211,33 +311,6 @@ void main() {
        click, the gesture of Word.
        SPDX-License-Identifier: MIT. */
 
-    PdfEditorViewState _state() => const PdfEditorViewState(
-          busy: false,
-          hasDocument: true,
-          documentPath: '/tmp/rapport-283.pdf',
-          pageCount: 3,
-          selectedCount: 0,
-          marksCount: 0,
-          recentPaths: ['/tmp/rapport-283.pdf'],
-          canMakeDefault: false,
-          searchOpen: false,
-          outlineOpen: false,
-          railOpen: false,
-          viewMode: 0,
-          formatVisible: false,
-          dpi: 150,
-          quality: 90,
-          activeTool: 'select',
-          docName: 'rapport-283.pdf',
-          modified: false,
-          zoomPercent: 100,
-          currentPage: 1,
-          fileSizeLabel: '1.0 Mo',
-          isProtected: false,
-          interfaceLang: 'fr',
-        );
-    Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
-
       testWidgets('the Expand button rides the tabs and carries no chevron',
           (tester) async {
         final tr = Translator('fr');
@@ -246,7 +319,7 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        await tester.pumpWidget(_host(RibbonTabStrip(
+        await tester.pumpWidget(_Lot424Ribbonhost(RibbonTabStrip(
           translator: tr,
           palette: editorPalette(false),
           tab: PdfRibbonTab.home,
@@ -280,10 +353,10 @@ void main() {
         final tr = Translator('fr');
         var folded = 0;
 
-        await tester.pumpWidget(_host(PdfRibbon(
+        await tester.pumpWidget(_Lot424Ribbonhost(PdfRibbon(
           translator: tr,
           dark: false,
-          state: _state(),
+          state: _Lot424Ribbonstate(),
           actions: _Lot424RibbonFakeActions(),
           tab: PdfRibbonTab.home,
           onSelectTab: (_) {},
@@ -304,10 +377,10 @@ void main() {
         final tr = Translator('fr');
         var folded = 0;
 
-        await tester.pumpWidget(_host(PdfRibbon(
+        await tester.pumpWidget(_Lot424Ribbonhost(PdfRibbon(
           translator: tr,
           dark: false,
-          state: _state(),
+          state: _Lot424Ribbonstate(),
           actions: _Lot424RibbonFakeActions(),
           tab: PdfRibbonTab.home,
           onSelectTab: (_) {},
@@ -330,34 +403,6 @@ void main() {
        box.
        SPDX-License-Identifier: MIT. */
 
-    PdfEditorViewState _state({String name = 'rapport-283.pdf', bool modified = false}) =>
-        PdfEditorViewState(
-          busy: false,
-          hasDocument: true,
-          documentPath: '/tmp/$name',
-          pageCount: 3,
-          selectedCount: 0,
-          marksCount: 0,
-          recentPaths: ['/tmp/$name'],
-          canMakeDefault: false,
-          searchOpen: false,
-          outlineOpen: false,
-          railOpen: false,
-          viewMode: 0,
-          formatVisible: false,
-          dpi: 150,
-          quality: 90,
-          activeTool: 'select',
-          docName: name,
-          modified: modified,
-          zoomPercent: 100,
-          currentPage: 1,
-          fileSizeLabel: '1.0 Mo',
-          isProtected: false,
-          interfaceLang: 'fr',
-        );
-    Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
-
       const icons = [
         Icons.folder_open_outlined,
         Icons.save_outlined,
@@ -368,7 +413,7 @@ void main() {
 
       testWidgets('the quick access buttons read 45 px of width', (tester) async {
         final tr = Translator('fr');
-        await tester.pumpWidget(_host(QatButtons(
+        await tester.pumpWidget(_Lot424Titlebarhost(QatButtons(
           translator: tr,
           palette: editorPalette(false),
           actions: _Lot424TitlebarFakeActions(),
@@ -386,7 +431,7 @@ void main() {
 
       testWidgets('the history sits right of the print', (tester) async {
         final tr = Translator('fr');
-        await tester.pumpWidget(_host(QatButtons(
+        await tester.pumpWidget(_Lot424Titlebarhost(QatButtons(
           translator: tr,
           palette: editorPalette(false),
           actions: _Lot424TitlebarFakeActions(),
@@ -405,7 +450,7 @@ void main() {
           (tester) async {
         final tr = Translator('fr');
         final palette = editorPalette(false);
-        await tester.pumpWidget(_host(QatButtons(
+        await tester.pumpWidget(_Lot424Titlebarhost(QatButtons(
           translator: tr,
           palette: palette,
           actions: _Lot424TitlebarFakeActions(),
@@ -439,12 +484,12 @@ void main() {
       testWidgets('the name of the document stops 45 px before the search',
           (tester) async {
         final tr = Translator('fr');
-        await tester.pumpWidget(_host(SizedBox(
+        await tester.pumpWidget(_Lot424Titlebarhost(SizedBox(
           width: 300,
           child: DocNameBadge(
             translator: tr,
             palette: editorPalette(false),
-            state: _state(name: 'un-nom-de-document-vraiment-tres-long.pdf'),
+            state: _Lot424Titlebarstate(name: 'un-nom-de-document-vraiment-tres-long.pdf'),
           ),
         )));
 
@@ -468,59 +513,14 @@ void main() {
        ink when they are not.
        SPDX-License-Identifier: MIT. */
 
-    PdfEditorViewState _state({
-      String name = 'rapport-425.pdf',
-      bool modified = false,
-      bool canUndo = true,
-      bool canRedo = true,
-      int undoDepth = 3,
-      int redoDepth = 2,
-    }) =>
-        PdfEditorViewState(
-          busy: false,
-          hasDocument: true,
-          documentPath: '/tmp/$name',
-          pageCount: 3,
-          selectedCount: 0,
-          marksCount: 2,
-          canUndo: canUndo,
-          canRedo: canRedo,
-          undoDepth: undoDepth,
-          redoDepth: redoDepth,
-          recentPaths: ['/tmp/$name'],
-          canMakeDefault: false,
-          searchOpen: false,
-          outlineOpen: false,
-          railOpen: false,
-          viewMode: 0,
-          formatVisible: false,
-          dpi: 150,
-          quality: 90,
-          activeTool: 'select',
-          docName: name,
-          modified: modified,
-          zoomPercent: 100,
-          currentPage: 1,
-          fileSizeLabel: '1.0 Mo',
-          isProtected: false,
-          interfaceLang: 'fr',
-        );
-    Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
-    Future<void> _wide(WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1600, 600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-    }
-
       testWidgets('the bar wears its three separators and no app name',
           (tester) async {
         final tr = Translator('fr');
         await _wide(tester);
-        await tester.pumpWidget(_host(PdfTitleBar(
+        await tester.pumpWidget(_Lot425Chromehost(PdfTitleBar(
           translator: tr,
           dark: false,
-          state: _state(),
+          state: _Lot425Chromestate(),
           actions: _Lot425ChromeFakeActions(),
           undoDepth: 3,
           redoDepth: 2,
@@ -552,10 +552,10 @@ void main() {
       testWidgets('the search box sits on the middle of the bar', (tester) async {
         final tr = Translator('fr');
         await _wide(tester);
-        await tester.pumpWidget(_host(PdfTitleBar(
+        await tester.pumpWidget(_Lot425Chromehost(PdfTitleBar(
           translator: tr,
           dark: false,
-          state: _state(),
+          state: _Lot425Chromestate(),
           actions: _Lot425ChromeFakeActions(),
         )));
 
@@ -590,7 +590,7 @@ void main() {
         final tr = Translator('fr');
         var picked = 0;
         await _wide(tester);
-        await tester.pumpWidget(_host(QatButtons(
+        await tester.pumpWidget(_Lot425Chromehost(QatButtons(
           translator: tr,
           palette: editorPalette(false),
           actions: _Lot425ChromeFakeActions(),
@@ -623,7 +623,7 @@ void main() {
           (tester) async {
         final tr = Translator('fr');
         await _wide(tester);
-        await tester.pumpWidget(_host(QatButtons(
+        await tester.pumpWidget(_Lot425Chromehost(QatButtons(
           translator: tr,
           palette: editorPalette(false),
           actions: _Lot425ChromeFakeActions(),
@@ -645,7 +645,7 @@ void main() {
           (tester) async {
         final tr = Translator('fr');
         await _wide(tester);
-        await tester.pumpWidget(_host(RibbonTabStrip(
+        await tester.pumpWidget(_Lot425Chromehost(RibbonTabStrip(
           translator: tr,
           palette: editorPalette(false),
           tab: PdfRibbonTab.home,
