@@ -64,6 +64,7 @@ void main() {
     expect(ci, contains('Install Linux runner build dependencies'));
     expect(ci, contains('packages+=(libgtk-3-dev)'));
     expect(ci, contains('packages+=(pkg-config)'));
+    expect(ci, contains('packages+=(libsecret-1-dev)'));
     expect(ci, contains('LestangPdfEditorWorker'));
     expect(ci, contains('if: matrix.shard == 0'));
   });
