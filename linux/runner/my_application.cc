@@ -214,8 +214,9 @@ void LinuxWorkerMethodCallHandler(FlMethodChannel* channel,
   data->call = static_cast<FlMethodCall*>(g_object_ref(method_call));
   data->request = std::move(request);
 
-  GThread* thread = g_thread_new("lestang-linux-worker", LinuxWorkerRunThread,
-                                 data, nullptr);
+  GThread* thread = g_thread_new(
+      "lestang-linux-worker",
+      reinterpret_cast<GThreadFunc>(LinuxWorkerRunThread), data, nullptr);
   if (thread == nullptr) {
     g_object_unref(data->call);
     delete data;

@@ -267,7 +267,7 @@ jobs:
             pkg-config --modversion gtk+-3.0 || true
             pkg-config --variable pc_path pkg-config || true
           } > linux-worker-build.txt
-          flutter build linux --debug --no-pub >> linux-worker-build.txt 2>&1 && rc=0 || rc=$?
+          flutter build linux --debug --no-pub --verbose >> linux-worker-build.txt 2>&1 && rc=0 || rc=$?
           if [ "$rc" -eq 0 ]; then
             worker=$(find build/linux -type f -path '*/bundle/lib/LestangPdfEditorWorker' -perm -111 | head -1)
             if [ -z "$worker" ]; then

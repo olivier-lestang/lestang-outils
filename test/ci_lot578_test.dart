@@ -31,6 +31,7 @@ void main() {
     expect(app, contains('PackagedLinuxWorkerPath'));
     expect(app, contains('RunLinuxWorker'));
     expect(app, contains('extern "C" gpointer LinuxWorkerRunThread'));
+    expect(app, contains('reinterpret_cast<GThreadFunc>'));
     expect(launcher, contains('execve('));
     expect(launcher, contains('setpgid'));
     expect(launcher, contains('KillProcessGroup'));
