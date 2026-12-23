@@ -39,7 +39,8 @@ creating output. Render, OCR and image handlers remain unregistered.
 The `linux_worker` Flutter channel uses `linux/runner/worker_launcher.cpp` to
 start only the packaged `bundle/lib/LestangPdfEditorWorker`. Dart never supplies
 an executable path. The launcher validates the request, creates a private
-temporary directory, forks the worker in a new process group, drains stdout and
+temporary directory below an absolute `TMPDIR` with `/tmp` as the fallback, forks
+the worker in a new process group, drains stdout and
 stderr without retaining hostile text, enforces an outer wall-clock watchdog
 and kills the process group on timeout.
 
