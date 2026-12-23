@@ -72,7 +72,7 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains("'lot-*'"));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-563'));
+    expect(ci, contains('311-564'));
   });
 
   test('the fallback never walks in silence, WSL_READY is only a secondary guard', () {
