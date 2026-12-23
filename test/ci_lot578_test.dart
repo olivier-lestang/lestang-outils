@@ -77,7 +77,7 @@ void main() {
     expect(ci, contains('rm -rf build/linux'));
     expect(ci, contains('df -h .'));
     expect(ci, contains('Use runner temporary storage on Linux'));
-    expect(ci, contains('TMPDIR=$RUNNER_TEMP/tmp'));
+    expect(ci, contains(r'TMPDIR=$RUNNER_TEMP/tmp'));
   });
 
   test('hostile handlers remain absent and the ADR records the boundary', () {
