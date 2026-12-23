@@ -53,6 +53,8 @@ handlers are linked.
 
 `sandbox_smoke.cpp` runs isolated children and pins `no_new_privs`, network
 refusal, outside-workdir write refusal and inside-workdir write permission.
+It also pins `ptrace` and `process_vm_writev` refusal and proves that a
+symlink beneath the workdir cannot create or modify a file outside it.
 
 `sandbox_job_smoke.cpp` pins bounded copy, input-size enforcement, CPU timeout,
 exit-code propagation and the explicit refusal of `max_processes > 1`. It also

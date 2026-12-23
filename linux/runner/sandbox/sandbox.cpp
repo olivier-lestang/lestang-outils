@@ -17,8 +17,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/prctl.h>
+#include <sys/ptrace.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
+#include <sys/uio.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -563,7 +565,15 @@ bool RunSandboxed(const std::string& workdir, SandboxChildMain child_main,
 
 namespace {
 
-enum class ProbeMode { kNoNewPrivs, kNetwork, kOutsideWrite, kInsideWrite };
+enum class ProbeMode {
+    kNoNewPrivs,
+    kNetwork,
+    kOutsideWrite,
+    kInsideWrite,
+    kPtrace,
+    kProcessVmWritev,
+    kSymlinkOutsideWrite
+  };
 
 const char* ProbeName(ProbeMode mode) {
   switch (mode) {
@@ -575,6 +585,12 @@ const char* ProbeName(ProbeMode mode) {
       return "outside_write_blocked";
     case ProbeMode::kInsideWrite:
       return "inside_write_allowed";
+    case ProbeMode::kPtrace:
+      return "ptrace_blocked";
+    case ProbeMode::kProcessVmWritev:
+      return "process_vm_writev_blocked";
+    case ProbeMode::kSymlinkOutsideWrite:
+      return "symlink_outside_write_blocked";
   }
   return "unknown";
 }
@@ -617,6 +633,37 @@ int RunProbeChild(void* opaque) {
         if (written != static_cast<ssize_t>(sizeof(content) - 1)) ok = false;
         close(fd);
       }
+      break;
+    }
+    case ProbeMode::kPtrace: {
+      errno = 0;
+      const long result = ptrace(PTRACE_TRACEME, 0, nullptr, nullptr);
+      ok = result < 0 && errno == EPERM;
+      break;
+    }
+    case ProbeMode::kProcessVmWritev: {
+      char byte = 0;
+      struct iovec local_iov;
+      local_iov.iov_base = &byte;
+      local_iov.iov_len = 1;
+      struct iovec remote_iov = local_iov;
+      errno = 0;
+      const ssize_t result = process_vm_writev(getpid(), &local_iov, 1,
+                                               &remote_iov, 1, 0);
+      ok = result < 0 && errno == EPERM;
+      break;
+    }
+    case ProbeMode::kSymlinkOutsideWrite: {
+      const std::string link_path = context->inside_path + ".link";
+      if (symlink(context->outside_path.c_str(), link_path.c_str()) != 0) {
+        ok = errno == EACCES || errno == EPERM;
+        break;
+      }
+      const int fd = open(link_path.c_str(),
+                          O_WRONLY | O_CREAT | O_TRUNC, 0600);
+      ok = fd < 0 && access(context->outside_path.c_str(), F_OK) != 0;
+      if (fd >= 0) close(fd);
+      unlink(link_path.c_str());
       break;
     }
   }
@@ -677,7 +724,22 @@ bool RunSandboxSmoke(const std::string& workdir, ProbeResult* result,
     ok = RunProbe(ProbeMode::kInsideWrite, workdir, inside_path, outside_path, error);
     result->inside_write_allowed = ok;
   }
+  if (ok) {
+    ok = RunProbe(ProbeMode::kPtrace, workdir, inside_path, outside_path, error);
+    result->ptrace_blocked = ok;
+  }
+  if (ok) {
+    ok = RunProbe(ProbeMode::kProcessVmWritev, workdir, inside_path, outside_path,
+                  error);
+    result->process_vm_writev_blocked = ok;
+  }
+  if (ok) {
+    ok = RunProbe(ProbeMode::kSymlinkOutsideWrite, workdir, inside_path,
+                  outside_path, error);
+    result->symlink_outside_write_blocked = ok;
+  }
 
+  unlink((inside_path + ".link").c_str());
   unlink(inside_path.c_str());
   unlink(outside_path.c_str());
   rmdir(root.c_str());

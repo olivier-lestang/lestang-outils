@@ -20,7 +20,9 @@ int main() {
   std::string error;
   const bool ok = lestang::runner::sandbox::RunSandboxSmoke(workdir, &result, &error);
   const bool all_pins = ok && result.no_new_privs && result.network_blocked &&
-                        result.outside_write_blocked && result.inside_write_allowed;
+                        result.outside_write_blocked && result.inside_write_allowed &&
+                        result.ptrace_blocked && result.process_vm_writev_blocked &&
+                        result.symlink_outside_write_blocked;
 
   std::fprintf(stderr,
                "{\"event\":\"linux_sandbox_smoke\",\"ok\":%s,"
