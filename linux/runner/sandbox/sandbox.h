@@ -13,6 +13,9 @@ struct ProbeResult {
   bool outside_write_blocked = false;
   bool inside_write_allowed = false;
   bool no_new_privs = false;
+  bool ptrace_blocked = false;
+  bool process_vm_writev_blocked = false;
+  bool symlink_outside_write_blocked = false;
 };
 
 // The parent remains unsandboxed. The dedicated child applies the explicit
