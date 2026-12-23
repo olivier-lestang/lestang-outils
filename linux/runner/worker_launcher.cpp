@@ -304,8 +304,11 @@ LinuxWorkerLaunchResult RunLinuxWorker(
                    "worker_launch_failed", wait_error);
   }
   if (timed_out) {
-    return Failure(lestang::worker::kExitJobTimeout, "job_timeout",
-                   "the Linux worker exceeded its wall-clock deadline");
+    LinuxWorkerLaunchResult failure =
+        Failure(lestang::worker::kExitJobTimeout, "job_timeout",
+                "the Linux worker exceeded its wall-clock deadline");
+    failure.timed_out = true;
+    return failure;
   }
 
   LinuxWorkerLaunchResult result;

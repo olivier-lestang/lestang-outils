@@ -40,6 +40,7 @@ void main() {
     expect(launcher, contains('worker_result_missing'));
     expect(launcher, contains('worker_result_invalid'));
     expect(launcher, contains('job_timeout'));
+    expect(launcher, contains('failure.timed_out = true'));
     expect(launcher, contains('kMaxLinuxWorkerResultBytes'));
     expect(launcher, contains('O_NOFOLLOW'));
     expect(workerMain, contains('--result-json'));
