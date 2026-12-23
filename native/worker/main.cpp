@@ -73,11 +73,55 @@ int main(int argc, char** argv) {
         0xd6, 0x96, 0x3f, 0x7d, 0x28, 0xe1, 0x7f, 0x72};
     uint8_t digest[16]{};
     const int rc = pdfc_md5(input, sizeof(input), digest);
-    const bool ok = rc == 0 &&
-                    std::memcmp(digest, expected, sizeof(expected)) == 0;
+    const bool md5_ok = rc == 0 &&
+                        std::memcmp(digest, expected, sizeof(expected)) == 0;
+
+    std::int64_t parsed = -1;
+    const bool cli_zero = ParseNonNegative("0", &parsed) && parsed == 0;
+    const bool cli_positive =
+        ParseNonNegative("1048576", &parsed) && parsed == 1048576;
+    const bool cli_negative_refused = !ParseNonNegative("-1", &parsed);
+    const bool cli_trailing_refused = !ParseNonNegative("12x", &parsed);
+    const bool cli_empty_refused = !ParseNonNegative("", &parsed);
+    const bool cli_ok = cli_zero && cli_positive && cli_negative_refused &&
+                        cli_trailing_refused && cli_empty_refused;
+
+    JobRequest self_test_request;
+    self_test_request.job_id = "self-test";
+    self_test_request.role = lestang::sandbox::WorkerRole::kNetwork;
+    self_test_request.input_path = "/tmp/lestang-self-test-input";
+    self_test_request.output_path = "/tmp/lestang-self-test-output";
+    self_test_request.limits.memory_mib = 1024;
+    self_test_request.limits.cpu_seconds = 1;
+    self_test_request.limits.max_input_bytes = 0;
+    self_test_request.limits.max_processes = 1;
+    self_test_request.limits.wall_clock_seconds = 1;
+    self_test_request.limits.max_output_bytes = 1024;
+    self_test_request.total_ram_mib = 8192;
+    std::string validation_error;
+    const bool valid_limits = lestang::worker::ValidateJobRequest(
+        self_test_request, &validation_error);
+    self_test_request.limits.cpu_seconds = -1;
+    const bool negative_cpu_refused = !lestang::worker::ValidateJobRequest(
+        self_test_request, &validation_error);
+    self_test_request.limits.cpu_seconds = 1;
+    self_test_request.limits.wall_clock_seconds = -1;
+    const bool negative_wall_clock_refused =
+        !lestang::worker::ValidateJobRequest(self_test_request,
+                                             &validation_error);
+    self_test_request.limits.wall_clock_seconds = 1;
+    self_test_request.limits.max_output_bytes = -1;
+    const bool negative_output_refused = !lestang::worker::ValidateJobRequest(
+        self_test_request, &validation_error);
+    const bool limits_ok = valid_limits && negative_cpu_refused &&
+                           negative_wall_clock_refused &&
+                           negative_output_refused;
+    const bool ok = md5_ok && cli_ok && limits_ok;
     std::fprintf(stderr,
-                 "{\"event\":\"worker_self_test\","
-                 "\"core\":\"pdf_crypt_md5\",\"ok\":%s}\n",
+                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"ok":%s}
+)json",
+                 cli_ok ? "true" : "false",
+                 limits_ok ? "true" : "false",
                  ok ? "true" : "false");
     return ok ? 0 : 1;
   }
