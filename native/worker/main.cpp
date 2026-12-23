@@ -84,8 +84,11 @@ int main(int argc, char** argv) {
     const bool cli_negative_refused = !ParseNonNegative("-1", &parsed);
     const bool cli_trailing_refused = !ParseNonNegative("12x", &parsed);
     const bool cli_empty_refused = !ParseNonNegative("", &parsed);
+    const bool cli_overflow_refused =
+        !ParseNonNegative("999999999999999999999999", &parsed);
     const bool cli_ok = cli_zero && cli_positive && cli_negative_refused &&
-                        cli_trailing_refused && cli_empty_refused;
+                        cli_trailing_refused && cli_empty_refused &&
+                        cli_overflow_refused;
 
     JobRequest self_test_request;
     self_test_request.job_id = "self-test";
@@ -114,9 +117,34 @@ int main(int argc, char** argv) {
     self_test_request.limits.max_output_bytes = -1;
     const bool negative_output_refused = !lestang::worker::ValidateJobRequest(
         self_test_request, &validation_error);
+    self_test_request.limits.max_output_bytes = 1024;
+
+    JobRequest invalid_limits = self_test_request;
+    invalid_limits.limits.max_input_bytes = -1;
+    const bool negative_input_refused = !lestang::worker::ValidateJobRequest(
+        invalid_limits, &validation_error);
+    invalid_limits = self_test_request;
+    invalid_limits.limits.max_processes = -1;
+    const bool negative_process_refused = !lestang::worker::ValidateJobRequest(
+        invalid_limits, &validation_error);
+    invalid_limits = self_test_request;
+    invalid_limits.limits.memory_mib = 63;
+    const bool low_memory_refused = !lestang::worker::ValidateJobRequest(
+        invalid_limits, &validation_error);
+    invalid_limits = self_test_request;
+    invalid_limits.limits.memory_mib = 65537;
+    const bool high_memory_refused = !lestang::worker::ValidateJobRequest(
+        invalid_limits, &validation_error);
+    invalid_limits = self_test_request;
+    invalid_limits.total_ram_mib = -1;
+    const bool negative_ram_refused = !lestang::worker::ValidateJobRequest(
+        invalid_limits, &validation_error);
+
     const bool limits_ok = valid_limits && negative_cpu_refused &&
                            negative_wall_clock_refused &&
-                           negative_output_refused;
+                           negative_output_refused && negative_input_refused &&
+                           negative_process_refused && low_memory_refused &&
+                           high_memory_refused && negative_ram_refused;
 
     const bool hostile_handlers_absent =
         !lestang::worker::HasJobCallbackHandler(
@@ -125,7 +153,6 @@ int main(int argc, char** argv) {
             lestang::sandbox::WorkerRole::kOcr) &&
         !lestang::worker::HasJobCallbackHandler(
             lestang::sandbox::WorkerRole::kImage);
-    self_test_request.limits.max_output_bytes = 1024;
     self_test_request.role = lestang::sandbox::WorkerRole::kRender;
     const JobResult callback_refusal =
         lestang::worker::RunJobCallback(self_test_request);

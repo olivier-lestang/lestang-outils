@@ -76,7 +76,7 @@ void main() {
     expect(ci, contains("'lot-*'"));
     /* the ceiling of the living comment, the pin walks with it,
        the lot 534 moves it the same way */
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
   });
 }
 
