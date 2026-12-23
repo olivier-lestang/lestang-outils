@@ -258,6 +258,16 @@ jobs:
         # the real Flutter Linux CMake build, not only the standalone CLI.
         if: matrix.shard == 0
         run: |
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then
+            echo "=== Disk before Linux build cleanup ==="
+            df -h .
+            df -i .
+            flutter clean
+            flutter pub get --offline
+            echo "=== Disk after Linux build cleanup ==="
+            df -h .
+            df -i .
+          fi
           {
             echo "=== Linux build toolchain ==="
             for tool in ninja clang clang++ pkg-config cmake g++; do
@@ -276,6 +286,13 @@ jobs:
             else
               "$worker" --self-test >> linux-worker-build.txt 2>&1 || rc=$?
             fi
+          fi
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then
+            echo "=== Disk after Linux worker validation ==="
+            df -h .
+            rm -rf build/linux
+            echo "=== Disk after removing Linux build output ==="
+            df -h .
           fi
           tail -100 linux-worker-build.txt
           grep -E 'error:|Error|FAILED|failed|cannot|No such file|pkg-config|gtk|Package' linux-worker-build.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true

@@ -72,6 +72,10 @@ void main() {
     expect(ci, contains('packages+=(libnotify-dev)'));
     expect(ci, contains('LestangPdfEditorWorker'));
     expect(ci, contains('if: matrix.shard == 0'));
+    expect(ci, contains('flutter clean'));
+    expect(ci, contains('flutter pub get --offline'));
+    expect(ci, contains('rm -rf build/linux'));
+    expect(ci, contains('df -h .'));
   });
 
   test('hostile handlers remain absent and the ADR records the boundary', () {
