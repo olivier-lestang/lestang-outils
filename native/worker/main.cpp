@@ -155,9 +155,9 @@ int main(int argc, char** argv) {
     network_request.limits.max_input_bytes = 3;
     network_request.limits.max_output_bytes = 64;
     {
-      std::ofstream input(network_request.input_path, std::ios::binary);
-      input.write("abc", 3);
-      input.close();
+      std::ofstream input_file(network_request.input_path, std::ios::binary);
+      input_file.write("abc", 3);
+      input_file.close();
     }
     const JobResult network_result =
         lestang::worker::RunJobCallback(network_request);
