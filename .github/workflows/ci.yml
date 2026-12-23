@@ -241,6 +241,7 @@ jobs:
           dpkg -s libx11-dev >/dev/null 2>&1 || packages+=(libx11-dev)
           dpkg -s libxi-dev >/dev/null 2>&1 || packages+=(libxi-dev)
           dpkg -s libsecret-1-dev >/dev/null 2>&1 || packages+=(libsecret-1-dev)
+          dpkg -s libnotify-dev >/dev/null 2>&1 || packages+=(libnotify-dev)
           command -v pkg-config >/dev/null 2>&1 || packages+=(pkg-config)
           command -v cmake >/dev/null 2>&1 || packages+=(cmake)
           command -v ninja >/dev/null 2>&1 || packages+=(ninja-build)
