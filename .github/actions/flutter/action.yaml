@@ -178,6 +178,32 @@ runs:
           "${setup[@]}"
         fi
 
+    # Lot 576: exactly one SDK survives a version bump on a
+    # self-hosted agent: after a valid setup, the stale stable-*
+    # siblings of the runner-named cache path leave the disk.
+    - name: Prune stale self-hosted Flutter SDKs
+      if: ${{ runner.environment == 'self-hosted' && runner.os != 'Windows' && inputs.dry-run != 'true' && inputs.dry-run != true }}
+      shell: bash
+      run: |
+        p='${{ steps.flutter-action.outputs.CACHE-PATH }}'
+        [ -d "$p" ] || exit 0
+        parent="$(dirname "$p")"
+        keep="$(basename "$p")"
+        find "$parent" -maxdepth 1 -mindepth 1 -type d -name 'stable-*' ! -name "$keep" -exec rm -rf {} +
+
+    - name: Prune stale self-hosted Flutter SDKs (Windows)
+      if: ${{ runner.environment == 'self-hosted' && runner.os == 'Windows' && inputs.dry-run != 'true' && inputs.dry-run != true }}
+      shell: powershell
+      run: |
+        $p = '${{ steps.flutter-action.outputs.CACHE-PATH }}'
+        $parent = [IO.Path]::GetDirectoryName($p)
+        $keep = [IO.Path]::GetFileName($p)
+        if ($parent -and (Test-Path -LiteralPath $parent)) {
+          Get-ChildItem -LiteralPath $parent -Directory -Filter 'stable-*' |
+            Where-Object { $_.Name -ne $keep } |
+            Remove-Item -Recurse -Force
+        }
+
     # Save only a complete SDK; a failed setup must not poison the cache.
     - name: Save Flutter SDK cache
       if: ${{ success() && inputs.cache == 'true' && inputs.dry-run != 'true' && inputs.dry-run != true && steps.cache-flutter.outputs.cache-hit != 'true' }}

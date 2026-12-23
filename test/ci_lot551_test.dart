@@ -22,7 +22,7 @@ void main() {
 
   test('the separate pub cache and the lot branch stay pinned', () {
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-575'));
+    expect(ci, contains('311-576'));
     expect(ci, contains(r'path: ${{ runner.temp }}/pub-cache'));
   });
 }

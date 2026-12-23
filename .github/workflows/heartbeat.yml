@@ -6,6 +6,9 @@ name: heartbeat
 # house run walks the three living bands ( macos, windows, x64 ),
 # so no ping shows as disabled on the Actions page; the ARM64 band
 # stays out of the house run.
+# Lot 576: every ping also prunes the diagnostic logs of its own
+# agent that are older than fourteen days, so the heartbeat keeps
+# the disk of the house honest.
 # This workflow answers an explicit dispatch only, as a diagnostic:
 # the Run workflow button proves the agents end to end. See
 # docs/HEARTBEAT-CI.md.
@@ -71,6 +74,16 @@ jobs:
             -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ) from ${{ inputs.source }}"
           git push -q -f origin runner-heartbeat-macos
 
+      - name: Prune the runner diagnostic logs
+        # lot 576: the heartbeat is also the housekeeper of the agent:
+        # every ping drops the diagnostic logs of its own runner that
+        # are older than fourteen days. The log of the running job is
+        # always fresh, so the prune never touches a live file.
+        timeout-minutes: 1
+        run: |
+          [ -n "$RUNNER_DIAGPATH" ] || exit 0
+          find "$RUNNER_DIAGPATH" -maxdepth 1 -type f -name '*.log' -mtime +14 -delete
+
   ping-windows:
     # lot 548: the fixed PC answers the Windows target through its
     # native agents. WSL_READY is deliberately not a gate here: the
@@ -106,6 +119,20 @@ jobs:
           git commit -q --allow-empty -m "heartbeat $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')) from ${{ inputs.source }}"
           git push -q -f origin runner-heartbeat-windows
 
+      - name: Prune the runner diagnostic logs
+        # lot 576: the heartbeat is also the housekeeper of the agent:
+        # every ping drops the diagnostic logs of its own runner that
+        # are older than fourteen days. The log of the running job is
+        # always fresh, so the prune never touches a live file.
+        timeout-minutes: 1
+        shell: powershell
+        run: |
+          if ($env:RUNNER_DIAGPATH -and (Test-Path $env:RUNNER_DIAGPATH)) {
+            Get-ChildItem -LiteralPath $env:RUNNER_DIAGPATH -Filter '*.log' -File |
+              Where-Object { $_.LastWriteTime -lt [DateTime]::UtcNow.AddDays(-14) } |
+              Remove-Item -Force
+          }
+
   ping-linux-arm64:
     # lot 548: the MacBook VM answers only on an explicit dispatch.
     # LinuxVM is a dedicated label: the agents must never carry the
@@ -139,6 +166,16 @@ jobs:
             -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ) from ${{ inputs.source }}"
           git push -q -f origin runner-heartbeat-linux-arm64
 
+      - name: Prune the runner diagnostic logs
+        # lot 576: the heartbeat is also the housekeeper of the agent:
+        # every ping drops the diagnostic logs of its own runner that
+        # are older than fourteen days. The log of the running job is
+        # always fresh, so the prune never touches a live file.
+        timeout-minutes: 1
+        run: |
+          [ -n "$RUNNER_DIAGPATH" ] || exit 0
+          find "$RUNNER_DIAGPATH" -maxdepth 1 -type f -name '*.log' -mtime +14 -delete
+
   ping-linux-x64:
     # lot 548: the WSL agents of the fixed PC answer the x64 target.
     # The X64 pin keeps an ARM64 agent out of this band. Like the
@@ -171,3 +208,13 @@ jobs:
           git commit -q --allow-empty \
             -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ) from ${{ inputs.source }}"
           git push -q -f origin runner-heartbeat-linux-x64
+
+      - name: Prune the runner diagnostic logs
+        # lot 576: the heartbeat is also the housekeeper of the agent:
+        # every ping drops the diagnostic logs of its own runner that
+        # are older than fourteen days. The log of the running job is
+        # always fresh, so the prune never touches a live file.
+        timeout-minutes: 1
+        run: |
+          [ -n "$RUNNER_DIAGPATH" ] || exit 0
+          find "$RUNNER_DIAGPATH" -maxdepth 1 -type f -name '*.log' -mtime +14 -delete
