@@ -165,7 +165,7 @@ int main(int argc, char** argv) {
     {
       std::ifstream output(network_request.output_path, std::ios::binary);
       char buffer[64]{};
-      output.read(buffer, sizeof(buffer));
+      output.read(buffer, static_cast<std::streamsize>(sizeof(buffer)));
       if (output.gcount() == static_cast<std::streamsize>(sizeof(buffer))) {
         network_digest.assign(buffer, sizeof(buffer));
       }
