@@ -32,7 +32,7 @@ void main() {
     expect(
         hb,
         contains("github.event_name == 'workflow_dispatch' && " +
-            "(inputs.target == 'all' || inputs.target == 'windows')"));
+            "(inputs.target == 'all' || inputs.target == 'windows' || inputs.target == 'house')"));
     expect(
         hb,
         contains("github.event_name == 'workflow_dispatch' && " +
@@ -40,15 +40,16 @@ void main() {
     expect(
         hb,
         contains("github.event_name == 'workflow_dispatch' && " +
-            "(inputs.target == 'all' || inputs.target == 'linux-x64')"));
+            "(inputs.target == 'all' || inputs.target == 'linux-x64' || inputs.target == 'house')"));
   });
 
   test('the house script owns the single clock of the heartbeat', () {
     expect(house, contains('runner-heartbeat-macos'));
     expect(house, contains('gh auth token'));
     expect(house, contains('Runner.Listener'));
-    expect(house, contains('-f target=windows'));
-    expect(house, contains('-f target=linux-x64'));
+    expect(house, contains('-f target=house'));
+    expect(house, contains('-f source=house'));
+    expect('gh workflow run'.allMatches(house).length, 1);
     expect(house, isNot(contains('target=all')));
     expect(house, isNot(contains('linux-arm64')));
   });
@@ -79,7 +80,7 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-573'));
+    expect(ci, contains('311-574'));
     expect(ci, isNot(contains('311-572')));
   });
 }

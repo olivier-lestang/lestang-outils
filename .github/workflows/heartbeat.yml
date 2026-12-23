@@ -2,8 +2,8 @@ name: heartbeat
 # Lot 573: the heartbeat walks on the MacBook, never in the
 # GitHub queue. A single launchd clock runs tools/ci/heartbeat_house.sh
 # every five minutes: the script proves the local agents, pushes the
-# macOS branch itself, then dispatches the Windows and x64 targets so
-# their proof still runs end to end on the agents of the fixed PC.
+# macOS branch itself, then dispatches one house run so the Windows
+# and x64 proofs still run end to end on the agents of the fixed PC.
 # This workflow answers an explicit dispatch only, as a diagnostic:
 # the Run workflow button proves the agents end to end. See
 # docs/HEARTBEAT-CI.md.
@@ -22,6 +22,15 @@ on:
           - windows
           - linux-arm64
           - linux-x64
+          - house
+      source:
+        description: 'Where the dispatch comes from, for provenance'
+        required: false
+        default: manual
+        type: choice
+        options:
+          - house
+          - manual
 
 permissions:
   contents: write
@@ -55,7 +64,7 @@ jobs:
           git config user.name heartbeat
           git config user.email "heartbeat@users.noreply.github.com"
           git commit -q --allow-empty \
-            -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ) from ${{ inputs.source }}"
           git push -q -f origin runner-heartbeat-macos
 
   ping-windows:
@@ -63,7 +72,7 @@ jobs:
     # native agents. WSL_READY is deliberately not a gate here: the
     # Windows heartbeat proves Windows, not the Linux agents.
     runs-on: [self-hosted, Windows]
-    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'windows')
+    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'windows' || inputs.target == 'house')
     timeout-minutes: 3
     concurrency:
       group: heartbeat-windows
@@ -90,7 +99,7 @@ jobs:
           git checkout -q -B runner-heartbeat-windows
           git config user.name heartbeat
           git config user.email "heartbeat@users.noreply.github.com"
-          git commit -q --allow-empty -m "heartbeat $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
+          git commit -q --allow-empty -m "heartbeat $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')) from ${{ inputs.source }}"
           git push -q -f origin runner-heartbeat-windows
 
   ping-linux-arm64:
@@ -123,7 +132,7 @@ jobs:
           git config user.name heartbeat
           git config user.email "heartbeat@users.noreply.github.com"
           git commit -q --allow-empty \
-            -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ) from ${{ inputs.source }}"
           git push -q -f origin runner-heartbeat-linux-arm64
 
   ping-linux-x64:
@@ -131,7 +140,7 @@ jobs:
     # The X64 pin keeps an ARM64 agent out of this band. Like the
     # ARM64 target, this ping answers on workflow_dispatch only.
     runs-on: [self-hosted, Linux, X64]
-    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'linux-x64')
+    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'linux-x64' || inputs.target == 'house')
     timeout-minutes: 3
     concurrency:
       group: heartbeat-linux-x64
@@ -156,5 +165,5 @@ jobs:
           git config user.name heartbeat
           git config user.email "heartbeat@users.noreply.github.com"
           git commit -q --allow-empty \
-            -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            -m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ) from ${{ inputs.source }}"
           git push -q -f origin runner-heartbeat-linux-x64
