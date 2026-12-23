@@ -2906,22 +2906,23 @@ jobs:
         # target proves the MSVC compilation and the portable self-test.
         shell: cmd
         run: |
-          set BUILD_DIR=
-          for /r build\windows %%F in (CMakeCache.txt) do (
-            echo %%F | findstr /C:"\runner\CMakeCache.txt" > nul
-            if not errorlevel 1 if not defined BUILD_DIR set BUILD_DIR=%%~dpF
-          )
+          echo ===== Windows worker self-test ===== >> windows-build.txt
+          set BUILD_DIR=build\windows\x64\runner
+          if not exist "%BUILD_DIR%\CMakeCache.txt" set BUILD_DIR=build\windows\runner
+          if not exist "%BUILD_DIR%\CMakeCache.txt" set BUILD_DIR=
           if not defined BUILD_DIR (
-            echo CMake runner build directory not found
+            echo CMake runner build directory not found >> windows-build.txt
+            dir /s /b build\windows\CMakeCache.txt >> windows-build.txt 2>&1
             type windows-build.txt
             exit /b 1
           )
+          echo BUILD_DIR=%BUILD_DIR% >> windows-build.txt
           cmake --build "%BUILD_DIR%" --config Debug --target LestangPdfEditorWorker >> windows-build.txt 2>&1
           if errorlevel 1 (
             type windows-build.txt
             exit /b 1
           )
-          "%BUILD_DIR%worker\LestangPdfEditorWorker.exe" --self-test >> windows-build.txt 2>&1
+          "%BUILD_DIR%\worker\LestangPdfEditorWorker.exe" --self-test >> windows-build.txt 2>&1
           if errorlevel 1 (
             type windows-build.txt
             exit /b 1
