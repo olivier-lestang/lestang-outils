@@ -1,3 +1,4 @@
+
 /* Lot 567: Windows portable worker self-test contracts.
    * SPDX-License-Identifier: MIT. */
 import 'dart:io';
@@ -25,7 +26,7 @@ void main() {
   });
 
   test('the CI graph and the lot ceiling stay intact', () {
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
     expect(ci.split('    needs: [changes, runners]').length - 1, 8);
   });
 }

@@ -1,3 +1,4 @@
+
 /* Lot 540: the source contracts of the PC bands and the
    fast GitHub fallback. The fixed PC keeps priority for
    Linux x64 and Windows; the ARM64 VM is a native fallback
@@ -56,7 +57,7 @@ void main() {
 
   test('the branch of the lot answers on every push', () {
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
   });
 }
 

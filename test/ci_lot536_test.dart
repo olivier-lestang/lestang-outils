@@ -1,3 +1,4 @@
+
 /* Lot 536: the source contracts of the three bands. The pins
    keep the build honest: the probe of the runners job walks
    the three bands behind the heartbeats of the house ( the
@@ -72,7 +73,7 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains("'lot-*'"));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
   });
 
   test('the fallback never walks in silence, WSL_READY is only a secondary guard', () {

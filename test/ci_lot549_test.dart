@@ -1,3 +1,4 @@
+
 /* Lot 549: adaptive ping spacing, per-target dispatch and the
    pub-cache isolation in the Flutter jobs.
    SPDX-License-Identifier: MIT. */
@@ -60,7 +61,7 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
     expect(ci, isNot(contains('311-548')));
   });
 }

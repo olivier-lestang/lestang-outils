@@ -1,3 +1,4 @@
+
 /* Lot 551: the self-hosted macOS runner reuses its installed
    Flutter SDK instead of restoring the 2.12 GB SDK archive at
    each run. The GitHub-hosted fallback keeps its actions cache,
@@ -22,7 +23,7 @@ void main() {
 
   test('the separate pub cache and the lot branch stay pinned', () {
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
     expect(ci, contains(r'path: ${{ runner.temp }}/pub-cache'));
   });
 }

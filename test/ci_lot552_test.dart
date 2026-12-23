@@ -1,3 +1,4 @@
+
 /* Lot 552: the self-hosted machines keep their caches locally while
    the GitHub-hosted fallback keeps actions/cache v5 (Node 24) with
    keys separated by OS and architecture. The pub cache of each agent
@@ -92,6 +93,6 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
   });
 }

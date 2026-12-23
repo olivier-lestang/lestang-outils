@@ -1,3 +1,4 @@
+
 /* Lot 535: the source contracts of the heartbeat migration.
    The pins keep the build honest: the MacBook of the house
    answers the macOS band ( the build and the whole suite )
@@ -79,7 +80,7 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains("'lot-*'"));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
   });
 }
 

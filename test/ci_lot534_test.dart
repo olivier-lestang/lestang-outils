@@ -1,3 +1,4 @@
+
 /* Lot 534: the source contracts of the shards and the
    three-minute steps. The pins keep the build honest: the
    Linux band answers its matrix behind the probe ( the lot 536:
@@ -103,7 +104,7 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains("'lot-*'"));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
   });
 }
 

@@ -1,3 +1,4 @@
+
 /* Lot 558: lockfile drift and heartbeat scheduler contracts.
    * SPDX-License-Identifier: MIT. */
 import 'dart:io';
@@ -28,7 +29,7 @@ void main() {
   });
 
   test('the CI graph and the lot ceiling stay intact', () {
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
     expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
   });
 }

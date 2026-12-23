@@ -1,3 +1,4 @@
+
 /* Lot 532: the source contracts of the even faster CI. The pins
    keep the build honest: the sanitizer suite of the native cores
    answers its own runner beside the g++ and mingw halves of the
@@ -84,7 +85,7 @@ void main() {
     // the ceiling of the living comment, the pin walks with it,
     // the lot 533 moved it the same way, the lot 534 moves it
     // again
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
   });
 }
 

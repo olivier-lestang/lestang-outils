@@ -1,3 +1,4 @@
+
 /* Lot 541: the MacBook no longer answers a Linux fallback.
    The fixed PC and the GitHub fallback keep eight shards;
    the MacBook is reserved for the macOS band.
@@ -23,7 +24,7 @@ void main() {
 
   test('the branch of the lot answers on every push', () {
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
   });
 }
 

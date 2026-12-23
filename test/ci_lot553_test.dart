@@ -1,3 +1,4 @@
+
 /* Lot 553: the separate pub-cache step owns the Dart dependencies
    in every Flutter job. In particular, the analyze band keeps its
    SDK cache on the GitHub fallback without letting flutter-action
@@ -28,6 +29,6 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
   });
 }

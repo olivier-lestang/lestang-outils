@@ -1,3 +1,4 @@
+
 /* Lot 531: the source contracts of the fast CI. The pins keep the
    build honest: the native job answers its g++ and sanitizer half
    and its mingw half on two parallel runners instead of one
@@ -96,7 +97,7 @@ void main() {
     // the ceiling of the living comment, the pin walks with it,
     // the lot 533 moved it again, the lot 534 moves it once
     // more
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
   });
 }
 

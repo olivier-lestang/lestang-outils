@@ -1,3 +1,4 @@
+
 /* Lot 538: the source contracts of the Windows build and the
    hands of the operator. The pins keep the build honest: the
    Windows app answers the CI at last ( the suite walks under
@@ -61,7 +62,7 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains("'lot-*'"));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
   });
 }
 

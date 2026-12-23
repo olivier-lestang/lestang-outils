@@ -1,3 +1,4 @@
+
 /* Lot 556: self-hosted Flutter SDKs stay local, GitHub-hosted SDK
    caches are saved only after a valid setup, and the CI contracts stay
    maintainable. SPDX-License-Identifier: MIT. */
@@ -70,7 +71,7 @@ void main() {
   test('branch patterns and the lot ceiling answer on every push', () {
     expect(ci, contains("'lot-*'"));
     expect(ci, contains("'lots-*'"));
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
     expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
     expect(ci.contains('timeout-minutes: 5'), isFalse);
   });

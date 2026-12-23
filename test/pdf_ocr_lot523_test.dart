@@ -1,3 +1,4 @@
+
 /* Lot 523: the sharp, lean realign. The inspection answers the raw
    DCT span of a page it proved to be one bare /DCTDecode image, the
    slice task validates the announced JPEG before the walk feeds the
@@ -202,7 +203,7 @@ void main() {
        ceiling, the pin walks with the living comment, the lot 531
        moved it the same way, the lot 533 moved it once more, the
        lot 534 moves it again */
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
   });
 
   testWidgets('the options dialog answers the chosen quality',

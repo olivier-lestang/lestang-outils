@@ -1,3 +1,4 @@
+
 /* Lot 548: four explicit heartbeat targets and architecture-aware
    routing. The fixed PC keeps priority for x64 and Windows; the
    ARM64 VM answers only compatible native halves when the PC x64
@@ -159,7 +160,7 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
     expect(ci, isNot(contains('311-547')));
   });
 }

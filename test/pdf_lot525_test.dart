@@ -1,3 +1,4 @@
+
 /* Lot 525: the native XMP update, the /Decode guard of the direct
    road and the bare render of the realign. The save keeps the
    metadata honest: the words the readers that prefer the XMP flow
@@ -487,7 +488,7 @@ void main() {
     expect(ci, contains(r'"PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"'));
     expect(ci, contains('native/pdf_xmp/pdf_xmp_smoke.cpp'));
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-569'));
+    expect(ci, contains('311-570'));
     final win = File('windows/runner/CMakeLists.txt').readAsStringSync();
     expect(win,
         contains(r'"${CMAKE_SOURCE_DIR}/../native/pdf_xmp/pdf_xmp.cpp"'));
