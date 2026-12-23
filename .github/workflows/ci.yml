@@ -1777,6 +1777,16 @@ jobs:
           pdfc_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           type native-msvc.txt
+      - name: Compile and run the common resource smoke with MSVC
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
+            native\common\resource_limits_smoke.cpp /Fe:resource_limits_smoke.exe > resource-limits-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          resource_limits_smoke.exe >> resource-limits-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type resource-limits-msvc.txt
+          type resource-limits-msvc.txt >> native-msvc.txt
       # lot 447: the same profile on a Windows kernel, the machine shape
       # the 4.8 Mo/s of the lot 435 was measured on
       - name: Compile and run the profile of the crypt core with MSVC
