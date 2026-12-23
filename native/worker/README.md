@@ -34,6 +34,22 @@ Landlock and seccomp. That CLI verifies the SHA-256 of synthetic `abc` input and
 refuses a render job with exit code 3 and `role_handler_unavailable`, without
 creating output. Render, OCR and image handlers remain unregistered.
 
+## Linux worker launcher (lot 578)
+
+The `linux_worker` Flutter channel uses `linux/runner/worker_launcher.cpp` to
+start only the packaged `bundle/lib/LestangPdfEditorWorker`. Dart never supplies
+an executable path. The launcher validates the request, creates a private
+temporary directory, forks the worker in a new process group, drains stdout and
+stderr without retaining hostile text, enforces an outer wall-clock watchdog
+and kills the process group on timeout.
+
+With `--result-json PATH`, the worker writes a bounded structured result with
+the job id, role, pid, exit code, error code and message. It never writes input
+or output paths into that record. The launcher accepts at most 16 KiB and
+reports `worker_unavailable`, `worker_result_missing`, `worker_result_invalid`
+or `job_timeout` explicitly. There is no Dart or in-process fallback. Render,
+OCR and image handlers remain unregistered.
+
 ## Command line
 
 ```text
@@ -41,7 +57,7 @@ LestangPdfEditorHelper --job-id ID --role render|ocr|image|network \
   --input PATH --output PATH [--memory-mib N] [--cpu-seconds N] \
   [--max-input-bytes N] [--max-output-bytes N] [--max-processes N] \
   [--wall-clock-seconds N] [--build-mode debug|profile|release] \
-  [--total-ram-mib N]
+  [--total-ram-mib N] [--result-json PATH]
 ```
 
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
@@ -49,7 +65,9 @@ policy then uses the Windows fallback reference.
 
 `max_output_bytes = 0` selects the 1 MiB platform default. Linux enforces a
 `RLIMIT_FSIZE`; `SIGXFSZ` returns `output_too_large`.
-`wall_clock_seconds = 0` means that no wall-clock deadline is requested.
+`wall_clock_seconds = 0` means that no worker-internal wall-clock deadline is
+requested. The lot 578 launcher still applies its own 300-second outer watchdog
+when the caller leaves this value at zero.
 
 `cpu_seconds = 0` means that no CPU limit is requested. Linux sets the soft
 `RLIMIT_CPU` deadline to `cpu_seconds` and the hard deadline one second later.
@@ -67,7 +85,10 @@ never logged. An unsafe job id is replaced by `invalid`.
 mandatory capabilities, the fail-closed exit code and refusal-log privacy.
 `native/common/resource_limits_smoke.cpp` pins the Windows-compatible Linux
 address-space policy. The Linux job smoke covers the production adapter and
-the network SHA-256 handler end to end.
+the network SHA-256 handler end to end. The lot 578 launcher smoke covers the
+structured result protocol, missing worker, missing result, hostile render
+refusal and process-group watchdog, and the Flutter Linux build packages and
+executes the worker self-test.
 
 The Windows native-msvc job also compiles and runs this smoke with MSVC, so
 the shared memory policy and measurement JSON are validated on that toolchain.

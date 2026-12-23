@@ -24,6 +24,17 @@ executes the network role beneath the boundary. It pins the SHA-256 of
 synthetic input and refuses render with `role_handler_unavailable`; render,
 OCR and image handlers remain unregistered.
 
+Lot 578 adds the native launch route. The `linux_worker` Flutter channel derives
+`bundle/lib/LestangPdfEditorWorker` beside the runner instead of accepting an
+executable path from Dart. `worker_launcher.cpp` validates the request, forks the
+packaged worker in its own process group, drains worker output without retaining
+hostile text, enforces a watchdog and reads a bounded structured JSON result.
+The worker's optional `--result-json` output excludes input and output paths.
+Missing workers, missing or malformed results and timeouts are explicit errors;
+there is no Dart or in-process fallback. CI runs native launcher smokes and a
+real `flutter build linux --debug` with the packaged worker self-test. Render,
+OCR and image handlers remain unregistered.
+
 ## Resource and measurement policy
 
 Windows defines the minimum compatible memory policy for the same build mode and worker role. Linux resolves an address-space rlimit of two bases plus 1 GiB of runtime headroom and refuses an explicit request below the Windows reference. Debug, profile, and release measurements remain separate. Every job record identifies the physical machine or VM, includes a UTC ISO 8601 timestamp, and excludes hostile file contents and secrets.

@@ -5,5 +5,6 @@ export 'src/sandbox_limits.dart';
 export 'src/sandbox_command.dart';
 export 'src/sandbox_channel.dart';
 export 'src/sandboxed_process.dart';
+export 'src/linux_worker_client.dart';
 export 'image_worker_client.dart';
 export 'image_worker_protocol.dart';

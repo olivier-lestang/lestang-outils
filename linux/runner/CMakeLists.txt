@@ -9,6 +9,10 @@ project(runner LANGUAGES CXX)
 add_executable(${BINARY_NAME}
   "main.cc"
   "my_application.cc"
+  # lot 578: the runner launches only the packaged worker and validates the
+  # portable job request before fork.
+  "worker_launcher.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/worker/job.cpp"
   # lot 367: the native cryptography of the crypt panel ( MD5,
   # SHA-2, RC4, AES-CBC ), linked into the runner and resolved by Dart
   # on DynamicLibrary.process()
@@ -42,6 +46,7 @@ add_executable(${BINARY_NAME}
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
+target_compile_features(${BINARY_NAME} PRIVATE cxx_std_17)
 
 # Add preprocessor definitions for the application ID.
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
@@ -74,6 +79,7 @@ add_executable(LestangPdfEditorWorker
 )
 target_compile_features(LestangPdfEditorWorker PRIVATE cxx_std_17)
 find_package(Threads REQUIRED)
+target_link_libraries(${BINARY_NAME} PRIVATE Threads::Threads)
 target_link_libraries(LestangPdfEditorWorker PRIVATE Threads::Threads)
 
 # Flutter builds the runner target. Build the worker with it and package

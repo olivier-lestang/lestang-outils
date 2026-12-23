@@ -228,6 +228,24 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
         timeout-minutes: 3
+      - name: Build the Linux runner and package the production worker
+        # lot 578: shard 0 already has the GTK development packages. This is
+        # the real Flutter Linux CMake build, not only the standalone CLI.
+        if: matrix.shard == 0
+        run: |
+          flutter build linux --debug --no-pub > linux-worker-build.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            worker=$(find build/linux -type f -path '*/bundle/lib/LestangPdfEditorWorker' -perm -111 | head -1)
+            if [ -z "$worker" ]; then
+              echo "the Linux bundle has no executable LestangPdfEditorWorker" >> linux-worker-build.txt
+              rc=1
+            else
+              "$worker" --self-test >> linux-worker-build.txt 2>&1 || rc=$?
+            fi
+          fi
+          tail -100 linux-worker-build.txt
+          exit $rc
+        timeout-minutes: 10
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
@@ -532,6 +550,28 @@ jobs:
           fi
           if [ -n "$workdir" ]; then rm -rf "$workdir"; fi
           cat native-worker-production.txt
+          exit $rc
+      - name: Build and run the Linux worker launcher smoke
+        # lot 578: the launcher executes only the packaged production worker.
+        # The smoke pins structured success, hostile-role refusal, a missing
+        # result and the process-group watchdog without enabling any handler.
+        run: |
+          rc=0
+          g++ -std=c++17 -O1 -Wall -Wextra -pthread \
+            native/worker/job.cpp linux/runner/worker_launcher.cpp \
+            linux/runner/worker_launcher_smoke.cpp \
+            -o linux_worker_launcher_smoke > native-worker-launcher.txt 2>&1 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O1 -Wall -Wextra \
+              linux/runner/worker_launcher_test_helper.cpp \
+              -o linux_worker_sleep_helper >> native-worker-launcher.txt 2>&1 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            timeout 120 ./linux_worker_launcher_smoke \
+              ./native_worker_production ./linux_worker_sleep_helper \
+              >> native-worker-launcher.txt 2>&1 || rc=$?
+          fi
+          cat native-worker-launcher.txt
           exit $rc
       - name: Compile and run the Linux native sandbox escape smoke
         run: |
