@@ -142,7 +142,7 @@ jobs:
           # lot 537: the house answers its own floor once, the
           # apt provisioning walks to the GitHub runners only,
           # four agents never fight for one dpkg lock
-          elif [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ]; then
+          elif [ "${{ runner.environment }}" = "github-hosted" ]; then
             sudo apt-get update
             # lot 533: ccache walks the same install, the shared
             # libraries of the suite ride the compiler cache
