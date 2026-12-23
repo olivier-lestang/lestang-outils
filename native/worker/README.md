@@ -58,6 +58,9 @@ mandatory capabilities, the fail-closed exit code and refusal-log privacy.
 address-space policy. The Linux job smoke covers the production adapter and
 the network SHA-256 handler end to end.
 
+The Windows native-msvc job also compiles and runs this smoke with MSVC, so
+the shared memory policy and measurement JSON are validated on that toolchain.
+
 The Linux native CI job also compiles and runs the standalone
 `native/worker/main.cpp --self-test` binary. It links no production backend
 and no hostile role handler.
