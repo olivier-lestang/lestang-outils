@@ -40,6 +40,10 @@ policy then uses the Windows fallback reference.
 `RLIMIT_FSIZE`; `SIGXFSZ` returns `output_too_large`.
 `wall_clock_seconds = 0` means that no wall-clock deadline is requested.
 
+`cpu_seconds = 0` means that no CPU limit is requested. Linux sets the soft
+`RLIMIT_CPU` deadline to `cpu_seconds` and the hard deadline one second later.
+A soft `SIGXCPU` result returns `cpu_timeout`; a hard `SIGKILL` remains a refused job.
+
 ## Logs
 
 Refusals are structured JSON on stderr with an ISO 8601 UTC timestamp, job id,
