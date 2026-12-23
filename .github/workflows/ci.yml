@@ -2902,44 +2902,24 @@ jobs:
           flutter build windows --debug --no-pub >> windows-build.txt 2>&1
           if errorlevel 1 exit /b 1
           type windows-build.txt
-      - name: Add the Flutter-bundled CMake to PATH
-        # lot 568: the self-hosted Windows runner does not expose cmake;
-        # probe the Flutter SDK and Visual Studio without changing routing.
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Choose the Windows worker build path
+        # lot 568: use CMake when available and the MSVC developer
+        # environment directly otherwise; runner routing is unchanged.
         shell: powershell
         run: |
           $log = 'windows-build.txt'
-          Add-Content $log '===== Windows worker CMake probe ====='
+          Add-Content $log '===== Windows worker build path ====='
           $cmake = Get-Command cmake -ErrorAction SilentlyContinue
           if ($null -ne $cmake) {
-            Add-Content $log "cmake already available: $($cmake.Source)"
-            return
+            Add-Content $log "cmake available: $($cmake.Source)"
+            echo 'WORKER_DIRECT_MSVC=false' >> $env:GITHUB_ENV
+          } else {
+            Add-Content $log 'cmake unavailable; direct MSVC fallback'
+            echo 'WORKER_DIRECT_MSVC=true' >> $env:GITHUB_ENV
           }
-          Add-Content $log 'cmake not on PATH; probing Flutter SDK'
-          $flutterPath = where.exe flutter | Select-Object -First 1
-          Add-Content $log "flutter path: $flutterPath"
-          if ($flutterPath) {
-            $flutterRoot = Split-Path (Split-Path $flutterPath -Parent) -Parent
-            $cmakeDir = Join-Path $flutterRoot 'bin/cache/cmake/bin'
-            Add-Content $log "Flutter CMake candidate: $cmakeDir"
-            if (Test-Path (Join-Path $cmakeDir 'cmake.exe')) {
-              echo "PATH=$cmakeDir;$env:PATH" >> $env:GITHUB_ENV
-              return
-            }
-          }
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-          if (Test-Path $vswhere) {
-            $vsRoot = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild.CMake -property installationPath
-            if ($vsRoot) {
-              $cmakeDir = Join-Path $vsRoot 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin'
-              Add-Content $log "Visual Studio CMake candidate: $cmakeDir"
-              if (Test-Path (Join-Path $cmakeDir 'cmake.exe')) {
-                echo "PATH=$cmakeDir;$env:PATH" >> $env:GITHUB_ENV
-                return
-              }
-            }
-          }
-          throw 'CMake not found; see windows-build.txt'
       - name: Build and run the Windows native worker self-test
+        if: env.WORKER_DIRECT_MSVC != 'true'
         # lot 567: the standalone worker project stays out of the app build;
         # this explicit target proves the MSVC compilation and self-test.
         shell: cmd
@@ -2951,6 +2931,29 @@ jobs:
             exit /b 1
           )
           cmake --build worker-build --config Debug --target LestangPdfEditorWorker >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
+          worker-build\worker\LestangPdfEditorWorker.exe --self-test >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
+          type windows-build.txt
+      - name: Build and run the Windows native worker self-test with MSVC directly
+        if: env.WORKER_DIRECT_MSVC == 'true'
+        shell: cmd
+        run: |
+          echo ===== Windows worker direct MSVC self-test ===== >> windows-build.txt
+          if not exist worker-build\worker mkdir worker-build\worker
+          cl /nologo /std:c++17 /EHsc /W4 /WX /wd4100 /DNOMINMAX /D_WIN32_WINNT=0x0A00 /DWINVER=0x0A00 /I native\pdf_crypt ^
+            native\worker\main.cpp ^
+            native\worker\job.cpp ^
+            native\worker\job_callback.cpp ^
+            native\worker\job_io.cpp ^
+            native\pdf_crypt\pdf_crypt_native.cpp ^
+            /Fe:worker-build\worker\LestangPdfEditorWorker.exe >> windows-build.txt 2>&1
           if errorlevel 1 (
             type windows-build.txt
             exit /b 1

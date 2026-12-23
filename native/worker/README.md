@@ -68,6 +68,8 @@ The standalone `windows/worker/CMakeLists.txt` project defines
 `worker-build`, compiles it explicitly with MSVC and runs `--self-test`.
 The target links the portable worker sources and the native crypt core, but no
 role handler translation unit.
+If CMake is unavailable, the CI selects the MSVC developer environment and
+compiles the same sources directly with the same warning policy.
 No Windows production backend or role handler is registered.
 
 ## macOS self-test and packaging

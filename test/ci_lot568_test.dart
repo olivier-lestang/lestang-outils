@@ -19,8 +19,10 @@ void main() {
     expect(
       readme,
       contains('The standalone self-test also pins that render, OCR and image'));
-    expect(ci, contains('Add the Flutter-bundled CMake to PATH'));
-    expect(ci, contains('bin/cache/cmake/bin'));
+    expect(ci, contains('ilammy/msvc-dev-cmd@v1'));
+    expect(ci, contains('WORKER_DIRECT_MSVC'));
+    expect(ci, contains('Build and run the Windows native worker self-test with MSVC directly'));
+    expect(ci, contains('cl /nologo /std:c++17 /EHsc /W4 /WX /wd4100'));
   });
 
   test('the CI graph and the lot ceiling stay intact', () {
