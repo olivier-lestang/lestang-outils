@@ -105,10 +105,10 @@ workflow button stays the manual diagnostic.
 Lot 576 gives the heartbeat a housekeeping duty. Every ping prunes
 the diagnostic logs of its own agent: the runner writes one log
 per job under `$RUNNER_DIAGPATH` ( the `_diag` folder ) and never
-grooms them, so every ping drops the files older than fourteen
-days, through `find -mtime +14` on macOS and Linux and a
-`LastWriteTime` filter on Windows. The log of the running job is
-always fresh, so the prune never touches a live file.
+grooms them, so every ping drops the files that are older than
+fourteen days, through `find -mtime +14` on macOS and Linux
+and a `LastWriteTime` filter on Windows. The log of the running
+job is always fresh, so the prune never touches a live file.
 
 The `flutter` action of the repository grooms the SDKs too: after
 a valid setup it keeps exactly one `stable-*` SDK per agent, the
