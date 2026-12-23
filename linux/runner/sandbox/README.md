@@ -49,6 +49,14 @@ copy implementation. The network role links a real SHA-256 hex handler. Render,
 OCR and image roles remain `role_handler_unavailable` until their native
 handlers are linked.
 
+## Runner target and packaging (lot 577)
+
+The real Linux runner CMake project builds `LestangPdfEditorWorker` with this
+adapter and copies it to `bundle/lib/LestangPdfEditorWorker` beside the runner.
+The `native-linux` CI job compiles the same translation units as a standalone
+production CLI and executes the network role through `RunJob`. Render, OCR and
+image roles remain `role_handler_unavailable`; no hostile handler is enabled.
+
 ## Smoke tests
 
 `sandbox_smoke.cpp` runs isolated children and pins `no_new_privs`, network

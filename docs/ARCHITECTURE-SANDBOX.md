@@ -16,6 +16,14 @@ CI validates the embedded helper signature, entitlements, and dynamic dependenci
 
 `linux/runner/sandbox` applies no_new_privs, a runtime-probed Landlock ruleset restricted to the dedicated job workdir, and stacked seccomp BPF filters. The profile does not claim user, mount, PID namespace or cgroup isolation. `RLIMIT_AS` enforces the memory policy; with `max_processes = 1`, a second filter refuses new processes while allowing threads. Higher process counts fail closed without a delegable cgroup v2 `pids` controller, and `RLIMIT_NPROC` is never used. The production adapter dispatches to registered native role handlers; a missing adapter or handler fails closed. Its isolated smokes pin network refusal, workdir write boundaries, CPU and address-space limits, fork refusal, thread allowance, and the network SHA-256 callback end to end.
 
+The real Linux runner CMake project builds `LestangPdfEditorWorker` with
+`sandbox_job_backend.cpp` and the portable worker sources, then copies the
+executable beside the runner in the Linux bundle. The `native-linux` CI job
+also builds the same translation units as a standalone production CLI and
+executes the network role beneath the boundary. It pins the SHA-256 of
+synthetic input and refuses render with `role_handler_unavailable`; render,
+OCR and image handlers remain unregistered.
+
 ## Resource and measurement policy
 
 Windows defines the minimum compatible memory policy for the same build mode and worker role. Linux resolves an address-space rlimit of two bases plus 1 GiB of runtime headroom and refuses an explicit request below the Windows reference. Debug, profile, and release measurements remain separate. Every job record identifies the physical machine or VM, includes a UTC ISO 8601 timestamp, and excludes hostile file contents and secrets.

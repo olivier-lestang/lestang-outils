@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-576.
+    # The ceiling of the living comment is 311-577.
     branches:
       - main
       - pdf-162
@@ -477,6 +477,61 @@ jobs:
             timeout 60 ./native_worker_self_test --self-test >> native-worker-self-test.txt 2>&1 && rc=0 || rc=$?
           fi
           cat native-worker-self-test.txt
+          exit $rc
+      - name: Build and run the Linux production worker CLI
+        # lot 577: the real runner CMake target links the production adapter.
+        # This standalone build proves the same translation units and keeps
+        # hostile roles fail-closed before any handler is enabled.
+        run: |
+          rc=0
+          workdir=
+          g++ -std=c++17 -O1 -Wall -Wextra -pthread \
+            native/worker/main.cpp native/worker/job.cpp \
+            native/worker/job_callback.cpp native/worker/job_io.cpp \
+            native/worker/job_network_callback.cpp \
+            native/pdf_crypt/pdf_crypt_native.cpp \
+            linux/runner/sandbox/sandbox.cpp \
+            linux/runner/sandbox/sandbox_job_backend.cpp \
+            -o native_worker_production > native-worker-production.txt 2>&1 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            workdir=$(mktemp -d /tmp/lestang-lot577-XXXXXX) || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            printf abc > "$workdir/input.bin" || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            timeout 120 ./native_worker_production \
+              --job-id ci-lot-577-network --role network \
+              --input "$workdir/input.bin" --output "$workdir/output.bin" \
+              --memory-mib 1024 --cpu-seconds 5 \
+              --max-input-bytes 3 --max-output-bytes 64 \
+              --max-processes 1 --wall-clock-seconds 30 \
+              --build-mode release --total-ram-mib 8192 \
+              >> native-worker-production.txt 2>&1 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            digest=$(cat "$workdir/output.bin") || rc=$?
+          fi
+          if [ "$rc" -eq 0 ] && [ "$digest" != "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" ]; then
+            echo "unexpected network digest" >> native-worker-production.txt
+            rc=1
+          fi
+          if [ "$rc" -eq 0 ]; then
+            timeout 120 ./native_worker_production \
+              --job-id ci-lot-577-render --role render \
+              --input "$workdir/input.bin" --output "$workdir/render.bin" \
+              --memory-mib 1024 --cpu-seconds 5 \
+              --max-input-bytes 3 --max-output-bytes 64 \
+              --max-processes 1 --wall-clock-seconds 30 \
+              --build-mode release --total-ram-mib 8192 \
+              >> native-worker-production.txt 2>&1 && render_rc=0 || render_rc=$?
+            if [ "$render_rc" -ne 3 ] || [ -e "$workdir/render.bin" ] || ! grep -q "role_handler_unavailable" native-worker-production.txt; then
+              echo "render role was not refused fail-closed" >> native-worker-production.txt
+              rc=1
+            fi
+          fi
+          if [ -n "$workdir" ]; then rm -rf "$workdir"; fi
+          cat native-worker-production.txt
           exit $rc
       - name: Compile and run the Linux native sandbox escape smoke
         run: |

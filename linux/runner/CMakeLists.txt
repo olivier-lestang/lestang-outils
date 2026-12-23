@@ -58,3 +58,31 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 # DynamicLibrary.process() answers null on Linux, the whole core is dead
 # code and the app decrypts with the Dart twin, silently.
 set_target_properties(${BINARY_NAME} PROPERTIES ENABLE_EXPORTS ON)
+
+# lot 577: the real Linux runner project builds the production worker.
+# Linking sandbox_job_backend.cpp registers kLinuxLandlockSeccomp with
+# RunJob instead of leaving every valid job at sandbox_backend_unavailable.
+add_executable(LestangPdfEditorWorker
+  "${CMAKE_SOURCE_DIR}/../native/worker/main.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/worker/job.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/worker/job_callback.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/worker/job_io.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/worker/job_network_callback.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_crypt/pdf_crypt_native.cpp"
+  "sandbox/sandbox.cpp"
+  "sandbox/sandbox_job_backend.cpp"
+)
+target_compile_features(LestangPdfEditorWorker PRIVATE cxx_std_17)
+find_package(Threads REQUIRED)
+target_link_libraries(LestangPdfEditorWorker PRIVATE Threads::Threads)
+
+# Flutter builds the runner target. Build the worker with it and package
+# the executable beside the runner in the Linux bundle.
+add_dependencies(${BINARY_NAME} LestangPdfEditorWorker)
+add_custom_command(TARGET LestangPdfEditorWorker POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/bundle/lib"
+  COMMAND ${CMAKE_COMMAND} -E copy
+          $<TARGET_FILE:LestangPdfEditorWorker>
+          "${CMAKE_BINARY_DIR}/bundle/lib/LestangPdfEditorWorker"
+  COMMENT "Package the confined Linux worker beside the runner"
+)
