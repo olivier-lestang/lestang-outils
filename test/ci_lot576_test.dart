@@ -25,7 +25,7 @@ void main() {
     expect(
         flutterAction,
         contains(
-            "Get-ChildItem -LiteralPath $parent -Directory -Filter 'stable-*'"));
+            r"Get-ChildItem -LiteralPath $parent -Directory -Filter 'stable-*'"));
     expect(
         flutterAction.indexOf('Prune stale self-hosted Flutter SDKs'),
         greaterThan(flutterAction.indexOf('Run setup script')));
