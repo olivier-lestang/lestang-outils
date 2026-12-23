@@ -228,32 +228,26 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
         timeout-minutes: 3
-      - name: Prepare isolated Linux build tools
-        # lot 578: Flutter hardcodes Ninja and clang/clang++. GitHub-hosted
-        # runners install them above. The self-hosted WSL owns its toolchain;
-        # when Ninja or clang is absent, unpack Ninja in RUNNER_TEMP and use
-        # the existing GNU compiler through temporary clang names. Nothing is
-        # installed on the shared machine and the runner routing stays intact.
-        if: matrix.shard == 0 && (runner.os == 'Linux')
+      - name: Install self-hosted Linux runner build dependencies
+        # lot 578: the real Flutter Linux build needs Ninja, clang/clang++ and
+        # the GTK development packages. The GitHub-hosted band installs them
+        # above. Olivier authorized the same floor on the self-hosted WSL; only
+        # missing packages are installed and the runner routing stays intact.
+        if: matrix.shard == 0 && runner.os == 'Linux' && runner.environment == 'self-hosted'
         run: |
-          if command -v ninja >/dev/null 2>&1 && command -v clang >/dev/null 2>&1 && command -v clang++ >/dev/null 2>&1; then
-            exit 0
+          packages=()
+          dpkg -s libgtk-3-dev >/dev/null 2>&1 || packages+=(libgtk-3-dev)
+          dpkg -s libx11-dev >/dev/null 2>&1 || packages+=(libx11-dev)
+          dpkg -s libxi-dev >/dev/null 2>&1 || packages+=(libxi-dev)
+          command -v ninja >/dev/null 2>&1 || packages+=(ninja-build)
+          command -v clang >/dev/null 2>&1 || packages+=(clang)
+          command -v clang++ >/dev/null 2>&1 || packages+=(clang)
+          command -v g++ >/dev/null 2>&1 || packages+=(build-essential)
+          if [ "${#packages[@]}" -gt 0 ]; then
+            sudo apt-get update
+            sudo apt-get install -y "${packages[@]}"
           fi
-          tools="$RUNNER_TEMP/lestang-linux-build-tools"
-          mkdir -p "$tools/bin" "$tools/packages" "$tools/root"
-          if ! command -v ninja >/dev/null 2>&1; then
-            (cd "$tools/packages" && apt-get download ninja-build)
-            dpkg-deb -x "$tools"/packages/ninja-build_*.deb "$tools/root"
-            ln -sf "$tools/root/usr/bin/ninja" "$tools/bin/ninja"
-          fi
-          if ! command -v clang >/dev/null 2>&1; then
-            ln -sf "$(command -v gcc)" "$tools/bin/clang"
-          fi
-          if ! command -v clang++ >/dev/null 2>&1; then
-            ln -sf "$(command -v g++)" "$tools/bin/clang++"
-          fi
-          echo "PATH=$tools/bin:$PATH" >> "$GITHUB_ENV"
-        timeout-minutes: 3
+        timeout-minutes: 10
       - name: Build the Linux runner and package the production worker
         # lot 578: shard 0 already has the GTK development packages. This is
         # the real Flutter Linux CMake build, not only the standalone CLI.
@@ -270,7 +264,7 @@ jobs:
             fi
           fi
           tail -100 linux-worker-build.txt
-          grep -E 'error:|Error|FAILED|failed|cannot|No such file' linux-worker-build.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
+          grep -E 'error:|Error|FAILED|failed|cannot|No such file|pkg-config|gtk|Package' linux-worker-build.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
           exit $rc
         timeout-minutes: 10
       # the github reporter turns every failed test into an annotation of
