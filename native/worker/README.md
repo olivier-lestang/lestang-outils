@@ -23,6 +23,17 @@ authorization only permits an adapter to be called; it does not execute a job.
 Missing memory or process capabilities produce distinct refusal codes and
 never cause a fallback.
 
+## Linux production worker target (lot 577)
+
+The real `linux/runner/CMakeLists.txt` builds `LestangPdfEditorWorker` with
+`sandbox.cpp`, `sandbox_job_backend.cpp` and the portable worker sources, then
+copies the executable to `bundle/lib/LestangPdfEditorWorker` beside the runner.
+The `native-linux` CI job also compiles the same translation units as a
+standalone production CLI and executes the network role through `RunJob` beneath
+Landlock and seccomp. That CLI verifies the SHA-256 of synthetic `abc` input and
+refuses a render job with exit code 3 and `role_handler_unavailable`, without
+creating output. Render, OCR and image handlers remain unregistered.
+
 ## Command line
 
 ```text
