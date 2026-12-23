@@ -10,7 +10,7 @@ void main() {
   final readme = File('native/worker/README.md').readAsStringSync();
 
   test('the Windows job builds and runs the portable worker self-test', () {
-    expect(ci, contains(r'set BUILD_DIR=build\windows\x64\runner'));
+    expect(ci, contains(r'set BUILD_DIR=build\windows\x64'));
     expect(ci, contains('--target LestangPdfEditorWorker'));
     expect(ci, contains(r'"%BUILD_DIR%\worker\LestangPdfEditorWorker.exe" --self-test'));
     expect(cmake, contains('add_executable(LestangPdfEditorWorker EXCLUDE_FROM_ALL'));

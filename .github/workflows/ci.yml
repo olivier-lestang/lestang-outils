@@ -2907,8 +2907,8 @@ jobs:
         shell: cmd
         run: |
           echo ===== Windows worker self-test ===== >> windows-build.txt
-          set BUILD_DIR=build\windows\x64\runner
-          if not exist "%BUILD_DIR%\CMakeCache.txt" set BUILD_DIR=build\windows\runner
+          set BUILD_DIR=build\windows\x64
+          if not exist "%BUILD_DIR%\CMakeCache.txt" set BUILD_DIR=build\windows
           if not exist "%BUILD_DIR%\CMakeCache.txt" set BUILD_DIR=
           if not defined BUILD_DIR (
             echo CMake runner build directory not found >> windows-build.txt
