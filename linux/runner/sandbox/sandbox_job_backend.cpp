@@ -167,6 +167,11 @@ lestang::worker::JobResult RunLinuxJobBackend(
                      "sandboxed job exceeded wall_clock_seconds"};
   }
 
+  if (exit_code == 128 + SIGXCPU) {
+    return JobResult{kExitCpuTimeout, "cpu_timeout",
+                     "sandboxed job exceeded cpu_seconds"};
+  }
+
   if (exit_code == 128 + SIGXFSZ) {
     return JobResult{kExitOutputTooLarge, "output_too_large",
                      "sandboxed job exceeded max_output_bytes"};

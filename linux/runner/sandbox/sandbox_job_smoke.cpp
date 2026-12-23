@@ -84,6 +84,12 @@ int CopyFileJob(void* opaque) {
 
 lestang::worker::JobResult SmokeCopyHandler(
     const lestang::worker::JobRequest& request) {
+  if (request.job_id == "linux-cpu-timeout-smoke") {
+    volatile unsigned long value = 0;
+    while (true) {
+      ++value;
+    }
+  }
   return lestang::worker::CopyJobInputToOutput(request);
 }
 
@@ -311,6 +317,30 @@ int main() {
       access(output_request.output_path.c_str(), F_OK) != 0;
   Pin("output_limit_enforced", output_limit_enforced);
 
+  lestang::worker::JobRequest cpu_request = production_request;
+  cpu_request.job_id = "linux-cpu-timeout-smoke";
+  cpu_request.role = lestang::sandbox::WorkerRole::kRender;
+  cpu_request.limits.cpu_seconds = 1;
+  cpu_request.output_path = std::string(workdir) + "/cpu-timeout-output.txt";
+  const lestang::worker::JobResult cpu_result = RunJob(cpu_request);
+  const bool cpu_timeout_enforced =
+      handler_registered &&
+      cpu_result.exit_code == lestang::worker::kExitCpuTimeout &&
+      cpu_result.error_code == "cpu_timeout" &&
+      access(cpu_request.output_path.c_str(), F_OK) != 0;
+  Pin("cpu_timeout_enforced", cpu_timeout_enforced);
+
+  lestang::worker::JobRequest quick_cpu_request = production_request;
+  quick_cpu_request.job_id = "linux-cpu-timeout-quick-smoke";
+  quick_cpu_request.limits.cpu_seconds = 1;
+  quick_cpu_request.output_path =
+      std::string(workdir) + "/quick-cpu-output.txt";
+  const lestang::worker::JobResult quick_cpu_result = RunJob(quick_cpu_request);
+  const bool quick_cpu_not_timeout =
+      quick_cpu_result.exit_code == 0 &&
+      access(quick_cpu_request.output_path.c_str(), F_OK) == 0;
+  Pin("quick_cpu_not_timeout", quick_cpu_not_timeout);
+
   lestang::worker::JobRequest small_memory_request = production_request;
   small_memory_request.limits.memory_mib = 512;
   small_memory_request.output_path = std::string(workdir) + "/small-output.txt";
@@ -362,6 +392,8 @@ int main() {
   unlink(timeout_request.output_path.c_str());
   unlink(quick_request.output_path.c_str());
   unlink(output_request.output_path.c_str());
+  unlink(cpu_request.output_path.c_str());
+  unlink(quick_cpu_request.output_path.c_str());
   rmdir(workdir);
   return ok ? 0 : 1;
 }
