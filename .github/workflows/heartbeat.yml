@@ -1,16 +1,14 @@
 name: heartbeat
-# The local scheduler tools/ci/heartbeat_scheduler.dart uses
-# tools/ci/ping_schedule.dart for adaptive delays. The GitHub cron is only
-# a best-effort fallback for macOS and Windows; Linux targets require
-# workflow_dispatch so their architecture is always explicit.
+# Lot 573: the heartbeat walks on the MacBook, never in the
+# GitHub queue. A single launchd clock runs tools/ci/heartbeat_house.sh
+# every five minutes: the script proves the local agents, pushes the
+# macOS branch itself, then dispatches the Windows and x64 targets so
+# their proof still runs end to end on the agents of the fixed PC.
+# This workflow answers an explicit dispatch only, as a diagnostic:
+# the Run workflow button proves the agents end to end. See
+# docs/HEARTBEAT-CI.md.
 
 on:
-  schedule:
-    # lot 548: the GitHub cron keeps its five-minute floor, but the
-    # scheduled run answers only the macOS and Windows targets. The
-    # Linux targets answer on workflow_dispatch so a local scheduler
-    # can prove each architecture without a dynamic GitHub cron.
-    - cron: '*/5 * * * *'
   workflow_dispatch:
     inputs:
       target:
@@ -33,7 +31,7 @@ jobs:
     # lot 548: the MacBook answers its own canonical branch. The
     # target check and the empty commit stay explicit for audit.
     runs-on: [self-hosted, macOS]
-    if: github.repository == 'olivier-lestang/lestang-outils' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'macos')
+    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'macos')
     timeout-minutes: 3
     concurrency:
       group: heartbeat-macos
@@ -65,7 +63,7 @@ jobs:
     # native agents. WSL_READY is deliberately not a gate here: the
     # Windows heartbeat proves Windows, not the Linux agents.
     runs-on: [self-hosted, Windows]
-    if: github.repository == 'olivier-lestang/lestang-outils' && (github.event_name != 'workflow_dispatch' || inputs.target == 'all' || inputs.target == 'windows')
+    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'windows')
     timeout-minutes: 3
     concurrency:
       group: heartbeat-windows

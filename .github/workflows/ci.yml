@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-572.
+    # The ceiling of the living comment is 311-573.
     branches:
       - main
       - pdf-162

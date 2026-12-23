@@ -4,10 +4,11 @@
    behind the heartbeat probe, the probe walks the band to the
    house when the last answer of the branch runner-heartbeat
    stays under fifteen minutes and to the GitHub runners when it
-   stales, the heartbeat workflow answers an empty commit every
-   five minutes ( the GitHub cron keeps a five-minute
-   floor, the one-minute walk of the lot 535 never fired, the
-   thirty seconds answer the poll of the runner by itself ), the
+   stales, the heartbeat branches answer an empty commit by
+   the local house script of the lot 573 ( the MacBook owns the
+   only clock every five minutes, the GitHub queue never touches
+   the routine ping, the workflow keeps the manual dispatch as
+   a diagnostic ), the
    pull requests of the forks never wake the machines of the
    house ( the repo is public, a stranger never runs a job on
    them ), one job answers the whole macOS suite ( five jobs
@@ -58,8 +59,11 @@ void main() {
     expect(ci, contains("needs.changes.outputs.macostest == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"));
   });
 
-  test('the heartbeat answers five minutes at most', () {
-    expect(hb, contains("cron: '*/5 * * * *'"));
+  test('the heartbeat answers an explicit dispatch only', () {
+    /* lot 573: the routine freshness moved to the local house
+       script of the MacBook, the GitHub queue never touches the
+       ping again */
+    expect(hb, isNot(contains('cron:')));
     expect(hb, contains('runs-on: [self-hosted, macOS]'));
     expect(hb, contains('ping-macos'));
     expect(hb, contains('runner-heartbeat'));
@@ -79,7 +83,7 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains("'lot-*'"));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-572'));
+    expect(ci, contains('311-573'));
   });
 }
 

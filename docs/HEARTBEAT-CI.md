@@ -1,0 +1,88 @@
+# The heartbeat of the house
+
+Lot 573 moved the routine heartbeat out of the GitHub queue. One
+machine, the MacBook, owns the only clock: a busy band never
+queues the ping again, and no second scheduler can ever dispatch
+it twice.
+
+## The model
+
+Every five minutes, a launchd timer on the MacBook runs
+`tools/ci/heartbeat_house.sh`:
+
+1. The script proves the local agents ( the `Runner.Listener`
+   processes ) and pushes the empty commit to
+   `runner-heartbeat-macos` itself.
+2. The script dispatches the Windows and x64 pings through
+   `gh workflow run`; those jobs still run on the agents of the
+   fixed PC, so the Windows and x64 proofs stay end to end.
+3. The ARM64 target is never dispatched: the VM is retired, and a
+   dead label would only stack a mute queue.
+
+`heartbeat.yml` keeps no schedule. The four ping jobs answer an
+explicit dispatch only: the Run workflow button stays the manual
+diagnostic that proves the agents end to end. The probe of
+`ci.yml` did not change: it still reads the four
+`runner-heartbeat-*` branches with its fifteen-minute threshold,
+and a stale branch still walks the band to the GitHub runners.
+
+A machine that is off, or whose agents are dead, lets its branch
+stale: the routing falls back to GitHub, honestly. The house
+script pushes the macOS branch only when the local agents answer.
+
+## The clock on the MacBook
+
+`~/Library/LaunchAgents/com.lestang.heartbeat.plist`, with the
+path adapted to the clone of the MacBook:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.lestang.heartbeat</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>-lc</string>
+    <string>exec bash "$HOME/projects/lestang-outils/tools/ci/heartbeat_house.sh"</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/lestang-heartbeat.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/lestang-heartbeat.err</string>
+</dict>
+</plist>
+```
+
+Then:
+
+```bash
+launchctl load -w ~/Library/LaunchAgents/com.lestang.heartbeat.plist
+launchctl list | grep lestang
+tail -f /tmp/lestang-heartbeat.log
+```
+
+`launchctl unload -w` removes the clock. The timer keeps no memory
+resident between ticks: the script lives a few seconds, pushes,
+then disappears.
+
+## The single-clock rule
+
+One machine answers one clock. The retired
+`tools/ci/heartbeat_scheduler.dart` could run twice and dispatch
+the ping twice; the launchd timer of the MacBook is the only
+automatic source of heartbeats. Never run the house script by
+hand in a loop, and never install a second timer: the Run
+workflow button stays the manual diagnostic.
+
+## Prerequisites
+
+- `gh` authenticated on the MacBook ( `gh auth token` answers ).
+- The clone of the repository on `main`, with
+  `tools/ci/heartbeat_house.sh` present.

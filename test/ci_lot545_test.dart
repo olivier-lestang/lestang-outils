@@ -41,7 +41,7 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-572'));
+    expect(ci, contains('311-573'));
     expect(ci, isNot(contains('311-544')));
   });
 
