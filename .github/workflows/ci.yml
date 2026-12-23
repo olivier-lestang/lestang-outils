@@ -256,7 +256,16 @@ jobs:
         # the real Flutter Linux CMake build, not only the standalone CLI.
         if: matrix.shard == 0
         run: |
-          flutter build linux --debug --no-pub > linux-worker-build.txt 2>&1 && rc=0 || rc=$?
+          {
+            echo "=== Linux build toolchain ==="
+            for tool in ninja clang clang++ pkg-config cmake g++; do
+              printf '%s=' "$tool"
+              command -v "$tool" || true
+            done
+            pkg-config --modversion gtk+-3.0 || true
+            pkg-config --variable pc_path pkg-config || true
+          } > linux-worker-build.txt
+          flutter build linux --debug --no-pub >> linux-worker-build.txt 2>&1 && rc=0 || rc=$?
           if [ "$rc" -eq 0 ]; then
             worker=$(find build/linux -type f -path '*/bundle/lib/LestangPdfEditorWorker' -perm -111 | head -1)
             if [ -z "$worker" ]; then
@@ -411,6 +420,8 @@ jobs:
             grep -n -A3 'Expected:\|Actual:\|Some tests failed\|All tests passed' test.txt 2>/dev/null | head -60 || true
             echo "===== test.txt ( tail )"
             tail -25 test.txt 2>/dev/null || true
+            echo "===== linux-worker-build.txt ( tail )"
+            tail -120 linux-worker-build.txt 2>/dev/null || true
           } > ci-tail.txt || true
           d=$(mktemp -d)
           cp ci-tail.txt "$d/ci-tail.txt"
