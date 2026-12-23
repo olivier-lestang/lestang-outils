@@ -3,7 +3,8 @@
 Lot 573 moved the routine heartbeat out of the GitHub queue. One
 machine, the MacBook, owns the only clock: a busy band never
 queues the ping again, and no second scheduler can ever dispatch
-it twice.
+it twice. Lot 575 makes the single run of the tick walk every
+living band and versions the LaunchAgent in the repository.
 
 ## The model
 
@@ -12,13 +13,21 @@ Every five minutes, a launchd timer on the MacBook runs
 
 1. The script proves the local agents ( the `Runner.Listener`
    processes ) and pushes the empty commit to
-   `runner-heartbeat-macos` itself.
+   `runner-heartbeat-macos` itself: the branch stays fresh even
+   when the two agents are busy with a big run.
 2. The script dispatches ONE run through `gh workflow run`, with
    `-f target=house -f source=house`: inside that single run the
-   `ping-windows` and `ping-linux-x64` jobs still run on the agents
-   of the fixed PC, so the Windows and x64 proofs stay end to end.
+   `ping-macos`, `ping-windows` and `ping-linux-x64` jobs answer
+   ( lot 575 ). The macOS ping walks the local agents, the Windows
+   and x64 pings the agents of the fixed PC: every living band
+   shows green with its provenance on the Actions page, and every
+   proof stays end to end. When the macOS agents are busy, the
+   concurrency group cancels the queued ping instead of stacking
+   it, and the direct push of the script keeps the branch fresh.
 3. The ARM64 target is never dispatched: the VM is retired, and a
-   dead label would only stack a mute queue.
+   dead label would only stack a mute queue. The ARM64 ping keeps
+   answering the manual diagnostic only, so its tile stays skipped
+   on a tick run, by design.
 
 `heartbeat.yml` keeps no schedule. The four ping jobs answer an
 explicit dispatch only: the Run workflow button stays the manual
@@ -35,55 +44,52 @@ script pushes the macOS branch only when the local agents answer.
 
 Every heartbeat commit carries its origin next to its UTC time:
 `heartbeat <time> from <source>`. The house script stamps its own
-push of `runner-heartbeat-macos` with `house`, and its dispatch
-passes `-f target=house -f source=house`, so a `git log` on a
-heartbeat branch answers where a ping came from. The `source`
-input is optional: a manual Run workflow answers `manual` by
-default, and the run page shows both inputs. The local journal
-`/tmp/lestang-heartbeat.log` writes one line per tick with the
-UTC time and the host, including the ticks that push nothing.
+push of `runner-heartbeat-macos` with `from house`, and its
+dispatch passes `-f target=house -f source=house`, so a `git log`
+on a heartbeat branch answers where a ping came from. The
+`source` input is optional: a manual Run workflow answers `manual`
+by default, and the run page shows both inputs.
 
-## The clock on the MacBook
+The local journal `/tmp/lestang-heartbeat.log` writes one line
+per tick, including the ticks that push nothing:
 
-`~/Library/LaunchAgents/com.lestang.heartbeat.plist`, with the
-path adapted to the clone of the MacBook:
-
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>com.lestang.heartbeat</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/bin/bash</string>
-    <string>-lc</string>
-    <string>exec bash "$HOME/projects/lestang-outils/tools/ci/heartbeat_house.sh"</string>
-  </array>
-  <key>StartInterval</key>
-  <integer>300</integer>
-  <key>RunAtLoad</key>
-  <true/>
-  <key>StandardOutPath</key>
-  <string>/tmp/lestang-heartbeat.log</string>
-  <key>StandardErrorPath</key>
-  <string>/tmp/lestang-heartbeat.err</string>
-</dict>
-</plist>
+```
+heartbeat house tick 2026-12-23T12:31:44Z host MacBook boot 2026-12-23T08:42:10Z
 ```
 
-Then:
+The `boot` stamp is the boot time of the machine ( lot 575 ): a
+tick seconds after the boot proves that the LaunchAgent ran the
+script at the start of the session ( `RunAtLoad` ), and the space
+between two ticks answers whether the machine slept.
+
+## The clock on the MacBook, versioned in the repository
+
+The LaunchAgent lives in the repository:
+`tools/ci/com.lestang.heartbeat.plist` ( `StartInterval 300`,
+`RunAtLoad`, logs in `/tmp/lestang-heartbeat.log` and `.err`,
+the script of the clone at `~/lestang-outils` ). To install or
+reinstall it, from the clone on `main`:
 
 ```bash
-launchctl load -w ~/Library/LaunchAgents/com.lestang.heartbeat.plist
-launchctl list | grep lestang
-tail -f /tmp/lestang-heartbeat.log
+bash tools/ci/install_heartbeat_launchagent.sh
 ```
 
-`launchctl unload -w` removes the clock. The timer keeps no memory
-resident between ticks: the script lives a few seconds, pushes,
-then disappears.
+The installer is idempotent: it lints the plist, copies it to
+`~/Library/LaunchAgents`, bootouts the previous agent if any, then
+bootstraps the new one, which fires a tick at once ( `RunAtLoad` ).
+The plist expects the clone at `~/lestang-outils`: the installer
+fails loudly before touching launchd when the script is not
+there. Migrating the clock to another Mac is therefore a clone,
+a `gh auth login`, and the installer command.
+
+To remove the clock:
+
+```bash
+launchctl bootout "gui/$(id -u)" ~/Library/LaunchAgents/com.lestang.heartbeat.plist
+```
+
+The timer keeps no memory resident between ticks: the script
+lives a few seconds, pushes, then disappears.
 
 ## The single-clock rule
 

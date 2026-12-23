@@ -17,7 +17,7 @@ void main() {
     expect(
         hb,
         contains("github.event_name == 'workflow_dispatch' && " +
-            "(inputs.target == 'all' || inputs.target == 'macos')"));
+            "(inputs.target == 'all' || inputs.target == 'macos' || inputs.target == 'house')"));
     expect(
         hb,
         contains("github.event_name == 'workflow_dispatch' && " +
