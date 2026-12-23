@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-580).
+   the living comment walks here too (0 pins of 311-581).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:ffi' as ffi;
@@ -53,6 +53,53 @@ class _Releases {
   }
 }
 
+/* Lot 581: the declarations of the lot 372 group walk back to their
+   original home, the top level of the file: a const the tests never
+   read ( plainV3, the hex of the plaintext vector ) stays legal here,
+   the analyzer never tracks the reads of a public top-level element,
+   while the same const demoted to a local of the group closure
+   reddened the analyze with unused_local_variable and killed the
+   shard 0 of every run of the lot 580, on the house WSL and on the
+   GitHub runners alike. */
+Uint8List h(String s) => Uint8List.fromList(hex.decode(s));
+EncryptInfo info(CryptScheme scheme, int lengthBytes, {bool meta = true}) =>
+    EncryptInfo(
+      filter: 'Standard',
+      v: scheme == CryptScheme.aes128 ? 4 : 5,
+      r: scheme == CryptScheme.aes128 ? 4 : 6,
+      p: -3392,
+      lengthBytes: lengthBytes,
+      encryptMetadata: meta,
+      cfm: scheme == CryptScheme.aes128 ? 'AESV2' : 'AESV3',
+      stmF: 'StdCF',
+      strF: 'StdCF',
+      u: Uint8List(48),
+      o: Uint8List(48),
+      ue: Uint8List(0),
+      oe: Uint8List(0),
+      perms: Uint8List(0),
+      id0: h('0123456789abcdeffedcba9876543210'),
+      scheme: scheme,
+    );
+/* AESV3 fileKey 000102..1f, object 12 generation 0, AES-256-CBC
+   ( IV at the head, PKCS#7 ). lot 381: algorithm 3.1 gives an AESV3
+   file the FILE KEY as the object key, so the ciphertext was
+   regenerated with it ( the lots 367-380 vector came from the
+   SHA-256 of the code, which froze the bug ). */
+const fkV3 =
+    '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
+const streamV3 =
+    'a0a1a2a3a4a5a6a7a8a9aaabacadaeaf'
+    '385943a36d4b3eab0c37ad18f684f62b6f4f9a67795831b2ac4876e1057da61f3aee7bd8d33a9a58a085cdbf3bcbba5517fd6a3367d32b61e48b22d51658800a';
+const plainV3 =
+    '48656c6c6f205044462073747265616d2c2074686973206973206120736563726574207061676520636f6e74656e7421';
+/* AESV2 ( R4 ): fileKey of the R4 vector, object 7 generation 3. */
+const fkV2 = '707010458019885b5df41cfea1e224c8';
+Uint8List pkcs7Pad(List<int> d) {
+  final p = 16 - (d.length % 16);
+  return Uint8List.fromList([...d, ...List.filled(p, p)]);
+}
+
 void main() {
   group('Lot 372 pieges', () {
     // original file: pdf_crypt_pieges_372_test.dart
@@ -67,45 +114,6 @@ void main() {
        decrypted, the ByteRange digested on the original ciphertext ).
        No real password rides here.
        SPDX-License-Identifier: MIT. */
-
-    Uint8List h(String s) => Uint8List.fromList(hex.decode(s));
-    EncryptInfo info(CryptScheme scheme, int lengthBytes, {bool meta = true}) =>
-        EncryptInfo(
-          filter: 'Standard',
-          v: scheme == CryptScheme.aes128 ? 4 : 5,
-          r: scheme == CryptScheme.aes128 ? 4 : 6,
-          p: -3392,
-          lengthBytes: lengthBytes,
-          encryptMetadata: meta,
-          cfm: scheme == CryptScheme.aes128 ? 'AESV2' : 'AESV3',
-          stmF: 'StdCF',
-          strF: 'StdCF',
-          u: Uint8List(48),
-          o: Uint8List(48),
-          ue: Uint8List(0),
-          oe: Uint8List(0),
-          perms: Uint8List(0),
-          id0: h('0123456789abcdeffedcba9876543210'),
-          scheme: scheme,
-        );
-    /* AESV3 fileKey 000102..1f, object 12 generation 0, AES-256-CBC
-       ( IV at the head, PKCS#7 ). lot 381: algorithm 3.1 gives an AESV3
-       file the FILE KEY as the object key, so the ciphertext was
-       regenerated with it ( the lots 367-380 vector came from the
-       SHA-256 of the code, which froze the bug ). */
-    const fkV3 =
-        '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
-    const streamV3 =
-        'a0a1a2a3a4a5a6a7a8a9aaabacadaeaf'
-        '385943a36d4b3eab0c37ad18f684f62b6f4f9a67795831b2ac4876e1057da61f3aee7bd8d33a9a58a085cdbf3bcbba5517fd6a3367d32b61e48b22d51658800a';
-    const plainV3 =
-        '48656c6c6f205044462073747265616d2c2074686973206973206120736563726574207061676520636f6e74656e7421';
-    /* AESV2 ( R4 ): fileKey of the R4 vector, object 7 generation 3. */
-    const fkV2 = '707010458019885b5df41cfea1e224c8';
-    Uint8List pkcs7Pad(List<int> d) {
-      final p = 16 - (d.length % 16);
-      return Uint8List.fromList([...d, ...List.filled(p, p)]);
-    }
 
       group('lot 372 whole-file pitfalls', () {
         test('P1: a nested inline /Encrypt dictionary is blanked whole', () {
