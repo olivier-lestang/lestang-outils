@@ -178,7 +178,7 @@ gboolean LinuxWorkerResponseIdle(gpointer opaque) {
   return G_SOURCE_REMOVE;
 }
 
-gpointer LinuxWorkerRunThread(gpointer opaque) {
+extern "C" gpointer LinuxWorkerRunThread(gpointer opaque) {
   auto* data = static_cast<LinuxWorkerCallData*>(opaque);
   if (data != nullptr) {
     data->result = lestang::runner::RunLinuxWorker(
@@ -214,9 +214,8 @@ void LinuxWorkerMethodCallHandler(FlMethodChannel* channel,
   data->call = static_cast<FlMethodCall*>(g_object_ref(method_call));
   data->request = std::move(request);
 
-  g_autoptr(GError) thread_error = nullptr;
   GThread* thread = g_thread_new("lestang-linux-worker", LinuxWorkerRunThread,
-                                 data, &thread_error);
+                                 data, nullptr);
   if (thread == nullptr) {
     g_object_unref(data->call);
     delete data;
