@@ -82,6 +82,15 @@ jobs:
       # node 24, the runner deprecates the node 20 of v4
       - uses: actions/checkout@v5
         timeout-minutes: 3
+      - name: Use runner temporary storage on Linux
+        if: runner.os == 'Linux'
+        run: |
+          # WSL /tmp can be a small full tmpfs while the runner disk has space.
+          mkdir -p "$RUNNER_TEMP/tmp"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          df -h "$RUNNER_TEMP/tmp"
       # lot 552: self-hosted agents keep a persistent pub cache named
       # after the runner; the GitHub-hosted fallback uses runner.temp
       # and an actions cache keyed by OS, architecture and lockfile.
@@ -496,7 +505,16 @@ jobs:
       CCACHE_COMPRESS: '1'
     steps:
       - uses: actions/checkout@v5
-      # lot 532: the compiles of the job ride ccache instead of
+      - name: Use runner temporary storage on Linux
+        if: runner.os == 'Linux'
+        run: |
+          # WSL /tmp can be a small full tmpfs while the runner disk has space.
+          mkdir -p "$RUNNER_TEMP/tmp"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          df -h "$RUNNER_TEMP/tmp"
+ instead of
       # the raw tree caches of the lot 531: a restored tree
       # answered seconds of build, a STALE tree could skip a
       # rebuild the flags changed under, ccache replays only the
@@ -1034,7 +1052,16 @@ jobs:
       CCACHE_COMPRESS: '1'
     steps:
       - uses: actions/checkout@v5
-      # lot 532: the compiles of the suite ride ccache, the key
+      - name: Use runner temporary storage on Linux
+        if: runner.os == 'Linux'
+        run: |
+          # WSL /tmp can be a small full tmpfs while the runner disk has space.
+          mkdir -p "$RUNNER_TEMP/tmp"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          df -h "$RUNNER_TEMP/tmp"
+, the key
       # walks the whole native tree like the halves above
       # lot 537: the machines of the house answer their own
       # floor once, the apt provisioning walks to the GitHub
@@ -1367,7 +1394,16 @@ jobs:
       CCACHE_COMPRESS: '1'
     steps:
       - uses: actions/checkout@v5
-      # lot 406: the runner of Windows compiles the two cores with MSVC
+      - name: Use runner temporary storage on Linux
+        if: runner.os == 'Linux'
+        run: |
+          # WSL /tmp can be a small full tmpfs while the runner disk has space.
+          mkdir -p "$RUNNER_TEMP/tmp"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          df -h "$RUNNER_TEMP/tmp"
+ the runner of Windows compiles the two cores with MSVC
       # /W4 /WX, and no job of this file ever touched that half of the
       # sources: the #if defined(_WIN32) code path ( the UTF-16 paths of
       # the lot 405, the CreateFileW of the crypt ) was compiled by
