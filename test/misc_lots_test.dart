@@ -1,0 +1,1096 @@
+/* Lot 580: the misc lot suites of the lots walk one file. Every
+   original suite keeps its header, its lot group and its pins
+   verbatim below; the consolidation never rewrites an
+   assertion, it only packs the suites ( a colliding private
+   class walks the prefix of its lot ). The ceiling pin of
+   the living comment walks here too (0 pins of 311-580).
+   SPDX-License-Identifier: MIT. */
+import 'dart:io';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/core/image_edge.dart';
+import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart' show EditorPermissions;
+import 'package:lestang_outils/pdf_editor/model/save_policy.dart' show savePolicyOf, savePolicyTwin;
+import 'package:lestang_outils/pdf_editor/ui/ribbon/pdf_ribbon.dart';
+import 'package:lestang_outils/pdf_editor/ui/ribbon/ribbon_model.dart';
+import 'package:lestang_outils/pdf_editor/ui/ribbon/ribbon_tab_strip.dart';
+import 'package:lestang_outils/pdf_editor/ui/shared/search_bar.dart' show SearchBarTemplate;
+import 'package:lestang_outils/pdf_editor/ui/titlebar/bar_separator.dart';
+import 'package:lestang_outils/pdf_editor/ui/titlebar/doc_name_badge.dart';
+import 'package:lestang_outils/pdf_editor/ui/titlebar/pdf_titlebar.dart';
+import 'package:lestang_outils/pdf_editor/ui/titlebar/qat_buttons.dart';
+import 'package:lestang_outils/pdf_editor/ui/titlebar/title_search_box.dart';
+import 'package:lestang_outils/shared/mock_slider.dart';
+import 'package:lestang_outils/shared/mock_spinner.dart';
+import 'package:lestang_outils/shared/palette_editor.dart';
+
+class _Lot424RibbonFakeActions implements PdfEditorActions {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _Lot424TitlebarFakeActions implements PdfEditorActions {
+  final calls = <String>[];
+
+  @override
+  void undoMark() => calls.add('undo');
+
+  @override
+  void redoMark() => calls.add('redo');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _Lot425ChromeFakeActions implements PdfEditorActions {
+  final calls = <String>[];
+
+  @override
+  void undoMark() => calls.add('undo');
+
+  @override
+  void redoMark() => calls.add('redo');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+void main() {
+  group('Lot 423 ribbon strip', () {
+    // original file: pdf_ribbon_strip_lot423_test.dart
+    /* Lot 550: the double click reads an injected clock, so this test no
+       longer depends on the real time of a loaded macOS runner.
+       Lot 423: the row of the ribbon tabs folds the strip on a double
+       click, the Deplier button of the right end brings it back and
+       only shows while the strip is folded. The row reads Affichage
+       after the rename, Protéger right after it.
+       SPDX-License-Identifier: MIT. */
+
+    Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
+
+      testWidgets('a double click folds the strip, Deplier brings it back',
+          (tester) async {
+        tester.view.physicalSize = const Size(1400, 600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final tr = Translator('fr');
+        var open = true;
+        var fakeNow = DateTime.utc(2026);
+
+        await tester.pumpWidget(_host(StatefulBuilder(
+          builder: (context, setLocal) => RibbonTabStrip(
+            translator: tr,
+            palette: editorPalette(false),
+            tab: PdfRibbonTab.home,
+            formatVisible: false,
+            fileOpen: false,
+            onSelectTab: (_) {},
+            onOpenFile: () {},
+            collapsed: !open,
+            onToggle: () => setLocal(() => open = !open),
+            now: () => fakeNow,
+          ),
+        )));
+
+        /* the strip is open, the Deplier button owns no seat */
+        expect(find.text(tr.t('pdf-ribbon-expand')), findsNothing);
+
+        /* the double click of a tab folds the strip */
+        await tester.tap(find.text(tr.t('home')));
+        fakeNow = fakeNow.add(const Duration(milliseconds: 60));
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.tap(find.text(tr.t('home')));
+        await tester.pumpAndSettle();
+        expect(open, isFalse);
+        expect(find.text(tr.t('pdf-ribbon-expand')), findsOneWidget);
+
+        /* the button of the right end brings the strip back, then it
+           leaves the row */
+        await tester.tap(find.text(tr.t('pdf-ribbon-expand')));
+        await tester.pumpAndSettle();
+        expect(open, isTrue);
+        expect(find.text(tr.t('pdf-ribbon-expand')), findsNothing);
+      });
+
+      testWidgets('the row reads Affichage then Protéger', (tester) async {
+        tester.view.physicalSize = const Size(1400, 600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final tr = Translator('fr');
+
+        await tester.pumpWidget(_host(RibbonTabStrip(
+          translator: tr,
+          palette: editorPalette(false),
+          tab: PdfRibbonTab.view,
+          formatVisible: false,
+          fileOpen: false,
+          onSelectTab: (_) {},
+          onOpenFile: () {},
+        )));
+
+        expect(find.text(tr.t('pdf-tab-protect')), findsOneWidget);
+        final view = tester.getTopLeft(find.text(tr.t('pdf-tab-view'))).dx;
+        final protect = tester.getTopLeft(find.text(tr.t('pdf-tab-protect'))).dx;
+        final organize = tester.getTopLeft(find.text(tr.t('pdf-tab-organize'))).dx;
+        /* lot 423: the Protect tab walks right after View ( renamed
+           Affichage ), before the Organize tab */
+        expect(view < protect, isTrue);
+        expect(protect < organize, isTrue);
+      });
+  });
+
+  group('Lot 423 shared controls', () {
+    // original file: shared_controls_lot423_test.dart
+    /* Lot 423: the two gabarits of the editor. The slider reads the
+       mockup ( 104 px wide, steps of five between 25 and 400 ), the
+       loading wheel turns an arc of the accent, and no Material
+       indicator answers the walks of the window any more.
+       SPDX-License-Identifier: MIT. */
+
+    Widget _host(Widget child) =>
+        MaterialApp(home: Scaffold(body: Center(child: child)));
+
+      testWidgets('the slider of the mockup reads 104 px, steps of five',
+          (tester) async {
+        final calls = <double>[];
+        await tester.pumpWidget(_host(MockSlider(
+          value: 100,
+          min: 25,
+          max: 400,
+          divisions: 75,
+          accent: const Color(0xFFD21339),
+          onChanged: calls.add,
+        )));
+
+        expect(tester.getSize(find.byType(MockSlider)), const Size(104, 24));
+        final slider = tester.widget<Slider>(find.byType(Slider));
+        expect(slider.min, 25);
+        expect(slider.max, 400);
+        expect(slider.divisions, 75);
+
+        /* a walk of the pointer answers the caller by steps of five */
+        await tester.drag(find.byType(Slider), const Offset(30, 0));
+        await tester.pump();
+        expect(calls, isNotEmpty);
+        /* the grid of 5 carries the rounding noise of the divisions, so
+           the walk is measured against the nearest step, not by a modulo */
+        for (final v in calls) {
+          final step = ((v - 25) / 5).round() * 5 + 25;
+          expect(step, closeTo(v, 1e-6));
+        }
+      });
+
+      testWidgets('the wheel of the mockup turns an arc of the accent',
+          (tester) async {
+        await tester.pumpWidget(
+            _host(const MockSpinner(size: 24, color: Color(0xFFD21339))));
+
+        expect(tester.getSize(find.byType(MockSpinner)), const Size(24, 24));
+        /* the Material indicator left the walks of the editor */
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+
+        /* the turn never settles, a busy sign has no rest */
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(find.byType(MockSpinner), findsOneWidget);
+
+        /* the unmount stops the turn, no ticker outlives the test */
+        await tester.pumpWidget(_host(const SizedBox()));
+      });
+  });
+
+  group('Lot 424 ribbon', () {
+    // original file: pdf_ribbon_lot424_test.dart
+    /* Lot 424: the Expand button rides the middle of the tabs and lost its
+       chevron, and a ribbon that came for one visit folds at its next
+       click, the gesture of Word.
+       SPDX-License-Identifier: MIT. */
+
+    PdfEditorViewState _state() => const PdfEditorViewState(
+          busy: false,
+          hasDocument: true,
+          documentPath: '/tmp/rapport-283.pdf',
+          pageCount: 3,
+          selectedCount: 0,
+          marksCount: 0,
+          recentPaths: ['/tmp/rapport-283.pdf'],
+          canMakeDefault: false,
+          searchOpen: false,
+          outlineOpen: false,
+          railOpen: false,
+          viewMode: 0,
+          formatVisible: false,
+          dpi: 150,
+          quality: 90,
+          activeTool: 'select',
+          docName: 'rapport-283.pdf',
+          modified: false,
+          zoomPercent: 100,
+          currentPage: 1,
+          fileSizeLabel: '1.0 Mo',
+          isProtected: false,
+          interfaceLang: 'fr',
+        );
+    Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
+
+      testWidgets('the Expand button rides the tabs and carries no chevron',
+          (tester) async {
+        final tr = Translator('fr');
+        tester.view.physicalSize = const Size(1200, 400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(_host(RibbonTabStrip(
+          translator: tr,
+          palette: editorPalette(false),
+          tab: PdfRibbonTab.home,
+          formatVisible: false,
+          fileOpen: false,
+          onSelectTab: (_) {},
+          onOpenFile: () {},
+          collapsed: true,
+          onToggle: () {},
+        )));
+
+        final label = find.text(tr.t('pdf-ribbon-expand'));
+        expect(label, findsOneWidget);
+        /* lot 424: the word alone, the chevron left the button */
+        expect(find.byIcon(Icons.expand_more), findsNothing);
+
+        /* the middle of the button sits on the middle of the tabs, not on
+           the floor of the strip */
+        final seat = tester.getCenter(label);
+        final tab = tester.getCenter(find.text(tr.t('home')));
+        expect((seat.dy - tab.dy).abs(), lessThan(1.5));
+
+        /* and it keeps the height of the Reply button of the threads */
+        final frame = tester.getSize(
+            find.ancestor(of: label, matching: find.byType(Container)).first);
+        expect(frame.height, kRibbonExpandHeight);
+      });
+
+      testWidgets('a ribbon that came for one visit folds at its next click',
+          (tester) async {
+        final tr = Translator('fr');
+        var folded = 0;
+
+        await tester.pumpWidget(_host(PdfRibbon(
+          translator: tr,
+          dark: false,
+          state: _state(),
+          actions: _Lot424RibbonFakeActions(),
+          tab: PdfRibbonTab.home,
+          onSelectTab: (_) {},
+          onOpenFile: () {},
+          fileOpen: false,
+          transient: true,
+          onFold: () => folded++,
+        )));
+
+        expect(find.text(tr.t('pdf-group-clipboard')), findsOneWidget);
+        await tester.tap(find.text(tr.t('pdf-group-clipboard')));
+        await tester.pump();
+        expect(folded, 1);
+      });
+
+      testWidgets('a pinned ribbon ignores the click of its body',
+          (tester) async {
+        final tr = Translator('fr');
+        var folded = 0;
+
+        await tester.pumpWidget(_host(PdfRibbon(
+          translator: tr,
+          dark: false,
+          state: _state(),
+          actions: _Lot424RibbonFakeActions(),
+          tab: PdfRibbonTab.home,
+          onSelectTab: (_) {},
+          onOpenFile: () {},
+          fileOpen: false,
+          onFold: () => folded++,
+        )));
+
+        await tester.tap(find.text(tr.t('pdf-group-clipboard')));
+        await tester.pump();
+        expect(folded, 0);
+      });
+  });
+
+  group('Lot 424 titlebar', () {
+    // original file: pdf_titlebar_lot424_test.dart
+    /* Lot 424: the quick access buttons read 45 px, the history sits right
+       of the print and the disabled buttons answer the hover like the
+       others; the name of the document runs until 45 px before the search
+       box.
+       SPDX-License-Identifier: MIT. */
+
+    PdfEditorViewState _state({String name = 'rapport-283.pdf', bool modified = false}) =>
+        PdfEditorViewState(
+          busy: false,
+          hasDocument: true,
+          documentPath: '/tmp/$name',
+          pageCount: 3,
+          selectedCount: 0,
+          marksCount: 0,
+          recentPaths: ['/tmp/$name'],
+          canMakeDefault: false,
+          searchOpen: false,
+          outlineOpen: false,
+          railOpen: false,
+          viewMode: 0,
+          formatVisible: false,
+          dpi: 150,
+          quality: 90,
+          activeTool: 'select',
+          docName: name,
+          modified: modified,
+          zoomPercent: 100,
+          currentPage: 1,
+          fileSizeLabel: '1.0 Mo',
+          isProtected: false,
+          interfaceLang: 'fr',
+        );
+    Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
+
+      const icons = [
+        Icons.folder_open_outlined,
+        Icons.save_outlined,
+        Icons.print_outlined,
+        Icons.undo,
+        Icons.redo,
+      ];
+
+      testWidgets('the quick access buttons read 45 px of width', (tester) async {
+        final tr = Translator('fr');
+        await tester.pumpWidget(_host(QatButtons(
+          translator: tr,
+          palette: editorPalette(false),
+          actions: _Lot424TitlebarFakeActions(),
+          canUndo: true,
+          canRedo: true,
+        )));
+
+        for (final icon in icons) {
+          final seat = tester.getSize(find.byType(QatButton).at(icons.indexOf(icon)));
+          expect(seat.width, kQatButtonWidth);
+          expect(seat.height, kQatButtonHeight);
+          expect(find.byIcon(icon), findsOneWidget);
+        }
+      });
+
+      testWidgets('the history sits right of the print', (tester) async {
+        final tr = Translator('fr');
+        await tester.pumpWidget(_host(QatButtons(
+          translator: tr,
+          palette: editorPalette(false),
+          actions: _Lot424TitlebarFakeActions(),
+          canUndo: true,
+          canRedo: true,
+        )));
+
+        double x(IconData icon) => tester.getCenter(find.byIcon(icon)).dx;
+        expect(x(Icons.folder_open_outlined), lessThan(x(Icons.save_outlined)));
+        expect(x(Icons.save_outlined), lessThan(x(Icons.print_outlined)));
+        expect(x(Icons.print_outlined), lessThan(x(Icons.undo)));
+        expect(x(Icons.undo), lessThan(x(Icons.redo)));
+      });
+
+      testWidgets('a disabled button answers the hover like the others',
+          (tester) async {
+        final tr = Translator('fr');
+        final palette = editorPalette(false);
+        await tester.pumpWidget(_host(QatButtons(
+          translator: tr,
+          palette: palette,
+          actions: _Lot424TitlebarFakeActions(),
+          /* lot 424: no history, the pair sleeps */
+          canUndo: false,
+          canRedo: false,
+        )));
+
+        Finder seat(IconData icon) => find
+            .ancestor(of: find.byIcon(icon), matching: find.byType(DecoratedBox))
+            .first;
+
+        BoxDecoration deco(IconData icon) =>
+            tester.widget<DecoratedBox>(seat(icon)).decoration as BoxDecoration;
+
+        expect(deco(Icons.undo).color, Colors.transparent);
+
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(location: Offset.zero);
+        addTearDown(mouse.removePointer);
+        await mouse.moveTo(tester.getCenter(find.byIcon(Icons.undo)));
+        await tester.pumpAndSettle();
+        expect(deco(Icons.undo).color, palette.hover);
+
+        /* the pointer leaves, the wash leaves */
+        await mouse.moveTo(const Offset(1, 1));
+        await tester.pumpAndSettle();
+        expect(deco(Icons.undo).color, Colors.transparent);
+      });
+
+      testWidgets('the name of the document stops 45 px before the search',
+          (tester) async {
+        final tr = Translator('fr');
+        await tester.pumpWidget(_host(SizedBox(
+          width: 300,
+          child: DocNameBadge(
+            translator: tr,
+            palette: editorPalette(false),
+            state: _state(name: 'un-nom-de-document-vraiment-tres-long.pdf'),
+          ),
+        )));
+
+        final text = tester.getRect(find.byType(Text));
+        /* lot 424: the 45 px the search box keeps, and the room the name
+           really used */
+        expect(text.right, lessThanOrEqualTo(300 - kDocNameGap + 0.5));
+        expect(text.width, greaterThan(200));
+      });
+  });
+
+  group('Lot 425 chrome', () {
+    // original file: pdf_chrome_lot425_test.dart
+    /* Lot 425: the title bar loses the words of the app, the groups of
+       its row wear a separator ( after the logo, between the print and
+       the history, before the name of the document ), the search box
+       sits on the middle of the bar and its words on the middle of the
+       box, and the chevron of the history opens the steps of its stack.
+       The tabs of the ribbon wear their words in 600, the red seat of
+       the charte with white words when they are active and the black
+       ink when they are not.
+       SPDX-License-Identifier: MIT. */
+
+    PdfEditorViewState _state({
+      String name = 'rapport-425.pdf',
+      bool modified = false,
+      bool canUndo = true,
+      bool canRedo = true,
+      int undoDepth = 3,
+      int redoDepth = 2,
+    }) =>
+        PdfEditorViewState(
+          busy: false,
+          hasDocument: true,
+          documentPath: '/tmp/$name',
+          pageCount: 3,
+          selectedCount: 0,
+          marksCount: 2,
+          canUndo: canUndo,
+          canRedo: canRedo,
+          undoDepth: undoDepth,
+          redoDepth: redoDepth,
+          recentPaths: ['/tmp/$name'],
+          canMakeDefault: false,
+          searchOpen: false,
+          outlineOpen: false,
+          railOpen: false,
+          viewMode: 0,
+          formatVisible: false,
+          dpi: 150,
+          quality: 90,
+          activeTool: 'select',
+          docName: name,
+          modified: modified,
+          zoomPercent: 100,
+          currentPage: 1,
+          fileSizeLabel: '1.0 Mo',
+          isProtected: false,
+          interfaceLang: 'fr',
+        );
+    Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
+    Future<void> _wide(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1600, 600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+    }
+
+      testWidgets('the bar wears its three separators and no app name',
+          (tester) async {
+        final tr = Translator('fr');
+        await _wide(tester);
+        await tester.pumpWidget(_host(PdfTitleBar(
+          translator: tr,
+          dark: false,
+          state: _state(),
+          actions: _Lot425ChromeFakeActions(),
+          undoDepth: 3,
+          redoDepth: 2,
+          onUndoSteps: (_) {},
+          onRedoSteps: (_) {},
+        )));
+
+        /* lot 425: the words of the app left the bar */
+        expect(find.text(tr.t('pdf-tb-app')), findsNothing);
+
+        /* the logo, the history, the name */
+        final separators = find.byType(TitleBarSeparator);
+        expect(separators, findsNWidgets(3));
+
+        double x(IconData icon) => tester.getCenter(find.byIcon(icon)).dx;
+        final sep1 = tester.getCenter(separators.at(0)).dx;
+        final sep2 = tester.getCenter(separators.at(1)).dx;
+        final sep3 = tester.getCenter(separators.at(2)).dx;
+        /* the first one follows the logo, before the open button */
+        expect(sep1, lessThan(x(Icons.folder_open_outlined)));
+        /* the second one splits the print from the history */
+        expect(sep2, greaterThan(x(Icons.print_outlined)));
+        expect(sep2, lessThan(x(Icons.undo)));
+        /* the third one splits the history from the name */
+        expect(sep3, greaterThan(x(Icons.redo)));
+        expect(sep3, lessThan(tester.getTopLeft(find.text('rapport-425.pdf')).dx));
+      });
+
+      testWidgets('the search box sits on the middle of the bar', (tester) async {
+        final tr = Translator('fr');
+        await _wide(tester);
+        await tester.pumpWidget(_host(PdfTitleBar(
+          translator: tr,
+          dark: false,
+          state: _state(),
+          actions: _Lot425ChromeFakeActions(),
+        )));
+
+        final bar = tester.getRect(find.byType(PdfTitleBar));
+        final box = tester.getRect(find.byType(TitleSearchBox));
+        expect((box.center.dy - bar.center.dy).abs(), lessThan(0.5));
+
+        /* lot 425: the words of the field on the middle of the box. Lot 441:
+           the invite rides INSIDE the field ( InputDecoration.hintText ),
+           the decorator sits it on the very baseline of the words: the
+           invite renders under the box, the line of the words keeps the
+           middle of the frame */
+        final search = tester.widget<SearchBarTemplate>(find.descendant(
+            of: find.byType(TitleSearchBox),
+            matching: find.byType(SearchBarTemplate)));
+        expect(search.hint, tr.t('pdf-tb-search'));
+        expect(
+            tester
+                .widget<TextField>(find.descendant(
+                    of: find.byType(TitleSearchBox),
+                    matching: find.byType(TextField)))
+                .decoration
+                ?.hintText,
+            isNotNull);
+        final words = tester.getRect(find.descendant(
+            of: find.byType(TitleSearchBox), matching: find.byType(EditableText)));
+        expect((words.center.dy - box.center.dy).abs(), lessThan(1.5));
+      });
+
+      testWidgets('the chevron of the undo opens the steps of the stack',
+          (tester) async {
+        final tr = Translator('fr');
+        var picked = 0;
+        await _wide(tester);
+        await tester.pumpWidget(_host(QatButtons(
+          translator: tr,
+          palette: editorPalette(false),
+          actions: _Lot425ChromeFakeActions(),
+          canUndo: true,
+          canRedo: false,
+          undoDepth: 3,
+          redoDepth: 0,
+          onUndoSteps: (n) => picked = n,
+        )));
+
+        /* the undo keeps its button, the redo keeps none of its own */
+        final chevrons = find.byIcon(Icons.arrow_drop_down);
+        expect(chevrons, findsNWidgets(2));
+
+        await tester.tap(chevrons.first);
+        await tester.pumpAndSettle();
+
+        /* three steps, the last one reads 3 */
+        expect(find.text('${tr.t('pdf-undo')} 1'), findsOneWidget);
+        expect(find.text('${tr.t('pdf-undo')} 3'), findsOneWidget);
+
+        await tester.tap(find.text('${tr.t('pdf-undo')} 3'));
+        await tester.pumpAndSettle();
+        expect(picked, 3);
+        /* the list is gone */
+        expect(find.text('${tr.t('pdf-undo')} 3'), findsNothing);
+      });
+
+      testWidgets('a sleeping history keeps its chevrons asleep',
+          (tester) async {
+        final tr = Translator('fr');
+        await _wide(tester);
+        await tester.pumpWidget(_host(QatButtons(
+          translator: tr,
+          palette: editorPalette(false),
+          actions: _Lot425ChromeFakeActions(),
+          canUndo: false,
+          canRedo: false,
+          undoDepth: 0,
+          redoDepth: 0,
+          onUndoSteps: (_) {},
+          onRedoSteps: (_) {},
+        )));
+
+        await tester.tap(find.byIcon(Icons.arrow_drop_down).first);
+        await tester.pumpAndSettle();
+        /* no step, no list */
+        expect(find.textContaining(tr.t('pdf-undo')), findsNothing);
+      });
+
+      testWidgets('the active tab of the ribbon wears the red seat',
+          (tester) async {
+        final tr = Translator('fr');
+        await _wide(tester);
+        await tester.pumpWidget(_host(RibbonTabStrip(
+          translator: tr,
+          palette: editorPalette(false),
+          tab: PdfRibbonTab.home,
+          formatVisible: false,
+          fileOpen: false,
+          onSelectTab: (_) {},
+          onOpenFile: () {},
+        )));
+
+        final palette = editorPalette(false);
+
+        Container seat(String label) => tester.widget<Container>(find
+            .ancestor(of: find.text(label), matching: find.byType(Container))
+            .first);
+
+        final active = seat(tr.t('home')).decoration as BoxDecoration;
+        expect(active.color, kRedPrimary);
+        final words = tester.widget<Text>(find.text(tr.t('home')));
+        expect(words.style?.color, kGray0);
+        expect(words.style?.fontWeight, FontWeight.w600);
+
+        final idle = seat(tr.t('pdf-tab-organize')).decoration as BoxDecoration;
+        expect(idle.color, isNull);
+        final idleWords = tester.widget<Text>(find.text(tr.t('pdf-tab-organize')));
+        expect(idleWords.style?.color, palette.ink);
+        expect(idleWords.style?.fontWeight, FontWeight.w600);
+      });
+
+      test('the ink of the charte reads black in light and near-white in dark',
+          () {
+        /* lot 425: the black of the charte would vanish on the dark
+           chrome, the palette answers the ink of its own brightness */
+        expect(editorPalette(false).ink, kBlack900);
+        expect(editorPalette(true).ink, isNot(kBlack900));
+        expect(kRedPrimary, const Color(0xFFD21339));
+        expect(kGray0, const Color(0xFFFFFFFF));
+      });
+  });
+
+  group('Lot 498 os sandbox', () {
+    // original file: os_sandbox_lot498_test.dart
+    /* Lot 498: source contracts for the Windows-only sandbox boundary.
+       The portable quoting vectors and the Windows CommandLineToArgvW round
+       trip are dynamic proofs in win_command_line_smoke.cpp. ACLs, AppContainer
+       and handle ownership still require the Windows runner; these source
+       checks do not pretend to execute them on Linux.
+       SPDX-License-Identifier: MIT. */
+
+      final native = File('windows/runner/os_sandbox.cpp').readAsStringSync();
+      final quoting = File('windows/runner/win_command_line.h').readAsStringSync();
+      final smoke =
+          File('windows/runner/win_command_line_smoke.cpp').readAsStringSync();
+      final ci = File('.github/workflows/ci.yml').readAsStringSync();
+      final docs = File('docs/ffi-robustesse.md').readAsStringSync();
+      final client =
+          File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+      final bundle =
+          File('lib/core/os_sandbox/src/sandbox_bundle.dart').readAsStringSync();
+
+      final spawnAt = native.indexOf('DWORD Spawn(');
+      final spawnEnd = native.indexOf('// Locks a directory', spawnAt);
+      final spawn = spawnAt >= 0 && spawnEnd > spawnAt
+          ? native.substring(spawnAt, spawnEnd)
+          : '';
+
+      test('the UTF conversions allocate what Windows writes', () {
+        expect(native, contains('s.data(), bytes, nullptr, 0'));
+        expect(native, contains("std::wstring w(static_cast<size_t>(n), L'\\0');"));
+        expect(native, contains('w.data(), wide, nullptr, 0, nullptr, nullptr'));
+        expect(native, contains("std::string s(static_cast<size_t>(n), '\\0');"));
+        expect(native, contains('MB_ERR_INVALID_CHARS'));
+        expect(native, contains('WC_ERR_INVALID_CHARS'));
+        expect(native, isNot(contains('w.c_str(), -1, w.data(), n)')));
+      });
+
+      test('the job handle has one owner on every spawn refusal', () {
+        expect(spawn, contains('HANDLE job = MakeJob(ocr, memoryMb);'));
+        expect(spawn, contains('ScopedHandle jobGuard(job);'));
+        expect(spawn, contains('jobGuard.release();'));
+        expect(spawn, isNot(contains('CloseHandle(job)')));
+        expect(spawn.indexOf('ScopedHandle jobGuard(job);'),
+            greaterThan(spawn.indexOf('if (job == nullptr)')));
+        expect(native, contains('ScopedHandle(const ScopedHandle &) = delete;'));
+      });
+
+      test('the command line uses the checked Windows quoting', () {
+        expect(spawn, contains('os_sandbox::QuoteWindowsArg(exePath)'));
+        expect(spawn, contains('os_sandbox::QuoteWindowsArg(a)'));
+        expect(spawn, contains('TryToWide(a, &wide)'));
+        expect(spawn, contains('ScopedHandle processGuard(pi.hProcess)'));
+        expect(spawn, contains('ScopedAttributeList attrsGuard(attrs)'));
+        expect(spawn, contains('processGuard.release()'));
+        expect(spawn, contains('cmd.size() >= 32767'));
+        expect(quoting, contains('out.append(backslashes * 2 + 1'));
+        expect(quoting, contains('out.append(backslashes * 2, L'));
+        expect(smoke, contains('CommandLineToArgvW'));
+        expect(smoke, contains('QuoteWindowsArg(L"abc\\\\")'));
+        expect(ci, contains('win_command_line_smoke'));
+      });
+
+      test('native paths stay under the canonical container root', () {
+        expect(native, contains('bool CanonicalContainerPath('));
+        expect(native, contains('std::filesystem::canonical'));
+        expect(native, contains('_wcsnicmp'));
+        expect(spawn, contains('CanonicalContainerPathUtf8(exe, &exePath)'));
+        expect(spawn, contains('CanonicalContainerPathUtf8(workDir, &workPath)'));
+        expect(native.split('CanonicalContainerPathUtf8(path, &canonical)').length - 1, 2,
+            reason: 'hardenDir and dirAcl must share the same boundary');
+        expect(client, contains("createTemp('lestang-render-')"));
+        expect(bundle, contains('Future<String?> containerBundleExe()'));
+      });
+
+      test('the documentation keeps the dynamic and residual limits explicit', () {
+        expect(docs, contains('Lot 498'));
+        expect(docs, contains('CommandLineToArgvW'));
+        expect(docs, contains('course'));
+        expect(docs, contains('ACL'));
+      });
+  });
+
+  group('Lot 500 image dimensions', () {
+    // original file: image_dimensions_lot500_test.dart
+
+      void le32(List<int> b, int at, int value) {
+        b[at] = value & 0xff;
+        b[at + 1] = (value >> 8) & 0xff;
+        b[at + 2] = (value >> 16) & 0xff;
+        b[at + 3] = (value >> 24) & 0xff;
+      }
+
+      test('PNG and JPEG headers expose width and height', () {
+        final png = List<int>.filled(24, 0)
+          ..[0] = 0x89
+          ..[1] = 0x50
+          ..[2] = 0x4e
+          ..[3] = 0x47
+          ..[4] = 0x0d
+          ..[5] = 0x0a
+          ..[6] = 0x1a
+          ..[7] = 0x0a
+          ..[16] = 0
+          ..[17] = 0
+          ..[18] = 0
+          ..[19] = 4
+          ..[20] = 0
+          ..[21] = 0
+          ..[22] = 0
+          ..[23] = 3;
+        final pngSize = imageDimensionsOf(png);
+        expect(pngSize?.width, 4);
+        expect(pngSize?.height, 3);
+
+        final jpeg = <int>[
+          0xff, 0xd8,
+          0xff, 0xe0, 0x00, 0x04, 0x00, 0x00,
+          0xff, 0xc0, 0x00, 0x07, 0x08, 0x00, 0x02, 0x00, 0x03,
+        ];
+        final jpegSize = imageDimensionsOf(jpeg);
+        expect(jpegSize?.width, 3);
+        expect(jpegSize?.height, 2);
+      });
+
+      test('WebP VP8X header exposes width and height', () {
+        final webp = List<int>.filled(30, 0)
+          ..[0] = 0x52
+          ..[1] = 0x49
+          ..[2] = 0x46
+          ..[3] = 0x46
+          ..[8] = 0x57
+          ..[9] = 0x45
+          ..[10] = 0x42
+          ..[11] = 0x50
+          ..[12] = 0x56
+          ..[13] = 0x50
+          ..[14] = 0x38
+          ..[15] = 0x58
+          ..[24] = 3
+          ..[27] = 2;
+        final size = imageDimensionsOf(webp);
+        expect(size?.width, 4);
+        expect(size?.height, 3);
+      });
+
+      test('BMP accepts bottom-up and top-down positive canvases', () {
+        final bottomUp = List<int>.filled(26, 0)
+          ..[0] = 0x42
+          ..[1] = 0x4d;
+        le32(bottomUp, 14, 40);
+        le32(bottomUp, 18, 5);
+        le32(bottomUp, 22, 6);
+        final a = imageDimensionsOf(bottomUp);
+        expect(a?.width, 5);
+        expect(a?.height, 6);
+
+        final topDown = List<int>.from(bottomUp);
+        le32(topDown, 22, -6);
+        final b = imageDimensionsOf(topDown);
+        expect(b?.width, 5);
+        expect(b?.height, 6);
+      });
+
+      test('truncated or inconsistent headers are refused', () {
+        expect(imageDimensionsOf(const [0xff, 0xd8, 0xff]), isNull);
+        expect(imageDimensionsOf(const [0x42, 0x4d]), isNull);
+        final png = List<int>.filled(24, 0);
+        expect(imageDimensionsOf(png), isNull);
+      });
+  });
+
+  group('Lot 524 policy', () {
+    // original file: pdf_policy_lot524_test.dart
+    /* The tests of the native save policy ( lot 524 ): the pure twin
+       pins the clauses of the lots 348, 355, 371 and 472, the
+       contract walks the whole input space and proves the native
+       core and the Dart twin answer the same table when the symbols
+       resolve ( the CI hands PDFP_LIB, the machine of the user
+       answers the twin and the loop stays green on both sides ), and
+       the source pins keep the native table, the honest eols of the
+       lot 524 and the wiring of the CI in one place.
+       SPDX-License-Identifier: MIT. */
+
+    /* The permissions of one scenario: the policy reads the docMdp and
+       the two bits of /P it owns, the rest answers true. */
+    EditorPermissions _perm(
+        {int docMdp = 0, bool canModify = true, bool canAnnotate = true}) {
+      return EditorPermissions(
+          canPrint: true,
+          canModify: canModify,
+          canCopy: true,
+          canAnnotate: canAnnotate,
+          canFillForms: true,
+          canExtract: true,
+          canAssemble: true,
+          canHqPrint: true,
+          owner: false,
+          docMdp: docMdp);
+    }
+
+      test('a free document answers the complete rewrite', () {
+        final a = savePolicyOf(
+            perm: _perm(),
+            sigStatus: 'none',
+            certified: false,
+            protected: false,
+            contentChanged: true,
+            marksChanged: true);
+        expect(a.allowed, true);
+        expect(a.incremental, false);
+        expect(a.refusalKey, isNull);
+        expect(a.protectedRefusal, false);
+      });
+
+      test('docMdp 1 refuses every change, annotations included', () {
+        final a = savePolicyOf(
+            perm: _perm(docMdp: 1),
+            sigStatus: 'none',
+            certified: false,
+            protected: false,
+            contentChanged: false,
+            marksChanged: true);
+        expect(a.allowed, false);
+        expect(a.refusalKey, 'pdf-crypt-p-modify');
+        expect(a.protectedRefusal, false);
+      });
+
+      test('the /P refuses the content it locks', () {
+        final a = savePolicyOf(
+            perm: _perm(canModify: false),
+            sigStatus: 'none',
+            certified: false,
+            protected: false,
+            contentChanged: true,
+            marksChanged: false);
+        expect(a.allowed, false);
+        expect(a.refusalKey, 'pdf-crypt-p-modify');
+      });
+
+      test('the /P refuses the marks it locks', () {
+        final a = savePolicyOf(
+            perm: _perm(canAnnotate: false),
+            sigStatus: 'none',
+            certified: false,
+            protected: false,
+            contentChanged: false,
+            marksChanged: true);
+        expect(a.allowed, false);
+        expect(a.refusalKey, 'pdf-crypt-p-annot');
+      });
+
+      test('docMdp 2 accepts the marks and refuses the content', () {
+        final marks = savePolicyOf(
+            perm: _perm(docMdp: 2, canModify: false, canAnnotate: true),
+            sigStatus: 'none',
+            certified: false,
+            protected: false,
+            contentChanged: false,
+            marksChanged: true);
+        expect(marks.allowed, true);
+        expect(marks.incremental, false);
+        final content = savePolicyOf(
+            perm: _perm(docMdp: 2, canModify: false, canAnnotate: true),
+            sigStatus: 'none',
+            certified: false,
+            protected: false,
+            contentChanged: true,
+            marksChanged: false);
+        expect(content.allowed, false);
+        expect(content.refusalKey, 'pdf-crypt-p-modify');
+      });
+
+      test('a protected file answers the honest no, changed or not', () {
+        for (final changed in [false, true]) {
+          final a = savePolicyOf(
+              perm: _perm(),
+              sigStatus: 'none',
+              certified: false,
+              protected: true,
+              contentChanged: changed,
+              marksChanged: false);
+          expect(a.allowed, false);
+          expect(a.protectedRefusal, true);
+          expect(a.refusalKey, isNull);
+        }
+      });
+
+      test('the permissions answer before the encryption', () {
+        final a = savePolicyOf(
+            perm: _perm(canModify: false),
+            sigStatus: 'none',
+            certified: false,
+            protected: true,
+            contentChanged: true,
+            marksChanged: false);
+        expect(a.allowed, false);
+        expect(a.refusalKey, 'pdf-crypt-p-modify');
+        expect(a.protectedRefusal, false);
+      });
+
+      test('a signed or certified file only accepts the incremental save', () {
+        for (final sig in ['valid', 'partial']) {
+          final a = savePolicyOf(
+              perm: _perm(),
+              sigStatus: sig,
+              certified: false,
+              protected: false,
+              contentChanged: true,
+              marksChanged: true);
+          expect(a.allowed, true);
+          expect(a.incremental, true);
+        }
+        final certifiedAnswer = savePolicyOf(
+            perm: _perm(),
+            sigStatus: 'none',
+            certified: true,
+            protected: false,
+            contentChanged: true,
+            marksChanged: true);
+        expect(certifiedAnswer.allowed, true);
+        expect(certifiedAnswer.incremental, true);
+      });
+
+      test('the contract walks the whole input space', () {
+        /* savePolicyOf rides the native core when the symbols resolve
+           ( the PDFP_LIB of the CI ) and the twin otherwise, the loop
+           proves the two tables answer the same words on every
+           input, so the fallback never changes a decision. */
+        const sigWords = ['none', 'valid', 'partial'];
+        var walked = 0;
+        for (final sig in sigWords) {
+          for (var certified = 0; certified < 2; certified++) {
+            for (var protected = 0; protected < 2; protected++) {
+              for (final docMdp in [0, 1, 2]) {
+                for (var canModify = 0; canModify < 2; canModify++) {
+                  for (var canAnnotate = 0; canAnnotate < 2; canAnnotate++) {
+                    for (var content = 0; content < 2; content++) {
+                      for (var marks = 0; marks < 2; marks++) {
+                        final perm = _perm(
+                            docMdp: docMdp,
+                            canModify: canModify == 1,
+                            canAnnotate: canAnnotate == 1);
+                        final native = savePolicyOf(
+                            perm: perm,
+                            sigStatus: sig,
+                            certified: certified == 1,
+                            protected: protected == 1,
+                            contentChanged: content == 1,
+                            marksChanged: marks == 1);
+                        final twin = savePolicyTwin(
+                            perm: perm,
+                            sigStatus: sig,
+                            certified: certified == 1,
+                            protected: protected == 1,
+                            contentChanged: content == 1,
+                            marksChanged: marks == 1);
+                        expect(native.allowed, twin.allowed,
+                            reason: 'allowed disagrees on sig=$sig docMdp='
+                                '$docMdp content=$content marks=$marks');
+                        expect(native.incremental, twin.incremental,
+                            reason: 'incremental disagrees on sig=$sig');
+                        expect(native.refusalKey, twin.refusalKey);
+                        expect(native.protectedRefusal, twin.protectedRefusal);
+                        walked++;
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        expect(walked, 576);
+      });
+
+      test('the sources pin the native table and the wiring', () {
+        final gitattr = File('.gitattributes').readAsStringSync();
+        expect(gitattr, contains('*.dart text eol=lf'));
+        expect(gitattr, contains('lib/pdf_editor/screen_ocr.dart -text'));
+        expect(gitattr, contains('assets/ocr/*.yml -text'));
+        final header = File('native/pdf_policy/pdf_policy.h').readAsStringSync();
+        expect(
+            header,
+            contains(
+                'PDFP_EXPORT int pdfp_save_policy(int sigStatus, int certified,'));
+        expect(header, contains('PDFP_REFUSED = -1'));
+        final core = File('native/pdf_policy/pdf_policy.cpp').readAsStringSync();
+        expect(core, contains('if (encrypted != 0) return PDFP_REASON_ENCRYPTED;'));
+        expect(
+            core, contains('if (sigStatus != PDFP_SIG_NONE || certified != 0)'));
+        final dart = File('lib/pdf_editor/model/save_policy.dart').readAsStringSync();
+        expect(dart,
+            contains('typedef _PolicyD = int Function(int, int, int, int, int, int, int, int);'));
+        final ci = File('.github/workflows/ci.yml').readAsStringSync();
+        /* the lot 534 moved the paths to GITHUB_ENV, the export
+           of a step died with the step */
+        expect(ci, contains(r'"PDFP_LIB=$RUNNER_TEMP/libpdfp.so" >> "$GITHUB_ENV"'));
+        expect(ci, contains('native/pdf_policy/pdf_policy_smoke.cpp'));
+        final win = File('windows/runner/CMakeLists.txt').readAsStringSync();
+        expect(win,
+            contains(r'"${CMAKE_SOURCE_DIR}/../native/pdf_policy/pdf_policy.cpp"'));
+        final linux = File('linux/runner/CMakeLists.txt').readAsStringSync();
+        expect(linux,
+            contains(r'"${CMAKE_SOURCE_DIR}/../native/pdf_policy/pdf_policy.cpp"'));
+        final screen = File('lib/pdf_editor/screen.dart').readAsStringSync();
+        expect(screen, contains('show savePolicyOf;'));
+        expect(screen, contains('final incremental = policy.incremental;'));
+      });
+  });
+}
