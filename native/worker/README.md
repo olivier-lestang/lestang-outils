@@ -57,6 +57,10 @@ mandatory capabilities, the fail-closed exit code and refusal-log privacy.
 `native/common/resource_limits_smoke.cpp` pins the Windows-compatible Linux
 address-space policy. The Linux job smoke covers the production adapter and
 the network SHA-256 handler end to end.
+
+The Linux native CI job also compiles and runs the standalone
+`native/worker/main.cpp --self-test` binary. It links no production backend
+and no hostile role handler.
 The native-mingw CI job cross-compiles the portable worker translation units
 with the Windows ABI. This is a compile-only alignment check: it does not
 register a Windows production backend or enable a role handler.
