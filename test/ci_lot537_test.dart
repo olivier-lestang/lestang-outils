@@ -25,7 +25,7 @@ void main() {
        brew, the GitHub runners answer apt, the house walks its
        own floor */
     expect(ci, contains('brew install ccache'));
-    expect(ci, contains(r'elif [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ]; then'));
+    expect(ci, contains(r'elif [ "${{ runner.environment }}" = "github-hosted" ]; then'));
   });
 
   test('the floor of the house answers the packages of the band', () {

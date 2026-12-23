@@ -26,7 +26,11 @@ void main() {
         cmake,
         contains(
             r'add_dependencies(${BINARY_NAME} LestangPdfEditorWorker)'));
-    expect(cmake, contains('bundle/lib/LestangPdfEditorWorker'));
+    expect(
+        cmake,
+        contains(
+            'install(TARGETS LestangPdfEditorWorker RUNTIME DESTINATION "lib")'));
+    expect(ci, contains('bundle/lib/LestangPdfEditorWorker'));
     expect(adapter, contains('RegisterJobBackend('));
     expect(adapter, contains('RunLinuxJobBackend'));
   });

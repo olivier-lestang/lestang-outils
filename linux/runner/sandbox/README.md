@@ -52,7 +52,8 @@ handlers are linked.
 ## Runner target and packaging (lot 577)
 
 The real Linux runner CMake project builds `LestangPdfEditorWorker` with this
-adapter and copies it to `bundle/lib/LestangPdfEditorWorker` beside the runner.
+adapter and installs it as `bundle/lib/LestangPdfEditorWorker` beside the runner
+through the CMake install rule.
 The `native-linux` CI job compiles the same translation units as a standalone
 production CLI and executes the network role through `RunJob`. Render, OCR and
 image roles remain `role_handler_unavailable`; no hostile handler is enabled.

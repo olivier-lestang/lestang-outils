@@ -27,7 +27,8 @@ never cause a fallback.
 
 The real `linux/runner/CMakeLists.txt` builds `LestangPdfEditorWorker` with
 `sandbox.cpp`, `sandbox_job_backend.cpp` and the portable worker sources, then
-copies the executable to `bundle/lib/LestangPdfEditorWorker` beside the runner.
+installs the executable as `bundle/lib/LestangPdfEditorWorker` beside the runner
+through the CMake install rule.
 The `native-linux` CI job also compiles the same translation units as a
 standalone production CLI and executes the network role through `RunJob` beneath
 Landlock and seccomp. That CLI verifies the SHA-256 of synthetic `abc` input and
