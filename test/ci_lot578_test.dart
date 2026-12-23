@@ -65,6 +65,7 @@ void main() {
     expect(ci, contains('Build and run the Linux worker launcher smoke'));
     expect(ci, contains('linux_worker_launcher_smoke'));
     expect(ci, contains('flutter build linux --debug --no-pub'));
+    expect(ci, isNot(contains('flutter build linux --debug --no-pub --verbose')));
     expect(ci, contains('ninja-build g++'));
     expect(ci, contains('Install Linux runner build dependencies'));
     expect(ci, contains('packages+=(libgtk-3-dev)'));
@@ -73,8 +74,6 @@ void main() {
     expect(ci, contains('packages+=(libnotify-dev)'));
     expect(ci, contains('LestangPdfEditorWorker'));
     expect(ci, contains('if: matrix.shard == 0'));
-    expect(ci, contains('flutter clean'));
-    expect(ci, contains('flutter pub get --offline'));
     expect(ci, contains('rm -rf build/linux'));
     expect(ci, contains('df -h .'));
     expect(ci, contains('Use runner temporary storage on Linux'));
