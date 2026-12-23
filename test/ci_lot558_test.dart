@@ -1,4 +1,3 @@
-
 /* Lot 558: lockfile drift and heartbeat scheduler contracts.
    * SPDX-License-Identifier: MIT. */
 import 'dart:io';

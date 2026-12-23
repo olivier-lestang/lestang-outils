@@ -1,4 +1,3 @@
-
 /* Lot 535: the source contracts of the heartbeat migration.
    The pins keep the build honest: the MacBook of the house
    answers the macOS band ( the build and the whole suite )

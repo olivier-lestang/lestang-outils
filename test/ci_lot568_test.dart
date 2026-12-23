@@ -1,4 +1,3 @@
-
 /* Lot 568: fail-closed hostile role handler self-test contracts.
    * SPDX-License-Identifier: MIT. */
 import 'dart:io';

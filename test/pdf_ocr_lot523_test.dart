@@ -1,4 +1,3 @@
-
 /* Lot 523: the sharp, lean realign. The inspection answers the raw
    DCT span of a page it proved to be one bare /DCTDecode image, the
    slice task validates the announced JPEG before the walk feeds the

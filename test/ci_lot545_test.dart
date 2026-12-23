@@ -1,4 +1,3 @@
-
 /* Lot 545: macOS sandbox runtime fixes.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';

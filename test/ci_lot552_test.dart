@@ -1,4 +1,3 @@
-
 /* Lot 552: the self-hosted machines keep their caches locally while
    the GitHub-hosted fallback keeps actions/cache v5 (Node 24) with
    keys separated by OS and architecture. The pub cache of each agent

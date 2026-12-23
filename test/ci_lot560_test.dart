@@ -1,4 +1,3 @@
-
 /* Lot 560: Linux wall-clock deadline contracts.
    * SPDX-License-Identifier: MIT. */
 import 'dart:io';

@@ -1,4 +1,3 @@
-
 /* Lot 541: the MacBook no longer answers a Linux fallback.
    The fixed PC and the GitHub fallback keep eight shards;
    the MacBook is reserved for the macOS band.

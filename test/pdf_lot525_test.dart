@@ -1,4 +1,3 @@
-
 /* Lot 525: the native XMP update, the /Decode guard of the direct
    road and the bare render of the realign. The save keeps the
    metadata honest: the words the readers that prefer the XMP flow

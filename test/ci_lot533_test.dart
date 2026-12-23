@@ -1,4 +1,3 @@
-
 /* Lot 533: the source contracts of the macOS suite. The pins keep
    the build honest: the Dart suite answers one macOS job on the MacBook of
    the house ( the lot 535 walks it behind the heartbeat probe,

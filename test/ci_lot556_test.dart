@@ -1,4 +1,3 @@
-
 /* Lot 556: self-hosted Flutter SDKs stay local, GitHub-hosted SDK
    caches are saved only after a valid setup, and the CI contracts stay
    maintainable. SPDX-License-Identifier: MIT. */

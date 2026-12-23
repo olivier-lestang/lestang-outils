@@ -1,4 +1,3 @@
-
 /* Lot 562: Linux CPU deadline contracts.
    * SPDX-License-Identifier: MIT. */
 import 'dart:io';

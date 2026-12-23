@@ -1,4 +1,3 @@
-
 /* Lot 569: Linux portable worker self-test contracts.
    * SPDX-License-Identifier: MIT. */
 import 'dart:io';

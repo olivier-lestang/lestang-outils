@@ -1,4 +1,3 @@
-
 /* Lot 531: the source contracts of the fast CI. The pins keep the
    build honest: the native job answers its g++ and sanitizer half
    and its mingw half on two parallel runners instead of one

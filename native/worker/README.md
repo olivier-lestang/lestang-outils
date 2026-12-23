@@ -1,4 +1,3 @@
-
 # Native worker
 
 The native worker is the headless C++ process that owns hostile PDF, OCR,

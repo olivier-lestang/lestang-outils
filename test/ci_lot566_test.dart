@@ -1,4 +1,3 @@
-
 /* Lot 566: Mingw portable worker compile contracts.
    * SPDX-License-Identifier: MIT. */
 import 'dart:io';

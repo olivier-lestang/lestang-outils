@@ -1,4 +1,3 @@
-
 /* Lot 537: the source contracts of the floor of the house. The
    pins keep the build honest: the apt provisioning of the band
    walks to the GitHub runners only ( the machines of the house

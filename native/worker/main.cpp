@@ -1,4 +1,3 @@
-
 /* Headless entry point of the confined native worker.
    SPDX-License-Identifier: MIT. */
 #include "job.h"

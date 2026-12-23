@@ -1,4 +1,3 @@
-
 /* Lot 567: Windows portable worker self-test contracts.
    * SPDX-License-Identifier: MIT. */
 import 'dart:io';

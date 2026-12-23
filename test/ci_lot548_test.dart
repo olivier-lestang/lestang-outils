@@ -1,4 +1,3 @@
-
 /* Lot 548: four explicit heartbeat targets and architecture-aware
    routing. The fixed PC keeps priority for x64 and Windows; the
    ARM64 VM answers only compatible native halves when the PC x64

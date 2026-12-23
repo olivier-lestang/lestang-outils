@@ -1,4 +1,3 @@
-
 /* Lot 540: the source contracts of the PC bands and the
    fast GitHub fallback. The fixed PC keeps priority for
    Linux x64 and Windows; the ARM64 VM is a native fallback

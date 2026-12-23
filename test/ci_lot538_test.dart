@@ -1,4 +1,3 @@
-
 /* Lot 538: the source contracts of the Windows build and the
    hands of the operator. The pins keep the build honest: the
    Windows app answers the CI at last ( the suite walks under

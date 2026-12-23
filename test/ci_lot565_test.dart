@@ -1,4 +1,3 @@
-
 /* Lot 565: macOS native worker callback linkage.
    * SPDX-License-Identifier: MIT. */
 import 'dart:io';

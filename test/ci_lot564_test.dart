@@ -1,4 +1,3 @@
-
 /* Lot 564: native worker self-test limit contracts.
    * SPDX-License-Identifier: MIT. */
 import 'dart:io';

@@ -1,4 +1,3 @@
-
 /* Lot 534: the source contracts of the shards and the
    three-minute steps. The pins keep the build honest: the
    Linux band answers its matrix behind the probe ( the lot 536:

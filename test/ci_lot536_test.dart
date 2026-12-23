@@ -1,4 +1,3 @@
-
 /* Lot 536: the source contracts of the three bands. The pins
    keep the build honest: the probe of the runners job walks
    the three bands behind the heartbeats of the house ( the
