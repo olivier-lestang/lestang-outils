@@ -349,9 +349,16 @@ bool ReadNoNewPrivs(bool* enabled) {
 bool ApplyExecutionLimits(const SandboxExecutionLimits& limits,
                          std::string* error) {
   if (limits.cpu_seconds > 0) {
+    if (static_cast<unsigned long long>(limits.cpu_seconds) >=
+        std::numeric_limits<rlim_t>::max()) {
+      SetError(error, "cpu_seconds is too large for RLIMIT_CPU");
+      return false;
+    }
     struct rlimit cpu_limit;
     cpu_limit.rlim_cur = static_cast<rlim_t>(limits.cpu_seconds);
-    cpu_limit.rlim_max = cpu_limit.rlim_cur;
+    // Leave one second between SIGXCPU and the hard SIGKILL so the parent
+    // can report the soft CPU deadline instead of a generic callback failure.
+    cpu_limit.rlim_max = cpu_limit.rlim_cur + 1;
     if (setrlimit(RLIMIT_CPU, &cpu_limit) != 0) {
       SetError(error, std::string("cannot apply the CPU limit: ") +
                           strerror(errno));

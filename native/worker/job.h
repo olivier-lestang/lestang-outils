@@ -12,6 +12,7 @@ namespace lestang::worker {
 constexpr int kExitInvalidRequest = 2;
 constexpr int kExitSandboxUnavailable = 3;
 constexpr int kExitJobTimeout = 7;
+constexpr int kExitCpuTimeout = 8;
 
 enum class SandboxBackend {
   kUnavailable,
