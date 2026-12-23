@@ -275,27 +275,6 @@ target_link_libraries(${BINARY_NAME} PRIVATE imgc_avif_vendor imgc_yuv_vendor ao
 # Linux twin of this file needs ENABLE_EXPORTS, the MSVC link does not.
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
-# lot 567: the portable worker gets a Windows compile and self-test target.
-# It stays out of the default build and registers no backend or role handler:
-# the AppContainer adapter remains fail-closed until its capabilities are real.
-add_executable(LestangPdfEditorWorker EXCLUDE_FROM_ALL
-  "${CMAKE_SOURCE_DIR}/../native/worker/main.cpp"
-  "${CMAKE_SOURCE_DIR}/../native/worker/job.cpp"
-  "${CMAKE_SOURCE_DIR}/../native/worker/job_callback.cpp"
-  "${CMAKE_SOURCE_DIR}/../native/worker/job_io.cpp"
-  "${CMAKE_SOURCE_DIR}/../native/pdf_crypt/pdf_crypt_native.cpp"
-)
-target_include_directories(LestangPdfEditorWorker PRIVATE
-  "${CMAKE_SOURCE_DIR}/../native/pdf_crypt")
-target_compile_definitions(LestangPdfEditorWorker PRIVATE
-  "NOMINMAX" "_WIN32_WINNT=0x0A00" "WINVER=0x0A00")
-target_compile_options(LestangPdfEditorWorker PRIVATE /W4 /WX /wd4100 /EHsc)
-set_target_properties(LestangPdfEditorWorker PROPERTIES
-  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/worker"
-  RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/worker"
-  RUNTIME_OUTPUT_DIRECTORY_PROFILE "${CMAKE_BINARY_DIR}/worker"
-  RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/worker")
-
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
 
