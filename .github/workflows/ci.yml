@@ -2902,27 +2902,22 @@ jobs:
           if errorlevel 1 exit /b 1
           type windows-build.txt
       - name: Build and run the Windows native worker self-test
-        # lot 567: the worker target stays out of the app build; this explicit
-        # target proves the MSVC compilation and the portable self-test.
+        # lot 567: the standalone worker project stays out of the app build;
+        # this explicit target proves the MSVC compilation and self-test.
         shell: cmd
         run: |
           echo ===== Windows worker self-test ===== >> windows-build.txt
-          set BUILD_DIR=build\windows\x64
-          if not exist "%BUILD_DIR%\CMakeCache.txt" set BUILD_DIR=build\windows
-          if not exist "%BUILD_DIR%\CMakeCache.txt" set BUILD_DIR=
-          if not defined BUILD_DIR (
-            echo CMake runner build directory not found >> windows-build.txt
-            dir /s /b build\windows\CMakeCache.txt >> windows-build.txt 2>&1
-            type windows-build.txt
-            exit /b 1
-          )
-          echo BUILD_DIR=%BUILD_DIR% >> windows-build.txt
-          cmake --build "%BUILD_DIR%" --config Debug --target LestangPdfEditorWorker >> windows-build.txt 2>&1
+          cmake -S windows\worker -B worker-build -DCMAKE_BUILD_TYPE=Debug >> windows-build.txt 2>&1
           if errorlevel 1 (
             type windows-build.txt
             exit /b 1
           )
-          "%BUILD_DIR%\worker\LestangPdfEditorWorker.exe" --self-test >> windows-build.txt 2>&1
+          cmake --build worker-build --config Debug --target LestangPdfEditorWorker >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
+          worker-build\worker\LestangPdfEditorWorker.exe --self-test >> windows-build.txt 2>&1
           if errorlevel 1 (
             type windows-build.txt
             exit /b 1
