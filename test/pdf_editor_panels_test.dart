@@ -2,7 +2,7 @@
    and answers a tap with the page.
    Lot 430: the bandeau of the search walked out of the stage, the
    box of the title bar is the one door of the search ( its walk
-   lives in test/pdf_lot430_test.dart ).
+   lives in the Lot 430 group of test/pdf_lots_test.dart ).
    SPDX-License-Identifier: MIT. */
 
 import 'package:flutter/material.dart';
