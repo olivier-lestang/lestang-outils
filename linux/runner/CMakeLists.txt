@@ -82,13 +82,8 @@ find_package(Threads REQUIRED)
 target_link_libraries(${BINARY_NAME} PRIVATE Threads::Threads)
 target_link_libraries(LestangPdfEditorWorker PRIVATE Threads::Threads)
 
-# Flutter builds the runner target. Build the worker with it and package
-# the executable beside the runner in the Linux bundle.
+# Flutter builds the runner target. Build the worker with it and install the
+# executable beside the runner in the Linux bundle. A POST_BUILD copy would be
+# erased by the Flutter install step, which recreates the bundle directory.
 add_dependencies(${BINARY_NAME} LestangPdfEditorWorker)
-add_custom_command(TARGET LestangPdfEditorWorker POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/bundle/lib"
-  COMMAND ${CMAKE_COMMAND} -E copy
-          $<TARGET_FILE:LestangPdfEditorWorker>
-          "${CMAKE_BINARY_DIR}/bundle/lib/LestangPdfEditorWorker"
-  COMMENT "Package the confined Linux worker beside the runner"
-)
+install(TARGETS LestangPdfEditorWorker RUNTIME DESTINATION "lib")

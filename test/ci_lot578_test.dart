@@ -26,6 +26,7 @@ void main() {
       () {
     expect(cmake, contains('"worker_launcher.cpp"'));
     expect(cmake, contains('native/worker/job.cpp'));
+    expect(cmake, contains('install(TARGETS LestangPdfEditorWorker'));
     expect(app, contains('fl_method_channel_new'));
     expect(app, contains('"linux_worker"'));
     expect(app, contains('PackagedLinuxWorkerPath'));
