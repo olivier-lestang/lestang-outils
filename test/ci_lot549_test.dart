@@ -16,31 +16,31 @@ void main() {
     expect(hb, contains('          - linux-x64'));
     expect(
         hb,
-        contains("github.event_name != 'workflow_dispatch' || "
-            "inputs.target == 'all' || inputs.target == 'macos'"));
+        contains("github.event_name == 'workflow_dispatch' && " +
+            "(inputs.target == 'all' || inputs.target == 'macos')"));
     expect(
         hb,
-        contains("github.event_name != 'workflow_dispatch' || "
-            "inputs.target == 'all' || inputs.target == 'windows'"));
+        contains("github.event_name == 'workflow_dispatch' && " +
+            "(inputs.target == 'all' || inputs.target == 'windows')"));
     expect(
         hb,
-        contains("inputs.target == 'all' || "
+        contains("inputs.target == 'all' || " +
             "inputs.target == 'linux-arm64'"));
     expect(
         hb,
-        contains("inputs.target == 'all' || "
+        contains("inputs.target == 'all' || " +
             "inputs.target == 'linux-x64'"));
   });
 
-  test('the scheduled heartbeat keeps its five-minute floor', () {
-    expect(hb, contains("cron: '*/5 * * * *'"));
+  test('the heartbeat keeps no schedule, the MacBook owns the clock', () {
+    /* lot 573: the launchd timer of the MacBook walks the routine,
+       the GitHub schedule is gone, a busy band never queues the
+       ping again */
+    expect(hb, isNot(contains('cron:')));
+    expect(hb, isNot(contains('schedule:')));
     expect(
         hb,
-        contains("github.event_name != 'workflow_dispatch' || "
-            "inputs.target == 'all' || inputs.target == 'macos'"));
-    expect(
-        hb,
-        contains("github.event_name == 'workflow_dispatch' && "
+        contains("github.event_name == 'workflow_dispatch' && " +
             "(inputs.target == 'all' || inputs.target == 'linux-x64')"));
   });
 

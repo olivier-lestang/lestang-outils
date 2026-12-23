@@ -49,18 +49,26 @@ void main() {
     expect('cancel-in-progress: true'.allMatches(hb).length, 4);
   });
 
-  test('the Linux heartbeats wait for an explicit dispatch', () {
-    expect(hb, contains("cron: '*/5 * * * *'"));
+  test('every heartbeat waits for an explicit dispatch', () {
+    expect(hb, isNot(contains('cron:')));
+    expect(
+        hb,
+        contains("github.event_name == 'workflow_dispatch' && " +
+            "(inputs.target == 'all' || inputs.target == 'macos')"));
+    expect(
+        hb,
+        contains("github.event_name == 'workflow_dispatch' && " +
+            "(inputs.target == 'all' || inputs.target == 'windows')"));
     expect(
         hb,
         contains(
-            "github.event_name == 'workflow_dispatch' && "
-            "(inputs.target == 'all' || inputs.target == 'linux-arm64')"));
+            "github.event_name == 'workflow_dispatch' && " +
+                "(inputs.target == 'all' || inputs.target == 'linux-arm64')"));
     expect(
         hb,
         contains(
-            "github.event_name == 'workflow_dispatch' && "
-            "(inputs.target == 'all' || inputs.target == 'linux-x64')"));
+            "github.event_name == 'workflow_dispatch' && " +
+                "(inputs.target == 'all' || inputs.target == 'linux-x64')"));
     expect(
         hb,
         contains(
