@@ -1,3 +1,4 @@
+
 # Native worker
 
 The native worker is the headless C++ process that owns hostile PDF, OCR,
@@ -82,3 +83,6 @@ The Helper target links the portable callback registry, bounded job I/O and
 the native network SHA-256 handler. No macOS production backend is registered
 by this linkage: RunJob still fails closed, and render, OCR and image handlers
 remain unavailable.
+
+The standalone self-test also pins that render, OCR and image handlers are
+absent and that a render job is refused with `role_handler_unavailable`.
