@@ -61,6 +61,7 @@ void main() {
     expect(ci, contains('linux_worker_launcher_smoke'));
     expect(ci, contains('flutter build linux --debug --no-pub'));
     expect(ci, contains('ninja-build g++'));
+    expect(ci, contains('apt-get download ninja-build'));
     expect(ci, contains('LestangPdfEditorWorker'));
     expect(ci, contains('if: matrix.shard == 0'));
   });

@@ -228,6 +228,32 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
         timeout-minutes: 3
+      - name: Prepare isolated Linux build tools
+        # lot 578: Flutter hardcodes Ninja and clang/clang++. GitHub-hosted
+        # runners install them above. The self-hosted WSL owns its toolchain;
+        # when Ninja or clang is absent, unpack Ninja in RUNNER_TEMP and use
+        # the existing GNU compiler through temporary clang names. Nothing is
+        # installed on the shared machine and the runner routing stays intact.
+        if: matrix.shard == 0 && (runner.os == 'Linux')
+        run: |
+          if command -v ninja >/dev/null 2>&1 && command -v clang >/dev/null 2>&1 && command -v clang++ >/dev/null 2>&1; then
+            exit 0
+          fi
+          tools="$RUNNER_TEMP/lestang-linux-build-tools"
+          mkdir -p "$tools/bin" "$tools/packages" "$tools/root"
+          if ! command -v ninja >/dev/null 2>&1; then
+            (cd "$tools/packages" && apt-get download ninja-build)
+            dpkg-deb -x "$tools"/packages/ninja-build_*.deb "$tools/root"
+            ln -sf "$tools/root/usr/bin/ninja" "$tools/bin/ninja"
+          fi
+          if ! command -v clang >/dev/null 2>&1; then
+            ln -sf "$(command -v gcc)" "$tools/bin/clang"
+          fi
+          if ! command -v clang++ >/dev/null 2>&1; then
+            ln -sf "$(command -v g++)" "$tools/bin/clang++"
+          fi
+          echo "PATH=$tools/bin:$PATH" >> "$GITHUB_ENV"
+        timeout-minutes: 3
       - name: Build the Linux runner and package the production worker
         # lot 578: shard 0 already has the GTK development packages. This is
         # the real Flutter Linux CMake build, not only the standalone CLI.
