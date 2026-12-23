@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (1 pins of 311-580).
+   the living comment walks here too (1 pins of 311-581).
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -4847,7 +4847,7 @@ void main() {
            ceiling, the pin walks with the living comment, the lot 531
            moved it the same way, the lot 533 moved it once more, the
            lot 534 moves it again */
-        expect(ci, contains('311-580'));
+        expect(ci, contains('311-581'));
       });
 
       testWidgets('the options dialog answers the chosen quality',
