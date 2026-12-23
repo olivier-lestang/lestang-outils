@@ -7,7 +7,6 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:ffi' as ffi;
-import 'dart:io' show File;
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:convert/convert.dart';
@@ -22,12 +21,8 @@ import 'package:lestang_outils/features/pdf_crypt/domain/src/wipe_bytes.dart';
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_leftovers.dart';
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives.dart';
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_dart.dart';
-import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart' show copyCryptDocumentBuffer, copyCryptStreamBuffer, cryptFixedLengthValid;
-import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart' show nativeCryptSessionAvailable, nativeCryptSessionClearBytes, nativeCryptSessionOpen;
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart';
-import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart' show CryptScheme;
 import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart';
-import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart' show decryptSignatureContents;
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 import 'package:lestang_outils/pdf_editor/ui/doctabs/doc_tabs.dart';
 import 'package:lestang_outils/render_worker/pdf_worker_main.dart' show pdfiumHopeless;

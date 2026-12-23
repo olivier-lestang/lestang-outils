@@ -8,10 +8,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
-import 'dart:io' show File;
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data' show Uint8List;
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
@@ -22,15 +20,12 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_deskew_native.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_diag.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_native.dart' show PdfoWordNative;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_pool.dart';
-import 'package:lestang_outils/pdf_editor/ocr/ocr_probe.dart' show ocrProbeRecognizeNote;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_probe.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_raster.dart';
-import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_plan.dart' show kRealignJpegQuality;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_plan.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_progress.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_walk.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_rec_trace.dart' show ocrRecFrameByteCount;
-import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart' show OcrLayerWord, PageOcrWord, ocrLayerPositions, ocrLayerStrings;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_protocol.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ppocrv6.dart' show ppocrv6Mean, ppocrv6RecScale, ppocrv6Std;
@@ -38,7 +33,7 @@ import 'package:lestang_outils/pdf_editor/ui/dialogs/realign_options_dialog.dart
 import 'package:lestang_outils/pdf_editor/ui/viewer/ocr_text_layer.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart';
 
-OcrRealignResult _Lot504result() => OcrRealignResult(
+OcrRealignResult _lot504result() => OcrRealignResult(
       applied: true,
       status: 0,
       angleDeg: 1,
@@ -58,7 +53,7 @@ OcrRealignResult _Lot504result() => OcrRealignResult(
       dpi: 72,
       jpegBytes: Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]),
     );
-Future<void> _Lot504flush() async {
+Future<void> _lot504flush() async {
   for (var i = 0; i < 5; i++) {
     await Future<void>.delayed(Duration.zero);
   }
@@ -118,7 +113,7 @@ class _FakeDeskewWorker implements OcrPoolWorker, OcrDeskewWorker {
     }
     final pending = gate;
     if (pending != null) return pending.future;
-    return _Lot504result();
+    return _lot504result();
   }
 
   @override
@@ -157,12 +152,12 @@ class _Script {
       }, ceiling: ceiling, memoryPressed: () => false);
 }
 
-Future<void> _Lot509flush() async {
+Future<void> _lot509flush() async {
   for (var i = 0; i < 8; i++) {
     await Future<void>.delayed(Duration.zero);
   }
 }
-OcrRealignResult _Lot509result(bool applied) {
+OcrRealignResult _lot509result(bool applied) {
   return OcrRealignResult(
     applied: applied,
     status: applied ? 1 : 0,
@@ -3733,7 +3728,7 @@ void main() {
           pool.realign(2, bytes, pageWidthPt: 100, pageHeightPt: 200),
           pool.realign(3, bytes, pageWidthPt: 100, pageHeightPt: 200),
         ];
-        await _Lot504flush();
+        await _lot504flush();
         expect(script.workers.length, 2);
         expect(script.workers[0].realignCalls, 1);
         expect(script.workers[1].realignCalls, 1);
@@ -3754,12 +3749,12 @@ void main() {
         });
         final pool = script.build();
         final call = pool.realign(7, bytes, pageWidthPt: 100, pageHeightPt: 200);
-        await _Lot504flush();
+        await _lot504flush();
         final worker = script.workers.single;
         expect(worker.realignCalls, 1);
 
         await pool.cancelRealign();
-        worker.gate!.complete(_Lot504result());
+        worker.gate!.complete(_lot504result());
         expect(await call.timeout(const Duration(seconds: 1)), isNull);
         expect(worker.realignCalls, 1);
         expect(script.workers.length, 1);
@@ -3777,7 +3772,7 @@ void main() {
           pool.recognize(bytes),
           pool.recognize(bytes),
         ];
-        await _Lot504flush();
+        await _lot504flush();
         expect(script.workers.length, 2);
         for (final worker in script.workers) {
           worker.recognizeGate!.complete(const []);
@@ -3800,13 +3795,13 @@ void main() {
           return spawnGate.future;
         }, ceiling: 1, memoryPressed: () => false);
         final first = pool.realign(1, bytes, pageWidthPt: 100, pageHeightPt: 200);
-        await _Lot504flush();
+        await _lot504flush();
         expect(spawns, 1);
 
         await pool.cancelRealign();
         expect(await first.timeout(const Duration(seconds: 1)), isNull);
         final second = pool.realign(2, bytes, pageWidthPt: 100, pageHeightPt: 200);
-        await _Lot504flush();
+        await _lot504flush();
         expect(worker.realignCalls, 0);
 
         spawnGate.complete(worker);
@@ -3828,7 +3823,7 @@ void main() {
         for (var page = 1; page <= 4; page++) {
           final call = pool.realign(page, bytes,
               pageWidthPt: 100, pageHeightPt: 200);
-          await _Lot504flush();
+          await _lot504flush();
           await pool.cancelRealign();
           expect(await call.timeout(const Duration(seconds: 1)), isNull);
         }
@@ -4136,22 +4131,22 @@ void main() {
           () async {
         final h = _Harness([1, 2, 3]);
         final running = h.walk.run();
-        await _Lot509flush();
+        await _lot509flush();
         expect(h.events, ['render:1']);
         expect(h.tracker.snapshot.fraction, 0);
 
         h.renders[1]!.complete(Uint8List.fromList([1]));
-        await _Lot509flush();
+        await _lot509flush();
         expect(h.events, ['render:1', 'submit:1', 'render:2']);
         expect(h.applied, isEmpty);
         expect(h.pageSizes[1], [100, 200]);
 
         h.renders[2]!.complete(Uint8List.fromList([2]));
-        await _Lot509flush();
+        await _lot509flush();
         expect(h.events,
             ['render:1', 'submit:1', 'render:2', 'submit:2', 'render:3']);
         h.renders[3]!.complete(Uint8List.fromList([3]));
-        await _Lot509flush();
+        await _lot509flush();
         expect(h.events.last, 'submit:3');
         expect(h.answers.keys, containsAll([1, 2, 3]));
 
@@ -4164,16 +4159,16 @@ void main() {
         expect(h.publishes, greaterThan(0));
 
         /* Page 2 answers first: it is applied while pages 1 and 3 still wait. */
-        h.answers[2]!.complete(_Lot509result(true));
-        await _Lot509flush();
+        h.answers[2]!.complete(_lot509result(true));
+        await _lot509flush();
         expect(h.applied, [2]);
         expect(h.walk.processed, 1);
         expect(h.walk.applied, 1);
         expect(h.walk.failed, 0);
 
         /* A usable answer with applied=false is processed, not failed. */
-        h.answers[1]!.complete(_Lot509result(false));
-        await _Lot509flush();
+        h.answers[1]!.complete(_lot509result(false));
+        await _lot509flush();
         expect(h.applied, [2]);
         expect(h.results.containsKey(1), isTrue);
         expect(h.walk.processed, 2);
@@ -4193,21 +4188,21 @@ void main() {
       test('at most four native calls wait before the next render', () async {
         final h = _Harness([1, 2, 3, 4, 5]);
         final running = h.walk.run();
-        await _Lot509flush();
+        await _lot509flush();
         for (var page = 1; page <= 4; page++) {
           h.renders[page]!.complete(Uint8List.fromList([page]));
-          await _Lot509flush();
+          await _lot509flush();
         }
         expect(h.answers.keys, containsAll([1, 2, 3, 4]));
         expect(h.renders.containsKey(5), isFalse);
 
-        h.answers[1]!.complete(_Lot509result(true));
-        await _Lot509flush();
+        h.answers[1]!.complete(_lot509result(true));
+        await _lot509flush();
         expect(h.renders.containsKey(5), isTrue);
         h.renders[5]!.complete(Uint8List.fromList([5]));
-        await _Lot509flush();
+        await _lot509flush();
         for (final page in [2, 3, 4, 5]) {
-          h.answers[page]!.complete(_Lot509result(true));
+          h.answers[page]!.complete(_lot509result(true));
         }
         final summary = await running.timeout(const Duration(seconds: 1));
         expect(summary.processed, 5);
@@ -4223,17 +4218,17 @@ void main() {
           finished = true;
           return summary;
         });
-        await _Lot509flush();
+        await _lot509flush();
         h.renders[1]!.complete(Uint8List.fromList([1]));
-        await _Lot509flush();
+        await _lot509flush();
         h.renders[2]!.complete(Uint8List.fromList([2]));
-        await _Lot509flush();
+        await _lot509flush();
         expect(h.events, contains('render:3'));
 
         h.progress[1]!(const OcrRealignPoolProgress(
             pageId: 1, workerId: 1, generation: 0, phase: 'estimate', fraction: 0.4));
-        h.answers[1]!.complete(_Lot509result(true));
-        await _Lot509flush();
+        h.answers[1]!.complete(_lot509result(true));
+        await _lot509flush();
         expect(h.applied, [1]);
         h.progress[2]!(const OcrRealignPoolProgress(
             pageId: 2, workerId: 2, generation: 0, phase: 'transform', fraction: 0.6));
@@ -4248,8 +4243,8 @@ void main() {
 
         /* The JPEG of page 3 and the late answer of page 2 arrive after Cancel. */
         h.renders[3]!.complete(Uint8List.fromList([3]));
-        h.answers[2]!.complete(_Lot509result(true));
-        await _Lot509flush();
+        h.answers[2]!.complete(_lot509result(true));
+        await _lot509flush();
         expect(h.answers.containsKey(3), isFalse);
         expect(h.applied, [1]);
         expect(h.walk.processed, 1);
@@ -4271,13 +4266,13 @@ void main() {
           () async {
         final h = _Harness([1]);
         final running = h.walk.run();
-        await _Lot509flush();
+        await _lot509flush();
         h.renders[1]!.complete(Uint8List.fromList([1]));
-        await _Lot509flush();
+        await _lot509flush();
         expect(h.answers.keys, [1]);
 
         h.current = false;
-        h.answers[1]!.complete(_Lot509result(true));
+        h.answers[1]!.complete(_lot509result(true));
         final summary = await running.timeout(const Duration(seconds: 1));
         expect(summary.cancelled, isTrue);
         expect(summary.applied, 0);
@@ -4292,15 +4287,15 @@ void main() {
           finished = true;
           return summary;
         });
-        await _Lot509flush();
+        await _lot509flush();
         h.renders[1]!.complete(Uint8List.fromList([1]));
-        await _Lot509flush();
+        await _lot509flush();
         expect(h.answers.keys, [1]);
 
         h.cancelGate = Completer<void>();
         h.walk.cancel();
         h.answers[1]!.complete(null);
-        await _Lot509flush();
+        await _lot509flush();
         expect(finished, isFalse);
         expect(h.walk.processed, 0);
         expect(h.walk.failed, 0);
@@ -4318,9 +4313,9 @@ void main() {
           () async {
         final h = _Harness([1, 2]);
         final running = h.walk.run();
-        await _Lot509flush();
+        await _lot509flush();
         h.renders[1]!.complete(null);
-        await _Lot509flush();
+        await _lot509flush();
         expect(h.answers.containsKey(1), isFalse);
         expect(h.events, contains('render:2'));
         expect(h.walk.processed, 1);

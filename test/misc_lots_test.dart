@@ -28,7 +28,7 @@ import 'package:lestang_outils/shared/mock_slider.dart';
 import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
-PdfEditorViewState _Lot424Ribbonstate() => const PdfEditorViewState(
+PdfEditorViewState _lot424Ribbonstate() => const PdfEditorViewState(
       busy: false,
       hasDocument: true,
       documentPath: '/tmp/rapport-283.pdf',
@@ -53,14 +53,14 @@ PdfEditorViewState _Lot424Ribbonstate() => const PdfEditorViewState(
       isProtected: false,
       interfaceLang: 'fr',
     );
-Widget _Lot424Ribbonhost(Widget child) => MaterialApp(home: Scaffold(body: child));
+Widget _lot424Ribbonhost(Widget child) => MaterialApp(home: Scaffold(body: child));
 
-class _Lot424RibbonFakeActions implements PdfEditorActions {
+class _lot424RibbonFakeActions implements PdfEditorActions {
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-PdfEditorViewState _Lot424Titlebarstate({String name = 'rapport-283.pdf', bool modified = false}) =>
+PdfEditorViewState _lot424Titlebarstate({String name = 'rapport-283.pdf', bool modified = false}) =>
     PdfEditorViewState(
       busy: false,
       hasDocument: true,
@@ -86,9 +86,9 @@ PdfEditorViewState _Lot424Titlebarstate({String name = 'rapport-283.pdf', bool m
       isProtected: false,
       interfaceLang: 'fr',
     );
-Widget _Lot424Titlebarhost(Widget child) => MaterialApp(home: Scaffold(body: child));
+Widget _lot424Titlebarhost(Widget child) => MaterialApp(home: Scaffold(body: child));
 
-class _Lot424TitlebarFakeActions implements PdfEditorActions {
+class _lot424TitlebarFakeActions implements PdfEditorActions {
   final calls = <String>[];
 
   @override
@@ -101,7 +101,7 @@ class _Lot424TitlebarFakeActions implements PdfEditorActions {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-PdfEditorViewState _Lot425Chromestate({
+PdfEditorViewState _lot425Chromestate({
   String name = 'rapport-425.pdf',
   bool modified = false,
   bool canUndo = true,
@@ -138,7 +138,7 @@ PdfEditorViewState _Lot425Chromestate({
       isProtected: false,
       interfaceLang: 'fr',
     );
-Widget _Lot425Chromehost(Widget child) => MaterialApp(home: Scaffold(body: child));
+Widget _lot425Chromehost(Widget child) => MaterialApp(home: Scaffold(body: child));
 Future<void> _wide(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1600, 600);
   tester.view.devicePixelRatio = 1.0;
@@ -146,7 +146,7 @@ Future<void> _wide(WidgetTester tester) async {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-class _Lot425ChromeFakeActions implements PdfEditorActions {
+class _lot425ChromeFakeActions implements PdfEditorActions {
   final calls = <String>[];
 
   @override
@@ -319,7 +319,7 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        await tester.pumpWidget(_Lot424Ribbonhost(RibbonTabStrip(
+        await tester.pumpWidget(_lot424Ribbonhost(RibbonTabStrip(
           translator: tr,
           palette: editorPalette(false),
           tab: PdfRibbonTab.home,
@@ -353,11 +353,11 @@ void main() {
         final tr = Translator('fr');
         var folded = 0;
 
-        await tester.pumpWidget(_Lot424Ribbonhost(PdfRibbon(
+        await tester.pumpWidget(_lot424Ribbonhost(PdfRibbon(
           translator: tr,
           dark: false,
-          state: _Lot424Ribbonstate(),
-          actions: _Lot424RibbonFakeActions(),
+          state: _lot424Ribbonstate(),
+          actions: _lot424RibbonFakeActions(),
           tab: PdfRibbonTab.home,
           onSelectTab: (_) {},
           onOpenFile: () {},
@@ -377,11 +377,11 @@ void main() {
         final tr = Translator('fr');
         var folded = 0;
 
-        await tester.pumpWidget(_Lot424Ribbonhost(PdfRibbon(
+        await tester.pumpWidget(_lot424Ribbonhost(PdfRibbon(
           translator: tr,
           dark: false,
-          state: _Lot424Ribbonstate(),
-          actions: _Lot424RibbonFakeActions(),
+          state: _lot424Ribbonstate(),
+          actions: _lot424RibbonFakeActions(),
           tab: PdfRibbonTab.home,
           onSelectTab: (_) {},
           onOpenFile: () {},
@@ -413,10 +413,10 @@ void main() {
 
       testWidgets('the quick access buttons read 45 px of width', (tester) async {
         final tr = Translator('fr');
-        await tester.pumpWidget(_Lot424Titlebarhost(QatButtons(
+        await tester.pumpWidget(_lot424Titlebarhost(QatButtons(
           translator: tr,
           palette: editorPalette(false),
-          actions: _Lot424TitlebarFakeActions(),
+          actions: _lot424TitlebarFakeActions(),
           canUndo: true,
           canRedo: true,
         )));
@@ -431,10 +431,10 @@ void main() {
 
       testWidgets('the history sits right of the print', (tester) async {
         final tr = Translator('fr');
-        await tester.pumpWidget(_Lot424Titlebarhost(QatButtons(
+        await tester.pumpWidget(_lot424Titlebarhost(QatButtons(
           translator: tr,
           palette: editorPalette(false),
-          actions: _Lot424TitlebarFakeActions(),
+          actions: _lot424TitlebarFakeActions(),
           canUndo: true,
           canRedo: true,
         )));
@@ -450,10 +450,10 @@ void main() {
           (tester) async {
         final tr = Translator('fr');
         final palette = editorPalette(false);
-        await tester.pumpWidget(_Lot424Titlebarhost(QatButtons(
+        await tester.pumpWidget(_lot424Titlebarhost(QatButtons(
           translator: tr,
           palette: palette,
-          actions: _Lot424TitlebarFakeActions(),
+          actions: _lot424TitlebarFakeActions(),
           /* lot 424: no history, the pair sleeps */
           canUndo: false,
           canRedo: false,
@@ -484,12 +484,12 @@ void main() {
       testWidgets('the name of the document stops 45 px before the search',
           (tester) async {
         final tr = Translator('fr');
-        await tester.pumpWidget(_Lot424Titlebarhost(SizedBox(
+        await tester.pumpWidget(_lot424Titlebarhost(SizedBox(
           width: 300,
           child: DocNameBadge(
             translator: tr,
             palette: editorPalette(false),
-            state: _Lot424Titlebarstate(name: 'un-nom-de-document-vraiment-tres-long.pdf'),
+            state: _lot424Titlebarstate(name: 'un-nom-de-document-vraiment-tres-long.pdf'),
           ),
         )));
 
@@ -517,11 +517,11 @@ void main() {
           (tester) async {
         final tr = Translator('fr');
         await _wide(tester);
-        await tester.pumpWidget(_Lot425Chromehost(PdfTitleBar(
+        await tester.pumpWidget(_lot425Chromehost(PdfTitleBar(
           translator: tr,
           dark: false,
-          state: _Lot425Chromestate(),
-          actions: _Lot425ChromeFakeActions(),
+          state: _lot425Chromestate(),
+          actions: _lot425ChromeFakeActions(),
           undoDepth: 3,
           redoDepth: 2,
           onUndoSteps: (_) {},
@@ -552,11 +552,11 @@ void main() {
       testWidgets('the search box sits on the middle of the bar', (tester) async {
         final tr = Translator('fr');
         await _wide(tester);
-        await tester.pumpWidget(_Lot425Chromehost(PdfTitleBar(
+        await tester.pumpWidget(_lot425Chromehost(PdfTitleBar(
           translator: tr,
           dark: false,
-          state: _Lot425Chromestate(),
-          actions: _Lot425ChromeFakeActions(),
+          state: _lot425Chromestate(),
+          actions: _lot425ChromeFakeActions(),
         )));
 
         final bar = tester.getRect(find.byType(PdfTitleBar));
@@ -590,10 +590,10 @@ void main() {
         final tr = Translator('fr');
         var picked = 0;
         await _wide(tester);
-        await tester.pumpWidget(_Lot425Chromehost(QatButtons(
+        await tester.pumpWidget(_lot425Chromehost(QatButtons(
           translator: tr,
           palette: editorPalette(false),
-          actions: _Lot425ChromeFakeActions(),
+          actions: _lot425ChromeFakeActions(),
           canUndo: true,
           canRedo: false,
           undoDepth: 3,
@@ -623,10 +623,10 @@ void main() {
           (tester) async {
         final tr = Translator('fr');
         await _wide(tester);
-        await tester.pumpWidget(_Lot425Chromehost(QatButtons(
+        await tester.pumpWidget(_lot425Chromehost(QatButtons(
           translator: tr,
           palette: editorPalette(false),
-          actions: _Lot425ChromeFakeActions(),
+          actions: _lot425ChromeFakeActions(),
           canUndo: false,
           canRedo: false,
           undoDepth: 0,
@@ -645,7 +645,7 @@ void main() {
           (tester) async {
         final tr = Translator('fr');
         await _wide(tester);
-        await tester.pumpWidget(_Lot425Chromehost(RibbonTabStrip(
+        await tester.pumpWidget(_lot425Chromehost(RibbonTabStrip(
           translator: tr,
           palette: editorPalette(false),
           tab: PdfRibbonTab.home,
