@@ -2901,6 +2901,22 @@ jobs:
           flutter build windows --debug --no-pub >> windows-build.txt 2>&1
           if errorlevel 1 exit /b 1
           type windows-build.txt
+      - name: Build and run the Windows native worker self-test
+        # lot 567: the worker target stays out of the app build; this explicit
+        # target proves the MSVC compilation and the portable self-test.
+        shell: cmd
+        run: |
+          cmake --build build\windows --config Debug --target LestangPdfEditorWorker >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
+          build\windows\worker\LestangPdfEditorWorker.exe --self-test >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
+          type windows-build.txt
       - name: Publish the failure tail on the ci-log branch
         # lot 538: the step speaks PowerShell like the ping of
         # the PC ( the git of the service answers the clone and
