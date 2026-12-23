@@ -29,7 +29,8 @@ never cause a fallback.
 LestangPdfEditorHelper --job-id ID --role render|ocr|image|network \
   --input PATH --output PATH [--memory-mib N] [--cpu-seconds N] \
   [--max-input-bytes N] [--max-output-bytes N] [--max-processes N] \
-  [--wall-clock-seconds N] [--build-mode debug|profile|release] [--total-ram-mib N]
+  [--wall-clock-seconds N] [--build-mode debug|profile|release] \
+  [--total-ram-mib N]
 ```
 
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
