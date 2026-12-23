@@ -214,16 +214,21 @@ void LinuxWorkerMethodCallHandler(FlMethodChannel* channel,
   data->call = static_cast<FlMethodCall*>(g_object_ref(method_call));
   data->request = std::move(request);
 
-  GThread* thread = g_thread_new(
+  GError* thread_error = nullptr;
+  GThread* thread = g_thread_try_new(
       "lestang-linux-worker",
-      reinterpret_cast<GThreadFunc>(LinuxWorkerRunThread), data, nullptr);
+      reinterpret_cast<GThreadFunc>(LinuxWorkerRunThread), data, &thread_error);
   if (thread == nullptr) {
+    g_warning("Failed to start the Linux worker thread: %s",
+              thread_error != nullptr ? thread_error->message : "unknown error");
+    if (thread_error != nullptr) g_error_free(thread_error);
     g_object_unref(data->call);
     delete data;
     RespondLinuxWorkerError(method_call, "worker_launch_failed",
                             "cannot start the Linux worker watcher");
     return;
   }
+  if (thread_error != nullptr) g_error_free(thread_error);
   g_thread_unref(thread);
 }
 
