@@ -60,6 +60,7 @@ void main() {
     expect(ci, contains('Build and run the Linux worker launcher smoke'));
     expect(ci, contains('linux_worker_launcher_smoke'));
     expect(ci, contains('flutter build linux --debug --no-pub'));
+    expect(ci, contains('ninja-build g++'));
     expect(ci, contains('LestangPdfEditorWorker'));
     expect(ci, contains('if: matrix.shard == 0'));
   });
