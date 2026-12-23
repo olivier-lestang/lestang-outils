@@ -299,6 +299,18 @@ int main() {
       access(quick_request.output_path.c_str(), F_OK) == 0;
   Pin("quick_wall_clock_not_timeout", quick_wall_clock_not_timeout);
 
+  lestang::worker::JobRequest output_request = production_request;
+  output_request.job_id = "linux-output-limit-smoke";
+  output_request.limits.max_output_bytes = 1;
+  output_request.output_path =
+      std::string(workdir) + "/output-limit-output.txt";
+  const lestang::worker::JobResult output_result = RunJob(output_request);
+  const bool output_limit_enforced =
+      output_result.exit_code == lestang::worker::kExitOutputTooLarge &&
+      output_result.error_code == "output_too_large" &&
+      access(output_request.output_path.c_str(), F_OK) != 0;
+  Pin("output_limit_enforced", output_limit_enforced);
+
   lestang::worker::JobRequest small_memory_request = production_request;
   small_memory_request.limits.memory_mib = 512;
   small_memory_request.output_path = std::string(workdir) + "/small-output.txt";
@@ -349,6 +361,7 @@ int main() {
   unlink(missing_handler_request.output_path.c_str());
   unlink(timeout_request.output_path.c_str());
   unlink(quick_request.output_path.c_str());
+  unlink(output_request.output_path.c_str());
   rmdir(workdir);
   return ok ? 0 : 1;
 }

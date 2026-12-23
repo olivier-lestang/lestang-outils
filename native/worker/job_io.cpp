@@ -20,6 +20,12 @@ std::int64_t JobInputLimitBytes(const JobRequest& request) {
              : kDefaultMaxInputBytes;
 }
 
+std::int64_t JobOutputLimitBytes(const JobRequest& request) {
+  return request.limits.max_output_bytes > 0
+             ? request.limits.max_output_bytes
+             : kDefaultMaxOutputBytes;
+}
+
 JobResult ReadJobInput(const JobRequest& request, std::string* data) {
   if (data == nullptr) {
     return JobResult{kExitInvalidRequest, "invalid_request",

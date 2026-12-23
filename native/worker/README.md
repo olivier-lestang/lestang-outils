@@ -28,12 +28,17 @@ never cause a fallback.
 ```text
 LestangPdfEditorHelper --job-id ID --role render|ocr|image|network \
   --input PATH --output PATH [--memory-mib N] [--cpu-seconds N] \
-  [--max-input-bytes N] [--max-processes N] \
-  [--build-mode debug|profile|release] [--total-ram-mib N]
+  [--max-input-bytes N] [--max-output-bytes N] [--max-processes N] \
+  [--wall-clock-seconds N] [--build-mode debug|profile|release] \
+  [--total-ram-mib N]
 ```
 
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
 policy then uses the Windows fallback reference.
+
+`max_output_bytes = 0` selects the 1 MiB platform default. Linux enforces a
+`RLIMIT_FSIZE`; `SIGXFSZ` returns `output_too_large`.
+`wall_clock_seconds = 0` means that no wall-clock deadline is requested.
 
 ## Logs
 

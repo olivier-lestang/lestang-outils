@@ -37,7 +37,8 @@ void PrintUsage() {
                "Usage: LestangPdfEditorHelper --job-id ID "
                "--role render|ocr|image|network --input PATH --output PATH "
                "[--memory-mib N] [--cpu-seconds N] [--max-input-bytes N] "
-               "[--max-processes N] [--wall-clock-seconds N] "
+               "[--max-output-bytes N] [--max-processes N] "
+               "[--wall-clock-seconds N] "
                "[--build-mode debug|profile|release] "
                "[--total-ram-mib N]\n"
                "The worker fails closed when no sandbox backend is registered.\n");
@@ -158,6 +159,14 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "max_input_bytes must be a non-negative integer"};
+        return EmitRefusal(request, result);
+      }
+    } else if (argument == "--max-output-bytes") {
+      if (!ParseNonNegative(value, &request.limits.max_output_bytes)) {
+        const JobResult result{
+            lestang::worker::kExitInvalidRequest,
+            "invalid_request",
+            "max_output_bytes must be a non-negative integer"};
         return EmitRefusal(request, result);
       }
     } else if (argument == "--max-processes") {

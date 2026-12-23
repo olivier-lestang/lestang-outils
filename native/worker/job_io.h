@@ -17,6 +17,7 @@ constexpr std::int64_t kDefaultMaxInputBytes = 104857600;   // 100 MiB
 constexpr std::int64_t kDefaultMaxOutputBytes = 1048576;    // 1 MiB
 
 std::int64_t JobInputLimitBytes(const JobRequest& request);
+std::int64_t JobOutputLimitBytes(const JobRequest& request);
 JobResult ReadJobInput(const JobRequest& request, std::string* data);
 JobResult WriteJobOutput(const JobRequest& request, const std::string& data,
                          std::int64_t max_bytes);

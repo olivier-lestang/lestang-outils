@@ -38,6 +38,8 @@ struct ResourceLimits {
   std::int64_t max_processes = 0;
   // Zero means that no wall-clock deadline is requested.
   std::int64_t wall_clock_seconds = 0;
+  // Zero means that the platform default output-size limit is used.
+  std::int64_t max_output_bytes = 0;
 };
 
 inline const char* BuildModeName(BuildMode mode) {
@@ -84,7 +86,8 @@ inline bool ValidateResourceLimits(const ResourceLimits& limits,
     return false;
   }
   if (limits.cpu_seconds < 0 || limits.max_input_bytes < 0 ||
-      limits.max_processes < 0 || limits.wall_clock_seconds < 0) {
+      limits.max_processes < 0 || limits.wall_clock_seconds < 0 ||
+      limits.max_output_bytes < 0) {
     if (error != nullptr) {
       *error = "resource limits cannot be negative";
     }
