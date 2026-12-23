@@ -26,7 +26,7 @@ void main() {
   });
 
   test('the CI graph and the lot ceiling stay intact', () {
-    expect(ci, contains('311-574'));
+    expect(ci, contains('311-575'));
     expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
   });
 }

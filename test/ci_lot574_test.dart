@@ -5,7 +5,9 @@
    commit messages carry the UTC time and the source, the optional
    source input of the dispatch answers manual by default, and the
    local journal writes one line per tick. The routing, the probe,
-   the timeouts and the labels stay untouched.
+   the timeouts and the labels stay untouched. Lot 575 aligns the
+   pins below: the house target walks the macOS band too and the
+   house script stamps its push from house.
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 
@@ -25,7 +27,7 @@ void main() {
     expect(house, isNot(contains('-f target=linux-x64')));
   });
 
-  test('the house target walks windows and x64 only', () {
+  test('the house target walks the three living bands', () {
     expect(
         hb,
         contains("inputs.target == 'windows' || " +
@@ -34,7 +36,7 @@ void main() {
         hb,
         contains("inputs.target == 'linux-x64' || " +
             "inputs.target == 'house'"));
-    expect(hb, isNot(contains("inputs.target == 'macos' || inputs.target == 'house'")));
+    expect(hb, contains("inputs.target == 'macos' || inputs.target == 'house'"));
     expect(hb, isNot(contains("inputs.target == 'linux-arm64' || inputs.target == 'house'")));
     expect(hb, contains('          - house'));
   });
@@ -48,7 +50,7 @@ void main() {
 
   test('every heartbeat names its origin next to its time', () {
     expect(r'from ${{ inputs.source }}'.allMatches(hb).length, 4);
-    expect(house, contains(r'-m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ) house"'));
+    expect(house, contains(r'-m "heartbeat $(date -u +%Y-%m-%dT%H:%M:%SZ) from house"'));
     expect(house, contains('heartbeat house tick'));
   });
 
@@ -67,7 +69,7 @@ void main() {
     expect(ci, contains('-lt 15'));
     expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-574'));
+    expect(ci, contains('311-575'));
     expect(ci, isNot(contains('311-573')));
   });
 }

@@ -70,7 +70,7 @@ void main() {
   test('branch patterns and the lot ceiling answer on every push', () {
     expect(ci, contains("'lot-*'"));
     expect(ci, contains("'lots-*'"));
-    expect(ci, contains('311-574'));
+    expect(ci, contains('311-575'));
     expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
     expect(ci.contains('timeout-minutes: 5'), isFalse);
   });

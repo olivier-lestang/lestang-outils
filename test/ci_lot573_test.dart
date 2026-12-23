@@ -28,7 +28,7 @@ void main() {
     expect(
         hb,
         contains("github.event_name == 'workflow_dispatch' && " +
-            "(inputs.target == 'all' || inputs.target == 'macos')"));
+            "(inputs.target == 'all' || inputs.target == 'macos' || inputs.target == 'house')"));
     expect(
         hb,
         contains("github.event_name == 'workflow_dispatch' && " +
@@ -80,7 +80,7 @@ void main() {
 
   test('the branch and ceiling of the lot answer on every push', () {
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-574'));
+    expect(ci, contains('311-575'));
     expect(ci, isNot(contains('311-572')));
   });
 }

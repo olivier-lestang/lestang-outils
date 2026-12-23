@@ -2,8 +2,10 @@ name: heartbeat
 # Lot 573: the heartbeat walks on the MacBook, never in the
 # GitHub queue. A single launchd clock runs tools/ci/heartbeat_house.sh
 # every five minutes: the script proves the local agents, pushes the
-# macOS branch itself, then dispatches one house run so the Windows
-# and x64 proofs still run end to end on the agents of the fixed PC.
+# macOS branch itself, then dispatches one house run. Lot 575: the
+# house run walks the three living bands ( macos, windows, x64 ),
+# so no ping shows as disabled on the Actions page; the ARM64 band
+# stays out of the house run.
 # This workflow answers an explicit dispatch only, as a diagnostic:
 # the Run workflow button proves the agents end to end. See
 # docs/HEARTBEAT-CI.md.
@@ -37,10 +39,12 @@ permissions:
 
 jobs:
   ping-macos:
+    # lot 575: the house tick pings the macOS band too, so the run
+    # page of a tick shows every living band green with its source.
     # lot 548: the MacBook answers its own canonical branch. The
     # target check and the empty commit stay explicit for audit.
     runs-on: [self-hosted, macOS]
-    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'macos')
+    if: github.repository == 'olivier-lestang/lestang-outils' && github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'macos' || inputs.target == 'house')
     timeout-minutes: 3
     concurrency:
       group: heartbeat-macos
