@@ -61,6 +61,15 @@ The native-mingw CI job cross-compiles the portable worker translation units
 with the Windows ABI. This is a compile-only alignment check: it does not
 register a Windows production backend or enable a role handler.
 
+## Windows self-test target
+
+The standalone `windows/worker/CMakeLists.txt` project defines
+`LestangPdfEditorWorker`. The `windows-build` CI job configures it in
+`worker-build`, compiles it explicitly with MSVC and runs `--self-test`.
+The target links the portable worker sources and the native crypt core, but no
+role handler translation unit.
+No Windows production backend or role handler is registered.
+
 ## macOS self-test and packaging
 
 The macOS CI validates the embedded helper signature, entitlements, and dynamic

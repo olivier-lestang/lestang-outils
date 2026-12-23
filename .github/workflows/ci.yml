@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-566.
+    # The ceiling of the living comment is 311-567.
     branches:
       - main
       - pdf-162
@@ -2900,6 +2900,28 @@ jobs:
           )
           flutter build windows --debug --no-pub >> windows-build.txt 2>&1
           if errorlevel 1 exit /b 1
+          type windows-build.txt
+      - name: Build and run the Windows native worker self-test
+        # lot 567: the standalone worker project stays out of the app build;
+        # this explicit target proves the MSVC compilation and self-test.
+        shell: cmd
+        run: |
+          echo ===== Windows worker self-test ===== >> windows-build.txt
+          cmake -S windows\worker -B worker-build -DCMAKE_BUILD_TYPE=Debug >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
+          cmake --build worker-build --config Debug --target LestangPdfEditorWorker >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
+          worker-build\worker\LestangPdfEditorWorker.exe --self-test >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
           type windows-build.txt
       - name: Publish the failure tail on the ci-log branch
         # lot 538: the step speaks PowerShell like the ping of
