@@ -35,4 +35,3 @@ void main() {
     expect(ci.split('    needs: [changes, runners]').length - 1, 8);
   });
 }
-

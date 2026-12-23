@@ -75,4 +75,3 @@ void main() {
     expect(ci.contains('timeout-minutes: 5'), isFalse);
   });
 }
-

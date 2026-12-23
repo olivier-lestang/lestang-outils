@@ -37,4 +37,3 @@ void main() {
     expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
   });
 }
-

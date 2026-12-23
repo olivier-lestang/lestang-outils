@@ -47,4 +47,3 @@ void main() {
     expect(provision.contains('\n    max-parallel: 2\n'), isFalse);
   });
 }
-
