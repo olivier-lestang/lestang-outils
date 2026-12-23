@@ -26,7 +26,11 @@ void main() {
         cmake,
         contains(
             r'add_dependencies(${BINARY_NAME} LestangPdfEditorWorker)'));
-    expect(cmake, contains('bundle/lib/LestangPdfEditorWorker'));
+    expect(
+        cmake,
+        contains(
+            'install(TARGETS LestangPdfEditorWorker RUNTIME DESTINATION "lib")'));
+    expect(ci, contains('bundle/lib/LestangPdfEditorWorker'));
     expect(adapter, contains('RegisterJobBackend('));
     expect(adapter, contains('RunLinuxJobBackend'));
   });
@@ -64,7 +68,7 @@ void main() {
   });
 
   test('the CI graph and the lot ceiling stay intact', () {
-    expect(ci, contains('311-577'));
+    expect(ci, contains('311-578'));
     expect(ci, isNot(contains('311-576')));
     expect(ci.split('    needs: [changes, runners]').length - 1, 8);
   });

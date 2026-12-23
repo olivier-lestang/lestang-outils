@@ -81,7 +81,7 @@ void main() {
     expect(ci, contains('-lt 15'));
     expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
     expect(ci, contains("'lot-*'"));
-    expect(ci, contains('311-577'));
+    expect(ci, contains('311-578'));
     expect(ci, isNot(contains('311-574')));
   });
 }

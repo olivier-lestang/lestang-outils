@@ -52,10 +52,23 @@ handlers are linked.
 ## Runner target and packaging (lot 577)
 
 The real Linux runner CMake project builds `LestangPdfEditorWorker` with this
-adapter and copies it to `bundle/lib/LestangPdfEditorWorker` beside the runner.
+adapter and installs it as `bundle/lib/LestangPdfEditorWorker` beside the runner
+through the CMake install rule.
 The `native-linux` CI job compiles the same translation units as a standalone
 production CLI and executes the network role through `RunJob`. Render, OCR and
 image roles remain `role_handler_unavailable`; no hostile handler is enabled.
+
+## Runner launcher and Flutter channel (lot 578)
+
+`linux/runner/worker_launcher.cpp` is linked into the runner and registered on
+the `linux_worker` method channel. The channel derives the worker beside
+`/proc/self/exe`; Dart cannot choose another executable. The launcher validates
+the portable request, uses a private temporary directory and a new process
+group, drains worker output without retaining hostile text and enforces an
+outer watchdog. A bounded `--result-json` record carries the structured result
+without input or output paths. Missing workers, missing or malformed results
+and timeouts fail closed. The native smoke and the real Flutter Linux build
+cover the route; render, OCR and image handlers remain disabled.
 
 ## Smoke tests
 

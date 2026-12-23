@@ -15,8 +15,9 @@ the kernel supported every mandatory mechanism.
 
 Build `LestangPdfEditorWorker` in the real Linux runner project with
 `sandbox.cpp`, `sandbox_job_backend.cpp`, the portable worker sources and the
-native SHA-256 callback. Copy the executable to `bundle/lib/LestangPdfEditorWorker`
-beside the runner. The `native-linux` CI job compiles the same translation units
+native SHA-256 callback. Install the executable as
+`bundle/lib/LestangPdfEditorWorker` beside the runner with the CMake install
+rule. The `native-linux` CI job compiles the same translation units
 as a standalone production CLI and executes the network role through `RunJob`.
 
 The CI check verifies the SHA-256 of synthetic `abc` input and requires a render

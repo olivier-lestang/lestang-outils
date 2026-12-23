@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-577.
+    # The ceiling of the living comment is 311-578.
     branches:
       - main
       - pdf-162
@@ -82,6 +82,15 @@ jobs:
       # node 24, the runner deprecates the node 20 of v4
       - uses: actions/checkout@v5
         timeout-minutes: 3
+      - name: Use runner temporary storage on Linux
+        if: runner.os == 'Linux'
+        run: |
+          # WSL /tmp can be a small full tmpfs while the runner disk has space.
+          mkdir -p "$RUNNER_TEMP/tmp"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          df -h "$RUNNER_TEMP/tmp"
       # lot 552: self-hosted agents keep a persistent pub cache named
       # after the runner; the GitHub-hosted fallback uses runner.temp
       # and an actions cache keyed by OS, architecture and lockfile.
@@ -142,7 +151,7 @@ jobs:
           # lot 537: the house answers its own floor once, the
           # apt provisioning walks to the GitHub runners only,
           # four agents never fight for one dpkg lock
-          elif [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ]; then
+          elif [ "${{ runner.environment }}" = "github-hosted" ]; then
             sudo apt-get update
             # lot 533: ccache walks the same install, the shared
             # libraries of the suite ride the compiler cache
@@ -151,7 +160,7 @@ jobs:
             # never answers clang out of the box and the fallback of
             # the band died at the run 50840721581, the house of WSL
             # walks its own toolchain and never pays the install
-            sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache clang
+            sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache clang ninja-build g++
           fi
         timeout-minutes: 3
       # lot 533: the three compiles of the step below ride the
@@ -228,6 +237,75 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
         timeout-minutes: 3
+      - name: Install Linux runner build dependencies
+        # lot 578: the real Flutter Linux build needs Ninja, clang/clang++ and
+        # the GTK development packages. Install only missing packages on the
+        # shard 0 Linux runner, whichever runner environment answers it.
+        # Olivier authorized this floor on the self-hosted WSL as well; the
+        # runner routing stays intact.
+        if: matrix.shard == 0 && runner.os == 'Linux'
+        run: |
+          packages=()
+          dpkg -s libgtk-3-dev >/dev/null 2>&1 || packages+=(libgtk-3-dev)
+          dpkg -s libx11-dev >/dev/null 2>&1 || packages+=(libx11-dev)
+          dpkg -s libxi-dev >/dev/null 2>&1 || packages+=(libxi-dev)
+          dpkg -s libsecret-1-dev >/dev/null 2>&1 || packages+=(libsecret-1-dev)
+          dpkg -s libnotify-dev >/dev/null 2>&1 || packages+=(libnotify-dev)
+          command -v pkg-config >/dev/null 2>&1 || packages+=(pkg-config)
+          command -v cmake >/dev/null 2>&1 || packages+=(cmake)
+          command -v ninja >/dev/null 2>&1 || packages+=(ninja-build)
+          command -v clang >/dev/null 2>&1 || packages+=(clang)
+          command -v clang++ >/dev/null 2>&1 || packages+=(clang)
+          command -v g++ >/dev/null 2>&1 || packages+=(build-essential)
+          if [ "${#packages[@]}" -gt 0 ]; then
+            sudo apt-get update
+            sudo apt-get install -y "${packages[@]}"
+          fi
+        timeout-minutes: 10
+      - name: Build the Linux runner and package the production worker
+        # lot 578: shard 0 already has the GTK development packages. This is
+        # the real Flutter Linux CMake build, not only the standalone CLI.
+        if: matrix.shard == 0
+        run: |
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then
+            echo "=== Disk before Linux build cleanup ==="
+            df -h .
+            df -i .
+            rm -rf build/linux
+            echo "=== Disk after Linux build cleanup ==="
+            df -h .
+            df -i .
+          fi
+          {
+            echo "=== Linux build toolchain ==="
+            for tool in ninja clang clang++ pkg-config cmake g++; do
+              printf '%s=' "$tool"
+              command -v "$tool" || true
+            done
+            pkg-config --modversion gtk+-3.0 || true
+            pkg-config --variable pc_path pkg-config || true
+          } > linux-worker-build.txt
+          flutter build linux --debug --no-pub >> linux-worker-build.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            worker=$(find build/linux -type f -path '*/bundle/lib/LestangPdfEditorWorker' -perm -111 | head -1)
+            if [ -z "$worker" ]; then
+              echo "the Linux bundle has no executable LestangPdfEditorWorker" >> linux-worker-build.txt
+              rc=1
+            else
+              "$worker" --self-test >> linux-worker-build.txt 2>&1 || rc=$?
+            fi
+          fi
+          if [ "${{ runner.environment }}" = "self-hosted" ]; then
+            echo "=== Disk after Linux worker validation ==="
+            df -h .
+            rm -rf build/linux
+            echo "=== Disk after removing Linux build output ==="
+            df -h .
+          fi
+          tail -100 linux-worker-build.txt
+          grep -E 'error:|Error|FAILED|failed|cannot|No such file|pkg-config|gtk|Package' linux-worker-build.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
+          exit $rc
+        timeout-minutes: 10
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
@@ -369,6 +447,8 @@ jobs:
             grep -n -A3 'Expected:\|Actual:\|Some tests failed\|All tests passed' test.txt 2>/dev/null | head -60 || true
             echo "===== test.txt ( tail )"
             tail -25 test.txt 2>/dev/null || true
+            echo "===== linux-worker-build.txt ( tail )"
+            tail -120 linux-worker-build.txt 2>/dev/null || true
           } > ci-tail.txt || true
           d=$(mktemp -d)
           cp ci-tail.txt "$d/ci-tail.txt"
@@ -424,6 +504,15 @@ jobs:
       CCACHE_COMPRESS: '1'
     steps:
       - uses: actions/checkout@v5
+      - name: Use runner temporary storage on Linux
+        if: runner.os == 'Linux'
+        run: |
+          # WSL /tmp can be a small full tmpfs while the runner disk has space.
+          mkdir -p "$RUNNER_TEMP/tmp"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          df -h "$RUNNER_TEMP/tmp"
       # lot 532: the compiles of the job ride ccache instead of
       # the raw tree caches of the lot 531: a restored tree
       # answered seconds of build, a STALE tree could skip a
@@ -532,6 +621,29 @@ jobs:
           fi
           if [ -n "$workdir" ]; then rm -rf "$workdir"; fi
           cat native-worker-production.txt
+          exit $rc
+      - name: Build and run the Linux worker launcher smoke
+        # lot 578: the launcher executes only the packaged production worker.
+        # The smoke pins structured success, hostile-role refusal, a missing
+        # result and the process-group watchdog without enabling any handler.
+        run: |
+          rc=0
+          g++ -std=c++17 -O1 -Wall -Wextra -pthread \
+            native/worker/job.cpp linux/runner/worker_launcher.cpp \
+            linux/runner/worker_launcher_smoke.cpp \
+            -o linux_worker_launcher_smoke > native-worker-launcher.txt 2>&1 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O1 -Wall -Wextra \
+              linux/runner/worker_launcher_test_helper.cpp \
+              -o linux_worker_sleep_helper >> native-worker-launcher.txt 2>&1 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            timeout 120 ./linux_worker_launcher_smoke \
+              ./native_worker_production ./linux_worker_sleep_helper \
+              >> native-worker-launcher.txt 2>&1 || rc=$?
+          fi
+          cat native-worker-launcher.txt
+          grep -E 'error:|NOT OK|failed|Failed|cannot' native-worker-launcher.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
           exit $rc
       - name: Compile and run the Linux native sandbox escape smoke
         run: |
@@ -939,6 +1051,15 @@ jobs:
       CCACHE_COMPRESS: '1'
     steps:
       - uses: actions/checkout@v5
+      - name: Use runner temporary storage on Linux
+        if: runner.os == 'Linux'
+        run: |
+          # WSL /tmp can be a small full tmpfs while the runner disk has space.
+          mkdir -p "$RUNNER_TEMP/tmp"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          df -h "$RUNNER_TEMP/tmp"
       # lot 532: the compiles of the suite ride ccache, the key
       # walks the whole native tree like the halves above
       # lot 537: the machines of the house answer their own
@@ -1272,6 +1393,15 @@ jobs:
       CCACHE_COMPRESS: '1'
     steps:
       - uses: actions/checkout@v5
+      - name: Use runner temporary storage on Linux
+        if: runner.os == 'Linux'
+        run: |
+          # WSL /tmp can be a small full tmpfs while the runner disk has space.
+          mkdir -p "$RUNNER_TEMP/tmp"
+          echo "TMPDIR=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          echo "TEMP=$RUNNER_TEMP/tmp" >> "$GITHUB_ENV"
+          df -h "$RUNNER_TEMP/tmp"
       # lot 406: the runner of Windows compiles the two cores with MSVC
       # /W4 /WX, and no job of this file ever touched that half of the
       # sources: the #if defined(_WIN32) code path ( the UTF-16 paths of
@@ -1285,9 +1415,34 @@ jobs:
       - name: Install the Windows cross compiler
         if: runner.environment == 'github-hosted'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y g++-mingw-w64-x86-64 \
-            g++-mingw-w64-i686 zlib1g-dev ccache
+          # lot 578: a stalled apt must not eat the thirty minute job.
+          # Reuse the image when the toolchain is already present and
+          # bound each package manager attempt instead of changing the
+          # job timeout or the runner routing.
+          if command -v x86_64-w64-mingw32-g++ >/dev/null 2>&1 && \
+             command -v i686-w64-mingw32-g++ >/dev/null 2>&1 && \
+             command -v ccache >/dev/null 2>&1; then
+            echo "MinGW and ccache are already installed"
+            exit 0
+          fi
+          rc=1
+          for attempt in 1 2; do
+            timeout 180 sudo apt-get \
+              -o Acquire::Retries=1 \
+              -o Acquire::http::Timeout=15 \
+              -o Acquire::https::Timeout=15 \
+              -o DPkg::Lock::Timeout=30 \
+              update && \
+            timeout 300 sudo apt-get \
+              -o DPkg::Lock::Timeout=30 \
+              install -y --no-install-recommends \
+              g++-mingw-w64-x86-64 \
+              g++-mingw-w64-i686 zlib1g-dev ccache && rc=0 || rc=$?
+            if [ "$rc" -eq 0 ]; then break; fi
+            echo "apt attempt $attempt failed with $rc"
+            sleep 10
+          done
+          exit "$rc"
       # lot 532: the compiles of the cross job ride ccache like
       # the linux halves above, their own key: a cross compile
       # never replays an entry of the native toolchain and the

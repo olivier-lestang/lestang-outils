@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <sstream>
 #include <string>
 
 #if defined(_WIN32)
@@ -42,11 +43,47 @@ void PrintUsage() {
                "[--max-output-bytes N] [--max-processes N] "
                "[--wall-clock-seconds N] "
                "[--build-mode debug|profile|release] "
-               "[--total-ram-mib N]\n"
+               "[--total-ram-mib N] [--result-json PATH]\n"
                "The worker fails closed when no sandbox backend is registered.\n");
 }
 
-int EmitRefusal(const JobRequest& request, const JobResult& result) {
+bool WriteResultJson(const std::string& path, const JobRequest& request,
+                     const JobResult& result) {
+  if (path.empty()) return true;
+  const std::string safe_job_id =
+      lestang::sandbox::IsSafeMeasurementId(request.job_id) ? request.job_id
+                                                            : "invalid";
+  std::ostringstream out;
+  out << "{\"event\": \"worker_result\",";
+  out << "\"timestamp_utc\": "
+      << lestang::sandbox::JsonString(
+             lestang::sandbox::NowUtcTimestamp())
+      << ",";
+  out << "\"job_id\": " << lestang::sandbox::JsonString(safe_job_id) << ",";
+  out << "\"role\": "
+      << lestang::sandbox::JsonString(
+             lestang::sandbox::WorkerRoleName(request.role))
+      << ",";
+  out << "\"pid\": " << CurrentPid() << ",";
+  out << "\"exit_code\": " << result.exit_code << ",";
+  out << "\"error_code\": "
+      << lestang::sandbox::JsonString(result.error_code) << ",";
+  out << "\"message\": " << lestang::sandbox::JsonString(result.message)
+      << "}";
+
+  std::ofstream output(path, std::ios::binary | std::ios::trunc);
+  if (!output) return false;
+  const std::string json = out.str();
+  output.write(json.data(), static_cast<std::streamsize>(json.size()));
+  output.flush();
+  return static_cast<bool>(output);
+}
+
+int EmitRefusal(const JobRequest& request, const JobResult& result,
+                const std::string& result_json_path = std::string()) {
+  if (!result_json_path.empty()) {
+    WriteResultJson(result_json_path, request, result);
+  }
   const std::string json = lestang::worker::JobRefusalJson(
       request, result, CurrentPid(), lestang::sandbox::NowUtcTimestamp());
   std::fprintf(stderr, "%s\n", json.c_str());
@@ -208,6 +245,7 @@ int main(int argc, char** argv) {
   }
 
   JobRequest request;
+  std::string result_json_path;
   bool have_role = false;
 
   for (int i = 1; i < argc; ++i) {
@@ -258,6 +296,8 @@ int main(int argc, char** argv) {
             "total_ram_mib must be a non-negative integer"};
         return EmitRefusal(request, result);
       }
+    } else if (argument == "--result-json") {
+      result_json_path = value;
     } else if (argument == "--input") {
       request.input_path = value;
     } else if (argument == "--output") {
@@ -328,6 +368,15 @@ int main(int argc, char** argv) {
   }
 
   const JobResult result = lestang::worker::RunJob(request);
-  if (result.exit_code == 0) return 0;
-  return EmitRefusal(request, result);
+  if (result.exit_code == 0) {
+    if (!result_json_path.empty() &&
+        !WriteResultJson(result_json_path, request, result)) {
+      const JobResult write_failure{
+          lestang::worker::kExitJobCallbackFailed, "result_write_failed",
+          "cannot write the structured worker result"};
+      return EmitRefusal(request, write_failure);
+    }
+    return 0;
+  }
+  return EmitRefusal(request, result, result_json_path);
 }

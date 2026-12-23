@@ -25,7 +25,7 @@ void main() {
        brew, the GitHub runners answer apt, the house walks its
        own floor */
     expect(ci, contains('brew install ccache'));
-    expect(ci, contains(r'elif [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ]; then'));
+    expect(ci, contains(r'elif [ "${{ runner.environment }}" = "github-hosted" ]; then'));
   });
 
   test('the floor of the house answers the packages of the band', () {
@@ -37,7 +37,7 @@ void main() {
   test('the branch of the lot answers on every push', () {
     expect(ci, contains("'lot-*'"));
     /* the ceiling of the living comment, the pin walks with it */
-    expect(ci, contains('311-577'));
+    expect(ci, contains('311-578'));
   });
 }
 
