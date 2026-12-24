@@ -2911,4 +2911,57 @@ void main() {
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
+
+  group('Lot 586', () {
+    // original file: none, the lot walks the archive report and the
+    // clean answers of the analyzer
+    /* Lot 586: the ninety-day archive report walks its own workflow.
+       The consolidated suite never shrinks on its own: the report
+       lists the lot groups older than the threshold, a human
+       decides, the tool never deletes anything. The lot answers the
+       recommendations of the analyzer too: the pins of the contract
+       join their string literals as neighbours, the '+' between two
+       literals walks away.
+       SPDX-License-Identifier: MIT. */
+
+      final ci = File('.github/workflows/ci.yml').readAsStringSync();
+      final arc = File('.github/workflows/archive-report.yml').readAsStringSync();
+      final tool = File('tools/ci/archive_report.py').readAsStringSync();
+      final self = File('test/ci_contract_test.dart').readAsStringSync();
+
+      test('the archive report walks its own weekly workflow', () {
+        expect(arc, contains('name: archive-report'));
+        expect(arc, contains("'0 6 * * 1'"));
+        expect(arc, contains('workflow_dispatch'));
+        expect(arc, contains('fetch-depth: 0'));
+        expect(arc, contains('archive_report.py --days 90'));
+        expect(arc, contains('HEAD:refs/heads/ci-archive-report'));
+      });
+
+      test('the report reads the lots, it never deletes anything', () {
+        expect(tool, contains('--days'));
+        expect(tool, contains(r"group\('Lot "));
+        expect(tool, contains('--pretty=format:%as|%s'));
+        expect(tool, contains('first arrival'));
+        expect(tool, isNot(contains('git rm')));
+        expect(tool, isNot(contains('rm -rf')));
+        expect(arc, isNot(contains('git rm')));
+      });
+
+      test('the analyzer recommendations walk away from the contract', () {
+        expect(self, isNot(contains("workflow_dispatch' && \" +")));
+        expect(self, isNot(contains("'all' || \" +")));
+        expect(self, isNot(contains("'windows' || \" +")));
+        expect(self, isNot(contains("'linux-x64' || \" +")));
+        expect(self, contains('github.event_name == \'workflow_dispatch\' && "'));
+      });
+
+      test('the CI graph and the lot ceiling stay intact', () {
+        expect(ci, contains('311-586'));
+        expect(ci, isNot(contains('311-585')));
+        expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
+        expect("vars.CI_WINDOWS != 'false'".allMatches(ci).length, 3);
+        expect(ci.split('    needs: [changes, runners]').length - 1, 9);
+      });
+  });
 }
