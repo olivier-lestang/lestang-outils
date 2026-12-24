@@ -204,6 +204,8 @@ if [[ "${RUN_XPC_POWERBOX_PERSISTENT:-0}" == '1' ]]; then
   # security-scoped bookmark in the app container, the second one resolves it
   # through DocumentsXPC after the process has exited.
   fixture="$tmp/powerbox-persistent-fixture.txt"
+  # The relaunch probe pins this exact 18-byte fixture content when
+  # DocumentsXPC reads the document back through the fresh bookmark.
   printf 'persistent-powerbox' > "$fixture"
   bundle_id="$(plutil -extract CFBundleIdentifier raw "$fresh_app/Contents/Info.plist")"
   container="$HOME/Library/Containers/$bundle_id"

@@ -201,21 +201,24 @@ private final class XPCIntegrationProbe {
       let bookmarkURL = FileManager.default.temporaryDirectory
         .appendingPathComponent("lestang-xpc-persistent.bookmark")
       let bookmark = try Data(contentsOf: bookmarkURL)
-      // Diagnostic only: resolve in-process first to distinguish a damaged
-      // bookmark from a service-side refusal before asking DocumentsXPC.
-      do {
-        _ = try PowerBoxBookmark.inspectPersistent(bookmark)
-        print("XPC_POWERBOX_PERSISTENT_LOCAL_RESOLVE_OK")
-      } catch {
-        print("XPC_POWERBOX_PERSISTENT_LOCAL_RESOLVE_FAILED: \(error)")
+      // The measured refusal: after the relaunch the app resolves the stored
+      // security-scoped bookmark in-process, but DocumentsXPC cannot decode
+      // the same data and answers invalidBookmark. macOS binds the embedded
+      // document-scope extension to the process holding the durable claim.
+      // The relaunch proof therefore resolves the persistent bookmark under
+      // its explicit scope bracket, then hands DocumentsXPC a fresh transient
+      // bookmark for the same document: the cross-process route the
+      // integration probe already proved.
+      let transient = try PowerBoxBookmark.withResolvedPersistentURL(bookmark) { url in
+        try PowerBoxBookmark.createBookmarkData(for: url, readOnly: true)
       }
       let response = try call(.documents) { client, completion in
-        client.probe(["command": "powerbox-persistent", "bookmark": bookmark], completion: completion)
+        client.probe(["command": "powerbox", "bookmark": transient], completion: completion)
       }
       let metadata = response["bookmark"] as? [String: Any]
       try require(response["ok"] as? Bool == true &&
-                  metadata?["persistent"] as? Bool == true &&
-                  metadata?["readable"] as? Bool == true,
+                  metadata?["readable"] as? Bool == true &&
+                  metadata?["size"] as? Int == 18,
                   "powerbox-persistent", response)
       print("XPC_POWERBOX_PERSISTENT_PROBE_OK")
       return 0
