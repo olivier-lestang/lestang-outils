@@ -5,6 +5,13 @@ class MainFlutterWindow: NSWindow {
   static var pdfChannel: FlutterMethodChannel?
   static var pendingFiles: [String] = []
   override func awakeFromNib() {
+    // The native XPC probe must not start the Dart engine or Skia. The normal
+    // application path is unchanged; CI uses this mode only for physical
+    // sandbox evidence.
+    if CommandLine.arguments.contains("--xpc-integration-probe") {
+      super.awakeFromNib()
+      return
+    }
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
     self.contentViewController = flutterViewController

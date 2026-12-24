@@ -50,6 +50,33 @@
 		5B5420000000000000000006 /* pdf_ocr_deskew_ex.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000000F /* pdf_ocr_deskew_ex.cpp */; };
 		5B5420000000000000000007 /* pdf_policy.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000011 /* pdf_policy.cpp */; };
 		5B5420000000000000000008 /* pdf_xmp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000013 /* pdf_xmp.cpp */; };
+		59A000000000000000000025 /* DocumentsXPC.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000003 /* DocumentsXPC.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		59A000000000000000000026 /* NetworkXPC.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000004 /* NetworkXPC.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		59A00000000000000000002C /* XPCWorkerProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001C /* XPCWorkerProtocol.swift */; };
+		59A00000000000000000002D /* XPCModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001D /* XPCModels.swift */; };
+		59A00000000000000000002E /* PowerBoxBookmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000021 /* PowerBoxBookmark.swift */; };
+		59A00000000000000000002F /* XPCWorkerClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000022 /* XPCWorkerClient.swift */; };
+		59A000000000000000000030 /* XPCWorkerProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001C /* XPCWorkerProtocol.swift */; };
+		59A000000000000000000031 /* XPCModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001D /* XPCModels.swift */; };
+		59A000000000000000000032 /* PowerBoxBookmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000021 /* PowerBoxBookmark.swift */; };
+		59A000000000000000000033 /* XPCWorkerClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000022 /* XPCWorkerClient.swift */; };
+		59A000000000000000000034 /* XPCWorkerIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000024 /* XPCWorkerIntegrationTests.swift */; };
+		59A000000000000000000035 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000016 /* main.swift */; };
+		59A000000000000000000036 /* XPCWorkerProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001C /* XPCWorkerProtocol.swift */; };
+		59A000000000000000000037 /* XPCModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001D /* XPCModels.swift */; };
+		59A000000000000000000038 /* XPCServiceDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001E /* XPCServiceDelegate.swift */; };
+		59A000000000000000000039 /* XPCWorkerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001F /* XPCWorkerService.swift */; };
+		59A00000000000000000003A /* ProcessTreeSupervisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000020 /* ProcessTreeSupervisor.swift */; };
+		59A00000000000000000003B /* PowerBoxBookmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000021 /* PowerBoxBookmark.swift */; };
+		59A00000000000000000003C /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000019 /* main.swift */; };
+		59A00000000000000000003D /* XPCWorkerProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001C /* XPCWorkerProtocol.swift */; };
+		59A00000000000000000003E /* XPCModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001D /* XPCModels.swift */; };
+		59A00000000000000000003F /* XPCServiceDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001E /* XPCServiceDelegate.swift */; };
+		59A000000000000000000040 /* XPCWorkerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001F /* XPCWorkerService.swift */; };
+		59A000000000000000000041 /* ProcessTreeSupervisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000020 /* ProcessTreeSupervisor.swift */; };
+		59A000000000000000000042 /* PowerBoxBookmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000021 /* PowerBoxBookmark.swift */; };
+		59A000000000000000000050 /* LestangPdfEditorHelper in Embed Helper Tools */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000001A /* LestangPdfEditorHelper */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		59A000000000000000000051 /* LestangPdfEditorHelper in Embed Helper Tools */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000001A /* LestangPdfEditorHelper */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -74,6 +101,34 @@
 			remoteGlobalIDString = 5A5420000000000000000019;
 			remoteInfo = Helper;
 		};
+		59A000000000000000000028 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 33CC10E52044A3C60003C045 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 59A000000000000000000001;
+			remoteInfo = DocumentsXPC;
+		};
+		59A000000000000000000029 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 33CC10E52044A3C60003C045 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 59A000000000000000000002;
+			remoteInfo = NetworkXPC;
+		};
+		59A000000000000000000054 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 33CC10E52044A3C60003C045 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A5420000000000000000019 /* Helper */;
+			remoteInfo = Helper;
+		};
+		59A000000000000000000055 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 33CC10E52044A3C60003C045 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A5420000000000000000019 /* Helper */;
+			remoteInfo = Helper;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -94,6 +149,40 @@
 			dstSubfolderSpec = 6;
 			files = (
 				5A542000000000000000001B /* LestangPdfEditorHelper in Embed Helper Tools */,
+			);
+			name = "Embed Helper Tools";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59A000000000000000000027 /* Embed XPC Services */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/XPCServices";
+			dstSubfolderSpec = 16;
+			files = (
+				59A000000000000000000025 /* DocumentsXPC.xpc in Embed XPC Services */,
+				59A000000000000000000026 /* NetworkXPC.xpc in Embed XPC Services */,
+			);
+			name = "Embed XPC Services";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59A000000000000000000052 /* Embed Helper Tools */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				59A000000000000000000050 /* LestangPdfEditorHelper in Embed Helper Tools */,
+			);
+			name = "Embed Helper Tools";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59A000000000000000000053 /* Embed Helper Tools */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				59A000000000000000000051 /* LestangPdfEditorHelper in Embed Helper Tools */,
 			);
 			name = "Embed Helper Tools";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -146,6 +235,23 @@
 		5A5420000000000000000016 /* job_smoke.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = job_smoke.cpp; path = ../native/worker/job_smoke.cpp; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000017 /* resource_limits.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = resource_limits.h; path = ../native/common/resource_limits.h; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000018 /* worker_measurement.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = worker_measurement.h; path = ../native/common/worker_measurement.h; sourceTree = SOURCE_ROOT; };
+		59A000000000000000000003 /* DocumentsXPC.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = DocumentsXPC.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
+		59A000000000000000000004 /* NetworkXPC.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = NetworkXPC.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
+		59A000000000000000000016 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		59A000000000000000000019 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		59A000000000000000000017 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		59A00000000000000000001A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		59A000000000000000000018 /* DocumentsXPC.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = DocumentsXPC.entitlements; sourceTree = "<group>"; };
+		59A00000000000000000001B /* NetworkXPC.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NetworkXPC.entitlements; sourceTree = "<group>"; };
+		59A00000000000000000001C /* XPCWorkerProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPCWorkerProtocol.swift; sourceTree = "<group>"; };
+		59A00000000000000000001D /* XPCModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPCModels.swift; sourceTree = "<group>"; };
+		59A00000000000000000001E /* XPCServiceDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPCServiceDelegate.swift; sourceTree = "<group>"; };
+		59A00000000000000000001F /* XPCWorkerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPCWorkerService.swift; sourceTree = "<group>"; };
+		59A000000000000000000020 /* ProcessTreeSupervisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessTreeSupervisor.swift; sourceTree = "<group>"; };
+		59A000000000000000000021 /* PowerBoxBookmark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerBoxBookmark.swift; sourceTree = "<group>"; };
+		59A000000000000000000022 /* XPCWorkerClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPCWorkerClient.swift; sourceTree = "<group>"; };
+		59A000000000000000000023 /* XPCCommon-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = XPCCommon-Bridging-Header.h; sourceTree = "<group>"; };
+		59A000000000000000000024 /* XPCWorkerIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPCWorkerIntegrationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -170,6 +276,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		59A00000000000000000000E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59A000000000000000000011 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -177,6 +299,7 @@
 			isa = PBXGroup;
 			children = (
 				331C80D7294CF71000263BE5 /* RunnerTests.swift */,
+				59A000000000000000000024 /* XPCWorkerIntegrationTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -199,6 +322,9 @@
 				33CEB47122A05771004F2AC0 /* Flutter */,
 				331C80D6294CF71000263BE5 /* RunnerTests */,
 				5A542000000000000000001C /* Helper */,
+				59A000000000000000000013 /* XPCCommon */,
+				59A000000000000000000014 /* DocumentsXPC */,
+				59A000000000000000000015 /* NetworkXPC */,
 				5A542000000000000000001D /* Native */,
 				33CC10EE2044A3C60003C045 /* Products */,
 				D73912EC22F37F3D000D13A0 /* Frameworks */,
@@ -211,6 +337,8 @@
 				33CC10ED2044A3C60003C045 /* LestangPdfEditor.app */,
 				5A542000000000000000001A /* LestangPdfEditorHelper */,
 				331C80D5294CF71000263BE5 /* RunnerTests.xctest */,
+				59A000000000000000000003 /* DocumentsXPC.xpc */,
+				59A000000000000000000004 /* NetworkXPC.xpc */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -290,6 +418,41 @@
 			name = Native;
 			sourceTree = "<group>";
 		};
+		59A000000000000000000013 /* XPCCommon */ = {
+			isa = PBXGroup;
+			children = (
+				59A00000000000000000001C,
+				59A00000000000000000001D,
+				59A00000000000000000001E,
+				59A00000000000000000001F,
+				59A000000000000000000020,
+				59A000000000000000000021,
+				59A000000000000000000022,
+				59A000000000000000000023,
+			);
+			path = XPCCommon;
+			sourceTree = "<group>";
+		};
+		59A000000000000000000014 /* DocumentsXPC */ = {
+			isa = PBXGroup;
+			children = (
+				59A000000000000000000016,
+				59A000000000000000000017,
+				59A000000000000000000018,
+			);
+			path = DocumentsXPC;
+			sourceTree = "<group>";
+		};
+		59A000000000000000000015 /* NetworkXPC */ = {
+			isa = PBXGroup;
+			children = (
+				59A000000000000000000019,
+				59A00000000000000000001A,
+				59A00000000000000000001B,
+			);
+			path = NetworkXPC;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -320,6 +483,7 @@
 				33CC10EB2044A3C60003C045 /* Resources */,
 				33CC110E2044A8840003C045 /* Bundle Framework */,
 				5A5420000000000000000022 /* Embed Helper Tools */,
+				59A000000000000000000027 /* Embed XPC Services */,
 				3399D490228B24CF009A79C7 /* ShellScript */,
 			);
 			buildRules = (
@@ -327,6 +491,8 @@
 			dependencies = (
 				33CC11202044C79F0003C045 /* PBXTargetDependency */,
 				5A5420000000000000000024 /* PBXTargetDependency */,
+				59A00000000000000000002A /* PBXTargetDependency */,
+				59A00000000000000000002B /* PBXTargetDependency */,
 			);
 			name = Runner;
 			productName = Runner;
@@ -349,6 +515,44 @@
 			productName = Helper;
 			productReference = 5A542000000000000000001A /* LestangPdfEditorHelper */;
 			productType = "com.apple.product-type.tool";
+		};
+		59A000000000000000000001 /* DocumentsXPC */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 59A000000000000000000005 /* Build configuration list for PBXNativeTarget "DocumentsXPC" */;
+			buildPhases = (
+				59A00000000000000000000D,
+				59A00000000000000000000E,
+				59A00000000000000000000F,
+				59A000000000000000000052,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				59A000000000000000000056,
+			);
+			name = DocumentsXPC;
+			productName = DocumentsXPC;
+			productReference = 59A000000000000000000003 /* DocumentsXPC.xpc */;
+			productType = "com.apple.product-type.xpc-service";
+		};
+		59A000000000000000000002 /* NetworkXPC */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 59A000000000000000000006 /* Build configuration list for PBXNativeTarget "NetworkXPC" */;
+			buildPhases = (
+				59A000000000000000000010,
+				59A000000000000000000011,
+				59A000000000000000000012,
+				59A000000000000000000053,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				59A000000000000000000057,
+			);
+			name = NetworkXPC;
+			productName = NetworkXPC;
+			productReference = 59A000000000000000000004 /* NetworkXPC.xpc */;
+			productType = "com.apple.product-type.xpc-service";
 		};
 /* End PBXNativeTarget section */
 
@@ -378,6 +582,24 @@
 					33CC111A2044C6BA0003C045 = {
 						CreatedOnToolsVersion = 9.2;
 						ProvisioningStyle = Manual;
+					};
+					59A000000000000000000001 = {
+						CreatedOnToolsVersion = 15.0;
+						ProvisioningStyle = Automatic;
+						SystemCapabilities = {
+							com.apple.Sandbox = {
+								enabled = 1;
+							};
+						};
+					};
+					59A000000000000000000002 = {
+						CreatedOnToolsVersion = 15.0;
+						ProvisioningStyle = Automatic;
+						SystemCapabilities = {
+							com.apple.Sandbox = {
+								enabled = 1;
+							};
+						};
 					};
 					5A5420000000000000000019 = {
 						CreatedOnToolsVersion = 15.0;
@@ -412,6 +634,8 @@
 			targets = (
 				33CC10EC2044A3C60003C045 /* Runner */,
 				5A5420000000000000000019 /* Helper */,
+				59A000000000000000000001 /* DocumentsXPC */,
+				59A000000000000000000002 /* NetworkXPC */,
 				331C80D4294CF70F00263BE5 /* RunnerTests */,
 				33CC111A2044C6BA0003C045 /* Flutter Assemble */,
 			);
@@ -440,6 +664,22 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59A00000000000000000000F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59A000000000000000000012 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -492,6 +732,11 @@
 			buildActionMask = 2147483647;
 			files = (
 				331C80D8294CF71000263BE5 /* RunnerTests.swift in Sources */,
+				59A000000000000000000034 /* XPCWorkerIntegrationTests.swift in Sources */,
+				59A000000000000000000030 /* XPCWorkerProtocol.swift in Sources */,
+				59A000000000000000000031 /* XPCModels.swift in Sources */,
+				59A000000000000000000032 /* PowerBoxBookmark.swift in Sources */,
+				59A000000000000000000033 /* XPCWorkerClient.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -501,6 +746,10 @@
 			files = (
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
+				59A00000000000000000002C /* XPCWorkerProtocol.swift in Sources */,
+				59A00000000000000000002D /* XPCModels.swift in Sources */,
+				59A00000000000000000002E /* PowerBoxBookmark.swift in Sources */,
+				59A00000000000000000002F /* XPCWorkerClient.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				5B5420000000000000000001 /* pdf_crypt_native.cpp in Sources */,
 				5B5420000000000000000002 /* pdf_ocr_native.cpp in Sources */,
@@ -533,6 +782,34 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		59A00000000000000000000D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				59A000000000000000000035,
+				59A000000000000000000036,
+				59A000000000000000000037,
+				59A000000000000000000038,
+				59A000000000000000000039,
+				59A00000000000000000003A,
+				59A00000000000000000003B,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59A000000000000000000010 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				59A00000000000000000003C,
+				59A00000000000000000003D,
+				59A00000000000000000003E,
+				59A00000000000000000003F,
+				59A000000000000000000040,
+				59A000000000000000000041,
+				59A000000000000000000042,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -550,6 +827,26 @@
 			isa = PBXTargetDependency;
 			target = 5A5420000000000000000019 /* Helper */;
 			targetProxy = 5A5420000000000000000023 /* PBXContainerItemProxy */;
+		};
+		59A00000000000000000002A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 59A000000000000000000001 /* DocumentsXPC */;
+			targetProxy = 59A000000000000000000028 /* PBXContainerItemProxy */;
+		};
+		59A00000000000000000002B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 59A000000000000000000002 /* NetworkXPC */;
+			targetProxy = 59A000000000000000000029 /* PBXContainerItemProxy */;
+		};
+		59A000000000000000000056 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A5420000000000000000019 /* Helper */;
+			targetProxy = 59A000000000000000000054 /* PBXContainerItemProxy */;
+		};
+		59A000000000000000000057 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A5420000000000000000019 /* Helper */;
+			targetProxy = 59A000000000000000000055 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -926,6 +1223,144 @@
 			};
 			name = Profile;
 		};
+		59A000000000000000000043 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
+				FRAMEWORK_SEARCH_PATHS = "";
+				LD_RUNPATH_SEARCH_PATHS = "";
+				OTHER_LDFLAGS = "";
+				CODE_SIGN_ENTITLEMENTS = DocumentsXPC/DocumentsXPC.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CODE_SIGN_STYLE = Manual;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DocumentsXPC/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.lestangOutils.DocumentsXPC;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = XPCCommon/XPCCommon-Bridging-Header.h;
+				SWIFT_VERSION = 5.0;
+				WRAPPER_EXTENSION = xpc;
+			};
+			name = Debug;
+		};
+		59A000000000000000000044 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
+				FRAMEWORK_SEARCH_PATHS = "";
+				LD_RUNPATH_SEARCH_PATHS = "";
+				OTHER_LDFLAGS = "";
+				CODE_SIGN_ENTITLEMENTS = DocumentsXPC/DocumentsXPC.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CODE_SIGN_STYLE = Manual;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DocumentsXPC/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.lestangOutils.DocumentsXPC;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = XPCCommon/XPCCommon-Bridging-Header.h;
+				SWIFT_VERSION = 5.0;
+				WRAPPER_EXTENSION = xpc;
+			};
+			name = Release;
+		};
+		59A000000000000000000045 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
+				FRAMEWORK_SEARCH_PATHS = "";
+				LD_RUNPATH_SEARCH_PATHS = "";
+				OTHER_LDFLAGS = "";
+				CODE_SIGN_ENTITLEMENTS = DocumentsXPC/DocumentsXPC.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CODE_SIGN_STYLE = Manual;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = DocumentsXPC/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.lestangOutils.DocumentsXPC;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = XPCCommon/XPCCommon-Bridging-Header.h;
+				SWIFT_VERSION = 5.0;
+				WRAPPER_EXTENSION = xpc;
+			};
+			name = Profile;
+		};
+		59A000000000000000000046 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
+				FRAMEWORK_SEARCH_PATHS = "";
+				LD_RUNPATH_SEARCH_PATHS = "";
+				OTHER_LDFLAGS = "";
+				CODE_SIGN_ENTITLEMENTS = NetworkXPC/NetworkXPC.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CODE_SIGN_STYLE = Manual;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NetworkXPC/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.lestangOutils.NetworkXPC;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = XPCCommon/XPCCommon-Bridging-Header.h;
+				SWIFT_VERSION = 5.0;
+				WRAPPER_EXTENSION = xpc;
+			};
+			name = Debug;
+		};
+		59A000000000000000000047 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
+				FRAMEWORK_SEARCH_PATHS = "";
+				LD_RUNPATH_SEARCH_PATHS = "";
+				OTHER_LDFLAGS = "";
+				CODE_SIGN_ENTITLEMENTS = NetworkXPC/NetworkXPC.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CODE_SIGN_STYLE = Manual;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NetworkXPC/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.lestangOutils.NetworkXPC;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = XPCCommon/XPCCommon-Bridging-Header.h;
+				SWIFT_VERSION = 5.0;
+				WRAPPER_EXTENSION = xpc;
+			};
+			name = Release;
+		};
+		59A000000000000000000048 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
+				FRAMEWORK_SEARCH_PATHS = "";
+				LD_RUNPATH_SEARCH_PATHS = "";
+				OTHER_LDFLAGS = "";
+				CODE_SIGN_ENTITLEMENTS = NetworkXPC/NetworkXPC.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CODE_SIGN_STYLE = Manual;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = NetworkXPC/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.lestangOutils.NetworkXPC;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = XPCCommon/XPCCommon-Bridging-Header.h;
+				SWIFT_VERSION = 5.0;
+				WRAPPER_EXTENSION = xpc;
+			};
+			name = Profile;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -975,6 +1410,26 @@
 				5A5420000000000000000026 /* Debug */,
 				5A5420000000000000000027 /* Release */,
 				5A5420000000000000000028 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		59A000000000000000000005 /* Build configuration list for PBXNativeTarget "DocumentsXPC" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				59A000000000000000000043,
+				59A000000000000000000044,
+				59A000000000000000000045,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		59A000000000000000000006 /* Build configuration list for PBXNativeTarget "NetworkXPC" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				59A000000000000000000046,
+				59A000000000000000000047,
+				59A000000000000000000048,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
