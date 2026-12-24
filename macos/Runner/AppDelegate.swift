@@ -1,15 +1,33 @@
 import Cocoa
 import FlutterMacOS
+import Darwin
 
 @main
 class AppDelegate: FlutterAppDelegate {
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+    // The CI probe owns the process lifetime and exits with its result.
+    if CommandLine.arguments.contains("--xpc-integration-probe") {
+      return false
+    }
     return true
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
   }
+
+  override func applicationDidFinishLaunching(_ aNotification: Notification) {
+    guard CommandLine.arguments.contains("--xpc-integration-probe") else {
+      return
+    }
+    // This mode runs in the real sandboxed application, not in the XCTest
+    // host. It never enables a production job or a Dart fallback.
+    DispatchQueue.global().async {
+      let result = XPCIntegrationProbe.run()
+      exit(result)
+    }
+  }
+
   /* the Finder opens a PDF: the system asks the running app,
      the path walks to the Dart door of the lot 179 */
   override func application(_ application: NSApplication, openFiles filenames: [String]) {
@@ -20,5 +38,150 @@ class AppDelegate: FlutterAppDelegate {
         MainFlutterWindow.pendingFiles.append(filename)
       }
     }
+  }
+}
+
+private enum XPCIntegrationProbeError: Error {
+  case failed(String)
+}
+
+private final class XPCIntegrationProbe {
+  private var clients: [String: XPCWorkerClient] = [:]
+
+  static func run() -> Int32 {
+    return XPCIntegrationProbe().execute()
+  }
+
+  private func execute() -> Int32 {
+    do {
+      for role in [XPCServiceRole.documents, .network] {
+        let response = try call(role) { client, completion in
+          client.ping(completion: completion)
+        }
+        try require(response["ok"] as? Bool == true &&
+                    response["service"] as? String == role.serviceName,
+                    "ping-\(role.rawValue)", response)
+      }
+
+      let jobCases: [(XPCServiceRole, String)] = [
+        (.documents, "render"), (.network, "network")
+      ]
+      for (role, jobRole) in jobCases {
+        let response = try call(role) { client, completion in
+          client.runJob(["jobId": "lot-591-native-probe", "role": jobRole], completion: completion)
+        }
+        try require(response["ok"] as? Bool == false &&
+                    response["errorCode"] as? String == "sandbox_backend_unavailable",
+                    "fail-closed-\(role.rawValue)", response)
+      }
+
+      let invalidRole = try call(.network) { client, completion in
+        client.runJob(["jobId": "lot-591-native-probe", "role": "render"], completion: completion)
+      }
+      try require(invalidRole["errorCode"] as? String == "invalid_role",
+                  "invalid-role", invalidRole)
+
+      let selfTest = try call(.documents) { client, completion in
+        client.probe(["command": "self-test"], completion: completion)
+      }
+      try require(selfTest["ok"] as? Bool == true, "helper-self-test", selfTest)
+
+      let processLimit = try call(.documents) { client, completion in
+        client.probe(["command": "process-limit"], completion: completion)
+      }
+      let processResult = processLimit["result"] as? [String: Any]
+      try require(processLimit["ok"] as? Bool == true &&
+                  processResult?["processLimitExceeded"] as? Bool == true &&
+                  processResult?["errorCode"] as? String == "process_limit_exceeded",
+                  "process-limit", processLimit)
+
+      let network = try call(.network) { client, completion in
+        client.probe(["command": "network"], completion: completion)
+      }
+      try require(network["ok"] as? Bool == true &&
+                  network["networkClient"] as? String == "allowed",
+                  "network-allowed", network)
+
+      let documentsNetwork = try call(.documents) { client, completion in
+        client.probe(["command": "network"], completion: completion)
+      }
+      try require(documentsNetwork["ok"] as? Bool == true &&
+                  documentsNetwork["networkClient"] as? String == "refused",
+                  "network-isolation", documentsNetwork)
+
+      let fixture = FileManager.default.temporaryDirectory
+        .appendingPathComponent("lestang-xpc-probe-\(UUID().uuidString).txt")
+      do {
+        try Data("powerbox".utf8).write(to: fixture)
+      } catch {
+        throw XPCIntegrationProbeError.failed("powerbox-fixture: \(error.localizedDescription)")
+      }
+      defer { try? FileManager.default.removeItem(at: fixture) }
+      let bookmark = try PowerBoxBookmark.createBookmarkData(for: fixture, readOnly: true)
+      let powerbox = try call(.documents) { client, completion in
+        client.probe(["command": "powerbox", "bookmark": bookmark], completion: completion)
+      }
+      let metadata = powerbox["bookmark"] as? [String: Any]
+      try require(powerbox["ok"] as? Bool == true &&
+                  metadata?["size"] as? Int == 8 &&
+                  metadata?["readable"] as? Bool == true,
+                  "powerbox-transient", powerbox)
+
+      print("XPC_INTEGRATION_PROBE_OK")
+      return 0
+    } catch let error as XPCIntegrationProbeError {
+      print("XPC_INTEGRATION_PROBE_FAILED: \(error)")
+      return 1
+    } catch {
+      print("XPC_INTEGRATION_PROBE_FAILED: \(error.localizedDescription)")
+      return 1
+    }
+  }
+
+  private func call(_ role: XPCServiceRole,
+                    _ body: (XPCWorkerClient, @escaping (NSDictionary?, Error?) -> Void) -> Void) throws -> NSDictionary {
+    let client: XPCWorkerClient
+    if let existing = clients[role.rawValue] {
+      client = existing
+    } else {
+      client = XPCWorkerClient(role: role)
+      clients[role.rawValue] = client
+    }
+    let semaphore = DispatchSemaphore(value: 0)
+    var response: NSDictionary?
+    var receivedError: Error?
+    body(client) { value, error in
+      response = value
+      receivedError = error
+      semaphore.signal()
+    }
+    if semaphore.wait(timeout: .now() + 40) == .timedOut {
+      throw XPCIntegrationProbeError.failed("\(role.rawValue) transport timeout")
+    }
+    if let receivedError = receivedError {
+      throw XPCIntegrationProbeError.failed("\(role.rawValue): \(receivedError.localizedDescription)")
+    }
+    guard let response = response else {
+      throw XPCIntegrationProbeError.failed("\(role.rawValue) returned no response")
+    }
+    return response
+  }
+
+  private func require(_ condition: Bool, _ label: String, _ response: NSDictionary? = nil) throws {
+    guard condition else {
+      print("XPC_PROBE_FAIL \(label) \(describe(response))")
+      throw XPCIntegrationProbeError.failed(label)
+    }
+    print("XPC_PROBE_PASS \(label)")
+  }
+
+  private func describe(_ response: NSDictionary?) -> String {
+    guard let response = response else {
+      return "no-response"
+    }
+    let ok = response["ok"] as? Bool ?? false
+    let errorCode = response["errorCode"] as? String ?? "none"
+    let result = response["result"] as? [String: Any]
+    return "ok=\(ok) errorCode=\(errorCode) result=\(result ?? [:])"
   }
 }
