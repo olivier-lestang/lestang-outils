@@ -78,9 +78,12 @@ xcodebuild build, validates the exact app and embedded services, then launches
 the probe on a self-hosted macOS runner. This avoids the Swift Build testing-
 action exceptions that otherwise contaminate every sandboxed product. The probe
 covers service ping, fail-closed production jobs, invalid roles, helper
-self-test, process limits, network isolation and transient PowerBox bookmark
-access. Persistent PowerBox access after a real application relaunch remains an
-explicit validation gate; no production handler is enabled.
+self-test, process limits, network isolation and a transient PowerBox bookmark
+round trip. The self-hosted runner passes this probe with a LaunchServices-supplied
+external document and explicit security-scope start/stop calls in DocumentsXPC.
+Persistent PowerBox access after a real application relaunch, processing of a real
+PDF through a production handler, and a real external network request remain
+explicit validation gates; no production handler is enabled.
 
 ## Consequences
 

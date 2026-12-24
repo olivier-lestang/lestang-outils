@@ -71,8 +71,7 @@ enum PowerBoxBookmark {
                 throw PowerBoxBookmarkError.securityScopeDenied
             }
         }
-        // Balance either the explicit start above or the implicit scope
-        // acquired by default transient resolution, after the body finishes.
+        // Balance the explicit security-scope access after the body finishes.
         defer { url.stopAccessingSecurityScopedResource() }
         return try body(url)
     }
