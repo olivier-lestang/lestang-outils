@@ -1,0 +1,51 @@
+# The ninety-day archive report of the lots ( lot 586 ). The
+# consolidated suite never shrinks on its own: every lot leaves its
+# groups behind and the families only grow. This workflow walks the
+# git log of main for the first arrival of every lot and lists the
+# lot groups older than the threshold. The report NEVER deletes
+# anything, a human decides what walks to test/archive/. The report
+# rides the ci-archive-report branch, nobody reads the log of a run
+# from a phone.
+name: archive-report
+on:
+  schedule:
+    # every Monday at 06:00 UTC, the scheduled walk only answers the
+    # default branch
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+jobs:
+  archive-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # the report reads the whole history of main for the first
+          # arrival of every lot, the shallow checkout of the default
+          # answers one commit
+          fetch-depth: 0
+      - name: Walk the lots older than the threshold
+        run: |
+          python3 tools/ci/archive_report.py --days 90 | tee archive-report.md
+          cat archive-report.md >> "$GITHUB_STEP_SUMMARY"
+      # the diagnosis branches of the lot 410: a document of the run
+      # rides a branch of its own, a human reads it from a phone, the
+      # log of the run stays cold
+      - name: Publish the report on the report branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d=$(mktemp -d)
+          cp archive-report.md "$d/archive-report.md"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add archive-report.md
+          git commit -q -m "archive report of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci-archive-report
