@@ -22,6 +22,16 @@
 #include <unistd.h>
 #endif
 
+#if defined(__APPLE__)
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <signal.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#endif
+
 namespace {
 
 using lestang::worker::JobRequest;
@@ -102,9 +112,89 @@ bool ParseNonNegative(const std::string& value, std::int64_t* output) {
   return true;
 }
 
+#if defined(__APPLE__)
+int RunXPCSelfTest() {
+  std::fprintf(stderr,
+               "{\"event\":\"xpc_self_test\",\"ok\":true}\n");
+  return 0;
+}
+
+int RunXPCProcessProbe() {
+  if (setpgid(0, 0) != 0) {
+    std::fprintf(stderr, "{\"event\":\"xpc_process_probe\",\"ok\":false,\"error\":\"setpgid_failed\"}\n");
+    return 2;
+  }
+  const pid_t child = fork();
+  if (child < 0) {
+    std::fprintf(stderr, "{\"event\":\"xpc_process_probe\",\"ok\":false,\"error\":\"fork_failed\"}\n");
+    return 3;
+  }
+  if (child == 0) {
+    sleep(30);
+    _exit(0);
+  }
+  int status = 0;
+  if (waitpid(child, &status, 0) < 0) {
+    kill(child, SIGKILL);
+    return 4;
+  }
+  return 0;
+}
+
+int RunXPCNetworkProbe() {
+  const int fd = socket(AF_INET, SOCK_STREAM, 0);
+  if (fd < 0) {
+    std::fprintf(stderr,
+                 "{\"event\":\"xpc_network_probe\",\"network_client\":\"socket_error\",\"errno\":%d}\n",
+                 errno);
+    return 2;
+  }
+  sockaddr_in address{};
+  address.sin_family = AF_INET;
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  address.sin_port = htons(9);
+  struct timeval timeout;
+  timeout.tv_sec = 1;
+  timeout.tv_usec = 0;
+  setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+  errno = 0;
+  const int connected = connect(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address));
+  const int connect_error = errno;
+  close(fd);
+  if (connected == 0 || connect_error == ECONNREFUSED) {
+    std::fprintf(stderr,
+                 "{\"event\":\"xpc_network_probe\",\"network_client\":\"allowed\",\"errno\":%d}\n",
+                 connect_error);
+    return 0;
+  }
+  if (connect_error == EPERM || connect_error == EACCES) {
+    std::fprintf(stderr,
+                 "{\"event\":\"xpc_network_probe\",\"network_client\":\"refused\",\"errno\":%d}\n",
+                 connect_error);
+    return 3;
+  }
+  std::fprintf(stderr,
+               "{\"event\":\"xpc_network_probe\",\"network_client\":\"socket_error\",\"errno\":%d}\n",
+               connect_error);
+  return 4;
+}
+#endif
+
 }  // namespace
 
 int main(int argc, char** argv) {
+#if defined(__APPLE__)
+  if (argc == 2 && std::string(argv[1]) == "--xpc-self-test") {
+    return RunXPCSelfTest();
+  }
+  if (argc == 2 && std::string(argv[1]) == "--xpc-process-probe") {
+    return RunXPCProcessProbe();
+  }
+  if (argc == 2 && std::string(argv[1]) == "--xpc-network-probe") {
+    return RunXPCNetworkProbe();
+  }
+#endif
+
   if (argc == 2 && std::string(argv[1]) == "--self-test") {
     const uint8_t input[] = { 'a', 'b', 'c' };
     const uint8_t expected[16] = {
