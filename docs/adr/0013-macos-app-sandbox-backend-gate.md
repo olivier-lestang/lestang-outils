@@ -117,6 +117,17 @@ in-process first to separate a damaged bookmark from a service-side refusal.
 No production handler depends on these diagnostics; the backend gate stays
 closed.
 
+The second wired run isolated the refusal with the archived probe logs: after
+the relaunch the application resolves the stored security-scoped bookmark
+in-process under its explicit scope bracket, but DocumentsXPC cannot decode
+the same data and answers invalidBookmark. macOS binds the embedded
+document-scope extension to the process that holds the durable claim. The
+relaunch proof therefore resolves the persistent bookmark in the app, then
+hands DocumentsXPC a fresh transient bookmark for the same document, the same
+cross-process route the integration probe proved. The service keeps the
+powerbox-persistent command so the direct refusal stays measurable on every
+macOS version.
+
 ## Consequences
 
 - No Dart twin is removed before the corresponding macOS native path is
