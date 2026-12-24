@@ -71,15 +71,16 @@ in-process implementation.
 
 Lot 591 adds the DocumentsXPC and NetworkXPC Xcode targets, the shared XPC
 protocol and models, the process tree supervisor, the PowerBox bookmark helper,
-native probe modes for self-test, process-limit and network behavior, and XCTest
-integration coverage. Production runJob calls still refuse with
-sandbox_backend_unavailable. The integration tests are compiled by CI and are
-executed on a physical Mac on demand; CI also validates signatures,
-entitlements and the exact helper entitlement set. The Flutter-built app is
-strictly checked for temporary exceptions. An XCTest host may contain
-Xcode-injected test exceptions and is compile-only evidence; the diagnostic
-CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO mode does not change that distinction.
-Tests run with test-without-building against the exact validated artifact.
+native probe modes for self-test, process-limit and network behavior, and a
+native --xpc-integration-probe mode in the real application. Production runJob
+calls still refuse with sandbox_backend_unavailable. CI uses a normal
+xcodebuild build, validates the exact app and embedded services, then launches
+the probe on a self-hosted macOS runner. This avoids the Swift Build testing-
+action exceptions that otherwise contaminate every sandboxed product. The probe
+covers service ping, fail-closed production jobs, invalid roles, helper
+self-test, process limits, network isolation and transient PowerBox bookmark
+access. Persistent PowerBox access after a real application relaunch remains an
+explicit validation gate; no production handler is enabled.
 
 ## Consequences
 

@@ -3028,12 +3028,12 @@ jobs:
           cat native-worker-self-test.txt
           exit $rc
         timeout-minutes: 3
-      - name: Validate macOS XPC services and run MacBook integration tests
+      - name: Validate macOS XPC services and run the native application probe
         env:
           MACOS_RUNNER_ENV: ${{ runner.environment }}
         run: |
           if [ "$MACOS_RUNNER_ENV" = 'self-hosted' ]; then
-            RUN_XPC_INTEGRATION=1 XPC_DIAG_NO_BASE_ENTITLEMENTS=1 bash tools/ci/test_macos_xpc.sh
+            RUN_XPC_INTEGRATION=1 bash tools/ci/test_macos_xpc.sh
           else
             bash tools/ci/test_macos_xpc.sh
           fi
