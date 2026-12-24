@@ -146,11 +146,10 @@ EINVAL (errno 22) on the physical runner while the CPU and file-size bounds
 apply, and the same run proved the file-size bound with EFBIG, the CPU
 bound with SIGXCPU and the wall clock with the supervisor kill. The memory
 boundary therefore has two measured lines: the address-space rlimit when a
-kernel honors it, and a per-job physical footprint ceiling in the
+kernel honors it, and a per-job resident-size ceiling in the
 supervisor, read through proc_pidinfo PROC_PIDTASKINFO between two polls
-with SIGKILL for the whole tree, the same resident accounting the kernel
-charges. proc_pid_rusage is not used because the sandboxed service measured
-it unavailable for the supervised children. The --xpc-resource-probe mode measures one
+with SIGKILL for the whole tree, after proc_pid_rusage measured unavailable
+for the supervised children on the physical runner. The --xpc-resource-probe mode measures one
 boundary per supervised run beneath App Sandbox: a write stops at the
 file-size bound with EFBIG, the CPU burn receives SIGXCPU at the soft bound
 and exits through its own async-signal-safe handler, the memory burn holds
