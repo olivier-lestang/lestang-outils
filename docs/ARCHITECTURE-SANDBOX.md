@@ -12,6 +12,10 @@ The Xcode project embeds `LestangPdfEditorHelper` in the app bundle and links th
 
 CI validates the embedded helper signature, entitlements, and dynamic dependencies. It runs the worker self-test as a standalone unsandboxed binary because App Sandbox inheritance is intended to be launched by the app, not from a terminal.
 
+The production backend remains gated by ADR 0013. A per-job process limit without
+RLIMIT_NPROC and the inherited network rights must be proven on a physical Mac
+before registration. No Dart twin is removed before that validation.
+
 ## Linux backend
 
 `linux/runner/sandbox` applies no_new_privs, a runtime-probed Landlock ruleset restricted to the dedicated job workdir, and stacked seccomp BPF filters. The profile does not claim user, mount, PID namespace or cgroup isolation. `RLIMIT_AS` enforces the memory policy; with `max_processes = 1`, a second filter refuses new processes while allowing threads. Higher process counts fail closed without a delegable cgroup v2 `pids` controller, and `RLIMIT_NPROC` is never used. The production adapter dispatches to registered native role handlers; a missing adapter or handler fails closed. Its isolated smokes pin network refusal, workdir write boundaries, CPU and address-space limits, fork refusal, thread allowance, and the network SHA-256 callback end to end.
