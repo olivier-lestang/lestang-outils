@@ -140,8 +140,9 @@ void HandleCpuLimit(int) {
 
 // Trampoline of the XPC supervisor: the helper lowers its own rlimits
 // before exec'ing the real worker command line. The soft and hard bounds
-// match, so a job cannot raise them back. RLIMIT_NPROC stays out: it is
-// per-user, the supervisor owns the per-job process ceiling. RLIMIT_AS is
+// match, so a job cannot raise them back. The per-user process rlimit
+// of POSIX stays out: the supervisor owns the per-job process ceiling.
+// RLIMIT_AS is
 // best-effort because modern macOS kernels reject or ignore it: the
 // trampoline records the outcome and the supervisor footprint ceiling
 // keeps the per-job memory boundary instead.
