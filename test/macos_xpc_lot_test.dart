@@ -18,7 +18,7 @@ void main() {
     expect(project, contains('DocumentsXPC.xpc'));
     expect(project, contains('NetworkXPC.xpc'));
     expect(project, contains('dstSubfolderSpec = 16'));
-    expect(project, contains('$(CONTENTS_FOLDER_PATH)/XPCServices'));
+    expect(project, contains(r'$(CONTENTS_FOLDER_PATH)/XPCServices'));
     expect(project, contains('CodeSignOnCopy'));
   });
 

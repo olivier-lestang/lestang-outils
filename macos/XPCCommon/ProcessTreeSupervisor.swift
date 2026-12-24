@@ -27,8 +27,8 @@ final class ProcessTreeSupervisor {
         static func capture(_ pid: Int32) -> Identity? {
             var seconds: UInt64 = 0
             var microseconds: UInt64 = 0
-            let status = seconds.withUnsafeMutablePointer { secondsPointer in
-                microseconds.withUnsafeMutablePointer { microsecondsPointer in
+            let status = withUnsafeMutablePointer(to: &seconds) { secondsPointer in
+                withUnsafeMutablePointer(to: &microseconds) { microsecondsPointer in
                     LestangProcessStartTime(pid, secondsPointer, microsecondsPointer)
                 }
             }
@@ -148,7 +148,7 @@ final class ProcessTreeSupervisor {
         }
         identities[pid] = identity
         active.insert(pid)
-        let source = DispatchSource.makeProcessSource(identifier: UInt32(pid),
+        let source = DispatchSource.makeProcessSource(identifier: pid,
                                                        eventMask: [.fork, .exit],
                                                        queue: queue)
         sources[pid] = source
@@ -160,7 +160,7 @@ final class ProcessTreeSupervisor {
 
     private func handleProcessEvent(_ pid: Int32) {
         guard !finished, !finishing else { return }
-        if let identity = identities[pid], Identity.capture(pid) == nil {
+        if identities[pid] != nil, Identity.capture(pid) == nil {
             active.remove(pid)
             sources[pid]?.cancel()
             sources.removeValue(forKey: pid)
@@ -199,7 +199,7 @@ final class ProcessTreeSupervisor {
                 LestangListChildPIDs(pid, pointer.baseAddress, Int32(pointer.count))
             }
             if found >= 0 {
-                return Array(buffer.prefix(found)).map { Int32($0) }
+                return Array(buffer.prefix(Int(found))).map { Int32($0) }
             }
             count *= 4
         }
