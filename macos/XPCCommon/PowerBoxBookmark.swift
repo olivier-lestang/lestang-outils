@@ -10,15 +10,15 @@ enum PowerBoxBookmarkError: Error {
 enum PowerBoxBookmark {
     static func createBookmarkData(for url: URL, readOnly: Bool = true) throws -> Data {
         // A bookmark passed to another process (here: from the app to an XPC
-        // service) must be created WITHOUT .withSecurityScope. A security-scoped
-        // bookmark is bound to the creating process: resolving it in another
-        // process fails with a invalid bookmark. Cross-process bookmarks are
-        // created with empty options and the receiving process extends its own
-        // sandbox when it resolves the URL. The readOnly flag only applies to
-        // security-scoped bookmarks persisted across launches, so it does not
-        // change the options used here.
-        _ = readOnly
-        return try url.bookmarkData(options: [],
+        // service) must be created WITHOUT .withSecurityScope. Request read-only
+        // access explicitly when the caller does not need to write: requesting
+        // the default read/write scope can fail on an external document even
+        // when the receiving service only needs to read it.
+        var options: URL.BookmarkCreationOptions = []
+        if readOnly {
+            options.insert(.securityScopeAllowOnlyReadAccess)
+        }
+        return try url.bookmarkData(options: options,
                                     includingResourceValuesForKeys: nil,
                                     relativeTo: nil)
     }
