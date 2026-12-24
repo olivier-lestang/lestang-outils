@@ -3053,6 +3053,14 @@ jobs:
             tail -60 native-worker-self-test.txt 2>/dev/null || true
             echo "===== native XPC probe (tail)"
             tail -120 tools/ci/.xpc-native-probe.log 2>/dev/null || true
+            echo "===== XPC PowerBox persist probe (tail)"
+            tail -80 tools/ci/.xpc-powerbox-persist.log 2>/dev/null || true
+            echo "===== XPC PowerBox persist open (tail)"
+            tail -40 tools/ci/.xpc-powerbox-persist-open.log 2>/dev/null || true
+            echo "===== XPC PowerBox persistent probe (tail)"
+            tail -80 tools/ci/.xpc-powerbox-persistent.log 2>/dev/null || true
+            echo "===== XPC PowerBox persistent open (tail)"
+            tail -40 tools/ci/.xpc-powerbox-persistent-open.log 2>/dev/null || true
             echo "===== Xcode build (tail)"
             tail -80 tools/ci/.xcodebuild.log 2>/dev/null || true
           } > ci-tail-macos.txt || true
