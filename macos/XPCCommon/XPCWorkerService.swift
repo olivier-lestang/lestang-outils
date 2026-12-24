@@ -1,0 +1,166 @@
+import Foundation
+
+final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
+    private let role: XPCServiceRole
+    private let queue = DispatchQueue(label: "com.example.lestangOutils.xpc.service")
+    private let stateLock = NSLock()
+    private var supervisors: [ProcessTreeSupervisor] = []
+
+    init(role: XPCServiceRole) {
+        self.role = role
+        super.init()
+    }
+
+    func ping(with reply: @escaping (NSDictionary) -> Void) {
+        reply(["ok": true, "service": role.serviceName, "role": role.rawValue] as NSDictionary)
+    }
+
+    func runJob(_ request: NSDictionary, reply: @escaping (NSDictionary) -> Void) {
+        let dictionary = request as? [String: Any] ?? [:]
+        if let validationError = XPCRequest.validateJob(dictionary, serviceRole: role) {
+            reply(validationError as NSDictionary)
+            return
+        }
+        // Production jobs stay disabled until process supervision, network
+        // entitlements, a real document and PowerBox are validated on macOS.
+        reply(XPCRequest.error("sandbox_backend_unavailable",
+            "Production worker jobs remain disabled pending macOS XPC validation.") as NSDictionary)
+    }
+
+    func probe(_ request: NSDictionary, reply: @escaping (NSDictionary) -> Void) {
+        let dictionary = request as? [String: Any] ?? [:]
+        guard let command = dictionary["command"] as? String else {
+            reply(XPCRequest.error("invalid_request", "command is required.") as NSDictionary)
+            return
+        }
+        if command == "powerbox" {
+            guard role == .documents else {
+                reply(XPCRequest.error("invalid_role", "PowerBox is only available on DocumentsXPC.") as NSDictionary)
+                return
+            }
+            guard let bookmark = dictionary["bookmark"] as? Data else {
+                reply(XPCRequest.error("invalid_request", "bookmark data is required.") as NSDictionary)
+                return
+            }
+            do {
+                let metadata = try PowerBoxBookmark.inspect(bookmark)
+                reply(["ok": true, "probe": command, "bookmark": metadata] as NSDictionary)
+            } catch {
+                reply(XPCRequest.error("powerbox_failed", "inspect: \(String(describing: error))") as NSDictionary)
+            }
+            return
+        }
+        queue.async { [weak self] in
+            guard let self = self else { return }
+            self.handleHelperProbe(command, reply: reply)
+        }
+    }
+
+    private func handleHelperProbe(_ command: String, reply: @escaping (NSDictionary) -> Void) {
+        switch command {
+        case "self-test":
+            runHelper(arguments: ["--xpc-self-test"], maxProcesses: 1, timeout: 30) { result, extra in
+                let ok = result.errorCode == nil && result.exitCode == 0
+                reply(self.probeResponse(ok: ok, command: command, result: result,
+                                         extra: extra, errorCode: ok ? nil : "self_test_failed"))
+            }
+        case "process-limit":
+            runHelper(arguments: ["--xpc-process-probe"], maxProcesses: 1, timeout: 10) { result, extra in
+                let ok = result.processLimitExceeded && result.errorCode == "process_limit_exceeded"
+                reply(self.probeResponse(ok: ok, command: command, result: result,
+                                         extra: extra, errorCode: ok ? nil : "process_limit_not_enforced"))
+            }
+        case "network":
+            runHelper(arguments: ["--xpc-network-probe"], maxProcesses: 1, timeout: 10) { result, extra in
+                let allowed = result.exitCode == 0
+                let expected = self.role == .network
+                let ok = result.errorCode == nil && allowed == expected
+                var extra = extra
+                extra["networkClient"] = allowed ? "allowed" : "refused"
+                let errorCode = ok ? nil : (expected ? "network_client_unavailable" : "network_isolation_failed")
+                reply(self.probeResponse(ok: ok, command: command, result: result,
+                                         extra: extra, errorCode: errorCode))
+            }
+        default:
+            reply(XPCRequest.error("invalid_request", "Unknown probe command.") as NSDictionary)
+        }
+    }
+
+    private func runHelper(arguments: [String], maxProcesses: Int, timeout: TimeInterval,
+                           completion: @escaping (ProcessTreeSupervisor.Result, [String: Any]) -> Void) {
+        do {
+            let helper = try helperURL()
+            let supervisor = ProcessTreeSupervisor(executable: helper.path,
+                                                    arguments: arguments,
+                                                    workingDirectory: FileManager.default.temporaryDirectory.path,
+                                                    maxProcesses: maxProcesses,
+                                                    timeoutSeconds: timeout)
+            stateLock.lock()
+            supervisors.append(supervisor)
+            stateLock.unlock()
+            supervisor.start { [weak self] result in
+                guard let self = self else { return }
+                self.stateLock.lock()
+                self.supervisors.removeAll { $0 === supervisor }
+                self.stateLock.unlock()
+                completion(result, [:])
+            }
+        } catch {
+            let helperError = "\(Bundle.main.bundleURL.path): \((error as NSError).localizedDescription)"
+            completion(ProcessTreeSupervisor.Result(exitCode: -1, termSignal: 0,
+                                                     errorCode: "helper_unavailable",
+                                                     launchError: nil,
+                                                     processLimitExceeded: false, timedOut: false),
+                       ["helperError": helperError])
+        }
+    }
+
+    private func helperURL() throws -> URL {
+        let bundle = Bundle.main.bundleURL
+        let helperName = "LestangPdfEditorHelper"
+        // A sandboxed XPC service can access its own embedded helper, but
+        // not a sibling helper in the parent app bundle. The app target also
+        // keeps its original copy for package validation and app-launched use.
+        if bundle.pathExtension == "xpc" {
+            return bundle.appendingPathComponent("Contents")
+                .appendingPathComponent("MacOS").appendingPathComponent(helperName)
+        }
+        if bundle.lastPathComponent == "Contents" {
+            return bundle.appendingPathComponent("MacOS").appendingPathComponent(helperName)
+        }
+        if bundle.lastPathComponent == "MacOS" &&
+           bundle.deletingLastPathComponent().deletingLastPathComponent().pathExtension == "xpc" {
+            return bundle.appendingPathComponent(helperName)
+        }
+        if bundle.pathExtension == "app" {
+            return bundle.appendingPathComponent("Contents")
+                .appendingPathComponent("MacOS").appendingPathComponent(helperName)
+        }
+        // Hosted XCTest bundles do not have their own helper copy. Keep the
+        // test-host fallback pointed at the enclosing application.
+        var cursor = bundle
+        for _ in 0..<8 {
+            if cursor.pathExtension == "app" {
+                return cursor.appendingPathComponent("Contents")
+                    .appendingPathComponent("MacOS").appendingPathComponent(helperName)
+            }
+            let parent = cursor.deletingLastPathComponent()
+            if parent.path == cursor.path { break }
+            cursor = parent
+        }
+        throw NSError(domain: "com.example.lestangOutils.xpc", code: 1,
+                      userInfo: [NSLocalizedDescriptionKey: "Helper is not embedded in the application or XPC service bundle"])
+    }
+
+    private func probeResponse(ok: Bool, command: String, result: ProcessTreeSupervisor.Result,
+                               extra: [String: Any], errorCode: String?) -> NSDictionary {
+        var response: [String: Any] = ["ok": ok, "probe": command, "result": result.dictionary]
+        for (key, value) in extra { response[key] = value }
+        if let errorCode = errorCode {
+            response["errorCode"] = errorCode
+            response["message"] = "The XPC probe did not meet its expected result."
+        }
+        return response as NSDictionary
+    }
+}
+
