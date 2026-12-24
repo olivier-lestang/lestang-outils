@@ -43,9 +43,9 @@ enum PowerBoxBookmark {
     static func withResolvedPersistentURL<T>(_ data: Data,
                                               body: (URL) throws -> T) throws -> T {
         // A stored security-scoped bookmark is resolved with .withSecurityScope.
-        // Keep the explicit access bracket even when the system has already
-        // granted implicit access: callers must release it with stop below.
-        try withResolvedURL(data, options: [.withSecurityScope], body: body)
+        // Disable implicit access so the explicit start/stop bracket below is
+        // the only access claim held by this call.
+        try withResolvedURL(data, options: [.withSecurityScope, .withoutImplicitStartAccessing], body: body)
     }
 
     private static func withResolvedURL<T>(_ data: Data,
@@ -70,30 +70,44 @@ enum PowerBoxBookmark {
             guard url.startAccessingSecurityScopedResource() else {
                 throw PowerBoxBookmarkError.securityScopeDenied
             }
+            // Balance only the explicit access bracket after the body finishes.
+            defer { url.stopAccessingSecurityScopedResource() }
         }
-        // Balance the explicit security-scope access after the body finishes.
-        defer { url.stopAccessingSecurityScopedResource() }
         return try body(url)
+    }
+
+    private static func inspect(url: URL) throws -> [String: Any] {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
+              !isDirectory.boolValue else {
+            throw PowerBoxBookmarkError.staleBookmark
+        }
+        let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard values.isRegularFile == true, let size = values.fileSize else {
+            throw PowerBoxBookmarkError.notAReadableFile
+        }
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let firstByte = handle.readData(ofLength: 1)
+        guard size == 0 || firstByte.count == 1 else {
+            throw PowerBoxBookmarkError.notAReadableFile
+        }
+        return ["name": url.lastPathComponent, "size": size, "readable": true]
     }
 
     static func inspect(_ data: Data) throws -> [String: Any] {
         try withResolvedURL(data) { url in
-            var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
-                  !isDirectory.boolValue else {
-                throw PowerBoxBookmarkError.staleBookmark
-            }
-            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-            guard values.isRegularFile == true, let size = values.fileSize else {
-                throw PowerBoxBookmarkError.notAReadableFile
-            }
-            let handle = try FileHandle(forReadingFrom: url)
-            defer { try? handle.close() }
-            let firstByte = handle.readData(ofLength: 1)
-            guard size == 0 || firstByte.count == 1 else {
-                throw PowerBoxBookmarkError.notAReadableFile
-            }
-            return ["name": url.lastPathComponent, "size": size, "readable": true]
+            var metadata = try inspect(url: url)
+            metadata["persistent"] = false
+            return metadata
+        }
+    }
+
+    static func inspectPersistent(_ data: Data) throws -> [String: Any] {
+        try withResolvedPersistentURL(data) { url in
+            var metadata = try inspect(url: url)
+            metadata["persistent"] = true
+            return metadata
         }
     }
 
