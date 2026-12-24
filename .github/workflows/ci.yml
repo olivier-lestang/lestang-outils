@@ -2354,8 +2354,8 @@ jobs:
             webp.rsp
             avif.rsp
             yuv.rsp
-            avifobj_*.obj
-            yuvobj_*.obj
+            avifobj
+            yuvobj
           key: msvc-image-${{ runner.environment }}-${{ hashFiles('native/image_convert/vendor/**') }}
       - name: Compile and run the image core with MSVC
         shell: cmd
@@ -2377,14 +2377,11 @@ jobs:
             setlocal enabledelayedexpansion
             set VN=0
             for /f "delims=" %%F in ('dir /s /b native\image_convert\vendor\libwebp\*.c') do (
-              set "N=%%F"
-              set "N=!N:\=.!"
-              set "N=!N:native.image_convert.vendor.libwebp.=!"
-              >>webp-compile.rsp echo "%%F" /Fo:webpobj\!N!.obj
-              >>webp-link.tmp echo webpobj\!N!.obj
+              >>webp-compile.rsp echo "%%F"
+              >>webp-link.tmp echo webpobj\%%~nF.obj
               set /a VN+=1
             )
-            cl /nologo /O2 /DNOMINMAX /MP /I native\image_convert\vendor\libwebp @webp-compile.rsp >> native-msvc-image.txt 2>&1
+            cl /nologo /O2 /DNOMINMAX /MP /I native\image_convert\vendor\libwebp /Fo:webpobj\ @webp-compile.rsp >> native-msvc-image.txt 2>&1
             if errorlevel 1 (
               del webp-link.tmp 2>nul
               type native-msvc-image.txt
@@ -2427,6 +2424,7 @@ jobs:
             copy /y aom_build\aom.lib libaom.lib >> native-msvc-image.txt 2>&1
             if errorlevel 1 exit /b 1
           )
+          if not exist avifobj mkdir avifobj
           if not exist avif.rsp (
             echo ===== the vendored libavif of the lot 528, one cl /MP batch instead of the file per file loop >> native-msvc-image.txt
             if exist avif-compile.rsp del avif-compile.rsp
@@ -2434,15 +2432,15 @@ jobs:
             setlocal enabledelayedexpansion
             set AVIFVN=0
             for /f "delims=" %%F in ('dir /b native\image_convert\vendor\libavif\src\*.c ^| findstr /v /i /c:"codec_avm" /c:"codec_dav1d" /c:"codec_libgav1" /c:"codec_rav1e" /c:"codec_svt"') do (
-              >>avif-compile.rsp echo "native\image_convert\vendor\libavif\src\%%F" /Fo:avifobj_%%~nF.obj
-              >>avif-link.tmp echo avifobj_%%~nF.obj
+              >>avif-compile.rsp echo "native\image_convert\vendor\libavif\src\%%F"
+              >>avif-link.tmp echo avifobj\%%~nF.obj
               set /a AVIFVN+=1
             )
             cl /nologo /O2 /DNOMINMAX /MP /DAVIF_CODEC_AOM=1 /DAVIF_CODEC_AOM_ENCODE=1 /DAVIF_CODEC_AOM_DECODE=1 ^
               /I native\image_convert\vendor\libavif\include ^
               /I native\image_convert\vendor\libaom ^
               /I native\image_convert\vendor\libyuv\include ^
-              @avif-compile.rsp >> native-msvc-image.txt 2>&1
+              /Fo:avifobj\ @avif-compile.rsp >> native-msvc-image.txt 2>&1
             if errorlevel 1 (
               del avif-link.tmp 2>nul
               type native-msvc-image.txt
@@ -2456,6 +2454,7 @@ jobs:
             )
             endlocal & move /y avif-link.tmp avif.rsp >nul
           )
+          if not exist yuvobj mkdir yuvobj
           if not exist yuv.rsp (
             echo ===== the vendored libyuv of the lot 528, one cl /MP batch instead of the file per file loop >> native-msvc-image.txt
             if exist yuv-compile.rsp del yuv-compile.rsp
@@ -2463,13 +2462,13 @@ jobs:
             setlocal enabledelayedexpansion
             set YUVVN=0
             for /f "delims=" %%F in ('dir /b native\image_convert\vendor\libyuv\source\*.cc') do (
-              >>yuv-compile.rsp echo "native\image_convert\vendor\libyuv\source\%%F" /Fo:yuvobj_%%~nF.obj
-              >>yuv-link.tmp echo yuvobj_%%~nF.obj
+              >>yuv-compile.rsp echo "native\image_convert\vendor\libyuv\source\%%F"
+              >>yuv-link.tmp echo yuvobj\%%~nF.obj
               set /a YUVVN+=1
             )
             cl /nologo /O2 /DNOMINMAX /MP /EHsc /std:c++17 ^
               /I native\image_convert\vendor\libyuv\include ^
-              @yuv-compile.rsp >> native-msvc-image.txt 2>&1
+              /Fo:yuvobj\ @yuv-compile.rsp >> native-msvc-image.txt 2>&1
             if errorlevel 1 (
               del yuv-link.tmp 2>nul
               type native-msvc-image.txt

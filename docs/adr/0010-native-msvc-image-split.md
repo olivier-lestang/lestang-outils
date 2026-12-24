@@ -34,11 +34,12 @@ The codecs read three speeds:
   the parallel cap of two answers the memory of the runner like the
   Linux halves of the ADR 0008 ).
 - webp, avif and yuv read one `cl /MP` batch instead of the file per
-  file loop: the loop writes a compile response file ( one `/Fo` line
-  per source ), a single `cl /MP` walks the sources on every core,
-  and the link response file lands under its final name ( `webp.rsp`,
-  `avif.rsp`, `yuv.rsp` ) only after the compile answers zero, so the
-  guards never trust a half-built tree.
+  file loop: the loop writes a compile response file ( one source per
+  line ), a single `cl /MP` with `/Fo:` on the object directory walks
+  the sources on every core ( the basenames of the vendored tree never
+  collide ), and the link response file lands under its final name (
+  `webp.rsp`, `avif.rsp`, `yuv.rsp` ) only after the compile answers
+  zero, so the guards never trust a half-built tree.
 - `actions/cache@v5` restores the vendored build tree on the exact key
   `msvc-image-${{ runner.environment }}-${{
   hashFiles('native/image_convert/vendor/**') }}`, and the cache
