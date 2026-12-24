@@ -3,8 +3,8 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (1 pins of 311-590).
-    */
+   the living comment walks here too (1 pins of 311-591).
+   SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -215,7 +215,7 @@ void main() {
        of the shortened names ( three points, never a lone dot ), the
        fields of the status bar of the charte and the search box of the
        title bar back on its 24 px.
-        */
+       SPDX-License-Identifier: MIT. */
 
       /* ------------------------------------------------- the page shown */
 
@@ -470,7 +470,7 @@ void main() {
        the words of the search box on the middle of their own row, and
        the steps of the history that always carry a wording ( a copy, a
        paste, a bold, a text, a move ).
-        */
+       SPDX-License-Identifier: MIT. */
 
       /* ------------------------------------------ the tie of the pages */
 
@@ -699,7 +699,7 @@ void main() {
        Shift+PageUp and Shift+PageDown left the strip ), and the PAGE
        walks of the rail land their wording on the history instead of the
        count of their rank.
-        */
+       SPDX-License-Identifier: MIT. */
 
     const double kWindow = 500;
     String _pathOf(int i) => r'C:\docs\contrat-de-location-' '$i.pdf';
@@ -931,7 +931,7 @@ void main() {
        invite of the comment panel without its dots, and the ONE table of
        the chords ( model/editor_shortcuts.dart ) that carries the
        keyboard of the window, Ctrl on Windows and Cmd on the Mac.
-        */
+       SPDX-License-Identifier: MIT. */
 
       /* ------------------------------------- the ONE table of the chords */
 
@@ -1192,7 +1192,7 @@ void main() {
        the bottom titles of the categories of the ribbon, the pastille of
        the modified badge ( bold, framed in kRedPrimary, centred ), the
        digits of the status bar and the badges of the family.
-        */
+       SPDX-License-Identifier: MIT. */
 
       /* --------------------------------------------- the search box */
 
@@ -1396,7 +1396,7 @@ void main() {
        the comments panel ( the Reply button hides while its composer
        reads five lines ), the centred initials of the avatars and the
        stronger bands of the stage shadow.
-        */
+       SPDX-License-Identifier: MIT. */
 
       TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -1736,7 +1736,7 @@ void main() {
        their focus when the invite walks out, the second letter lands
        without a new tap, and the line of the words reads the
        ink-centred height of the charter.
-        */
+       SPDX-License-Identifier: MIT. */
 
       TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -1848,7 +1848,7 @@ void main() {
        ( InputDecoration.hintText ): the overlay of the measured shifts
        walks out, the decorator sits the hint on the very baseline of
        the words.
-        */
+       SPDX-License-Identifier: MIT. */
 
       TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -1937,7 +1937,7 @@ void main() {
        ui/shared/search_bar.dart ): no strut, no measured shift, no
        forced height, the natural line of the font carries the words
        and the invite on one baseline.
-        */
+       SPDX-License-Identifier: MIT. */
 
       TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -2026,7 +2026,7 @@ void main() {
        instead of the native line jumps, Shift trades the axes, Ctrl +
        wheel zooms on the point under the pointer, and the touch keeps
        its native drag with its fling physics.
-        */
+       SPDX-License-Identifier: MIT. */
 
     PdfViewer _stage(Translator tr,
         {int layout = 2,
@@ -2278,7 +2278,7 @@ void main() {
        cache when the zoom moves ( at 370 % one page decodes to ~40 MB ).
        The search field takes its natural line height, the Align centres
        it in the frame whatever the text scaler of the system.
-        */
+       SPDX-License-Identifier: MIT. */
 
     PdfViewer _stage(Translator tr,
         {int layout = 2,
@@ -2432,7 +2432,7 @@ void main() {
        glide, every zoom change, the render asks of the worker with their
        bytes, the evictions of the image cache with the budget left. The
        tests walk the wiring of the logs in the sources.
-        */
+       SPDX-License-Identifier: MIT. */
 
       test('the sources carry the debug logs of the lot', () {
         String src(String p) =>
@@ -2480,7 +2480,7 @@ void main() {
        now ( the copy of the verb search, ui/shared/search_bar.dart ),
        and the wheel glide is a flywheel: the speed decays by the
        exact exponential, the slice never overshoots.
-        */
+       SPDX-License-Identifier: MIT. */
 
       testWidgets('the words sit on the middle of the frame', (tester) async {
         await tester.pumpWidget(MaterialApp(
@@ -2581,7 +2581,7 @@ void main() {
        BoxField lifts the ink of its words the whole pixels the real
        font of the machine left it low ( the measured probe of
        ink_center.dart, the story of the lots 436-440 ).
-        */
+       SPDX-License-Identifier: MIT. */
 
     PdfViewer _stage(Translator tr, {int layout = 2, double zoom = 100}) =>
         PdfViewer(
@@ -2702,7 +2702,7 @@ void main() {
        ( the copy of the verb search ) and the wheel glide is a
        FLYWHEEL: the strut and the measured ink walked out, the
        speed decays by the exact exponential.
-        */
+       SPDX-License-Identifier: MIT. */
 
     PdfViewer _stage(Translator tr, {int layout = 2}) => PdfViewer(
           translator: tr,
@@ -2842,7 +2842,7 @@ void main() {
        FLYWHEEL carries the speed now, every notch pours its dy in the
        wheel, the speed decays by the exact exponential: one notch walks
        its whole dy, a burst walks the sum of its notches.
-        */
+       SPDX-License-Identifier: MIT. */
 
       Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
@@ -2970,7 +2970,7 @@ void main() {
        words again. The SEALED WHEEL of this lot stays: the listeners
        walk OPAQUE above the stage, the rebase abandons its landing
        target, the flywheel keeps its glide.
-        */
+       SPDX-License-Identifier: MIT. */
 
     PdfViewer _stage(Translator tr, {int layout = 2}) => PdfViewer(
           translator: tr,
@@ -3101,7 +3101,7 @@ void main() {
        of the 456 back, see the Lot 459 group of test/pdf_lots_test.dart ): the loupe keeps
        the fixed 12 of the first day after its icon, the field never
        listens to the words of its controller.
-        */
+       SPDX-License-Identifier: MIT. */
 
       TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -3229,7 +3229,7 @@ void main() {
        12 after its icon ), the bar of the conjugations keeps its
        recipe untouched. The wheel of the stage never moves in this
        lot: the sealed flywheel of the 456-457 keeps its glide.
-        */
+       SPDX-License-Identifier: MIT. */
 
       TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -3329,7 +3329,7 @@ void main() {
     /* Lot 465 contract, carried by lot 501: a wheel notch reads the
        viewport, the impulse target is retargetable and the viewer owns no
        velocity integrator or ticker. The pure contract tests live in
-       the Lot 501 group of test/pdf_lots_test.dart.  */
+       the Lot 501 group of test/pdf_lots_test.dart. SPDX-License-Identifier: MIT. */
 
       test('the sources carry the wiring of the lot', () {
         String src(String p) =>
@@ -3360,7 +3360,7 @@ void main() {
     // original file: pdf_lot501_test.dart
     /* Lot 501: option A of the wheel test branch. One short Flutter
        animation per axis, an accumulated impulse target and temporary
-       native/direct/animated comparison modes.  */
+       native/direct/animated comparison modes. SPDX-License-Identifier: MIT. */
 
     PdfViewer _stage(Translator tr, {WheelScrollMode mode = WheelScrollMode.impulse}) =>
         PdfViewer(
@@ -3527,7 +3527,7 @@ void main() {
        slice ), the render of the realign asks the bare page ( the live
        annotations of the replaced pages never cook twice ) and the
        source pins keep the wiring in one place.
-        */
+       SPDX-License-Identifier: MIT. */
 
     const String _saved = "D:20261220150405+01'00'";
     const String _iso = '2026-12-20T15:04:05+01:00';
@@ -3987,7 +3987,7 @@ void main() {
         expect(ci, contains(r'"PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"'));
         expect(ci, contains('native/pdf_xmp/pdf_xmp_smoke.cpp'));
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         final win = File('windows/runner/CMakeLists.txt').readAsStringSync();
         expect(win,
             contains(r'"${CMAKE_SOURCE_DIR}/../native/pdf_xmp/pdf_xmp.cpp"'));
