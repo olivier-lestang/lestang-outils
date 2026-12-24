@@ -1,0 +1,72 @@
+# The multi-run medians of the real durations ( lot 587 ). The
+# artifacts test-durations-<shard> of the lot 584 ride every run of
+# the band, the clock of one run answers the noise of one machine on
+# one morning. This workflow gathers the artifacts of the last
+# successful runs of ci on main, the median of many clocks tames the
+# noise, and the report pairs the static Test Complexity Score of the
+# lot 583 with what every runner actually answered. The plan of the
+# shards stays on the static score, a human decides the day it walks
+# on the real clocks. The report rides the ci-durations-report
+# branch, nobody reads the log of a run from a phone.
+name: durations-report
+on:
+  schedule:
+    # every Monday at 07:00 UTC, an hour behind the archive report
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+jobs:
+  durations-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+      # lot 587: the artifacts of the durations live on the runs of
+      # ci, the walk reads them with the api of the actions ( gh ),
+      # an artifact of another run never walks its own job
+      - name: Gather the durations of the last runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p runs
+          gh run list --workflow ci.yml --branch main --status success \
+            --limit 20 --json databaseId --jq '.[].databaseId' > run-ids.txt
+          gathered=0
+          while IFS= read -r id; do
+            [ -n "$id" ] || continue
+            for shard in 0 1 2 3 4 5; do
+              gh run download "$id" --name "test-durations-$shard" \
+                --dir "runs/$id/test-durations-$shard" || true
+            done
+            gathered=$((gathered + 1))
+          done < run-ids.txt
+          echo "the walk gathered the artifacts of $gathered runs"
+      - name: Walk the medians of the real durations
+        run: |
+          python3 tools/ci/durations_median.py --inputs runs \
+            --json durations-median.json \
+            --weights durations-weights.json | tee durations-report.md
+          cat durations-report.md >> "$GITHUB_STEP_SUMMARY"
+      # the diagnosis branches of the lot 410: a document of the run
+      # rides a branch of its own, a human reads it from a phone, the
+      # log of the run stays cold
+      - name: Publish the report on the report branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d=$(mktemp -d)
+          cp durations-report.md "$d/durations-report.md"
+          cp durations-median.json "$d/durations-median.json"
+          cp durations-weights.json "$d/durations-weights.json"
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add durations-report.md durations-median.json durations-weights.json
+          git commit -q -m "durations report of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:refs/heads/ci-durations-report
