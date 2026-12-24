@@ -7,6 +7,7 @@ final class ProcessTreeSupervisor {
         let exitCode: Int
         let termSignal: Int
         let errorCode: String?
+        let launchError: String?
         let processLimitExceeded: Bool
         let timedOut: Bool
 
@@ -14,6 +15,7 @@ final class ProcessTreeSupervisor {
             ["exitCode": exitCode,
              "termSignal": termSignal,
              "errorCode": errorCode.map { $0 as Any } ?? NSNull(),
+             "launchError": launchError.map { $0 as Any } ?? NSNull(),
              "processLimitExceeded": processLimitExceeded,
              "timedOut": timedOut]
         }
@@ -69,6 +71,7 @@ final class ProcessTreeSupervisor {
     private var finished = false
     private var finishing = false
     private var failure: String?
+    private var launchError: String?
     private var processLimitExceeded = false
     private var timedOut = false
     private var rootExitCode = -1
@@ -104,6 +107,7 @@ final class ProcessTreeSupervisor {
             try process.run()
         } catch {
             failure = "helper_launch_failed"
+            launchError = error.localizedDescription
             finish()
             return
         }
@@ -352,6 +356,7 @@ final class ProcessTreeSupervisor {
         let result = Result(exitCode: rootExitCode,
                             termSignal: rootSignal,
                             errorCode: failure,
+                            launchError: launchError,
                             processLimitExceeded: processLimitExceeded,
                             timedOut: timedOut)
         let callback = completion

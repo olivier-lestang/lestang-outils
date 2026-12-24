@@ -109,6 +109,7 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
             let helperError = "\(Bundle.main.bundleURL.path): \((error as NSError).localizedDescription)"
             completion(ProcessTreeSupervisor.Result(exitCode: -1, termSignal: 0,
                                                      errorCode: "helper_unavailable",
+                                                     launchError: nil,
                                                      processLimitExceeded: false, timedOut: false),
                        ["helperError": helperError])
         }
