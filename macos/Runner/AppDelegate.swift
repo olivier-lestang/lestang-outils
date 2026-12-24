@@ -216,9 +216,10 @@ private final class XPCIntegrationProbe {
         client.probe(["command": "powerbox", "bookmark": transient], completion: completion)
       }
       let metadata = response["bookmark"] as? [String: Any]
+      // The persist fixture is the 19-byte text "persistent-powerbox".
       try require(response["ok"] as? Bool == true &&
                   metadata?["readable"] as? Bool == true &&
-                  metadata?["size"] as? Int == 18,
+                  metadata?["size"] as? Int == 19,
                   "powerbox-persistent", response)
       print("XPC_POWERBOX_PERSISTENT_PROBE_OK")
       return 0
@@ -376,6 +377,7 @@ private final class XPCIntegrationProbe {
     let result = response["result"] as? [String: Any]
     let helperError = response["helperError"] as? String ?? "none"
     let message = response["message"] as? String ?? "none"
-    return "ok=\(ok) errorCode=\(errorCode) result=\(result ?? [:]) helperError=\(helperError) message=\(message)"
+    let bookmark = response["bookmark"] as? [String: Any]
+    return "ok=\(ok) errorCode=\(errorCode) result=\(result ?? [:]) helperError=\(helperError) message=\(message) bookmark=\(bookmark ?? [:])"
   }
 }
