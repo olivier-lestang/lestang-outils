@@ -99,7 +99,8 @@ proof with RUN_XPC_POWERBOX_PERSISTENT=1. It also pins the network.server audit:
 debug Runner only, no network.client on the Runner, and no network.server on the
 Release Runner or either XPC service. These probes remain unvalidated until they
 are compiled and run on a physical Mac; they do not register a production adapter
-or activate a hostile role handler.
+or activate a hostile role handler. The persistent inspection resolves the
+security scope explicitly and releases it only after the bookmark body returns.
 
 ## Consequences
 
