@@ -58,6 +58,21 @@ validate_package() (
       echo "::error::$service Info.plist is not an XPC service bundle" >&2
       exit 1
     fi
+    local service_helper="$bundle/Contents/MacOS/LestangPdfEditorHelper"
+    if [[ ! -x "$service_helper" ]]; then
+      echo "::error::$service does not embed its helper in Contents/MacOS" >&2
+      exit 1
+    fi
+    if ! codesign --verify --verbose=4 "$service_helper"; then
+      echo "::error::$service helper failed code signature verification" >&2
+      exit 1
+    fi
+    codesign -d --entitlements :- "$service_helper" > "$tmp/$service-Helper.entitlements"
+    assert_contains "$tmp/$service-Helper.entitlements" 'com.apple.security.app-sandbox'
+    assert_contains "$tmp/$service-Helper.entitlements" 'com.apple.security.inherit'
+    assert_not_contains "$tmp/$service-Helper.entitlements" 'com.apple.security.network.client'
+    assert_not_contains "$tmp/$service-Helper.entitlements" 'com.apple.security.network.server'
+    assert_not_contains "$tmp/$service-Helper.entitlements" 'com.apple.security.temporary-exception'
   done
   assert_contains "$tmp/DocumentsXPC.entitlements" 'com.apple.security.files.bookmarks.document-scope'
   assert_not_contains "$tmp/DocumentsXPC.entitlements" 'com.apple.security.network.client'
@@ -94,6 +109,8 @@ validate_package() (
     "$tmp/App.entitlements" \
     "$tmp/DocumentsXPC.entitlements" \
     "$tmp/NetworkXPC.entitlements" \
+    "$tmp/DocumentsXPC-Helper.entitlements" \
+    "$tmp/NetworkXPC-Helper.entitlements" \
     "$tmp/Helper.entitlements"; do
     assert_not_contains "$entitlement_file" 'com.apple.security.temporary-exception'
   done

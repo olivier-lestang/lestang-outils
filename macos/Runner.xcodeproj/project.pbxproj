@@ -75,6 +75,8 @@
 		59A000000000000000000040 /* XPCWorkerService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001F /* XPCWorkerService.swift */; };
 		59A000000000000000000041 /* ProcessTreeSupervisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000020 /* ProcessTreeSupervisor.swift */; };
 		59A000000000000000000042 /* PowerBoxBookmark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000021 /* PowerBoxBookmark.swift */; };
+		59A000000000000000000050 /* LestangPdfEditorHelper in Embed Helper Tools */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000001A /* LestangPdfEditorHelper */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		59A000000000000000000051 /* LestangPdfEditorHelper in Embed Helper Tools */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000001A /* LestangPdfEditorHelper */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -113,6 +115,20 @@
 			remoteGlobalIDString = 59A000000000000000000002;
 			remoteInfo = NetworkXPC;
 		};
+		59A000000000000000000054 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 33CC10E52044A3C60003C045 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A5420000000000000000019 /* Helper */;
+			remoteInfo = Helper;
+		};
+		59A000000000000000000055 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 33CC10E52044A3C60003C045 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A5420000000000000000019 /* Helper */;
+			remoteInfo = Helper;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -147,6 +163,28 @@
 				59A000000000000000000026 /* NetworkXPC.xpc in Embed XPC Services */,
 			);
 			name = "Embed XPC Services";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59A000000000000000000052 /* Embed Helper Tools */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				59A000000000000000000050 /* LestangPdfEditorHelper in Embed Helper Tools */,
+			);
+			name = "Embed Helper Tools";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		59A000000000000000000053 /* Embed Helper Tools */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 6;
+			files = (
+				59A000000000000000000051 /* LestangPdfEditorHelper in Embed Helper Tools */,
+			);
+			name = "Embed Helper Tools";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -485,10 +523,12 @@
 				59A00000000000000000000D,
 				59A00000000000000000000E,
 				59A00000000000000000000F,
+				59A000000000000000000052,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				59A000000000000000000056,
 			);
 			name = DocumentsXPC;
 			productName = DocumentsXPC;
@@ -502,10 +542,12 @@
 				59A000000000000000000010,
 				59A000000000000000000011,
 				59A000000000000000000012,
+				59A000000000000000000053,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				59A000000000000000000057,
 			);
 			name = NetworkXPC;
 			productName = NetworkXPC;
@@ -795,6 +837,16 @@
 			isa = PBXTargetDependency;
 			target = 59A000000000000000000002 /* NetworkXPC */;
 			targetProxy = 59A000000000000000000029 /* PBXContainerItemProxy */;
+		};
+		59A000000000000000000056 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A5420000000000000000019 /* Helper */;
+			targetProxy = 59A000000000000000000054 /* PBXContainerItemProxy */;
+		};
+		59A000000000000000000057 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A5420000000000000000019 /* Helper */;
+			targetProxy = 59A000000000000000000055 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 

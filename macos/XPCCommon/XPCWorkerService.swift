@@ -116,28 +116,40 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
     }
 
     private func helperURL() throws -> URL {
-        // An XPC service can report either its .xpc bundle or its Contents
-        // directory as Bundle.main. Walk ancestors and select only the enclosing
-        // application bundle, then use the helper embedded in that app.
-        var cursor = Bundle.main.bundleURL
+        let bundle = Bundle.main.bundleURL
+        let helperName = "LestangPdfEditorHelper"
+        // A sandboxed XPC service can access its own embedded helper, but
+        // not a sibling helper in the parent app bundle. The app target also
+        // keeps its original copy for package validation and app-launched use.
+        if bundle.pathExtension == "xpc" {
+            return bundle.appendingPathComponent("Contents")
+                .appendingPathComponent("MacOS").appendingPathComponent(helperName)
+        }
+        if bundle.lastPathComponent == "Contents" {
+            return bundle.appendingPathComponent("MacOS").appendingPathComponent(helperName)
+        }
+        if bundle.lastPathComponent == "MacOS" &&
+           bundle.deletingLastPathComponent().deletingLastPathComponent().pathExtension == "xpc" {
+            return bundle.appendingPathComponent(helperName)
+        }
+        if bundle.pathExtension == "app" {
+            return bundle.appendingPathComponent("Contents")
+                .appendingPathComponent("MacOS").appendingPathComponent(helperName)
+        }
+        // Hosted XCTest bundles do not have their own helper copy. Keep the
+        // test-host fallback pointed at the enclosing application.
+        var cursor = bundle
         for _ in 0..<8 {
             if cursor.pathExtension == "app" {
-                let helper = cursor
-                    .appendingPathComponent("Contents")
-                    .appendingPathComponent("MacOS")
-                    .appendingPathComponent("LestangPdfEditorHelper")
-                // App Sandbox can deny metadata queries for a sibling
-                // helper even when its launch is permitted. Return the
-                // enclosing app path and let Process.run() be the authoritative
-                // fail-closed launch check.
-                return helper
+                return cursor.appendingPathComponent("Contents")
+                    .appendingPathComponent("MacOS").appendingPathComponent(helperName)
             }
             let parent = cursor.deletingLastPathComponent()
             if parent.path == cursor.path { break }
             cursor = parent
         }
         throw NSError(domain: "com.example.lestangOutils.xpc", code: 1,
-                      userInfo: [NSLocalizedDescriptionKey: "Helper is not embedded in the enclosing application bundle"])
+                      userInfo: [NSLocalizedDescriptionKey: "Helper is not embedded in the application or XPC service bundle"])
     }
 
     private func probeResponse(ok: Bool, command: String, result: ProcessTreeSupervisor.Result,
