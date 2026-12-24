@@ -2,6 +2,12 @@ import Cocoa
 import FlutterMacOS
 import Darwin
 
+private enum XPCProbeMode {
+  case integration
+  case powerBoxPersist
+  case powerBoxPersistent
+}
+
 @main
 class AppDelegate: FlutterAppDelegate {
   private var probeDocumentURL: URL?
@@ -29,11 +35,14 @@ class AppDelegate: FlutterAppDelegate {
     // LaunchServices delivers openFiles asynchronously. If no document is
     // supplied, run the other probes and fail the PowerBox step explicitly.
     DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
-      guard let self = self, !self.probeExitScheduled else {
+      guard let self = self, !self.probeExitScheduled, let mode = self.probeMode else {
         return
       }
       self.probeExitScheduled = true
-      self.runProbe(documentURL: self.requestedProbeDocumentURL)
+      let documentURL = mode == .powerBoxPersist
+        ? self.probeDocumentURL
+        : self.requestedProbeDocumentURL
+      self.runProbe(mode: mode, documentURL: documentURL)
     }
   }
 
@@ -56,8 +65,22 @@ class AppDelegate: FlutterAppDelegate {
     }
   }
 
+  private var probeMode: XPCProbeMode? {
+    let arguments = CommandLine.arguments
+    if arguments.contains("--xpc-integration-probe") {
+      return .integration
+    }
+    if arguments.contains("--xpc-powerbox-persist") {
+      return .powerBoxPersist
+    }
+    if arguments.contains("--xpc-powerbox-persistent") {
+      return .powerBoxPersistent
+    }
+    return nil
+  }
+
   private var isProbeMode: Bool {
-    return CommandLine.arguments.contains("--xpc-integration-probe")
+    return probeMode != nil
   }
 
   private var requestedProbeDocumentURL: URL? {
@@ -69,14 +92,32 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   private func scheduleProbeIfPossible() {
-    guard probeDidFinishLaunching, !probeExitScheduled, let documentURL = requestedProbeDocumentURL else {
+    guard probeDidFinishLaunching, !probeExitScheduled, let mode = probeMode else {
+      return
+    }
+    if mode == .powerBoxPersistent {
+      probeExitScheduled = true
+      runProbe(mode: mode, documentURL: nil)
+      return
+    }
+    if mode == .powerBoxPersist {
+      // Do not create a persistent bookmark from a command-line path: the
+      // LaunchServices openFiles URL carries the document security scope.
+      guard let documentURL = probeDocumentURL else {
+        return
+      }
+      probeExitScheduled = true
+      runProbe(mode: mode, documentURL: documentURL)
+      return
+    }
+    guard let documentURL = requestedProbeDocumentURL else {
       return
     }
     probeExitScheduled = true
-    runProbe(documentURL: documentURL)
+    runProbe(mode: mode, documentURL: documentURL)
   }
 
-  private func runProbe(documentURL: URL?) {
+  private func runProbe(mode: XPCProbeMode, documentURL: URL?) {
     DispatchQueue.global().async {
       // LaunchServices does not forward a GUI app's stdout to the open
       // command. Keep a private probe log in the app container so the CI
@@ -90,7 +131,15 @@ class AppDelegate: FlutterAppDelegate {
         dup2(handle.fileDescriptor, STDERR_FILENO)
         try? handle.close()
       }
-      let result = XPCIntegrationProbe.run(documentURL: documentURL)
+      let result: Int32
+      switch mode {
+      case .powerBoxPersist:
+        result = XPCIntegrationProbe.runPowerBoxPersist(documentURL: documentURL)
+      case .powerBoxPersistent:
+        result = XPCIntegrationProbe.runPowerBoxPersistent()
+      case .integration:
+        result = XPCIntegrationProbe.run(documentURL: documentURL)
+      }
       let resultURL = FileManager.default.temporaryDirectory
         .appendingPathComponent("lestang-xpc-probe.result")
       try? FileManager.default.removeItem(at: resultURL)
@@ -114,6 +163,61 @@ private final class XPCIntegrationProbe {
 
   static func run(documentURL: URL?) -> Int32 {
     return XPCIntegrationProbe(documentURL: documentURL).execute()
+  }
+
+  static func runPowerBoxPersist(documentURL: URL?) -> Int32 {
+    guard let documentURL = documentURL else {
+      print("XPC_POWERBOX_PERSIST_FAILED: no document supplied")
+      return 1
+    }
+    guard documentURL.startAccessingSecurityScopedResource() else {
+      print("XPC_POWERBOX_PERSIST_FAILED: security scope denied")
+      return 1
+    }
+    defer { documentURL.stopAccessingSecurityScopedResource() }
+    do {
+      let data = try PowerBoxBookmark.createPersistentBookmarkData(for: documentURL, readOnly: true)
+      let bookmarkURL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("lestang-xpc-persistent.bookmark")
+      try data.write(to: bookmarkURL, options: .atomic)
+      guard let written = try? Data(contentsOf: bookmarkURL), written == data else {
+        print("XPC_POWERBOX_PERSIST_FAILED: bookmark could not be read back")
+        return 1
+      }
+      print("XPC_POWERBOX_PERSIST_OK \(data.count)")
+      return 0
+    } catch {
+      print("XPC_POWERBOX_PERSIST_FAILED: \(error.localizedDescription)")
+      return 1
+    }
+  }
+
+  static func runPowerBoxPersistent() -> Int32 {
+    return XPCIntegrationProbe(documentURL: nil).executePersistent()
+  }
+
+  private func executePersistent() -> Int32 {
+    do {
+      let bookmarkURL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("lestang-xpc-persistent.bookmark")
+      let bookmark = try Data(contentsOf: bookmarkURL)
+      let response = try call(.documents) { client, completion in
+        client.probe(["command": "powerbox-persistent", "bookmark": bookmark], completion: completion)
+      }
+      let metadata = response["bookmark"] as? [String: Any]
+      try require(response["ok"] as? Bool == true &&
+                  metadata?["persistent"] as? Bool == true &&
+                  metadata?["readable"] as? Bool == true,
+                  "powerbox-persistent", response)
+      print("XPC_POWERBOX_PERSISTENT_PROBE_OK")
+      return 0
+    } catch let error as XPCIntegrationProbeError {
+      print("XPC_POWERBOX_PERSISTENT_PROBE_FAILED: \(error)")
+      return 1
+    } catch {
+      print("XPC_POWERBOX_PERSISTENT_PROBE_FAILED: \(error.localizedDescription)")
+      return 1
+    }
   }
 
   private func execute() -> Int32 {
@@ -172,6 +276,15 @@ private final class XPCIntegrationProbe {
       try require(documentsNetwork["ok"] as? Bool == true &&
                   documentsNetwork["networkClient"] as? String == "refused",
                   "network-isolation", documentsNetwork)
+
+      if CommandLine.arguments.contains("--xpc-external-network") {
+        let externalNetwork = try call(.network) { client, completion in
+          client.probe(["command": "network-external"], completion: completion)
+        }
+        try require(externalNetwork["ok"] as? Bool == true &&
+                    externalNetwork["externalNetwork"] as? String == "allowed",
+                    "network-external", externalNetwork)
+      }
 
       guard let documentURL = documentURL else {
         throw XPCIntegrationProbeError.failed("powerbox-fixture: no document supplied")
