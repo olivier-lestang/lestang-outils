@@ -2964,4 +2964,52 @@ void main() {
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
+
+  group('Lot 587', () {
+    // original file: none, the lot walks the medians of the real clocks
+    /* Lot 587: the artifacts of the durations of the lot 584 walk many
+       runs, the median of their real clocks tames the noise of one
+       machine on one morning. The report pairs the static score of the
+       lot 583 with what every environment actually answered, the plan
+       of the shards stays on the static score until a human decides
+       the day it walks on the real clocks.
+       SPDX-License-Identifier: MIT. */
+
+      final ci = File('.github/workflows/ci.yml').readAsStringSync();
+      final dr = File('.github/workflows/durations-report.yml').readAsStringSync();
+      final tool = File('tools/ci/durations_median.py').readAsStringSync();
+
+      test('the medians walk their own weekly workflow', () {
+        expect(dr, contains('name: durations-report'));
+        expect(dr, contains("'0 7 * * 1'"));
+        expect(dr, contains('workflow_dispatch'));
+        expect(dr, contains('actions: read'));
+        expect(dr, contains('durations_median.py --inputs runs'));
+        expect(dr, contains('HEAD:refs/heads/ci-durations-report'));
+      });
+
+      test('the medians read many runs, they never delete anything', () {
+        expect(tool, contains('--inputs'));
+        expect(tool, contains('environment.json'));
+        expect(tool, contains('statistics.median'));
+        expect(tool, contains('test_complexity'));
+        expect(tool, isNot(contains('git rm')));
+        expect(tool, isNot(contains('rm -rf')));
+        expect(dr, isNot(contains('git rm')));
+      });
+
+      test('the shard keeps recording the runner beside its clock', () {
+        expect(ci, contains(r'"runner": "%s"'));
+        expect(ci, contains(r'"arch": "%s"'));
+        expect(ci, contains('extract_durations.py'));
+      });
+
+      test('the CI graph and the lot ceiling stay intact', () {
+        expect(ci, contains('311-587'));
+        expect(ci, isNot(contains('311-586')));
+        expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
+        expect("vars.CI_WINDOWS != 'false'".allMatches(ci).length, 3);
+        expect(ci.split('    needs: [changes, runners]').length - 1, 9);
+      });
+  });
 }
