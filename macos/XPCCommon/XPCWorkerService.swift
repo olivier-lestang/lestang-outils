@@ -33,7 +33,7 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
             reply(XPCRequest.error("invalid_request", "command is required.") as NSDictionary)
             return
         }
-        if command == "powerbox" || command == "powerbox-persistent" {
+        if command == "powerbox" {
             guard role == .documents else {
                 reply(XPCRequest.error("invalid_role", "PowerBox is only available on DocumentsXPC.") as NSDictionary)
                 return
@@ -43,12 +43,10 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 return
             }
             do {
-                let metadata = command == "powerbox-persistent"
-                    ? try PowerBoxBookmark.inspectPersistent(bookmark)
-                    : try PowerBoxBookmark.inspect(bookmark)
+                let metadata = try PowerBoxBookmark.inspect(bookmark)
                 reply(["ok": true, "probe": command, "bookmark": metadata] as NSDictionary)
             } catch {
-                reply(XPCRequest.error("powerbox_failed", String(describing: error)) as NSDictionary)
+                reply(XPCRequest.error("powerbox_failed", "inspect: \(String(describing: error))") as NSDictionary)
             }
             return
         }

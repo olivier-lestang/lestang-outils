@@ -180,15 +180,20 @@ private final class XPCIntegrationProbe {
         throw XPCIntegrationProbeError.failed("powerbox-fixture: security scope denied")
       }
       defer { documentURL.stopAccessingSecurityScopedResource() }
-      let bookmark = try PowerBoxBookmark.createPersistentBookmarkData(for: documentURL, readOnly: true)
+      let bookmark: Data
+      do {
+        bookmark = try PowerBoxBookmark.createBookmarkData(for: documentURL, readOnly: true)
+      } catch {
+        throw XPCIntegrationProbeError.failed("powerbox-create: \(error.localizedDescription)")
+      }
       let powerbox = try call(.documents) { client, completion in
-        client.probe(["command": "powerbox-persistent", "bookmark": bookmark], completion: completion)
+        client.probe(["command": "powerbox", "bookmark": bookmark], completion: completion)
       }
       let metadata = powerbox["bookmark"] as? [String: Any]
       try require(powerbox["ok"] as? Bool == true &&
                   metadata?["size"] as? Int == 8 &&
                   metadata?["readable"] as? Bool == true,
-                  "powerbox-cross-process", powerbox)
+                  "powerbox-transient", powerbox)
 
       print("XPC_INTEGRATION_PROBE_OK")
       return 0

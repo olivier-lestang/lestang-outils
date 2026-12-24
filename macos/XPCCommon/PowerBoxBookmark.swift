@@ -10,15 +10,10 @@ enum PowerBoxBookmarkError: Error {
 enum PowerBoxBookmark {
     static func createBookmarkData(for url: URL, readOnly: Bool = true) throws -> Data {
         // A bookmark passed to another process (here: from the app to an XPC
-        // service) must be created WITHOUT .withSecurityScope. Request read-only
-        // access explicitly when the caller does not need to write: requesting
-        // the default read/write scope can fail on an external document even
-        // when the receiving service only needs to read it.
-        var options: URL.BookmarkCreationOptions = []
-        if readOnly {
-            options.insert(.securityScopeAllowOnlyReadAccess)
-        }
-        return try url.bookmarkData(options: options,
+        // service) must be created WITHOUT .withSecurityScope. The receiving
+        // process extends its own sandbox when it resolves the URL.
+        _ = readOnly
+        return try url.bookmarkData(options: [],
                                     includingResourceValuesForKeys: nil,
                                     relativeTo: nil)
     }
@@ -40,10 +35,9 @@ enum PowerBoxBookmark {
 
     static func withResolvedURL<T>(_ data: Data,
                                    body: (URL) throws -> T) throws -> T {
-        // A transient cross-process bookmark receives its security scope when
-        // the receiving process resolves it. The balanced stop below releases
-        // that implicit scope; persistent bookmarks use the explicit path.
-        try withResolvedURL(data, options: [], body: body)
+        // Defer the receiving process's sandbox extension until the explicit
+        // startAccessingSecurityScopedResource call below.
+        try withResolvedURL(data, options: [.withoutImplicitStartAccessing], body: body)
     }
 
     static func withResolvedPersistentURL<T>(_ data: Data,
@@ -104,24 +98,4 @@ enum PowerBoxBookmark {
         }
     }
 
-    static func inspectPersistent(_ data: Data) throws -> [String: Any] {
-        try withResolvedPersistentURL(data) { url in
-            var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
-                  !isDirectory.boolValue else {
-                throw PowerBoxBookmarkError.staleBookmark
-            }
-            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-            guard values.isRegularFile == true, let size = values.fileSize else {
-                throw PowerBoxBookmarkError.notAReadableFile
-            }
-            let handle = try FileHandle(forReadingFrom: url)
-            defer { try? handle.close() }
-            let firstByte = handle.readData(ofLength: 1)
-            guard size == 0 || firstByte.count == 1 else {
-                throw PowerBoxBookmarkError.notAReadableFile
-            }
-            return ["name": url.lastPathComponent, "size": size, "readable": true]
-        }
-    }
 }
