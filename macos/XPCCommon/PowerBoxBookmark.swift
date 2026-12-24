@@ -103,4 +103,25 @@ enum PowerBoxBookmark {
             return ["name": url.lastPathComponent, "size": size, "readable": true]
         }
     }
+
+    static func inspectPersistent(_ data: Data) throws -> [String: Any] {
+        try withResolvedPersistentURL(data) { url in
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory),
+                  !isDirectory.boolValue else {
+                throw PowerBoxBookmarkError.staleBookmark
+            }
+            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            guard values.isRegularFile == true, let size = values.fileSize else {
+                throw PowerBoxBookmarkError.notAReadableFile
+            }
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            let firstByte = handle.readData(ofLength: 1)
+            guard size == 0 || firstByte.count == 1 else {
+                throw PowerBoxBookmarkError.notAReadableFile
+            }
+            return ["name": url.lastPathComponent, "size": size, "readable": true]
+        }
+    }
 }
