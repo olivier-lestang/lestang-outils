@@ -62,7 +62,7 @@
   "search-verb": "Etsi verbiä…",
   "verb-auxiliary": "Apuverbi",
   "verb-group": "Ryhmä",
-  "src-generator": "Taivutus: projektigeneraattori (MIT)",
+  "src-generator": "Taivutus: projektigeneraattori (Lestang Outils License)",
   "src-wikt": "Taivutus: Wiktionary (CC BY-SA 4.0)",
   "@badge-present": {
     "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",

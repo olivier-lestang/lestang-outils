@@ -62,7 +62,7 @@
   "search-verb": "動詞を検索…",
   "verb-auxiliary": "助動詞",
   "verb-group": "グループ",
-  "src-generator": "動詞活用：プロジェクトの生成器 (MIT)",
+  "src-generator": "動詞活用：プロジェクトの生成器 (Lestang Outils License)",
   "src-wikt": "動詞活用：Wiktionary (CC BY-SA 4.0)",
   "@badge-present": {
     "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",
