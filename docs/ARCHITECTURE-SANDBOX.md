@@ -12,6 +12,18 @@ The Xcode project embeds `LestangPdfEditorHelper` in the app bundle and links th
 
 CI validates the embedded helper signature, entitlements, and dynamic dependencies. It runs the worker self-test as a standalone unsandboxed binary because App Sandbox inheritance is intended to be launched by the app, not from a terminal.
 
+## macOS XPC services
+
+Lot 591 embeds two XPC services in `Contents/XPCServices`. `DocumentsXPC` serves the render, OCR and image roles without any network entitlement and carries the document-scope bookmark entitlement. `NetworkXPC` serves the network role with `com.apple.security.network.client` only. The helper keeps exactly `app-sandbox` and `inherit`; it is launched by a service and inherits that service sandbox instead of the Runner sandbox. The former `sandbox-exec` route is not used.
+
+The XPC protocol accepts job identifiers, roles and bounded limits only. Paths, executables and arguments are refused by the protocol. Production `runJob` calls still refuse with `sandbox_backend_unavailable` until the physical validation gate of ADR 0013 is satisfied.
+
+`ProcessTreeSupervisor` supervises the worker process tree from the service with kqueue process sources, `proc_listchildpids` child enumeration, `proc_pidinfo` identity checks, a polling walk that complements `NOTE_FORK`, a wall-clock timeout and `SIGKILL`. `RLIMIT_NPROC` is never used because it is per-user rather than per-job.
+
+PowerBox access uses a security-scoped bookmark with document scope. The service resolves the bookmark with `.withoutImplicitStartAccessing` and brackets every access with `startAccessingSecurityScopedResource` and `stopAccessingSecurityScopedResource`. The document is copied into the service workdir before any hostile processing; that copy step remains to be validated before production activation.
+
+CI validates signatures, entitlements, the exact helper entitlement set and compilation of the integration tests. The XCTest integration suite runs on a physical Mac on demand with `RUN_XPC_INTEGRATION=1 bash tools/ci/test_macos_xpc.sh`.
+
 ## Linux backend
 
 `linux/runner/sandbox` applies no_new_privs, a runtime-probed Landlock ruleset restricted to the dedicated job workdir, and stacked seccomp BPF filters. The profile does not claim user, mount, PID namespace or cgroup isolation. `RLIMIT_AS` enforces the memory policy; with `max_processes = 1`, a second filter refuses new processes while allowing threads. Higher process counts fail closed without a delegable cgroup v2 `pids` controller, and `RLIMIT_NPROC` is never used. The production adapter dispatches to registered native role handlers; a missing adapter or handler fails closed. Its isolated smokes pin network refusal, workdir write boundaries, CPU and address-space limits, fork refusal, thread allowance, and the network SHA-256 callback end to end.

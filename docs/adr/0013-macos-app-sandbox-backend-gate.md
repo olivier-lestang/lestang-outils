@@ -1,0 +1,89 @@
+# ADR 0013: The macOS App Sandbox backend stays gated behind XPC services
+
+## Status
+
+Proposed
+
+## Context
+
+The embedded helper already carries App Sandbox and inheritance entitlements.
+The production adapter is still absent, so RunJob refuses every valid job with
+sandbox_backend_unavailable. Two capabilities must be proven before registration:
+
+- a per-job process limit, without RLIMIT_NPROC because it is per-user rather
+  than per-job;
+- the network rights inherited from the Runner, because the debug profile still
+  contains com.apple.security.network.server.
+
+CPU, memory, filesystem and timeout capabilities must also be validated on the
+physical Mac. No hostile role handler is enabled by this ADR.
+
+The lot 589 probe, launched by the real application on a physical Mac, measured
+the inherited App Sandbox profile: filesystem writes inside the container
+succeed, writes outside are refused, CPU, memory and wall-clock limits are
+enforced, process creation is allowed without any per-job ceiling, and the
+network is refused because the helper has no network entitlement. App Sandbox
+inheritance alone therefore does not provide a per-job process limit, and the
+Runner network rights cannot be inherited safely by a document worker.
+
+## Decision
+
+Keep the macOS production backend fail-closed. Do not register the production
+adapter and do not activate render, OCR or image handlers until the macOS lots
+provide evidence for every mandatory capability on a physical Mac.
+
+The target architecture is two embedded XPC services with their own App Sandbox
+entitlements:
+
+- DocumentsXPC: no network entitlement, for render, OCR and image jobs. It
+  carries the document-scope bookmark entitlement used for PowerBox.
+- NetworkXPC: com.apple.security.network.client only, for the network role. It
+  carries no network.server and no document bookmark entitlement.
+
+The embedded helper keeps exactly app-sandbox and inherit. It is launched by an
+XPC service and inherits the sandbox of that service, never the sandbox of the
+Runner. The old sandbox-exec route is not used.
+
+The validation must cover:
+
+1. launch of the embedded headless helper by an XPC service of the real
+   application, without sandbox-exec;
+2. a per-job process limit without RLIMIT_NPROC, supervised from the XPC
+   service with kqueue process sources, child process enumeration and process
+   identity checks, with the exact refusal behavior of an excess process pinned
+   by a test;
+3. a network-rights audit for debug and release: the documents service has no
+   network entitlement, the network service has network.client only, and
+   network.server stays on the debug Runner only for the Flutter VM service;
+4. CPU, memory, filesystem and wall-clock limit tests beneath App Sandbox;
+5. a PowerBox security-scoped bookmark round trip with document scope, with
+   explicit startAccessingSecurityScopedResource and
+   stopAccessingSecurityScopedResource calls;
+6. structured logs and a refusal test when any mandatory capability is absent.
+
+Until this evidence exists, a valid job returns sandbox_backend_unavailable or
+a more specific capability refusal. It never falls back to Dart or to an
+in-process implementation.
+
+## Lot 591
+
+Lot 591 adds the DocumentsXPC and NetworkXPC Xcode targets, the shared XPC
+protocol and models, the process tree supervisor, the PowerBox bookmark helper,
+native probe modes for self-test, process-limit and network behavior, and XCTest
+integration coverage. Production runJob calls still refuse with
+sandbox_backend_unavailable. The integration tests are compiled by CI and are
+executed on a physical Mac on demand; CI also validates signatures,
+entitlements and the exact helper entitlement set.
+
+## Consequences
+
+- No Dart twin is removed before the corresponding macOS native path is
+  validated.
+- App Sandbox inheritance is not presented as a per-job process limit by itself.
+- The debug network.server entitlement is a review blocker, not an acceptable
+  silent network capability.
+- The next macOS lot must record the measured evidence and the final backend
+  decision in a new revision of this ADR.
+- This revision reconciles the lot 589 probe ADR with the lot 591 XPC
+  architecture. The draft PR #321 must be rebased or closed in favor of this
+  revision before either branch is merged.
