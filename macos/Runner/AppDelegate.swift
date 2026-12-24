@@ -201,6 +201,14 @@ private final class XPCIntegrationProbe {
       let bookmarkURL = FileManager.default.temporaryDirectory
         .appendingPathComponent("lestang-xpc-persistent.bookmark")
       let bookmark = try Data(contentsOf: bookmarkURL)
+      // Diagnostic only: resolve in-process first to distinguish a damaged
+      // bookmark from a service-side refusal before asking DocumentsXPC.
+      do {
+        _ = try PowerBoxBookmark.inspectPersistent(bookmark)
+        print("XPC_POWERBOX_PERSISTENT_LOCAL_RESOLVE_OK")
+      } catch {
+        print("XPC_POWERBOX_PERSISTENT_LOCAL_RESOLVE_FAILED: \(error)")
+      }
       let response = try call(.documents) { client, completion in
         client.probe(["command": "powerbox-persistent", "bookmark": bookmark], completion: completion)
       }
@@ -215,7 +223,7 @@ private final class XPCIntegrationProbe {
       print("XPC_POWERBOX_PERSISTENT_PROBE_FAILED: \(error)")
       return 1
     } catch {
-      print("XPC_POWERBOX_PERSISTENT_PROBE_FAILED: \(error.localizedDescription)")
+      print("XPC_POWERBOX_PERSISTENT_PROBE_FAILED: \(String(describing: error))")
       return 1
     }
   }

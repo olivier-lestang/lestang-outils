@@ -222,6 +222,7 @@ if [[ "${RUN_XPC_POWERBOX_PERSISTENT:-0}" == '1' ]]; then
     echo "::error::LaunchServices could not open the persistent PowerBox probe" >&2
     exit "$persist_open_rc"
   fi
+  cp "$persist_open_log" tools/ci/.xpc-powerbox-persist-open.log 2>/dev/null || true
   persist_result=
   for _ in {1..60}; do
     if [[ -d "$container" ]]; then
@@ -271,6 +272,7 @@ if [[ "${RUN_XPC_POWERBOX_PERSISTENT:-0}" == '1' ]]; then
     echo "::error::LaunchServices could not open the persistent PowerBox relaunch probe" >&2
     exit "$persistent_open_rc"
   fi
+  cp "$persistent_open_log" tools/ci/.xpc-powerbox-persistent-open.log 2>/dev/null || true
   persistent_result=
   for _ in {1..60}; do
     if [[ -d "$container" ]]; then
