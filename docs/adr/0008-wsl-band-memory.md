@@ -26,12 +26,20 @@ behind them.
 
 The canonical installer `tools/ci/setup-wsl-agents.sh` registers the
 agents, installs the services and writes one systemd drop-in per unit
-(`<unit>.d/oom.conf`): `OOMPolicy=continue`, `OOMScoreAdjust=-500`,
+(`<unit>.d/oom.conf`): `OOMScoreAdjust=-500`,
 `Restart=on-failure`, `RestartSec=10`, `StartLimitBurst=5`,
-`StartLimitIntervalSec=60`, `After=` and `Wants=network-online.target`,
-and an `ExecStart` under `flock -n` on the agent. The installer is
-idempotent: an unchanged drop-in answers nothing, a changed drop-in walks
+`StartLimitIntervalSec=60`, `After=` and `Wants=network-online.target`.
+The installer is idempotent: an unchanged drop-in answers nothing, a changed drop-in walks
 one `daemon-reload`, an active unit is never restarted by the script.
+
+Amended by lot 589 ( the 24th of December ): the first drop-in carried
+a nonexistent OOM policy directive and a second `ExecStart=` beside the
+single one of the base unit. systemd refused every unit as a
+bad-setting at the next WSL boot and the six agents stayed offline.
+The drop-in no longer walks an OOM policy nor an `ExecStart=` of its
+own: the base unit of `svc.sh` keeps its single `ExecStart=`. The
+anti-double listener lock of the first drop-in never cold-started and
+stays out until a cold-start test proves it.
 
 Doctrine: a fast `Restart=` never saves the running job. Restarting a
 service with a job in flight cancels the job; the units exist to prevent

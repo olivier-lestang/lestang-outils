@@ -33,7 +33,7 @@ Every five minutes, a launchd timer on the MacBook runs
 explicit dispatch only: the Run workflow button stays the manual
 diagnostic that proves the agents end to end. The probe of
 `ci.yml` did not change: it still reads the four
-`runner-heartbeat-*` branches with its fifteen-minute threshold,
+`runner-heartbeat-*` branches with its seven-minute threshold ( lot 589 ),
 and a stale branch still walks the band to the GitHub runners.
 
 A machine that is off, or whose agents are dead, lets its branch
@@ -130,11 +130,12 @@ Doctrine: a fast `Restart=` never saves the running job, a restart of
 a service with a job in flight cancels the job. The units exist to
 prevent the death of the listener, not to resurrect it fast. Each unit
 carries the versioned drop-in of the installer:
-`OOMPolicy=continue` and `OOMScoreAdjust=-500` ( the kernel never
-feeds a shard with the listener ), `Restart=on-failure` and
+`OOMScoreAdjust=-500` ( the kernel never feeds a shard with the listener ), `Restart=on-failure` and
 `RestartSec=10`, `StartLimitBurst=5` and
-`StartLimitIntervalSec=60`, `After=` and `Wants=network-online.target`,
-and an `ExecStart` under `flock -n` on the agent directory. The
+`StartLimitIntervalSec=60`, `After=` and `Wants=network-online.target`. Lot 589 retires the nonexistent OOM policy directive and this second ExecStart: systemd
+refused the units as a bad-setting at the next WSL boot and kept the six
+agents offline. The drop-in never walks an ExecStart of its own, the base
+unit of svc.sh keeps its single one. The
 installer is idempotent and never restarts an active unit; the ADR 0008
 records the boundary. The CI never counts the band: the eight shards
 and the three native jobs queue behind six agents in two waves.
