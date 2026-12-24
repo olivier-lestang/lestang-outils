@@ -24,7 +24,7 @@ enum PowerBoxBookmark {
                                    body: (URL) throws -> T) throws -> T {
         let url: URL
         do {
-            url = try URL(resolvingBookmarkData: data,
+            url = try URL(bookmarkData: data,
                           options: [.withSecurityScope, .withoutImplicitStartAccessing],
                           relativeTo: nil)
         } catch {
