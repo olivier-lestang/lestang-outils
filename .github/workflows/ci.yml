@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-588.
+    # The ceiling of the living comment is 311-589.
     branches:
       - main
       - pdf-162
@@ -2728,22 +2728,24 @@ jobs:
           # lot 536: the fallback never walks in silence, the
           # stale machine answers a warning annotation, the
           # fresh machine answers a notice
-          if [ "$mac" -lt 15 ]; then
+          # lot 589: the freshness threshold walks to seven minutes,
+          # the launchd clock answers every five
+          if [ "$mac" -lt 7 ]; then
             echo "::notice::the MacBook answers $mac minutes, the macOS band walks to the house"
           else
             echo "::warning::the MacBook walks stale ( $mac minutes ), the macOS band answers the GitHub runners"
           fi
-          if [ "$win" -lt 15 ]; then
+          if [ "$win" -lt 7 ]; then
             echo "::notice::the PC Windows answers $win minutes, the Windows band walks to the house"
           else
             echo "::warning::the PC walks stale ( $win minutes ), the Windows band answers the GitHub runners"
           fi
-          if [ "$x64" -lt 15 ]; then
+          if [ "$x64" -lt 7 ]; then
             echo "::notice::the PC WSL x64 answers $x64 minutes, the Linux x64 band can walk to the house"
           else
             echo "::warning::the PC WSL x64 walks stale ( $x64 minutes ), the Linux x64 band answers GitHub unless the ARM64 fallback answers"
           fi
-          if [ "$arm64" -lt 15 ]; then
+          if [ "$arm64" -lt 7 ]; then
             echo "::notice::the VM ARM64 answers $arm64 minutes, the native ARM64 fallback is available"
           else
             echo "::warning::the VM ARM64 walks stale ( $arm64 minutes ), the native ARM64 fallback answers the GitHub runners"
@@ -2755,7 +2757,7 @@ jobs:
           route="${{ vars.CI_ROUTE }}"
           if [ "$route" = github ]; then
             echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
-          elif [ "$route" = pc ] || [ "$route" = mac ] || [ "$mac" -lt 15 ]; then
+          elif [ "$route" = pc ] || [ "$route" = mac ] || [ "$mac" -lt 7 ]; then
             echo 'macos=["self-hosted","macOS"]' >> "$GITHUB_OUTPUT"
           else
             echo 'macos=["macos-latest"]' >> "$GITHUB_OUTPUT"
@@ -2765,16 +2767,16 @@ jobs:
           # native halves when the PC x64 is unavailable; the Flutter
           # shards stay on x64 and never walk to the ARM64 VM.
           pc_x64=0
-          if [ "$route" = pc ] || { [ -z "$route" ] && [ "$x64" -lt 15 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
+          if [ "$route" = pc ] || { [ -z "$route" ] && [ "$x64" -lt 7 ] && [ "${{ vars.WSL_READY }}" = 'true' ]; }; then
             pc_x64=1
           fi
           arm64_fallback=0
-          if [ "$pc_x64" -eq 0 ] && [ -z "$route" ] && [ "$arm64" -lt 15 ]; then
+          if [ "$pc_x64" -eq 0 ] && [ -z "$route" ] && [ "$arm64" -lt 7 ]; then
             arm64_fallback=1
           fi
 
           # Windows has its own heartbeat and does not wait for WSL.
-          if [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 15 ]; }; then
+          if [ "$route" = pc ] || { [ -z "$route" ] && [ "$win" -lt 7 ]; }; then
             echo 'windows=["self-hosted","Windows"]' >> "$GITHUB_OUTPUT"
           else
             echo 'windows=["windows-latest"]' >> "$GITHUB_OUTPUT"
