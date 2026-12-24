@@ -145,7 +145,7 @@ if [[ "${RUN_XPC_INTEGRATION:-0}" == '1' ]]; then
   fi
   open_log="$tmp/xpc-open.log"
   set +e
-  open -n -a "$fresh_app" "$fixture" --args --xpc-integration-probe > "$open_log" 2>&1
+  open -n -a "$fresh_app" "$fixture" --args --xpc-integration-probe --xpc-document "$fixture" > "$open_log" 2>&1
   open_rc=$?
   set -e
   if [[ "$open_rc" -ne 0 ]]; then

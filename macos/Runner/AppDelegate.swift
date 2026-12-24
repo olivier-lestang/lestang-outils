@@ -33,7 +33,7 @@ class AppDelegate: FlutterAppDelegate {
         return
       }
       self.probeExitScheduled = true
-      self.runProbe(documentURL: nil)
+      self.runProbe(documentURL: self.requestedProbeDocumentURL)
     }
   }
 
@@ -60,8 +60,16 @@ class AppDelegate: FlutterAppDelegate {
     return CommandLine.arguments.contains("--xpc-integration-probe")
   }
 
+  private var requestedProbeDocumentURL: URL? {
+    if let index = CommandLine.arguments.firstIndex(of: "--xpc-document"),
+       index + 1 < CommandLine.arguments.count {
+      return URL(fileURLWithPath: CommandLine.arguments[index + 1])
+    }
+    return probeDocumentURL
+  }
+
   private func scheduleProbeIfPossible() {
-    guard probeDidFinishLaunching, !probeExitScheduled, let documentURL = probeDocumentURL else {
+    guard probeDidFinishLaunching, !probeExitScheduled, let documentURL = requestedProbeDocumentURL else {
       return
     }
     probeExitScheduled = true
