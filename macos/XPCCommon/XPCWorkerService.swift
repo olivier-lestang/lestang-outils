@@ -125,9 +125,11 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                     .appendingPathComponent("Contents")
                     .appendingPathComponent("MacOS")
                     .appendingPathComponent("LestangPdfEditorHelper")
-                if FileManager.default.isExecutableFile(atPath: helper.path) {
-                    return helper
-                }
+                // App Sandbox can deny metadata queries for a sibling
+                // helper even when its launch is permitted. Return the
+                // enclosing app path and let Process.run() be the authoritative
+                // fail-closed launch check.
+                return helper
             }
             let parent = cursor.deletingLastPathComponent()
             if parent.path == cursor.path { break }
