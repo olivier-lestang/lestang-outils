@@ -3,8 +3,8 @@ import FlutterMacOS
 
 @main
 class AppDelegate: FlutterAppDelegate {
-  override func applicationDidFinishLaunching(_ application: NSApplication) {
-    super.applicationDidFinishLaunching(application)
+  override func applicationDidFinishLaunching(_ notification: Notification) {
+    super.applicationDidFinishLaunching(notification)
     if ProcessInfo.processInfo.arguments.contains("--macos-app-sandbox-probe") {
       runMacOSAppSandboxProbe()
     }
