@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-583.
+    # The ceiling of the living comment is 311-584.
     branches:
       - main
       - pdf-162
@@ -41,7 +41,7 @@ concurrency:
 jobs:
 
   # lot 536: the Linux band walks behind the heartbeat probe of
-  # the runners job above: the PC of the house answers the eight
+  # the runners job above: the PC of the house answers the six
   # shards of the band and the native halves below, the MacBook
   # answers one whole-suite job when the PC sleeps ( one agent
   # never answers a sequential band of setups, the Dart runner
@@ -57,9 +57,11 @@ jobs:
     # lot 538: the variable CI_LINUX answers false to silence the
     # band, the absent variable keeps the walk
     if: vars.CI_LINUX != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    # lot 555: eight shards walk to the PC or to GitHub, never to
-    # the MacBook. Each self-hosted agent uses its own SDK cache
-    # path; the local action serializes cold WSL installation.
+    # lot 555: the shards walk to the PC or to GitHub, never to
+    # the MacBook. Lot 584: six shards answer the committed LPT
+    # plan of tools/ci/shard_plan.json. Each self-hosted agent
+    # uses its own SDK cache path; the local action serializes
+    # cold WSL installation.
     strategy:
       fail-fast: false
       matrix:
@@ -372,9 +374,21 @@ jobs:
       # $RUNNER_TEMP/test-events.json, the steps at the end of the
       # job walk them into an artifact, the words of test.txt keep
       # their honest tail
+      # lot 584: the committed LPT plan of tools/ci/shard_plan.json
+      # walks the six shards, the weights come from the static score
+      # of the lot 583 ( the clock of a machine never draws the
+      # plan, the durations ride the artifacts as the ingredient of
+      # the future medians ); a runner without the plan or without
+      # python3 falls back on the equal split of the flags of the
+      # tool
       - name: Run the shard of the suite
         run: |
-          flutter test --no-pub -r expanded --total-shards ${{ needs.runners.outputs.linux_total }} --shard-index ${{ matrix.shard }} --file-reporter json:$RUNNER_TEMP/test-events.json > test.txt 2>&1 && rc=0 || rc=$?
+          if [ -f tools/ci/shard_plan.json ] && command -v python3 >/dev/null 2>&1; then
+            files="$(python3 tools/ci/shard_plan.py --plan tools/ci/shard_plan.json --files-of ${{ matrix.shard }} | tr '\n' ' ')"
+            flutter test --no-pub -r expanded --file-reporter json:$RUNNER_TEMP/test-events.json $files > test.txt 2>&1 && rc=0 || rc=$?
+          else
+            flutter test --no-pub -r expanded --total-shards ${{ needs.runners.outputs.linux_total }} --shard-index ${{ matrix.shard }} --file-reporter json:$RUNNER_TEMP/test-events.json > test.txt 2>&1 && rc=0 || rc=$?
+          fi
           tail -40 test.txt
           # the failing test and its expected/actual become public
           # annotations of the run ( 10 max ), no log download
@@ -493,6 +507,13 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
+          # lot 584: the durations depend on the machine that
+          # answers ( the GitHub runners, the WSL band of the PC ),
+          # the artifact carries the name of its runner beside its
+          # clock, the future medians tell the machines apart
+          printf '{\n  "runner": "%s",\n  "os": "%s",\n  "arch": "%s"\n}\n' \
+            "$RUNNER_NAME" "$RUNNER_OS" "$RUNNER_ARCH" \
+            > "$RUNNER_TEMP/environment.json"
           if [ ! -f "$RUNNER_TEMP/test-events.json" ]; then
             echo 'no test events file, the durations stay silent'
             exit 0
@@ -514,7 +535,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-durations-${{ matrix.shard }}
-          path: ${{ runner.temp }}/durations.json
+          path: |
+            ${{ runner.temp }}/durations.json
+            ${{ runner.temp }}/environment.json
           if-no-files-found: ignore
         timeout-minutes: 3
 
@@ -2611,13 +2634,13 @@ jobs:
           # guard, never the proof of the x64 heartbeat.
           if [ "$pc_x64" -eq 1 ]; then
             echo 'linux=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
-            echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
-            echo 'linux_total=8' >> "$GITHUB_OUTPUT"
+            echo 'linux_shards=[0,1,2,3,4,5]' >> "$GITHUB_OUTPUT"
+            echo 'linux_total=6' >> "$GITHUB_OUTPUT"
             echo 'native_linux_x64=["self-hosted","Linux","X64"]' >> "$GITHUB_OUTPUT"
           else
             echo 'linux=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
-            echo 'linux_shards=[0,1,2,3,4,5,6,7]' >> "$GITHUB_OUTPUT"
-            echo 'linux_total=8' >> "$GITHUB_OUTPUT"
+            echo 'linux_shards=[0,1,2,3,4,5]' >> "$GITHUB_OUTPUT"
+            echo 'linux_total=6' >> "$GITHUB_OUTPUT"
             echo 'native_linux_x64=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
           fi
 
