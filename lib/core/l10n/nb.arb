@@ -62,7 +62,7 @@
   "search-verb": "Søk etter et verb…",
   "verb-auxiliary": "Hjelpeverb",
   "verb-group": "Gruppe",
-  "src-generator": "Bøying: prosjektgenerator (MIT)",
+  "src-generator": "Bøying: prosjektgenerator (Lestang Outils License)",
   "src-wikt": "Bøying: Wiktionary (CC BY-SA 4.0)",
   "@badge-present": {
     "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",
