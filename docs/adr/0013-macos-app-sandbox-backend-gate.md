@@ -105,6 +105,18 @@ evidence on the physical Mac runner instead of waiting for a manual session.
 They do not register a production adapter or activate a hostile role handler. The persistent inspection resolves the
 security scope explicitly and releases it only after the bookmark body returns.
 
+The first wired run measured the physical evidence: the self-hosted Mac runner
+passed the full integration probe including network-external, so NetworkXPC
+really performs the fixed outbound HTTP request under its network.client
+entitlement. The persistent PowerBox relaunch still refuses: the first launch
+stores the security-scoped bookmark and the script finds it in the app
+container, but the relaunched application cannot resolve it through
+DocumentsXPC yet. The run now archives the persist and relaunch probe logs on
+the ci-log-macos branch, and the relaunch probe also resolves the bookmark
+in-process first to separate a damaged bookmark from a service-side refusal.
+No production handler depends on these diagnostics; the backend gate stays
+closed.
+
 ## Consequences
 
 - No Dart twin is removed before the corresponding macOS native path is
