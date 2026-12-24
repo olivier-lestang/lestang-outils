@@ -3,8 +3,9 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (44 pins of 311-583).
+   the living comment walks here too (46 pins of 311-584).
    SPDX-License-Identifier: MIT. */
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -105,7 +106,7 @@ void main() {
         // the ceiling of the living comment, the pin walks with it,
         // the lot 533 moved it again, the lot 534 moves it once
         // more
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
   });
 
@@ -175,7 +176,7 @@ void main() {
       });
 
       test('the Dart suite answers its matrix behind the probe', () {
-        /* the lot 536 reads the shards of the destination: eight
+        /* the lot 536 reads the shards of the destination: six
            on the GitHub runners and on the PC of the house, the
            whole suite alone on the MacBook, one agent never
            answers a sequential band of setups */
@@ -193,7 +194,7 @@ void main() {
         // the ceiling of the living comment, the pin walks with it,
         // the lot 533 moved it the same way, the lot 534 moves it
         // again
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
   });
 
@@ -273,7 +274,7 @@ void main() {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it,
            the lot 534 moves it the same way */
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
   });
 
@@ -282,7 +283,7 @@ void main() {
     /* Lot 534: the source contracts of the shards and the
        three-minute steps. The pins keep the build honest: the
        Linux band answers its matrix behind the probe ( the lot 536:
-       eight shards on the GitHub runners and on the PC, one
+       six shards on the GitHub runners and on the PC, one
        whole-suite job on the MacBook ), the macOS band answers one
        job
        ( the lot 535: five jobs on one agent answered five setups
@@ -307,7 +308,7 @@ void main() {
         expect(ci, isNot(contains('  analyze-and-test-0:')));
         expect(ci, contains(r'shard: ${{ fromJson(needs.runners.outputs.linux_shards) }}'));
         expect(ci, contains(r'name: analyze-and-test-${{ matrix.shard }}'));
-        /* the probe reads the shards of the destination: eight on
+        /* the probe reads the shards of the destination: six on
            GitHub and on the PC, the whole suite alone on the
            MacBook */
         expect(ci, contains(r'--total-shards ${{ needs.runners.outputs.linux_total }} --shard-index ${{ matrix.shard }}'));
@@ -380,7 +381,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
   });
 
@@ -467,7 +468,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
   });
 
@@ -478,7 +479,7 @@ void main() {
        the three bands behind the heartbeats of the house ( the
        MacBook answers the branch runner-heartbeat, the PC answers
        the branch runner-heartbeat-win ), the PC answers the Linux
-       band in eight shards and the Windows band, the MacBook
+       band in six shards and the Windows band, the MacBook
        answers the Linux band in one whole-suite job when the PC
        sleeps ( one agent never answers a sequential band of
        setups, the Dart runner walks its own concurrency on the
@@ -543,7 +544,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
 
       test('the fallback never walks in silence, WSL_READY is only a secondary guard', () {
@@ -598,7 +599,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
   });
 
@@ -663,7 +664,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
   });
 
@@ -723,14 +724,14 @@ void main() {
 
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
   });
 
   group('Lot 541', () {
     // original file: ci_lot541_test.dart
     /* Lot 541: the MacBook no longer answers a Linux fallback.
-       The fixed PC and the GitHub fallback keep eight shards;
+       The fixed PC and the GitHub fallback keep six shards;
        the MacBook is reserved for the macOS band.
        SPDX-License-Identifier: MIT. */
 
@@ -743,14 +744,14 @@ void main() {
         expect(ci, isNot(contains('linux_total=1')));
       });
 
-      test('the PC and GitHub keep eight Linux shards', () {
-        expect('linux_shards=[0,1,2,3,4,5,6,7]'.allMatches(ci).length, 2);
-        expect('linux_total=8'.allMatches(ci).length, 2);
+      test('the PC and GitHub keep six Linux shards', () {
+        expect('linux_shards=[0,1,2,3,4,5]'.allMatches(ci).length, 2);
+        expect('linux_total=6'.allMatches(ci).length, 2);
       });
 
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
   });
 
@@ -925,7 +926,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-542')));
       });
 
@@ -962,7 +963,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-543')));
       });
 
@@ -1014,7 +1015,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-544')));
       });
 
@@ -1101,7 +1102,7 @@ void main() {
       test('the branch and ceiling of the lot answer on every push', () {
         final ci = File('.github/workflows/ci.yml').readAsStringSync();
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-545')));
       });
 
@@ -1141,7 +1142,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-546')));
       });
 
@@ -1281,8 +1282,8 @@ void main() {
       test('the Flutter shards never walk to ARM64', () {
         expect(ci, isNot(contains("echo 'linux=[\"self-hosted\",\"LinuxVM\"]'")));
         expect(ci, isNot(contains("echo 'linux=[\"self-hosted\",\"macOS\"]'")));
-        expect('linux_shards=[0,1,2,3,4,5,6,7]'.allMatches(ci).length, 2);
-        expect('linux_total=8'.allMatches(ci).length, 2);
+        expect('linux_shards=[0,1,2,3,4,5]'.allMatches(ci).length, 2);
+        expect('linux_total=6'.allMatches(ci).length, 2);
       });
 
       test('the routing contracts cover the four scenarios', () {
@@ -1319,7 +1320,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-547')));
       });
   });
@@ -1384,7 +1385,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-548')));
       });
   });
@@ -1411,7 +1412,7 @@ void main() {
 
       test('the separate pub cache and the lot branch stay pinned', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, contains(r'path: ${{ runner.temp }}/pub-cache'));
       });
   });
@@ -1508,7 +1509,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
   });
 
@@ -1540,7 +1541,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
   });
 
@@ -1592,7 +1593,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
       });
   });
 
@@ -1666,7 +1667,7 @@ void main() {
       test('branch patterns and the lot ceiling answer on every push', () {
         expect(ci, contains("'lot-*'"));
         expect(ci, contains("'lots-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
         expect(ci.contains('timeout-minutes: 5'), isFalse);
       });
@@ -1706,7 +1707,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
         expect(ci.contains('timeout-minutes: 5'), isFalse);
       });
@@ -1746,7 +1747,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
       });
   });
@@ -1784,7 +1785,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
       });
   });
@@ -1822,7 +1823,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
@@ -1858,7 +1859,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
@@ -1891,7 +1892,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
@@ -1922,7 +1923,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
@@ -1953,7 +1954,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
@@ -1977,7 +1978,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
@@ -2008,7 +2009,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
@@ -2042,7 +2043,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
@@ -2068,7 +2069,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
@@ -2097,7 +2098,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
@@ -2121,7 +2122,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
@@ -2159,7 +2160,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
@@ -2244,7 +2245,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-572')));
       });
   });
@@ -2318,7 +2319,7 @@ void main() {
         expect(ci, contains('-lt 15'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-573')));
       });
   });
@@ -2404,7 +2405,7 @@ void main() {
         expect(ci, contains('-lt 15'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-574')));
       });
   });
@@ -2472,7 +2473,7 @@ void main() {
         expect(ci, contains('-lt 15'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 8);
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-575')));
       });
   });
@@ -2545,7 +2546,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-576')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
@@ -2647,7 +2648,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-578')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
@@ -2714,7 +2715,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-578')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
@@ -2781,8 +2782,75 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         expect(ci, isNot(contains('311-582')));
+        expect(ci.split('    needs: [changes, runners]').length - 1, 8);
+      });
+  });
+
+  group('Lot 584', () {
+    // original file: none, the lot walks the CI, the tools folder
+    // and the ADR of the six shards
+    /* Lot 584: the six shards walk the committed LPT plan. The
+       weights of the plan come from the static score of the lot
+       583 ( the durations of a runner depend on the machine that
+       answers, the GitHub runner, the WSL band of the PC: the
+       plan stays machine independent, the real clocks ride the
+       artifacts as the ingredient of the future medians ), the
+       artifact of every shard carries the name of its runner in
+       environment.json, and a runner without the plan falls back
+       on the equal split of the flags of the tool.
+       SPDX-License-Identifier: MIT. */
+
+      final ci = File('.github/workflows/ci.yml').readAsStringSync();
+      final plan = File('tools/ci/shard_plan.json').readAsStringSync();
+      final shardPlan =
+          File('tools/ci/shard_plan.py').readAsStringSync();
+
+      test('the committed plan covers every test file exactly once', () {
+        final json = jsonDecode(plan) as Map<String, dynamic>;
+        final keys = json.keys.toList()..sort();
+        expect(keys, <String>['0', '1', '2', '3', '4', '5']);
+        final walked = <String>[];
+        for (final k in keys) {
+          walked.addAll((json[k] as List).cast<String>());
+        }
+        final onDisk = Directory('test')
+            .listSync()
+            .whereType<File>()
+            .map((f) => f.uri.pathSegments.last)
+            .where((n) => n.endsWith('.dart'))
+            .toList();
+        expect(walked..sort(), onDisk..sort());
+      });
+
+      test('the runners job walks six shards behind the plan', () {
+        expect('linux_shards=[0,1,2,3,4,5]'.allMatches(ci).length, 2);
+        expect('linux_total=6'.allMatches(ci).length, 2);
+        expect(ci, contains('tools/ci/shard_plan.json'));
+        expect(ci, contains('tools/ci/shard_plan.py'));
+        expect(ci, contains(r'--total-shards ${{ needs.runners.outputs.linux_total }} --shard-index ${{ matrix.shard }}'));
+        expect(ci, contains(r'--file-reporter json:$RUNNER_TEMP/test-events.json'));
+      });
+
+      test('the plan walks the LPT of the static score', () {
+        expect(shardPlan, contains('DEFAULT_SHARDS = 6'));
+        expect(shardPlan, contains('from test_complexity import'));
+        expect(shardPlan, contains('--durations'));
+        expect(shardPlan, contains('--files-of'));
+      });
+
+      test('the environment of the runner rides the artifact', () {
+        expect(ci, contains(r'"$RUNNER_TEMP/environment.json"'));
+        expect(ci, contains('Record the durations of the shard'));
+        expect(ci, contains('Upload the durations of the shard'));
+        expect(ci, contains(r'name: test-durations-${{ matrix.shard }}'));
+        expect(ci, contains('if-no-files-found: ignore'));
+      });
+
+      test('the CI graph and the lot ceiling stay intact', () {
+        expect(ci, contains('311-584'));
+        expect(ci, isNot(contains('311-583')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 8);
       });
   });
