@@ -27,7 +27,6 @@
    a file. Lot 315: the CJK the assets never dressed paints
    through the referenced face of the reader ( the model of
    Foxit: the name, the Unicode CMap, no byte of the font ).
-   All under an MIT or related Apache license.
    Standard(s): ISO 32000, section 9 (embedded TrueType fonts).
     */
 import 'dart:typed_data';

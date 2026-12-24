@@ -62,7 +62,7 @@
   "search-verb": "Szukaj czasownika…",
   "verb-auxiliary": "Czasownik posiłkowy",
   "verb-group": "Grupa",
-  "src-generator": "Koniugacja: generator projektu (MIT)",
+  "src-generator": "Koniugacja: generator projektu (Lestang Outils License)",
   "src-wikt": "Koniugacja: Wiktionary (CC BY-SA 4.0)",
   "@badge-present": {
     "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",

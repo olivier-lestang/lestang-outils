@@ -62,7 +62,7 @@
   "search-verb": "Hledat sloveso…",
   "verb-auxiliary": "Pomocné sloveso",
   "verb-group": "Skupina",
-  "src-generator": "Časování: generátor projektu (MIT)",
+  "src-generator": "Časování: generátor projektu (Lestang Outils License)",
   "src-wikt": "Časování: Wiktionary (CC BY-SA 4.0)",
   "@badge-present": {
     "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",

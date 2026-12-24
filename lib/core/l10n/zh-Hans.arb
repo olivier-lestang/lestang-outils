@@ -62,7 +62,7 @@
   "search-verb": "查找动词…",
   "verb-auxiliary": "助动词",
   "verb-group": "分组",
-  "src-generator": "动词变位：项目生成器（MIT）",
+  "src-generator": "动词变位：项目生成器（Lestang Outils License）",
   "src-wikt": "动词变位：维基词典（CC BY-SA 4.0）",
   "@badge-present": {
     "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",

@@ -62,7 +62,7 @@
   "search-verb": "Cercare un verbo…",
   "verb-auxiliary": "Ausiliare",
   "verb-group": "Gruppo",
-  "src-generator": "Coniugazione: generatore del progetto (MIT)",
+  "src-generator": "Coniugazione: generatore del progetto (Lestang Outils License)",
   "src-wikt": "Coniugazione: Wiktionary (CC BY-SA 4.0)",
   "@badge-present": {
     "description": "tooltip of the dictionary badge of the conjugation screen, runtime replacement of {dico} by the name of the dictionary",
