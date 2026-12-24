@@ -7,7 +7,7 @@
    that names them, the worker reads both and never sees a half
    written image. The words of the answer ride the JSON alone, a
    page answers a few kilobytes. Pure code, the test suite walks
-   it. SPDX-License-Identifier: MIT. */
+   it.  */
 
 import 'dart:typed_data' show Uint8List;
 
@@ -61,6 +61,20 @@ Map<String, dynamic> ocrStartCmd() => {'cmd': 'start'};
 /// The recognize request: the image rides the sidecar of the id
 /// of the request, the answer carries the words of the page.
 Map<String, dynamic> ocrRecognizeCmd() => {'cmd': 'recognize'};
+
+/// The diagnostic comparison request: one JPEG sidecar is decoded once,
+/// then the RGB, 140-level gray and threshold-140 roads run in the same
+/// confined worker. The version lets an older parent refuse a newer pair.
+const int ocrCompareProtocolVersion = 1;
+Map<String, dynamic> ocrCompareCmd(
+  double pageWidthPt,
+  double pageHeightPt, {
+  int grayLevels = 140,
+  int threshold = 140,
+}) =>
+    {'cmd': 'compare', 'compareV': ocrCompareProtocolVersion,
+     'pageWidthPt': pageWidthPt, 'pageHeightPt': pageHeightPt,
+     'grayLevels': grayLevels, 'threshold': threshold};
 
 /// Lot 503: the deskew request and its own protocol version. The image uses
 /// the same sidecar as recognize; intermediate progress uses separate files.

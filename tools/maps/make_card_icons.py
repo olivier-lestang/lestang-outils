@@ -34,7 +34,7 @@
    three icons ( the folder ships with no bundle, assets/db alone
    sits in pubspec ).
    Usage: python3 tools/maps/make_card_icons.py  (idempotent)
-   SPDX-License-Identifier: MIT."""
+   """
 import math
 import os
 import sqlite3
@@ -333,7 +333,7 @@ def main():
    screen. A closed chain repeats its first point at its end, an open
    chain ( the eastern cut of the Europe box ) stays open. The same
    geometry lives in the SVG work documents of assets/icon.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 /* France: metropolitan outline plus Corsica, two closed chains of

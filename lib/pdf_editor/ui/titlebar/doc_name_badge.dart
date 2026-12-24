@@ -11,7 +11,7 @@
    the fewest letters lost behind the marker when it overflows a
    lot. The tab of the document reads the very same module, so the
    two never answer two different shortenings of one name.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

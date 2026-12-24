@@ -1,6 +1,6 @@
 /* The weather sources: the label of a city names its provider, and
    the French forecasts travel through the API of Open-Meteo, the
-   label says so. SPDX-License-Identifier: MIT. */
+   label says so.  */
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';

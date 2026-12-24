@@ -7,7 +7,7 @@
    carrying their {q}. A typed address opens as it is, the way of
    the site.
    Port of js/outils/recherche.js.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';

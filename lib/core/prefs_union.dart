@@ -7,7 +7,7 @@
    write and carries every key it does not own: the file becomes
    the single truth, the snapshots never meet again. Windows only,
    the other platforms keep their stock store.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:io';
 

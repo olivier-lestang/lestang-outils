@@ -5,7 +5,7 @@
    only render what this model declares: no layout decision lives
    in a widget. The model is pure, the tests walk it without a
    Flutter binding.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The tabs that own a strip ( File opens the backstage instead ).
 /// Lot 423: Protect joins the row after View ( renamed Display ),

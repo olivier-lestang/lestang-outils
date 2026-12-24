@@ -1,6 +1,6 @@
 /* Lot 502: lower-edge angle estimation and robust weighted consensus.
    No OpenCV dependency and no mutation of the source RGB page.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "pdf_ocr_deskew.h"
 
 #include <algorithm>

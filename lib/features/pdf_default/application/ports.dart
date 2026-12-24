@@ -1,7 +1,7 @@
 /* Application ports of the default PDF viewer feature ( lot 185 ):
    the use cases talk to the machine through these interfaces, the
    Windows implementations live in infrastructure/, the tests
-   drive fakes. SPDX-License-Identifier: MIT. */
+   drive fakes.  */
 
 /// Reads the default value of a registry key of the user.
 abstract interface class RegistryReader {

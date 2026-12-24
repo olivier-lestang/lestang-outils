@@ -39,7 +39,6 @@
 # daemon-reload ), a changed drop-in walks the write and exactly
 # one daemon-reload, an active unit is never restarted here ( the
 # restart of a changed active unit is a hand walk, after the job ).
-# SPDX-License-Identifier: MIT.
 set -euo pipefail
 
 AGENT_COUNT=6

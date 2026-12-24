@@ -4,7 +4,7 @@
    is indeterminate. A notifier walks the linear bar and its percent;
    the digits follow the display language. Cancel is optional and is
    shown only when the caller supplies a real cancellation callback.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

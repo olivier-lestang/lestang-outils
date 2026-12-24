@@ -4,7 +4,7 @@
    swells and tapers like ink, the strokes write themselves one by one,
    the replay button restarts the writing and the speaker reads the
    whole word with the voice of the system.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';

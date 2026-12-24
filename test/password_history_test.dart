@@ -1,7 +1,7 @@
 /* The history of the generated passwords ( lot 152 ): the pruning
    keeps twenty records of the last seven days, the JSON round trip
    answers the same records, a corrupted value starts again empty.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lestang_outils/core/password_history.dart';

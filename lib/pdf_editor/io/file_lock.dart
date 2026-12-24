@@ -9,7 +9,7 @@
    acquisition answers null: another writer holds the file, the
    read only badge of the lot 354 answers the stage, the probe of
    the lot 355 walks its polite road.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async';
 import 'dart:ffi' as ffi;
 import 'dart:io' show Platform;

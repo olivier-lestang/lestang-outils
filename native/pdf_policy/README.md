@@ -95,4 +95,4 @@ test suite, compiles and runs the smoke with g++ and with MSVC
 gate of the realign reads `pdfp_realign_direct_eligible` the
 same way ( `lib/pdf_editor/ocr/ocr_realign_plan.dart` ).
 
-SPDX-License-Identifier: MIT
+

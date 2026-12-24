@@ -5,7 +5,7 @@
    disk space, and the viewer of the security log. The snapshot
    loads once and on the refresh button, the render counters
    listen to renderStats.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import 'package:flutter/material.dart';

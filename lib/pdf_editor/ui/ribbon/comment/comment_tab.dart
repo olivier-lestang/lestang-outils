@@ -1,7 +1,7 @@
 /* Lot 283: the Comment tab, the mockup's comment strip:
    annotations, markups, the draw row, the comments pair. The buttons live in one declaration file next to this
    assembler ( lot 334 ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import '../ribbon_model.dart';
 import 'comment_buttons.dart';

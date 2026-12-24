@@ -15,7 +15,7 @@
    Lot 518: the realignment rides the shared image core: the sidecar
    decodes through the one decoder of the app and the deskewed answer
    encodes through its one encoder.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async';
 import 'dart:convert' show jsonEncode, utf8;
 import 'dart:io';
@@ -30,15 +30,22 @@ import 'package:lestang_outils/image_convert/image_convert_client.dart'
     show ImageConvertRequest, imageConvertNative;
 
 import 'ocr_assets.dart';
+import 'ocr_compare.dart'
+    show kOcrCompareGrayLevels, kOcrCompareThreshold,
+        ocrCompareGrayLevelsRgb, ocrCompareThresholdRgb;
+import 'ocr_deskew_geometry.dart' show ocrRestoreDeskewedWords;
 import 'ocr_deskew_native.dart'
     show DeskewPageCache, nativeDeskew;
 import 'ocr_dict.dart' show loadRecDict;
 import 'ocr_engine.dart';
-import 'ocr_native.dart' show nativeRecognizeWords, setNativeDetCap;
+import 'ocr_native.dart'
+    show NativeOcrWord, nativeRecognizeWords, setNativeDetCap;
 import 'ocr_onnx.dart';
 import 'ocr_realign_plan.dart';
 import 'ocr_rec_trace.dart'
     show setOcrRecTraceEnabled, setOcrRecTraceHashEnabled;
+import 'ocr_text.dart'
+    show ocrAssignLineIds, ocrKeepConfident, ocrPageText;
 import 'ocr_worker_protocol.dart';
 
 /// One pinned asset as verified bytes: null when the file of the
@@ -429,6 +436,200 @@ Future<void> runOcrWorker(List<String> args) async {
     }
   }
 
+  /// The diagnostic comparison of the colour and gray roads. The JPEG
+  /// sidecar is read once, the decoded RGB page stays in this process,
+  /// and each variant owns its deskew cache only until its OCR answer.
+  /// No intermediate JPEG or raw RGB sidecar is written between Deskew
+  /// and recognition; the ordinary recognize/realign road still uses
+  /// those sidecars and is measured separately by its own logs.
+  Future<Map<String, dynamic>> comparePage(
+      int id, Map<String, dynamic> r) async {
+    final pageWidthPt = r['pageWidthPt'];
+    final pageHeightPt = r['pageHeightPt'];
+    if (pageWidthPt is! num || pageHeightPt is! num ||
+        !(pageWidthPt > 0) || !(pageHeightPt > 0)) {
+      return {'ok': false, 'error': 'bad compare page size'};
+    }
+    final rawLevels = r['grayLevels'];
+    final grayLevels = rawLevels is int && rawLevels >= 2 &&
+            rawLevels <= 256
+        ? rawLevels
+        : kOcrCompareGrayLevels;
+    final rawThreshold = r['threshold'];
+    final threshold = rawThreshold is int && rawThreshold >= 0 &&
+            rawThreshold <= 255
+        ? rawThreshold
+        : kOcrCompareThreshold;
+    if (r['compareV'] != ocrCompareProtocolVersion) {
+      return {'ok': false, 'error': 'compare protocol version'};
+    }
+
+    final sidecar =
+        File('${inDir.path}/${ocrRequestPayloadName(token, id)}');
+    Uint8List? jpeg;
+    var sidecarDeleted = false;
+    try {
+      jpeg = sidecar.readAsBytesSync();
+      sidecar.deleteSync();
+      sidecarDeleted = true;
+    } catch (_) {
+      /* a request without its raster answers its error */
+    }
+    final bytes = jpeg;
+    if (bytes == null) return {'ok': false, 'error': 'no image'};
+
+    final boot = await buildEngine();
+    if (boot['ok'] != true) return boot;
+    final ocr = engine;
+    if (ocr == null) {
+      return {'ok': false, 'error': 'the OCR engine never built'};
+    }
+    final core = imageConvertNative();
+    if (core == null) {
+      return {'ok': false, 'error': 'the image conversion core never resolved'};
+    }
+    final native = nativeDeskew();
+    if (native == null) {
+      return {'ok': false, 'error': 'the native deskew core never resolved'};
+    }
+    final recognize = nativeRecognizeWords();
+    if (recognize == null) {
+      return {'ok': false, 'error': 'the native OCR core never resolved'};
+    }
+
+    final decodeWatch = Stopwatch()..start();
+    final page = core.decodeRgb(bytes);
+    final decodeMs = decodeWatch.elapsedMilliseconds;
+    final decodeRssBytes = processRssBytes();
+    logMemory('compare-decode ${page.width}x${page.height}');
+    final rgb = page.rgb;
+    final variants = <String, dynamic>{};
+    final conversionMs = <String, int>{};
+    final conversionRssBytes = <String, int>{'rgb': decodeRssBytes};
+
+    Future<Map<String, dynamic>> runVariant(
+        String name, Uint8List inputRgb) async {
+      final total = Stopwatch()..start();
+      DeskewPageCache? cache;
+      try {
+        final deskewWatch = Stopwatch()..start();
+        final estimate = native.estimate(
+            inputRgb, page.width, page.height, native.defaultOptions());
+        final applied = estimate.canApply;
+        if (applied) {
+          final expected = deskewExpandedDimensions(
+              page.width, page.height, estimate.correctionDeg);
+          if (expected[0] > kRealignMaxSide ||
+              expected[1] > kRealignMaxSide ||
+              expected[0] * expected[1] * 3 > kRealignMaxCacheBytes) {
+            throw StateError('compare cache budget');
+          }
+          cache = native.createCache(
+              inputRgb, page.width, page.height, estimate.correctionDeg,
+              maxCacheMb: kRealignMaxCacheBytes ~/ (1024 * 1024));
+        }
+        final deskewMs = deskewWatch.elapsedMilliseconds;
+        final deskewRssBytes = processRssBytes();
+        final outputWidth = cache?.width ?? page.width;
+        final outputHeight = cache?.height ?? page.height;
+        final ocrRgb = cache?.rgb ?? inputRgb;
+        final ocrWatch = Stopwatch()..start();
+        final nativeWords = recognize(
+            ocrRgb, outputWidth, outputHeight, ocr.yml, ocr.infer);
+        final ocrMs = ocrWatch.elapsedMilliseconds;
+        final ocrRssBytes = processRssBytes();
+        var words = <OcrWorkerWord>[
+          for (final word in nativeWords)
+            OcrWorkerWord(word.text, word.score, word.x, word.y,
+                word.w, word.h),
+        ];
+        words = ocrAssignLineIds(words);
+        final currentCache = cache;
+        if (currentCache != null) {
+          final nativeForTransform = <NativeOcrWord>[
+            for (final word in words)
+              (text: word.text, score: word.score, x: word.x, y: word.y,
+                  w: word.w, h: word.h),
+          ];
+          final quads = native.transformWords(
+              nativeForTransform, currentCache.toOriginal);
+          words = ocrRestoreDeskewedWords(words, quads);
+        }
+        total.stop();
+        final endRssBytes = processRssBytes();
+        logMemory('compare-$name-end');
+        wlog('compare id=$id variant=$name totalMs=${total.elapsedMilliseconds} '
+            'deskewMs=$deskewMs ocrMs=$ocrMs words=${words.length} '
+            'applied=$applied');
+        return {
+          'ok': true,
+          'text': ocrPageText(words),
+          'words': [for (final word in words) word.toMap()],
+          'metrics': {
+            'totalMs': total.elapsedMilliseconds,
+            'deskewMs': deskewMs,
+            'ocrMs': ocrMs,
+            'applied': applied,
+            'angleDeg': estimate.angleDeg,
+            'correctionDeg': estimate.correctionDeg,
+            'sourceWidth': page.width,
+            'sourceHeight': page.height,
+            'outputWidth': outputWidth,
+            'outputHeight': outputHeight,
+            'wordCount': words.length,
+            'keptWordCount': ocrKeepConfident(words).length,
+            'deskewRssBytes': deskewRssBytes,
+            'ocrRssBytes': ocrRssBytes,
+            'endRssBytes': endRssBytes,
+            'rssBytes': endRssBytes,
+            'peakRssBytes': ProcessInfo.maxRss,
+          },
+        };
+      } catch (e) {
+        wlog('compare id=$id variant=$name failed: $e');
+        return {'ok': false, 'error': '$e'};
+      } finally {
+        cache?.dispose();
+      }
+    }
+
+    Future<Map<String, dynamic>> runConverted(
+        String name, Uint8List Function() convert) async {
+      final watch = Stopwatch()..start();
+      final converted = convert();
+      conversionMs[name] = watch.elapsedMilliseconds;
+      conversionRssBytes[name] = processRssBytes();
+      return runVariant(name, converted);
+    }
+
+    variants['rgb'] = await runVariant('rgb', rgb);
+    variants['gray140'] = await runConverted('gray140', () =>
+        ocrCompareGrayLevelsRgb(
+            rgb, page.width, page.height, grayLevels));
+    variants['threshold140'] = await runConverted('threshold140', () =>
+        ocrCompareThresholdRgb(
+            rgb, page.width, page.height, threshold));
+    logMemory('compare-end');
+    return {
+      'ok': true,
+      'compare': {
+        'grayLevels': grayLevels,
+        'threshold': threshold,
+        'inputBytes': bytes.length,
+        'inputSidecarDeleted': sidecarDeleted,
+        'intermediateSidecarWrites': 0,
+        'intermediateSidecarReads': 0,
+        'decodeMs': decodeMs,
+        'decodeRssBytes': decodeRssBytes,
+        'conversionMs': conversionMs,
+        'conversionRssBytes': conversionRssBytes,
+        'rssBytes': processRssBytes(),
+        'peakRssBytes': ProcessInfo.maxRss,
+        'variants': variants,
+      },
+    };
+  }
+
   Future<Map<String, dynamic>> handle(
       Map<String, dynamic> r, int id) async {
     /* the version of the channel rides every request, a parent
@@ -447,6 +648,15 @@ Future<void> runOcrWorker(List<String> args) async {
       }
       /* No buildEngine here: realign measures and resamples pixels only. */
       return realignPage(id, r);
+    }
+    if (cmd == 'compare') {
+      try {
+        return await comparePage(id, r);
+      } catch (e) {
+        wlog('compare id=$id failed: $e');
+        logMemory('compare-failed');
+        return {'ok': false, 'error': 'compare: $e'};
+      }
     }
     if (cmd == 'recognize') {
       final boot = await buildEngine();

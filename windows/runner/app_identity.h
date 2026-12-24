@@ -12,7 +12,7 @@
    Windows half. The macOS half lives in Dart, the two launcher
    bundles of lib/core/window_spawn/infrastructure/
    editor_launcher.dart, the Linux half in the runner of linux/.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef RUNNER_APP_IDENTITY_H_
 #define RUNNER_APP_IDENTITY_H_
 

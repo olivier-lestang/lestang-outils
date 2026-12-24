@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (4 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,7 +28,7 @@ void main() {
        runner kept the window hidden since the lot 346, the old show()
        of the ready callback revealed the empty native surface before
        the engine painted anything.
-       SPDX-License-Identifier: MIT. */
+        */
     test('the sources carry the wiring of the lot', () {
       String src(String p) =>
           File(p).readAsStringSync().replaceAll('\r\n', '\n');
@@ -65,7 +65,7 @@ void main() {
     // original file: window_geometry_test.dart
     /* The geometry of the windows ( lot 199 ): the rule shared by the
        main window and the standalone PDF editor windows. Pure code, the
-       test suite walks it. SPDX-License-Identifier: MIT. */
+       test suite walks it.  */
     test('a silent screen keeps the template size', () {
       expect(windowSizeFor(null), kWindowDefaultSize);
       expect(kWindowDefaultSize, const Size(1280, 720));
@@ -194,7 +194,7 @@ void main() {
        no widgets: the chip reads the MediaQuery of the window, the
        label says the logical pixels, the physical pixels when the
        device scale differs and the scale rate.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('scale one: the logical pixels and the rate alone', () {
       expect(
@@ -225,7 +225,7 @@ void main() {
        organiser strip detaches into its own editor window when the mouse
        is released outside the horizontal row of the strip, with a margin
        of forgiveness around it. Pure code, no widget is built here.
-       SPDX-License-Identifier: MIT. */
+        */
     /* the strip: a horizontal row at the top of the window, its bottom
        edge sits at y = 78, its right edge at x = 824 */
     const strip = Rect.fromLTWH(24, 40, 800, 38);

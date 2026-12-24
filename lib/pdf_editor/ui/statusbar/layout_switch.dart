@@ -1,7 +1,7 @@
 /* Lot 284: the layout switch of the status bar, the mockup's three
    mode buttons: single page, two pages, continuous. The active
    mode wears the accent, the tap walks setLayoutMode ( 0, 1, 2 ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

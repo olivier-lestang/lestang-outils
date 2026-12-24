@@ -6,7 +6,7 @@
    alpha of the mask when the bytes carry none. Nothing decodes,
    the answer is null and the caller falls back on the initial of
    the name.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 import 'package:lestang_outils/core/image_edge.dart' show imageEdgeOf;

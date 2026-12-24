@@ -3,7 +3,7 @@
    Arabic strings of the producers ( UTF-16BE with its mark, hex
    strings, naive UTF-8, and the unmarked UTF-16BE of the CJK via
    the script ranges ): the mojibake of the panel is gone for every
-   script. SPDX-License-Identifier: MIT. */
+   script.  */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart';
 

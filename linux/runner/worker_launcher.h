@@ -1,5 +1,5 @@
 /* Native Linux launcher for the packaged confined worker.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef LESTANG_RUNNER_WORKER_LAUNCHER_H_
 #define LESTANG_RUNNER_WORKER_LAUNCHER_H_
 

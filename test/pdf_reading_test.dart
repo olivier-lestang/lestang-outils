@@ -1,7 +1,7 @@
 /* The tests of the reading and navigation feature ( lot 186 ): the
    pure domain of pdf_reading and the new marks of pdf_marks. No
    engine, no worker, everything runs on the VM.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';

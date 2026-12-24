@@ -29,7 +29,7 @@
    incremental update, and the removals rewrite the arrays without
    the dropped seats.
    Standard(s): ISO 32000 (incremental update, xref table).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -1978,7 +1978,7 @@ Uint8List stampAnnotsSaveTask(
    Lot 348: the saves of the editor flatten this layer right
    after ( saveRewriteTask ): the words land inside ONE complete
    rewrite, no /Prev chain rides the final file.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The producer of every save: the name of the editor and its
 /// version, the convention of the dissected files ( Foxit signs

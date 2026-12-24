@@ -15,7 +15,7 @@
    allocation the caller does not own: the caller hands the input
    flow, the producer and the date, the core answers the needed
    size on the capacity probe, then writes the output in place.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef PDF_XMP_H
 #define PDF_XMP_H
 

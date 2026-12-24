@@ -6,7 +6,7 @@
    easeOutCubic curve, softer than the plain linear rise of the modal
    bottom sheet. Every number of the template sits in the settings
    below, one place to adapt the whole application.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 /* the template of the floating boxes: the margins, the maximal size,

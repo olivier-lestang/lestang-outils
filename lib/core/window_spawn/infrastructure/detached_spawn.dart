@@ -17,7 +17,7 @@
    dresses the window itself, the runner of Linux maps the launch
    mode to its .desktop entry ). A provisioning that refuses falls
    back to the bare executable, the window always opens.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';

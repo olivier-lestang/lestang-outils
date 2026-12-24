@@ -14,7 +14,7 @@
    the app. Android and iOS keep the event channels alone ( the
    sandbox of the worker lives on the desktops ), the path answers
    null and every call turns into a no-op.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:io';
 

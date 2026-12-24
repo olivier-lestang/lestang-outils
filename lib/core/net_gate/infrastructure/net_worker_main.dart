@@ -15,7 +15,7 @@
    The lot 274 widens the voice: every request and every
    answer of the loop travel the same road, the last line
    names the work in flight when a silent death strikes.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

@@ -11,7 +11,7 @@
    primitives ( MD5, SHA-256/384/512, RC4, AES-CBC ) come from
    infrastructure/crypt_primitives.dart: the C++ core of the runner
    when its symbols resolve, the pure Dart twins otherwise.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:typed_data';
 

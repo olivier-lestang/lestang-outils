@@ -4,7 +4,7 @@
    [ left, top, right, bottom ], the /Rect of the annotation wants
    [ left, bottom, right, top ]: the reorder happens here, pure and
    tested.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:lestang_outils/features/pdf_reading/domain/page_text.dart';
 import 'package:lestang_outils/features/pdf_reading/domain/selection.dart';
 

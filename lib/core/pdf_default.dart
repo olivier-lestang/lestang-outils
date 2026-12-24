@@ -8,7 +8,7 @@
    admin password ), the settings of Windows open on the page of
    the defaults, the user signs the choice with their click (
    Windows never lets an app force its own default ).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async';
 import 'dart:io';
 

@@ -7,7 +7,7 @@
    crosses the network and nothing lies plain on the disk. The pruning
    runs at every write: a record older than seven days leaves, the
    list keeps twenty records at most, the newest last.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Platform;
 

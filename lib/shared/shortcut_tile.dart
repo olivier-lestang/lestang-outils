@@ -8,7 +8,7 @@
    yellow around the tile that travels.
    The tiles stay transparent at rest: the grey backing of the old
    port is gone, the block behind them carries the glass alone.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io' show File;
 
 import 'package:flutter/material.dart';

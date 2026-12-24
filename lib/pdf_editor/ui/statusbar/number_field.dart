@@ -25,7 +25,7 @@
    followed the typing ( the 458 ) walk out with their seats,
    Olivier asks the seat of the 456 back, the digits ride the
    natural centred line of their font alone.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

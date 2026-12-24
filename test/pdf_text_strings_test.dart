@@ -11,7 +11,7 @@
    and heals the plain UTF-8 of the wild producers, the content
    streams write the Windows ANSI bytes of the base fonts.
    Pure Dart, no engine.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:convert';
 import 'dart:typed_data';

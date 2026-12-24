@@ -4,7 +4,7 @@
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
    the living comment walks here too (0 pins of 311-590).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/image_convert/image_convert_plan.dart';
@@ -17,7 +17,7 @@ void main() {
        never drift silently: the ABI surface, the bomb guards, the HEIC
        royalty refusal, the never-upscale plan, the honest refusals and
        the CI lines that keep the export table proven on every push.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final header =
           File('native/image_convert/image_convert.h').readAsStringSync();
@@ -137,7 +137,7 @@ void main() {
        keep the pipeline honest: the built-in table answers behind the
        registered codecs, the re-encode sanitises by construction and the
        vendor stays public domain, untouched.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final header =
           File('native/image_convert/image_convert.h').readAsStringSync();
@@ -242,7 +242,7 @@ void main() {
        guards of native_buffer.dart, the worker decodes through the core
        only ( no package:image anymore ) and the runner links the ten
        units of the image core into the executable.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final client =
           File('lib/image_convert/image_convert_client.dart').readAsStringSync();
@@ -345,7 +345,7 @@ void main() {
        cahier des charges, the editor screen owns no codec logic
        anymore, the argv of the worker carries the ceiling and the
        native core shrinks only ( the ceiling never upscales ).
-       SPDX-License-Identifier: MIT. */
+        */
 
       final plan =
           File('lib/image_convert/image_convert_plan.dart').readAsStringSync();
@@ -473,7 +473,7 @@ void main() {
        sandbox carries the target format on its argv, the answer rides
        with the trailing weight of the input, and the registry welcomes
        the card.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final protocol = File('lib/core/os_sandbox/image_worker_protocol.dart')
           .readAsStringSync();
@@ -589,7 +589,7 @@ void main() {
        budgets, the trailing bytes of a render dropped ), and the pure
        Dart qualityTask of the lot 289 leaves the codebase with the
        package:image import that fed it.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final tasks =
           File('lib/pdf_editor/io/export_tasks.dart').readAsStringSync();
@@ -646,7 +646,7 @@ void main() {
        gains its encode twin, imgc_encode_rgb, and these pins prove the
        fifth export, the facade that binds it, the confined worker that
        rides it, and the retirement of the pure Dart twins of the old road.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final header =
           File('native/image_convert/image_convert.h').readAsStringSync();
@@ -717,7 +717,7 @@ void main() {
      * resample stays honest in both colour spaces and the exported
      * names ride the three compilers of the native jobs.
      *
-     * SPDX-License-Identifier: MIT. */
+     *  */
 
       final header = File('native/image_convert/image_convert.h')
           .readAsStringSync();
@@ -790,7 +790,7 @@ void main() {
      * chains decode, resize and encode in process. The PDF editor
      * rides the same facade.
      *
-     * SPDX-License-Identifier: MIT. */
+     *  */
 
       final facade =
           File('lib/image_convert/image_convert_client.dart').readAsStringSync();
@@ -882,7 +882,7 @@ void main() {
      * second tool, the words answer in the seventeen languages of the
      * app and the CI keeps the lot proven.
      *
-     * SPDX-License-Identifier: MIT. */
+     *  */
 
       final screen =
           File('lib/features/tools/image_convert.dart').readAsStringSync();
@@ -961,7 +961,7 @@ void main() {
        of the CI, the runner links its static library and the lot 528
        moved the AVIF and the JPEG XL lines to the vendored libavif and
        libjxl.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final header = File('native/image_convert/internal/imgc_codec_webp.h')
           .readAsStringSync();
@@ -1052,7 +1052,7 @@ void main() {
        cmake in every job of the CI, the files of libavif compile as
        plain C everywhere, the vendor of libjxl reads its own cmake too
        and the runner links the static libraries of the four vendors.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final header = File('native/image_convert/internal/imgc_codec_avif.h')
           .readAsStringSync();
@@ -1244,7 +1244,7 @@ void main() {
        again on the targets of the aom build alone, the app never targets
        anything older than Windows 10 and the install rules of the vendors
        stage below a folder of the build tree instead of the bundle.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final runner = File('windows/runner/CMakeLists.txt').readAsStringSync();
       final root = File('windows/CMakeLists.txt').readAsStringSync();

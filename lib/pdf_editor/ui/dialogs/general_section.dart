@@ -4,7 +4,7 @@
    language row becomes the dropdown of the site map ( the European
    languages first, the Asian ones after ), the change walks the
    setInterfaceLang action of the screen.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

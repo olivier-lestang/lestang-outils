@@ -19,7 +19,7 @@ Usage ( from the root of the repo ):
     python3 tools/ci/shard_plan.py --write         # tools/ci/shard_plan.json
     python3 tools/ci/shard_plan.py --plan tools/ci/shard_plan.json \
         --files-of 3                               # the files of the shard 3
-SPDX-License-Identifier: MIT.
+
 """
 
 import argparse

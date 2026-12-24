@@ -43,4 +43,4 @@ allocation. The CI compiles and runs the smoke with g++ and with
 MSVC `cl /W4`, and proves the export table with dumpbin on every
 push.
 
-SPDX-License-Identifier: MIT
+

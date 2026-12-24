@@ -2,7 +2,7 @@
    and the notifier; this widget only renders measured global and per-worker
    snapshots. Cancellation is latched locally so a second tap cannot start a
    second cancellation while the pool is still stopping its workers.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

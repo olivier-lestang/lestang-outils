@@ -4,7 +4,7 @@
    lightweight libraries of the web, all under an MIT or related Apache
    license. The JPEG encode of the pages runs on every core of the
    machine, a pool of workers takes the pages one by one, the bar
-   shows the rate of progress of the run. SPDX-License-Identifier: MIT. */
+   shows the rate of progress of the run.  */
 import 'dart:io';
 import 'dart:typed_data';
 

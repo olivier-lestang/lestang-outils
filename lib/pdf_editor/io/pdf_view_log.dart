@@ -4,7 +4,6 @@
    shake keeps the release lean. The paths never travel whole:
    the events carry file names only, the folders of the user stay
    private. */
-// SPDX-License-Identifier: MIT.
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:lestang_outils/core/design_log.dart';

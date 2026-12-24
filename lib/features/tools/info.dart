@@ -1,6 +1,6 @@
 /* Information: licences and heritage of the project, plus the live
    panel of the memory ( lot 141 ).
-   SPDX-License-Identifier: MIT. */
+   */
 import 'package:flutter/material.dart';
 
 import 'package:lestang_outils/core/app_scope.dart';
@@ -169,9 +169,9 @@ class InfoScreen extends StatelessWidget {
           style: style),
       const SizedBox(height: 8),
       const Text(
-          'Licences : le code est sous licence MIT. Les conjugaisons et les '
-          'définitions allemandes viennent du '
-          'glossaire du générateur du projet ( SPDX-License-Identifier : MIT ). '
+          'Licences : le code est sous la licence Lestang Outils License. '
+          'Les conjugaisons et les définitions allemandes viennent du '
+          'glossaire du générateur du projet. '
           'Les définitions françaises viennent du Dictionnaire de l Académie '
           'française ( 8e édition, 1932-1935 ) et du Littré ( 1872-1877 ), '
           'les anglaises du Webster 1913 ( numérisation '

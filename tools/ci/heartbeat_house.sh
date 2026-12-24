@@ -11,7 +11,6 @@
 # and every heartbeat commit stamps its origin ( from house ).
 # Usage: heartbeat_house.sh (no arguments, launchd runs it)
 # The GitHub CLI must answer gh auth token.
-# SPDX-License-Identifier: MIT.
 set -euo pipefail
 
 repository='olivier-lestang/lestang-outils'

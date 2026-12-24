@@ -3,7 +3,7 @@
    fall back to the direct transport when it cannot ( or when the
    watchdog killed it ); on the web and the mobile the direct
    transport answers at once, there is no child process to spawn.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';

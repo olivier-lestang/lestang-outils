@@ -4,7 +4,7 @@
    parsers stay pure and the test suite walks them without a
    process. Android and iOS answer unknown: no plugin, the app
    sandbox already throttles the child.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'

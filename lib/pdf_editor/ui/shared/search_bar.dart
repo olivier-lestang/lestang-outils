@@ -19,7 +19,7 @@
    geometry of its boxes ( height, width, radius, padH ), the
    words at the right ( tail ), the digits keyboard, the centred
    digits, the invite that leaves with the focus.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 

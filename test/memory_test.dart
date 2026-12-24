@@ -2,7 +2,7 @@
    the delay, the label of the bar, the reading of the machine and the
    trim of the databases. A host without the sqlite3 native library or
    without the assets skips silently.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/memory.dart';
 import 'package:lestang_outils/core/database.dart' as db;

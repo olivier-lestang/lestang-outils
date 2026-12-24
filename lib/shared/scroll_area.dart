@@ -16,7 +16,7 @@
    motion of the system keeps the instant jumps, the touch of a
    phone never passes here ( its drag physics already glide ), and
    the thumb of the scrollbar keeps its native drag.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 

@@ -1,5 +1,5 @@
 /* Native network-role job handler: bounded input, SHA-256 hex output.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "job_callback.h"
 
 #include "../pdf_crypt/pdf_crypt_native.h"

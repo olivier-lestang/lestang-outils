@@ -2,7 +2,7 @@
    background isolate the app spawned. Today the decoding of the heavy
    layers of the base runs there, so the bar shows a second worker
    while a map loads its geometry.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The counter of the background isolates the app spawned: the decoding of the heavy layers of the base runs off the main isolate ( lot 2f ), the status bar counts them.
 class AppWorkers {

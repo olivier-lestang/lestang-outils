@@ -16,7 +16,7 @@
    logo, between the print and the history, before the name of the
    document ), and the history lends its two chevrons the steps of
    its stacks.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:io';
 

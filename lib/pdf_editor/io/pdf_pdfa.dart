@@ -17,7 +17,7 @@
    guarantee: the file of tomorrow opens on the machine of the
    day after, its colours declared, its reading free of every
    script.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:typed_data';
 

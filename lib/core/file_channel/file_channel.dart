@@ -12,7 +12,7 @@
    answer. The channel stays on files ( the native spawn of the
    platform hands no pipe to Dart ), the confinement and the
    token walk untouched.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:math';
 

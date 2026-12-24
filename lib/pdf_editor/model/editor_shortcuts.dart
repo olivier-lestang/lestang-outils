@@ -24,7 +24,7 @@
    A future page of settings remaps the keyboard by editing the table
    alone: [chordLabel] already draws the words of a chord from the
    same rows, so a label can never part from the chord it names.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, immutable;

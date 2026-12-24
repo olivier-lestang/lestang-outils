@@ -7,7 +7,7 @@
    is distributed under the Creative Commons Attribution - Share Alike
    licence; the Information tab cites it, the words without an entry
    fall back to the English meaning.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:sqlite3/sqlite3.dart'
     show Database, SqliteException;
 

@@ -43,7 +43,7 @@
    Lot 530: the plan twins answer the capacity before the pixels: the
    convert and the raw encode ask their bound first, the facade
    allocates once, the double walk of the capacity probe retires.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "image_convert.h"
 
 #include <cstdio>

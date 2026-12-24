@@ -2,7 +2,7 @@
    no Flutter and no dart:io import, the test suite walks it.
    The feature answers one question: is this app still the default
    PDF viewer of Windows, and if not, tell the user.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The verdict of a check against the registry of the user.
 enum PdfDefaultState { isDefault, notDefault, unknown }

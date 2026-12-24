@@ -7,7 +7,7 @@
    palette grey. No Material spinner: the M3 indicator of Flutter
    paints its own colours and its own arc, the window read two
    different wheels.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:math' as math;
 

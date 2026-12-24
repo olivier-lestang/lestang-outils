@@ -6,7 +6,7 @@
    an index map, so a hit found in the folded text walks back to the
    exact code units of the original page, where the character rects
    of the worker wait.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// One folded string: [text] is the folded text, [map] walks every
 /// folded code unit back to its original code unit index.

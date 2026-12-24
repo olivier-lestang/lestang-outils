@@ -1,5 +1,5 @@
 /* Lot 502: deterministic native smoke for deskew, consensus and cache.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "pdf_ocr_deskew.h"
 
 #include <algorithm>

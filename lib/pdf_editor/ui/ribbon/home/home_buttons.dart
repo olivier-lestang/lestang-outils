@@ -4,7 +4,7 @@
    categories, the specs keep their names and their ids stay on
    the wire. Lot 424: b_undo and b_redo left the tab with the
    history, the title bar alone carries it now.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import '../ribbon_model.dart';
 

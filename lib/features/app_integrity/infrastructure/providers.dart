@@ -2,7 +2,7 @@
    desktop with the native channel, quiet stubs elsewhere. The app
    never calls the channel directly, it walks the ports, the tests
    inject fakes.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io' show Platform;
 
 import '../application/check_app_integrity.dart';

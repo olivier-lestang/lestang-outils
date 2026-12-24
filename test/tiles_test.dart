@@ -2,7 +2,7 @@
    plane rectangles of a tile around the seam, the blob decoding and
    the warm cache of the store. No tiles.db needed here: the store
    stays inactive without the asset and the functions are pure.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show Rect;

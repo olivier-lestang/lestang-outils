@@ -4,7 +4,7 @@
    loading the whole file in memory, bundleLogTail points at the
    design log of the bundle, where the confined child writes its
    own markers next to the executable.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 /// The exit code of a worker, raw number and usual name. The codes

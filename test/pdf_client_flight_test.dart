@@ -2,7 +2,7 @@
    walks the races with a scriptable starter: two callers at the same
    time share one start, the answer is memorized, a failure never pays
    a second start.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/render_worker/pdf_client_flight.dart';
 

@@ -13,7 +13,7 @@
    field itself walks the shared gabarit of the bar ( the
    number_field.dart of the lot ), Escape leaves with the zoom of
    the state.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

@@ -5,7 +5,7 @@
    14 folders of it were still waiting on the same machine.
    Lot 430: the OCR worker ( lestang-ocr- ) is the third, 19 folders
    without a stamp, the oldest from the 11/12.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:io';
 

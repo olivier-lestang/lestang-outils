@@ -1,5 +1,5 @@
 /* Pure contract tests for the Linux worker channel client (lot 578).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';

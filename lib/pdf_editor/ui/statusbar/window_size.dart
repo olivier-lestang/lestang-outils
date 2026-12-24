@@ -5,7 +5,7 @@
    The chip reads the MediaQuery of the editor window, the label
    itself stays pure ( windowSizeLabel,
    test/window_size_test.dart ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

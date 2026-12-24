@@ -2,7 +2,7 @@
    a standalone editor window that just spawned fades in over a
    quarter of a second, so the new window does not pop. With
    [enabled] false the child passes through untouched ( the main
-   window needs no animation ). SPDX-License-Identifier: MIT. */
+   window needs no animation ).  */
 import 'package:flutter/material.dart';
 
 class WindowFadeIn extends StatefulWidget {

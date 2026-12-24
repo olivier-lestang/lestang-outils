@@ -2,7 +2,7 @@
    every suggested save name of the PDF features reads its base
    name here, one expression in one place. Pure Dart, the test
    suite walks it without any engine.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The file name without its folder and without ONE trailing
 /// ".pdf": the tab labels and the suggested names of the saves

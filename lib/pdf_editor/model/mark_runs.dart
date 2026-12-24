@@ -12,7 +12,7 @@
    breaks of &#13; and <br>, a broken body answers null and the
    caller falls back to the plain words. Pure Dart, no io, the
    isolate of the import walks it.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// One styled fragment of the words of a text mark.
 class PdfMarkRun {
@@ -371,7 +371,7 @@ List<PdfMarkRun>? runsFromRichContents(String? rich) {
    uniform style of a range ( the tri-state of the bar: true the
    whole range wears it, false none does, null the range mixes ).
    Pure Dart, no io, the tests of the simulation walk them.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// Lot 316: one style ask of the format bar over a range of the
 /// words. A null flag leaves its style alone, the value walks the

@@ -18,7 +18,7 @@
    truth: the pick rides to the caller, the pool of the workers
    dies, the next recognize builds the models of the new pack, the
    socle answers a null pick.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:async';
 

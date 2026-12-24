@@ -3,7 +3,7 @@
    assets/ocr answers with its exact size and its sha256 before
    any load: a forged or truncated weight never reaches the
    engine ( the pattern of the lot 282 md5, raised to sha256 ).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart' show rootBundle;
 

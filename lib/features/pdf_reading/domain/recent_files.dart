@@ -2,7 +2,7 @@
    recently used list, the newest file first, one entry per path,
    capped, kept in the preferences as a JSON array. Pure code, the
    test suite walks it.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 
 import 'package:lestang_outils/core/pdf_names.dart' show pdfFileBaseName;

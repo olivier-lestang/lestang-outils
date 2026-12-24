@@ -2,7 +2,7 @@
    libraries of the cahier des charges land with their own lots, the
    formats without a table answer the honest IMGC_ERR_NO_CODEC, the
    HEIC keeps its royalty refusal.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "imgc_codec_stb.h"
 
 #include <cstring>

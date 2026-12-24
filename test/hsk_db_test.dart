@@ -2,7 +2,7 @@
    the stroke medians load in one pass, the medians flip their y axis
    ( the source points up ). The test builds its own tables in memory;
    a host without the sqlite3 native library skips silently.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/chinese/hanzi_strokes.dart';
 import 'package:lestang_outils/features/chinese/hsk_data.dart';

@@ -2,7 +2,7 @@
    names, the JSON encode/decode, the WorkerDoc round trip.
    The lot 191 adds the session token to the file names, the lot 195
    factors the channel out to core/file_channel ( re-exported here ).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';

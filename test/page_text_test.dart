@@ -1,7 +1,7 @@
 /* The tests of the text of the pages ( lot 235 ): the parsing of
    the worker answer, the split into words with their union rects
    and their lines, the hit test of the selection.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 

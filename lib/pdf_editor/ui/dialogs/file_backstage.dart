@@ -6,7 +6,7 @@
    section. Every entry lives in its own folder with the logic it
    owns. The taps are logged in design-debug.log ( debug runs
    alone ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

@@ -22,7 +22,7 @@ Usage ( from the root of the repo ):
         --json durations-median.json \\
         --weights durations-weights.json \\
         --md durations-report.md
-SPDX-License-Identifier: MIT.
+
 """
 
 import argparse

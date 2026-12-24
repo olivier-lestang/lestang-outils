@@ -10,7 +10,7 @@
    select wears the skin of the site's dropdown, the four options
    sit in the two columns of .pw-opts with the wide ambiguous row
    spanning both, and the actions stay centered.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:math';
 
 import 'package:flutter/material.dart';

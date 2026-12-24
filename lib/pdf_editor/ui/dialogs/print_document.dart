@@ -1,7 +1,6 @@
 /* Lot 256: the Print entry of the backstage: the printing pipeline
    of the screen ( the pages of the current tab travel to the
    system dialog ). */
-// SPDX-License-Identifier: MIT.
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

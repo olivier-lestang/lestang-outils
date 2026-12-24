@@ -77,7 +77,7 @@ Usage :
       champ du gel LG3, lot 170 ), efface
       monde/lgv-stations, puis meta + versions.json.
 
-SPDX-License-Identifier: MIT.
+
 """
 import base64
 import gzip

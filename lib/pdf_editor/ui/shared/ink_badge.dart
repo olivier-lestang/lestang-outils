@@ -13,7 +13,7 @@
    [short] shows another word than [label] when the caller asks for
    the compact form of a tab ( the M of Modifie ), [label] stays the
    full sentence of the tooltip.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/style.dart';

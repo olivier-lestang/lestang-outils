@@ -1,5 +1,5 @@
 /* Lot 512: the validated conversion plan.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMGC_PLAN_H
 #define IMGC_PLAN_H
 

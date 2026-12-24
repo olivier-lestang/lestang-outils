@@ -1,7 +1,6 @@
 /* Lot 256: the Save as entry of the backstage: the same save
    semantics behind the interface, the entry keeps its own label
    and its own folder ( the two paths may drift apart later ). */
-// SPDX-License-Identifier: MIT.
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

@@ -62,4 +62,4 @@ Every task answers the ORIGINAL bytes when the file resists
 ( encrypted, broken ): the honest fallback never corrupts a
 document it cannot rebuild.
 
-SPDX-License-Identifier: MIT
+

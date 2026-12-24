@@ -2,7 +2,7 @@
    platform and the rotation of the file. The paths answer pure
    functions, the rotation walks the file system of the machine
    that runs the tests ( the temporary folder of the system ).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/security_log.dart';

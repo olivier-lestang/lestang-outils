@@ -4,7 +4,7 @@
    answers its header and its tags, the archive answers its
    objects, its xref and its declarations. No engine, no worker,
    everything runs on the VM.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:typed_data';
 

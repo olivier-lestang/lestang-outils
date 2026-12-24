@@ -6,7 +6,7 @@
    the digests of package:crypto, the cipher itself is small and the
    test suite pins it on the FIPS-197 vectors. The tables are built
    once at construction, the rounds walk the bytes.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 /// The S-box of FIPS-197, built through the multiplicative inverse

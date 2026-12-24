@@ -10,7 +10,7 @@
    hundred taps ). The widget stays dumb: the caller owns the
    thumbnails, the dialog owns the selection alone, the pure
    parser of the ranges walks the test suite.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:math' as math;
 import 'dart:typed_data';
 

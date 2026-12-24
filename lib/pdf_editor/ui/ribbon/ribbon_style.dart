@@ -3,7 +3,7 @@
    the button sizes. The palette of the whole editor window lives
    in lib/shared/palette_editor.dart ( lot 294 ), the sizes of
    the interface text come from lib/core/style.dart.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The height of the ribbon strip ( the mockup: 100 px ).
 const double kRibbonHeight = 100.0;

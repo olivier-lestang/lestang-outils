@@ -67,7 +67,7 @@
    wipes [n] bytes: [n] is EXACTLY the length the answer carried ( the
    buffer of pdfc_decrypt_pdf, the *outLen of a stream ), never the
    capacity of the caller.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
 #define LESTANG_OUTILS_PDF_CRYPT_NATIVE_H
 

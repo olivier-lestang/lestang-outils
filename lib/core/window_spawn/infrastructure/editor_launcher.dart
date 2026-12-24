@@ -23,7 +23,7 @@
    the disk. When anything refuses ( a read only home, a locked
    folder ), the spawn falls back to the bare executable of today:
    a window that still opens, grouped like before.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert' show base64Decode;
 import 'dart:io';
 

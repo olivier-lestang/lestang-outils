@@ -54,4 +54,4 @@ flowchart TD
 - **screen.dart** wires the commands; the heavy tasks ride
   `compute` isolates and the stamper of `lib/pdf_format`.
 
-SPDX-License-Identifier: MIT
+

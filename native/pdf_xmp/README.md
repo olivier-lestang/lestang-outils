@@ -49,4 +49,4 @@ rewrite. The CI builds the core as a shared library ( `PDFX_LIB`
 ) for the contract test, runs the smoke with g++ and with MSVC
 `cl /W4 /WX`, and proves the export table with dumpbin.
 
-SPDX-License-Identifier: MIT
+

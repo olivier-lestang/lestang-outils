@@ -8,7 +8,7 @@
      python tools\maps\gen_traits.py            ( or path\to\file.xlsx )
      python tools\maps\gen_traits.py --check    ( CI: fails when stale )
 
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 import 'map_styles.dart';

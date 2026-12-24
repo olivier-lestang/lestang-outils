@@ -4,7 +4,7 @@
    and the deterministic draws ( P3, the verification sample ).
    Pure Dart, no Flutter: the harness runs with the plain `dart`
    CLI on both machines of the campaign ( section 5 ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:convert';
 import 'dart:io';

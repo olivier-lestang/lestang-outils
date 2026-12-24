@@ -3,7 +3,7 @@
 #endif
 
 /* Runtime job callback and production backend smoke for Linux.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "sandbox.h"
 #include "sandbox_job_backend.h"
 

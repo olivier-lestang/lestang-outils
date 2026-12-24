@@ -7,7 +7,7 @@
    the lazy flag says it can open it on demand.
    Lot 475: one document, one shard: the holder walks first, and the
    front opens a document no shard holds yet.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/render_worker/pdf_pool_policy.dart';
 

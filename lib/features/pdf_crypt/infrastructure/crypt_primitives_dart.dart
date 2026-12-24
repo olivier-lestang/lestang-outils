@@ -3,7 +3,7 @@
    RC4 of domain/src/rc4.dart. The CI runner and the targets without
    the native library walk this implementation; the test suite pins it
    on the same vectors as the C++ core.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;

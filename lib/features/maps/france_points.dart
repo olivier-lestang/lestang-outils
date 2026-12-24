@@ -5,7 +5,7 @@
    One town per line: name, a bar, then the position in the plane of
    the map, x = lon * cos(46.245 deg), y = lat, thousandth of degree.
    The string grows again with tools/make_france_points.py.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:lestang_outils/core/database.dart' show NamedPoint;
 
 /* the 211 sub-prefectures of the departments */

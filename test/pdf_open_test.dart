@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (3 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor/screen.dart';
@@ -48,7 +48,7 @@ void main() {
        'password': the box asked for a password no word could ever
        satisfy. The worker answers 'unsupported', the box names the
        scheme, and a certificate keeps its own cause ( lot 414 ).
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('an unsupported scheme is not a password ( lot 471 )', () {
       expect(openRefusalTitleKey('unsupported'), 'pdf-open-refused');
@@ -79,7 +79,7 @@ void main() {
   group('pdf open secret', () {
     // original file: pdf_open_secret_test.dart
     /* Lot 474: the password of an open never sleeps in a JSON file.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the sidecar of the password is raw bytes ( lot 474 )', () {
       expect(secretFileName('abc', 7), 'sec-abc-7.bin');
@@ -124,7 +124,7 @@ void main() {
        refused copy answer their pure laws: a code of the system names
        its refusal, the honest dialog picks its key by the reason, and
        the read only badge answers the file meta of the status bar.
-       SPDX-License-Identifier: MIT. */
+        */
     test('the codes of the system answer their reasons', () {
       expect(_refusalOf(32), 'locked');
       expect(_refusalOf(5), 'denied');

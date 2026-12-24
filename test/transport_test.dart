@@ -1,7 +1,7 @@
 /* Tests of the Lot 121: the families of the transport lines of the
    France card and the repair of the typed addresses of the
    shortcuts, shared with the search screen.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';

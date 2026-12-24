@@ -2,7 +2,7 @@
    218 ): the schedule of the backoff, the sliding window, the
    give up and the clock that never clears on a success. Pure
    Dart, no engine, the VM walks it.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/render_worker/respawn_policy.dart';
 

@@ -9,7 +9,7 @@
    summary closes the walk and the exit code carries the count
    of the failures. The release ignores the argument and boots
    normally.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io' show File;
 
 import 'package:flutter/foundation.dart' show kDebugMode;

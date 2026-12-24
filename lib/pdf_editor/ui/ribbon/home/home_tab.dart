@@ -5,7 +5,7 @@
    history in the title bar alone ( the quick access row wears it,
    right of the print, the seat Word and Excel give it ), never
    twice in two places.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import '../ribbon_model.dart';
 import 'home_buttons.dart';

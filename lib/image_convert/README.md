@@ -24,4 +24,4 @@ asks the target dims and a conservative output bound, allocates once
 and hands the buffer to the native call ( the double walk of the
 capacity probe retires with lot 530 ).
 
-SPDX-License-Identifier: MIT
+

@@ -7,7 +7,7 @@
    the label of the row ( 14, the weight walks out ), the headers
    wear the same size in bold on the strip grey of the palette, the
    same band the tab strip of the ribbon already reads.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

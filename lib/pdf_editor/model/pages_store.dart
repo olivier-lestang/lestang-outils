@@ -4,7 +4,7 @@
    of page references first, the assembler ( pages_assemble.dart )
    turns the plan into bytes, the screen reopens the result. Pure
    Dart, the test suite walks it without any engine.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// One page of a plan: [doc] 0 is the open document, -1 the blank
 /// page, above the pages of an inserted file; [page] the 1-based

@@ -27,7 +27,7 @@
    it under @key, and the missing keys of a language fall back to
    English at runtime ( lot 215 ).
    Usage: python3 tools/arb_to_l10n.py
-   SPDX-License-Identifier: MIT."""
+   """
 import json
 import os
 import sys

@@ -13,7 +13,7 @@
    takes a head, a body, the washes, and draws them. The thread card
    of the comments panel is its first customer, the dialogs and the
    cards of the tools window can walk in next.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 

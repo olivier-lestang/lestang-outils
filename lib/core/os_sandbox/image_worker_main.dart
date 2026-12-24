@@ -13,7 +13,7 @@
    the argv carries the mode and its values, the worker decodes,
    resizes and encodes in process, the native core owns every
    pixel walk.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;

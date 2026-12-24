@@ -1,5 +1,5 @@
 /* Lot 502: single-resampling RGB page cache and inverse word geometry.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "pdf_ocr_deskew.h"
 
 #include <algorithm>

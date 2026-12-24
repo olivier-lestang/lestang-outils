@@ -2,7 +2,7 @@
    corrected page wore the fixed 90 of the road since the lot 502; the
    fold-out menu of this box seats the choice of the user before the
    walk starts and the screen keeps it for the next one.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 

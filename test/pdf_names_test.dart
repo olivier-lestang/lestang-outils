@@ -10,7 +10,7 @@
    the update writes every one of them back with its slash, and
    that a foreign writer that strings a subtype still reads.
    Pure Dart, no engine.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:typed_data';
 

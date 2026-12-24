@@ -1,7 +1,7 @@
 /* Lot 283: the View tab, the mockup's view strip: display, the
    layouts, the zoom quartet, the theme trio. The buttons live in one declaration file next to this
    assembler ( lot 334 ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import '../ribbon_model.dart';
 import 'view_buttons.dart';

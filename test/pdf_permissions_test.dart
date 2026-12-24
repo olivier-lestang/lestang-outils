@@ -2,7 +2,7 @@
    encryption, the owner password that lifts it ( ISO 32000-1,
    7.6.3.4 ) and the certification that no password lifts ( ISO
    32000-2, 12.8.2.2 ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart';

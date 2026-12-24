@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (3 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -458,7 +458,7 @@ void main() {
        read translated, File opens the backstage, Format shows only
        while the state says so, the strip wires the commands the
        editor owns and routes the others to runCommand.
-       SPDX-License-Identifier: MIT. */
+        */
     testWidgets('the tabs read translated, File opens the backstage',
         (tester) async {
       final tr = Translator('fr');
@@ -682,7 +682,7 @@ void main() {
        binding: the layout order, the unique button ids, the glossary
        keys, the compaction of the categories and the dispatch of the
        taps ( which action, when a button sleeps ).
-       SPDX-License-Identifier: MIT. */
+        */
     test('the layout lists the tabs in the display order', () {
       final layout = ribbonLayout('none');
       expect(layout.map((s) => s.tab).toList(), PdfRibbonTab.values.toList());
@@ -903,7 +903,7 @@ void main() {
        an AUDIT ( a new tool then rides the permissions unasked, and
        the protection dialog did exactly that ). This test walks the
        sources of the ribbon and refuses a command that is in no list.
-       SPDX-License-Identifier: MIT. */
+        */
 
     late final Set<String> ids = ribbonCommandIds();
     final known = <String>{

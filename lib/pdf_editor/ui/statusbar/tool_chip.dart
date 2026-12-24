@@ -1,7 +1,7 @@
 /* Lot 284: the tool chip of the status bar, leftmost cluster of
    the mockup's footer: the icon and the name of the active mark
    tool. Pure display, the tool itself is picked in the ribbon.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

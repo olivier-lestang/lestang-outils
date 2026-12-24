@@ -5,7 +5,7 @@
    English draws a grid without tenses. A key the map does not
    know answers with the empty string, which the screen reads as
    "no tooltip".
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:io';
 

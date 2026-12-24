@@ -4,7 +4,7 @@
    js/monde/villes-marquees.js ), resolved by the timezone package at
    the chosen instant, daylight saving included; the estimate from
    the longitude remains as a fallback, like on the web.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;

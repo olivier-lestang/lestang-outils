@@ -1,5 +1,5 @@
 /* Lot 513: the built-in codec table of the vendored stb codecs.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMGC_CODEC_STB_H
 #define IMGC_CODEC_STB_H
 

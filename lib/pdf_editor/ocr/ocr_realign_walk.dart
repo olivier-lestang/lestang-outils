@@ -3,7 +3,7 @@
    native deskew calls run at once. The screen owns document identity and the
    run number through [isCurrent]; this class owns submission and cancellation
    ordering. No OCR words are produced or reprojected here.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:async';
 import 'dart:typed_data' show Uint8List;

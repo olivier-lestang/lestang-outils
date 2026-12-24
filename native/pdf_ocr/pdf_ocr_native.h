@@ -5,7 +5,7 @@
    greedy decode and the yml dictionary ) and the ONNX inference
    rides the two callbacks: the core answers deterministic fakes
    in the native smoke, the app injects the onnxruntime sessions.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef PDF_OCR_NATIVE_H
 #define PDF_OCR_NATIVE_H
 

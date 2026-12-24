@@ -19,7 +19,7 @@
    stamper, the facts cross the isolate of the opening as plain
    maps ( the task at the foot of this file ), the rules land here
    pure and the tests walk every one of them.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:typed_data';
 

@@ -7,7 +7,7 @@
    and memorizes the answer, a success as well as a failure, so no
    caller ever pays a second start. Pure Dart without any engine
    import: the test suite walks the races with a scriptable starter.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The single flight of a starter that answers a nullable value.
 class ClientStartFlight<T> {

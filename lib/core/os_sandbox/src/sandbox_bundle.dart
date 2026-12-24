@@ -19,7 +19,7 @@
    build at once: each one copies into its own partial folder then
    renames, the rename keeps a single winner and a half written
    bundle never bears the final name.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import 'sandbox_channel.dart';

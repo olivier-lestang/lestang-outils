@@ -8,7 +8,7 @@
    document lifecycle ( open, close, save, the recents, the
    outline, the backstage ) stays on the screen: those events
    change the whole window and rebuild it honestly.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/foundation.dart';
 import 'comment_threads.dart' show PdfCommentThread;

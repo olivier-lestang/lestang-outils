@@ -4,7 +4,7 @@
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
    the living comment walks here too (1 pins of 311-590).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
@@ -15,6 +15,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_reading/domain/page_text.dart';
+import 'package:lestang_outils/pdf_editor/ocr/ocr_compare.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_deskew_geometry.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_deskew_native.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_diag.dart';
@@ -340,7 +341,7 @@ void main() {
        This file pins the pair with no compiler and no shared library: the
        header publishes PDFO_EXPORT for both platforms, the declarations
        carry it, the definitions of the .cpp carry it too, and the
-       names of the C API never drift. SPDX-License-Identifier: MIT. */
+       names of the C API never drift.  */
 
     /// The C API of the core, the list the Dart binding and the smoke pin.
     const List<String> _exports = <String>[
@@ -439,7 +440,7 @@ void main() {
        spaces and the lines of the print ( the layer used to glue
        "L'ensemble sera" into "L'ensemblesera" and the lines into
        one ), and the rec frame must never wear the ImageNet
-       statistics of the detector. SPDX-License-Identifier: MIT. */
+       statistics of the detector.  */
 
     /// One placed word, the shapes the layer builds.
     OcrLayerWord word(String text, double left, double top,
@@ -531,7 +532,7 @@ void main() {
        always did. Which piece OWNS a word is the lot 425, its own file.
        Lot 478 replaced the square tiles with full-width bands and renamed
        the axis helpers; the assertions below pin that current contract.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final header =
@@ -606,7 +607,7 @@ void main() {
        log line that counts boxes and words apart ( a box carries a CHUNK
        of the line, never a single word ). Lot 478 renamed the axis helpers
        for full-width bands; it did not change the ownership rule pinned below.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final header =
@@ -710,7 +711,7 @@ void main() {
        carries about a hundred lines.
        This file pins the band both boxes must share, the union that
        replaces them, and the sweep that restarts after every merge.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final header =
@@ -777,7 +778,7 @@ void main() {
        This file pins the rows of ink that cut the lines, the fold that
        keeps the dot of an i inside its line, the rows every line owns,
        and the frame of a single line, that never moves.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final header =
@@ -857,7 +858,7 @@ void main() {
        hundred pixels from its neighbour where the line stands twenty
        five high; a word space stays under half of the height. The frame
        now breaks on the COLUMN, so every cell answers its own segment.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final header =
@@ -912,7 +913,7 @@ void main() {
        box is now the box itself, the unclip already carries the margin
        of the polygon, and a head that refuses a wide frame drops the
        whole process on the 320 of the lot 402 instead of answering -4.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final header =
@@ -1044,7 +1045,7 @@ void main() {
        the decode KEEPS, the repeats collapsed and the blank out. That score
        falls where the head hesitates, and the 0.5 of kOcrMinScore keeps its
        meaning.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = (File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync() +
           File('native/pdf_ocr/pdf_ocr_ex.cpp').readAsStringSync());
@@ -1113,7 +1114,7 @@ void main() {
        max_candidates of the yml and grows the survivor by the unclip
        distance ON EACH SIDE. This core walked four neighbours, scored the
        pixels of the component and grew the box by half of the distance.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final header =
@@ -1201,7 +1202,7 @@ void main() {
        on the detector at ten pixels of glyph height and answered no box at
        all. The page that passes the 1568 of the cap keeps its tiles: the
        reference would shrink it, the tiles of the lot 424 read more.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final header =
@@ -1262,7 +1263,7 @@ void main() {
        read every page after it through a frame three times too
        narrow. The guard of the frame hands the width back when
        pdfo_recognize_rgb returns, whatever it returns.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final header =
@@ -1327,7 +1328,7 @@ void main() {
        np.zeros of resize_norm_img pads the rest: a 0.0 in the -1..1
        scale of the head, never the -1 of the ink. The cap of
        pdfo_set_rec_max_width keeps bounding the memory of one frame.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final header =
@@ -1424,7 +1425,7 @@ void main() {
        the numbers of the det yml of the pinned models, the reference of
        PaddleOCR the core copies: a constant edited on a hunch breaks
        them, and that is the point.
-       SPDX-License-Identifier: MIT. */
+        */
 
     /// One word of the answer of the models, in the pixels of the render.
     OcrWorkerWord word(String text, double score, int x, int y, int w, int h) =>
@@ -1803,7 +1804,7 @@ void main() {
        for, its order before the sweep of the lot 426, the silence of a copy
        that finds no partner, and the two list parameters of the harness,
        which refused the natural `-Caps 1568,2496` of PowerShell.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
 
@@ -1897,7 +1898,7 @@ void main() {
        extents of a page from it, the preparation that obeys the rectangle
        the grid hands it instead of shrinking it again, the cells that read
        the same extents, and the one input the whole page walks with.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final head = File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
@@ -2023,7 +2024,7 @@ void main() {
        The second half pins the memory: the input tensor points at the
        buffer of the core and the output stays borrowed from the runtime,
        so a band, a whole A4 page and their logits pay no copy of lot 338.
-       SPDX-License-Identifier: MIT. */
+        */
 
       test('an A4 keeps the 300 dpi of the reference', () {
         /* 595 by 842 points, the page of the two measured documents: the
@@ -2239,7 +2240,7 @@ void main() {
        cap, no dictionary sized retry and no output copy.
        These tests walk the SOURCE of the core and of its smoke, the way
        the lots 442 to 479 do: the C++ cannot run here, the contracts are
-       the strings of the code. SPDX-License-Identifier: MIT. */
+       the strings of the code.  */
 
       final core =
           File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
@@ -2376,7 +2377,7 @@ void main() {
        dims, the C++ core reads that tensor directly, and Dart builds no
        Float32List and no native output buffer. The session releases the
        OrtValue before the next inference, in the finally of the closure
-       and on close. SPDX-License-Identifier: MIT. */
+       and on close.  */
 
       final ort = File('lib/pdf_editor/ocr/ocr_ort.dart').readAsStringSync();
       final onnx = File('lib/pdf_editor/ocr/ocr_onnx.dart').readAsStringSync();
@@ -2523,7 +2524,7 @@ void main() {
        runtime error crosses the API and a malformed successful output
        answers -6, so the page never hides missing words behind success.
        Source contracts, the native smoke walks the behavior.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final header =
@@ -2612,7 +2613,7 @@ void main() {
        The native callback carries the crop, attempt and fallback metadata.
        The opt-in Dart trace hashes the exact normalized CHW bytes and logs
        the real output shape and error code. Source contracts, the native
-       smoke walks the behavior. SPDX-License-Identifier: MIT. */
+       smoke walks the behavior.  */
 
       final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
       final header =
@@ -2727,7 +2728,7 @@ void main() {
        The first measured trace was enabled but wrote no crop line. These
        source contracts pin cheap begin/end markers around RGB conversion,
        the native page call, detection and recognition, plus worker cleanup.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final binding =
           File('lib/pdf_editor/ocr/ocr_native.dart').readAsStringSync();
@@ -2844,7 +2845,7 @@ void main() {
        said only "recognize: refused". These contracts keep the channel
        cause in the client and in the report, without changing the pool
        policy, the timeout, the native ABI or any geometry.
-       SPDX-License-Identifier: MIT. */
+        */
 
       test('the report note keeps the exact crash or timeout cause', () {
         expect(
@@ -2921,7 +2922,7 @@ void main() {
        the ORT bad allocation. The crypto chunk copy uses that method. Keep
        the cheap stage markers without implying the frame hash, and make that
        hash a second explicit opt-in. Source contracts only; no geometry or ABI
-       change. SPDX-License-Identifier: MIT. */
+       change.  */
 
       final trace = File('lib/pdf_editor/ocr/ocr_rec_trace.dart')
           .readAsStringSync();
@@ -3021,7 +3022,7 @@ void main() {
     /* Lot 487: the first hot dump captured a headless render or network worker,
        not the OCR worker. Require --ocr-worker in both selection modes and keep
        raw command lines out of the report. Source contracts only.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final capture =
           File('tools/ocr_diag/capture_hang.ps1').readAsStringSync();
@@ -3079,7 +3080,7 @@ void main() {
        before changing any limit. Source contracts only; the native OCR ABI,
        the error contract and every geometry pin stay unchanged. Lot 489
        intentionally changes only the OCR Debug job ceiling.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final native =
           File('windows/runner/os_sandbox.cpp').readAsStringSync();
@@ -3236,7 +3237,7 @@ void main() {
        allocation. Only the OCR Debug worker keeps the machine-scaled eighth
        above the old ceiling. Source contracts only; every other policy, the
        sandbox, the native ABI, the error contract and geometry stay pinned.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final native =
           File('windows/runner/os_sandbox.cpp').readAsStringSync();
@@ -3379,7 +3380,7 @@ void main() {
        the model of the ribbon test of the lot 473. The CI runner carries
        no native OCR, so the wrapping, the caps and the guards are checked
        here rather than by a call.
-       SPDX-License-Identifier: MIT. */
+        */
 
     String _read(String path) => File(path).readAsStringSync();
 
@@ -3493,7 +3494,7 @@ void main() {
        The dynamic parity and refusal cases live in pdf_ocr_smoke.cpp and run
        in the native CI, with and without ASan/UBSan. These source contracts
        keep the Dart lookup, the public header and the CI proof aligned.
-       SPDX-License-Identifier: MIT. */
+        */
 
     const List<String> _checked = <String>[
       'pdfo_dict_size_ex',
@@ -3898,7 +3899,7 @@ void main() {
     /* Lot 505: the expanded deskew raster and cache share the existing 4000-pixel
        budget. Pure scale tests run everywhere; the worker guard is a source
        contract because the confined native engine is not spawned by the CI.
-       SPDX-License-Identifier: MIT. */
+        */
 
       test('an ordinary A4 keeps its historical raster scale', () {
         const width = 595.0;
@@ -3959,7 +3960,7 @@ void main() {
     /* Lot 507: inclined OCR words keep their quads, line ids and reading order.
        The polygonal hit test excludes the corners of the bounding rectangle,
        while historical rectangular words keep their behavior.
-       SPDX-License-Identifier: MIT. */
+        */
 
       test('word mapping scales quads and preserves OCR-space line ids', () {
         const word = OcrWorkerWord('incline', 0.9, 10, 20, 30, 40,
@@ -4116,7 +4117,7 @@ void main() {
     /* Lot 509 + 510: scripted walks prove sequential rendering, immediate
        parallel submission, measured counters and cancellation without a native
        worker. Realign produces JPEG pixels, never OCR words or text.
-       SPDX-License-Identifier: MIT. */
+        */
 
       test('each page gets its own realign plan and duplicate ids are refused', () {
         final plan = ocrRealignPlanOf(100, 200, renderScaleFactor: 0.5);
@@ -4603,7 +4604,7 @@ void main() {
      * keeps the refusal for the groups that carry a real blend space.
      * The screen logs the reason of every refused page.
      *
-     * SPDX-License-Identifier: MIT. */
+     *  */
 
     Uint8List _jpeg(int width, int height) => Uint8List.fromList([
           0xff, 0xd8,
@@ -4740,7 +4741,7 @@ void main() {
        lanczos3 window of the shared kernel, the rewrite drops the objects
        its reachability walk never meets and the final JPEG answers the
        quality of the fold-out menu of the screen.
-       SPDX-License-Identifier: MIT. */
+        */
 
       test('the inspection answers the raw DCT span of a bare full-page image',
           () {
@@ -4878,5 +4879,64 @@ void main() {
         await tester.pumpAndSettle();
         expect(answered, 60);
       });
+  });
+
+  group('OCR colour and gray comparison diagnostic', () {
+    test('the 140-level conversion keeps gray channels and bounded levels',
+        () {
+      final rgb = Uint8List.fromList(<int>[
+        255, 0, 0,
+        0, 255, 0,
+        0, 0, 255,
+        255, 255, 255,
+      ]);
+      final out = ocrCompareGrayLevelsRgb(rgb, 2, 2, 140);
+      final values = <int>{};
+      for (var i = 0; i < out.length; i += 3) {
+        expect(out[i], out[i + 1]);
+        expect(out[i + 1], out[i + 2]);
+        values.add(out[i]);
+      }
+      expect(values.length, lessThanOrEqualTo(140));
+      expect(values, contains(255));
+    });
+
+    test('the threshold conversion is binary and keeps the threshold pixel',
+        () {
+      final rgb = Uint8List.fromList(<int>[
+        0, 0, 0,
+        255, 255, 255,
+        255, 0, 0,
+        140, 140, 140,
+      ]);
+      final out = ocrCompareThresholdRgb(rgb, 2, 2, 140);
+      expect(out.sublist(0, 3), everyElement(0));
+      expect(out.sublist(3, 6), everyElement(255));
+      expect(out.sublist(6, 9), everyElement(0));
+      expect(out.sublist(9, 12), everyElement(255));
+    });
+
+    test('the PDF answer is an invisible text layer', () {
+      final content = ocrCompareContent(
+        const <PageOcrWord>[
+          PageOcrWord('Bonjour', 10, 20, 30, 10),
+        ],
+        displayW: 200,
+        displayH: 100,
+        rotate: 0,
+        origin: <double>[0, 0],
+      );
+      expect(content, contains('3 Tr'));
+      expect(content, contains('/LsF'));
+      expect(content, contains('(Bonjour)'));
+    });
+
+    test('the compare protocol carries both gray parameters', () {
+      final cmd = ocrCompareCmd(595, 842, grayLevels: 140, threshold: 140);
+      expect(cmd['cmd'], 'compare');
+      expect(cmd['compareV'], ocrCompareProtocolVersion);
+      expect(cmd['grayLevels'], 140);
+      expect(cmd['threshold'], 140);
+    });
   });
 }

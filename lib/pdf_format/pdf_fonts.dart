@@ -29,7 +29,7 @@
    Foxit: the name, the Unicode CMap, no byte of the font ).
    All under an MIT or related Apache license.
    Standard(s): ISO 32000, section 9 (embedded TrueType fonts).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 /* the refusal of the fonts: a broken asset throws one clear

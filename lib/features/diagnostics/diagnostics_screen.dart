@@ -7,7 +7,7 @@
    snapshot to the support, the debug runs print it too ( the
    release stays silent ). No engine in the model, the widget
    stays dumb.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/material.dart';

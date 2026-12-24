@@ -7,7 +7,7 @@
    truncated or hostile file answers flags, never a read past len.
    Lot 513: the same walk answers the APP1 of the EXIF and the APP2
    of the ICC profile through jpegAppSegment.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "imgc_jpeg_scan.h"
 
 #include <cstring>

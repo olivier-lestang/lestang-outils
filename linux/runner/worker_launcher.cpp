@@ -3,7 +3,7 @@
 #endif
 
 /* Native Linux launcher for the packaged confined worker.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "worker_launcher.h"
 
 #include <errno.h>

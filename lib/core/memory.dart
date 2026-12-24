@@ -4,7 +4,7 @@
    bar ) and through /proc/meminfo on Linux, null where the platform
    keeps silent. The policy of the caches reads it: a machine pressed
    for memory gives up the idle caches sooner than a comfortable one.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ffi' as ffi;
 import 'dart:io' show File, Platform;
 

@@ -23,7 +23,7 @@
    never asks ( a pool that never starts answers no ocr at
    all ). Pure policy on top of the client of the lot 338b,
    the tests walk it with scripted workers, the CI spawns
-   no process. SPDX-License-Identifier: MIT. */
+   no process.  */
 import 'dart:async';
 import 'dart:typed_data' show Uint8List;
 

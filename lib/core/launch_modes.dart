@@ -13,7 +13,7 @@
    detached editor window spawned by a tab dragged out of the strip
    keeps --new-window ( lot 197 ) and the confined network worker
    keeps --net-worker ( lot 195 ).
-   Pure code, the test suite walks it. SPDX-License-Identifier: MIT. */
+   Pure code, the test suite walks it.  */
 
 /// The argument that opens the standalone PDF editor window.
 const String kPdfEditorArg = '--pdf-editor';

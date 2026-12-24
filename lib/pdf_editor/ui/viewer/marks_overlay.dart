@@ -10,7 +10,7 @@
    the precise cross of the mouse, the text tool drags a
    transparent box and asks its words inside, the hover of a mark
    shows its author, and the selection counts inside the page.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:math' as math;
 import 'dart:typed_data';

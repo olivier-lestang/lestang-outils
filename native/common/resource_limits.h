@@ -1,5 +1,5 @@
 /* Common resource-limit policy for confined native workers.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef LESTANG_NATIVE_COMMON_RESOURCE_LIMITS_H
 #define LESTANG_NATIVE_COMMON_RESOURCE_LIMITS_H
 

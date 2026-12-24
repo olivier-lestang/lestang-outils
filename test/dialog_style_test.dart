@@ -4,7 +4,7 @@
    the bold weight. The title and content paddings walk the
    constants ( DialogThemeData carries them nowhere here ), so the
    test pins the constants.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

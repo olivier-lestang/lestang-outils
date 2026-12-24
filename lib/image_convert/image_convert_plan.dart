@@ -10,7 +10,7 @@
    meanwhile ), an empty document falls back on the A4 at 300 dpi.
    The ceiling only ever shrinks: the native core never upscales,
    an image smaller than the ceiling keeps its native resolution.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The JPEG quality of every import, the validated plan of the
 /// cahier des charges.

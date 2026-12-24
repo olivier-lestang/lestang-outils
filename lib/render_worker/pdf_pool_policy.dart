@@ -6,7 +6,7 @@
    the functions never touch a field of the client.
    Lot 231 adds the pages worth prefetching behind the stage.
    Lot 418 adds the lazy flag of the shards behind ( able ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The number of the shards of the pool ( lot 230 ). The front
 /// shard owns the page on stage, two shards behind share the rail

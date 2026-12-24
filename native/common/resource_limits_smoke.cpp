@@ -1,5 +1,5 @@
 /* Deterministic smoke tests for the common resource-limit policy.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "resource_limits.h"
 #include "worker_measurement.h"
 

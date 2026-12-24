@@ -5,7 +5,7 @@
    app ). The desktop shortcuts, the macOS launcher bundles and the
    file association all read this one helper, they never disagree
    with the screens nor between themselves.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'l10n.dart';

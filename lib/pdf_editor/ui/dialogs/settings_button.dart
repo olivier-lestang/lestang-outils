@@ -5,7 +5,7 @@
    needs the shell of the tools and stays there.
    Lot 388: the box walks to its own widget and reads the chrome of
    the mockup ( the barrier wash, the title and content paddings ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

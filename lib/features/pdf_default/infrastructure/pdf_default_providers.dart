@@ -1,7 +1,7 @@
 /* The provider of the default PDF viewer feature ( lot 185 ): the
    Windows implementations on Windows, silent stubs on the other
    platforms where the registry of the user does not exist.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import '../application/ports.dart';

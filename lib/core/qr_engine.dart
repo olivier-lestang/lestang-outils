@@ -2,7 +2,7 @@
    the QR page ( ISO 18004 ): versions 1 to 10, levels L/M/Q/H,
    self-contained, no dependency. Automatic extension up to version 10
    ( 57 x 57 ): 119 bytes in H, 271 in L.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:typed_data';
 

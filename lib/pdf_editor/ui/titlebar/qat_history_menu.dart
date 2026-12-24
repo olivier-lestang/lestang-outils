@@ -17,7 +17,7 @@
    never the native bar of the platform: the thumb floats in its
    margin, it does not cut the frame of the popup, the very defect
    Olivier saw on the first attempt.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';

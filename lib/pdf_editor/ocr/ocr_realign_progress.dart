@@ -1,6 +1,6 @@
 /* Lot 504: pure progress accounting for parallel page realign. The global rate
    is monotone; per-worker rows describe active pages, not estimated time.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// One progress event routed by the pool. pageId remains stable across a crash
 /// retry; workerId and generation identify the actual execution attempt.

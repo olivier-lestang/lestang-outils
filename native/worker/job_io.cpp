@@ -1,4 +1,4 @@
-/* Bounded job input/output helpers. SPDX-License-Identifier: MIT. */
+/* Bounded job input/output helpers.  */
 #include "job_io.h"
 
 #include <fstream>

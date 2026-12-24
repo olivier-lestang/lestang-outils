@@ -18,7 +18,7 @@
    ValueNotifier, the GlassCards listen to it and repaint only when
    it flips ), the settings screen reads the store itself for the
    live frame time of its display.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';

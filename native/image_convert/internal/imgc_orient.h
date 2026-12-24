@@ -1,5 +1,5 @@
 /* Lot 513: the EXIF orientation bake.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMGC_ORIENT_H
 #define IMGC_ORIENT_H
 

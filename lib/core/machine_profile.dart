@@ -3,7 +3,7 @@
    the settings caps it further for the small machines and the
    laptops on battery. Pure functions, the test suite walks every
    decision without a process.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The tier of the machine, read from its ram and its cores.
 enum MachineTier { low, standard, high }

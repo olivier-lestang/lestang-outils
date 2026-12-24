@@ -6,7 +6,7 @@
    archived ( temp/lot-285-old-editor ), this one replaces it.
    Lot 336: the rendered page moved to ui/viewer/rendered_page.dart,
    the screen sheds its first block past 2 500 lines.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:async';
 import 'dart:io';

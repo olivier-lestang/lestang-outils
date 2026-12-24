@@ -7,7 +7,7 @@
    for the confined image worker of the shared module, the pure
    Dart re-encode of the lot 289 is gone, these tasks assemble
    their inputs only.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:typed_data';
 

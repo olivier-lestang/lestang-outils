@@ -1,7 +1,7 @@
 /* Lot 513: the vendored stb surface ( public domain, royalty-free )
    the codecs and the smoke share. The stb symbols never leave
    imgc_stb.cpp: these wrappers own the memory contracts.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMGC_STB_H
 #define IMGC_STB_H
 

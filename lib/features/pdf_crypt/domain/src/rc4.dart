@@ -3,7 +3,7 @@
    V2 ), still read by the app in read-only mode. Twenty lines, the
    KSA then the PRGA, the test suite pins it on the classic
    "Key"/"Plaintext" vector.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 /// RC4: [key] 1 to 256 bytes, [data] any length, returns the

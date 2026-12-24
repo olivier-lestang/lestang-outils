@@ -6,7 +6,7 @@
    Olivier: the treatment of the PDF files lives in C++ ), this
    file resolves the export and keeps the pure Dart gate of the
    lot 523 as the honest fallback of the targets without it.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ffi' as ffi;
 import 'dart:io' as io;
 import 'dart:math' as math;

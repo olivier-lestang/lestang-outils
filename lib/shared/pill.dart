@@ -7,7 +7,7 @@
    with its 1 px ring of rgba(0,0,0,.15). Every toggle of the
    settings reads this template, the way every option of the web
    reads the pill of the style sheet.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 /// The pill toggle of the web ( .pill of styles.css ): one template for every switch of the settings.

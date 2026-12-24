@@ -1,6 +1,6 @@
 /* Lestang Outils, cross-platform application: the card registry, light or
    dark theme, language of choice, card order of choice.
-   Flutter + embedded SQLite. SPDX-License-Identifier: MIT. */
+   Flutter + embedded SQLite.  */
 import 'package:local_notifier/local_notifier.dart';
 import 'dart:async';
 import 'dart:io' show exit, Platform;
@@ -45,6 +45,8 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_main.dart'
     show runOcrWorker;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_probe.dart'
     show ocrProbeWanted, runOcrProbe;
+import 'package:lestang_outils/pdf_editor/ocr/ocr_compare_probe.dart'
+    show ocrCompareWanted, runOcrCompare;
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
@@ -146,6 +148,14 @@ Future<void> main(List<String> args) async {
 
   if (args.contains('--pdf-worker')) {
     await runPdfWorker(args);
+    return;
+  }
+
+  /* The colour/gray comparison is a boot-time diagnostic too: it
+     renders without opening the window and ends after its JSONL and
+     the new PDF variants are written. */
+  if (ocrCompareWanted(args, Platform.environment)) {
+    await runOcrCompare();
     return;
   }
 

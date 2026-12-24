@@ -1,5 +1,5 @@
 /* Thin fail-closed client for the native Linux worker channel (lot 578).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 
 import 'package:flutter/services.dart';

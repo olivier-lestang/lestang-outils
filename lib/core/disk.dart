@@ -4,7 +4,7 @@
    folders of the render pool grow with the tiles, the idle walk
    of the pool prunes them when they cross the cap. The parsers
    stay pure, the test suite walks them.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 /// The warn cap of the sandbox folders ( lot 247 ): above it the

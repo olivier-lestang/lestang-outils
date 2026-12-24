@@ -1,4 +1,4 @@
-/* Bounded job input/output helpers. SPDX-License-Identifier: MIT. */
+/* Bounded job input/output helpers.  */
 #ifndef LESTANG_NATIVE_WORKER_JOB_IO_H
 #define LESTANG_NATIVE_WORKER_JOB_IO_H
 

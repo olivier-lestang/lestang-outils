@@ -1,5 +1,5 @@
 /* Test-only sleeper for the Linux launcher watchdog smoke.
-   SPDX-License-Identifier: MIT. */
+    */
 #include <unistd.h>
 
 int main() {

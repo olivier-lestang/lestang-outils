@@ -5,7 +5,7 @@
    a toast when the app lost its place of default PDF viewer. It
    never starts the Flutter engine, it stays a light process.
    The sleep is injectable so the tests run without waiting.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async';
 
 import '../domain/pdf_association.dart';

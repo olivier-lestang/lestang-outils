@@ -7,7 +7,7 @@
    muted tone is kept for the buttons that SLEEP alone: a greyed
    "Definir par defaut" says why it does nothing, a black one says
    it answers.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/style.dart';

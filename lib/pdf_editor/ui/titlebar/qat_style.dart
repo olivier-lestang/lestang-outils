@@ -4,7 +4,7 @@
    a button of 45 px, its chevron of 16, a separator of 1, and the
    heights that keep them on one line ( Olivier asked for 45 in the
    lot 424, the height of 30 never moved ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The width of one quick access button ( the mockup drew 31, the
 /// user asked for 45 at the lot 424 ).

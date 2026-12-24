@@ -5,7 +5,7 @@
    carry the UTC offset of the machine ( the local time plus its
    offset, the same instant as UTC, the form Acrobat writes ), so
    every reader shows the same moment. Pure, the tests walk it.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:io' show Platform;
 

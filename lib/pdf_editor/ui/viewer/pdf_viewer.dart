@@ -96,7 +96,7 @@
    listeners cover every tile and margin so the native line jump cannot run
    in parallel with the custom wheel. The previous viewer-owned flywheel
    walks out; Ctrl + wheel, Shift, the trackpad and reduced motion stay.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';

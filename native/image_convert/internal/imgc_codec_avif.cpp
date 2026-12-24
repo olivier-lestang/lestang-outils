@@ -5,7 +5,7 @@
    never writes past the cap. The avif buffers of the vendor never
    cross the boundary: the decoder, the encoder, the image and the
    rw data own their frees.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "imgc_codec_avif.h"
 
 #include <cstdint>

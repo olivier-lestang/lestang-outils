@@ -27,7 +27,7 @@
    window property store too: the doc of the relaunch keys
    applies them only under a window level ID, the process level
    call alone let the taskbar melt the two roles into one default
-   button of the exe. SPDX-License-Identifier: MIT. */
+   button of the exe.  */
 #include "app_identity.h"
 
 #include <propidl.h>      // PropVariantInit, PropVariantClear

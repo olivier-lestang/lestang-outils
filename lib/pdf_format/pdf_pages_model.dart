@@ -3,7 +3,7 @@
    selection flag; the helpers below stay free of every plugin
    import, the test suite runs them without the pdfium engine.
    Standard(s): none, pure application model.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:typed_data';
 

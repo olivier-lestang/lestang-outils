@@ -4,7 +4,7 @@
    assets since this lot, the detection thresholds answer the
    PostProcess section of ppocrv6_small_det.yml, the ONNX runner
    of the next lot plugs everything in.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The detection model of PP-OCRv6 small, a pinned asset.
 const ppocrv6DetAsset = 'assets/ocr/ppocrv6_small_det.onnx';

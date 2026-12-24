@@ -39,12 +39,12 @@
    buffer no small machine holds, the clamp of the protocol walks
    the scale of the render down until the answer fits, the worker
    never dies inside its memory cap on a giant page again.
-   SPDX-License-Identifier: MIT. */
+    */
 /* Lot 235: the text request. The worker answers the full text of
    one page with the rect of every character ( PDF page
    coordinates, y up ), the selection layer of the reader reads
    it.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

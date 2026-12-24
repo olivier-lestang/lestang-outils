@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (3 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor/screen.dart' show isUncPath, strandedFromOf;
@@ -140,7 +140,7 @@ void main() {
     /* The follow of the lot 363: the file the user chose becomes the
        file of the tab, the memory of the home left behind arms only
        when the old home answered unreachable.
-       SPDX-License-Identifier: MIT. */
+        */
     test('a UNC path answers true', () {
       expect(isUncPath('\\\\FREEBOX\\Partage\\doc.pdf'), isTrue);
       expect(isUncPath('//FREEBOX/Partage/doc.pdf'), isTrue);
@@ -175,7 +175,7 @@ void main() {
        them ), everything else crosses untouched. The update rides
        the incremental append, the original bytes never move, the
        readers walk the chain. Pure Dart, no engine.
-       SPDX-License-Identifier: MIT. */
+        */
 
     const saved =
         "D:20261209120000+01'00'";
@@ -284,7 +284,7 @@ void main() {
        the destination lands atomic: a temporary sibling, then one
        rename, the target never holds half of the bytes. Pure Dart,
        no engine.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the save of an encrypted file answers its own bytes', () {
       final src = _encPdf();

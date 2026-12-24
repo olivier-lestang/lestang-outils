@@ -1,6 +1,6 @@
 /* The minimal DER reader of the signature verifier ( lot 241 ):
    just enough TLV to walk X.509 and PKCS#7, pure and tested.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:typed_data';
 

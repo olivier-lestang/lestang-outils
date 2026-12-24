@@ -13,7 +13,7 @@
    refreshes the shortcuts a single time, deletes the .lnk of the
    older names and of the other language, so the desktop keeps no
    orphan.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import 'app_language.dart';

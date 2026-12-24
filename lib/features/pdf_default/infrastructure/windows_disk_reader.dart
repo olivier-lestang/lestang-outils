@@ -1,7 +1,7 @@
 /* Windows implementation of the disk port ( lot 185 ): the media
    type of the first physical disk tells SSD from HDD, an unknown
    answer counts as SSD so the check keeps the short delay.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import '../application/ports.dart';

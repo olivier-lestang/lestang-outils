@@ -14,7 +14,7 @@
    Pure code, no I/O, no inference: the probe of ocr_probe.dart hands
    it the two lists and writes the JSONL, the tests of
    test/pdf_ocr_lot476_test.dart walk it with fixtures.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:lestang_outils/features/pdf_reading/domain/page_text.dart';
 

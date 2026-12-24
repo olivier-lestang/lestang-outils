@@ -6,7 +6,7 @@
    ( ribbon, title bar, document tabs, status bar, rail, viewer,
    backstage ), hence the export of palette.dart: one import gives
    the Palette class and this factory.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 

@@ -1,7 +1,7 @@
 /* Internal checked arithmetic and error storage shared by the OCR core
    and its capacity-checked _ex translation unit. C++17 inline variables
    keep one thread-local error buffer across both translation units.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef PDF_OCR_CHECKED_H
 #define PDF_OCR_CHECKED_H
 

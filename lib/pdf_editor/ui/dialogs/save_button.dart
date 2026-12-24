@@ -2,7 +2,6 @@
    live behind the interface: the annotated copy when marks exist,
    the original bytes otherwise, the destination always asked (
    the app never writes over the file it reads ). */
-// SPDX-License-Identifier: MIT.
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

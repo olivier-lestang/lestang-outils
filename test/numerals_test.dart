@@ -2,7 +2,7 @@
    separator of the thousands follows the display language and
    leaves when the caller asks ( the years ), the temperature
    welds its degree sign and the clock keeps its two digits.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lestang_outils/core/l10n.dart' show translateIn;

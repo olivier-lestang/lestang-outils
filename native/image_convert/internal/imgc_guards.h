@@ -6,7 +6,7 @@
    phone sensor 12000 x 9000, and the largest reflex of 2026 stays far
    under 200 Mpx. 256 megapixels leave a wide margin while capping a
    bomb at 768 MiB of RGB.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMGC_GUARDS_H
 #define IMGC_GUARDS_H
 

@@ -3,7 +3,7 @@
    compact2 ( icon squares on two rows ), menu ( a chip that opens
    the full tools in a popup, for the crowded categories ). The
    compaction levels themselves are computed by the pure model.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

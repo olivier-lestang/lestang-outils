@@ -9,7 +9,7 @@
    while still digesting the untouched original bytes: the /ByteRange
    entries are not modified, they exclude the /Contents hole by
    construction.
-   Pure and tested. SPDX-License-Identifier: MIT. */
+   Pure and tested.  */
 import 'dart:typed_data';
 
 import 'package:convert/convert.dart' show hex;

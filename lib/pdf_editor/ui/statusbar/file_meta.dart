@@ -6,7 +6,7 @@
    one fixed height, one centred row, bold words and a 1 px frame in
    the tone of its family ( Olivier asked for the same rule on every
    badge, the modified flag of the title bar included ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

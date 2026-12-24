@@ -7,7 +7,7 @@
    the mode, its values, the filter and the colour space walk the
    argv, the worker chains decode, resize and encode in its
    sandbox.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 import 'src/sandbox_limits.dart';

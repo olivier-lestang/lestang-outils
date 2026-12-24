@@ -3,7 +3,7 @@
    ask of the same file answers null while the first lives, the
    release answers the next ask and walks twice without a hiccup,
    a gone path answers null.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

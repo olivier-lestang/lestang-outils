@@ -12,7 +12,7 @@
    The bar is a RawScrollbar, never the themed Scrollbar: the
    platform theme of the window would put its own thickness and its
    own track back on every desktop.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 

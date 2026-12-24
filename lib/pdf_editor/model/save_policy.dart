@@ -17,7 +17,7 @@
    space.
    No allocation crosses the boundary: eight integers in, one
    integer out, nothing to free, nothing to wipe.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ffi' as ffi;
 import 'dart:io' as io;
 

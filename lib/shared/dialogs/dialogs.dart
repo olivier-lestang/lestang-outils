@@ -14,7 +14,7 @@
    Escape key instead. The text field boxes own their controller in
    a StatefulWidget, the dispose walks the unmount of the box ( after
    the exit animation ), so no rebuild reads a dead controller.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

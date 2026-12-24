@@ -9,7 +9,7 @@
    Lot 366: the re-flow of the panels waits for the release of
    the handle: the frame follows the pointer, the body keeps its
    width under the drag.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';

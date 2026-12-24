@@ -2,7 +2,7 @@
    The bytes stay in a temporary PDF on disk. This file only keeps
    the stable page identities and the plans that name the snapshot
    pages, so the screen can assemble the restored document later.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import '../ocr/ocr_text.dart' show PageOcrWord;
 import 'pages_store.dart';

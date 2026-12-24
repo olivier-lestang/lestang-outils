@@ -10,7 +10,7 @@
    KIP save of the lot 302 ). The names answer their own type
    now, the writer returns them to their slash, and the readers
    walk through [pdfNameOf].
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// One name token of the file ( /Page, /FlateDecode ): the parser
 /// answers it for every name a dictionary VALUE wears, the writer

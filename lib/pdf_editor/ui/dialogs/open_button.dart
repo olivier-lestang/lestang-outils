@@ -1,7 +1,6 @@
 /* Lot 256: the Open entry of the backstage: the file picker of the
    platform ( the picking stays behind the interface, the screen
    owns it ). */
-// SPDX-License-Identifier: MIT.
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

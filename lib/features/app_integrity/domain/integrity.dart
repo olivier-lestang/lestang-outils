@@ -2,7 +2,7 @@
    the pure verdict of the native self check against the hash pinned
    at build time. No IO, no channel: the test suite feeds the three
    values.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The dart define that pins the SHA-256 of the release binary at
 /// build time: --dart-define=APP_BUILD_SHA256=`<hex>`.

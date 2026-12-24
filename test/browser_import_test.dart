@@ -3,7 +3,7 @@
    reads through the copy-then-open road, and the bookmarks come back
    in the order of their folders. A host without the sqlite3 native
    library skips silently.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert' show jsonEncode;
 import 'dart:io';
 

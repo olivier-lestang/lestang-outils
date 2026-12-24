@@ -4,7 +4,7 @@
    pass and a 0.1 degree fine pass, then combines six independent zones
    with an inverse-variance weighted consensus. The RGB source is never
    modified. A separate RAII cache holds the single resampled RGB page.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef PDF_OCR_DESKEW_H
 #define PDF_OCR_DESKEW_H
 

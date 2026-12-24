@@ -1,7 +1,6 @@
 /* Lot 256: the third column of the backstage: the details of the
    picked recent ( size, modified date, folder ) and the Open
    button, the current document answers when nothing is picked. */
-// SPDX-License-Identifier: MIT.
 
 import 'dart:io';
 import 'package:flutter/material.dart';

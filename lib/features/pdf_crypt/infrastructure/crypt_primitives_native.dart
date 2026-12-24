@@ -26,7 +26,7 @@
    lot 496: whole-document _ex exports return the real allocation capacity;
    stream answers are bounded by their ciphertext. Every native buffer is
    released on all paths and no untrusted length reaches a secure wipe.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'dart:io' as io;

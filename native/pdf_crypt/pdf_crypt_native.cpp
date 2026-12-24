@@ -28,7 +28,7 @@
    substr of up to 8 KiB per stream, and the stream regions are searched
    by bisection ( the linear walk compared every region of the file per
    token ).
-   SPDX-License-Identifier: MIT. */
+    */
 #include "pdf_crypt_native.h"
 
 #include "pdfc_secure.h"

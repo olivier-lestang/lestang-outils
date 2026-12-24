@@ -5,7 +5,7 @@
    domain, no warranty ). The to_func sink of the JPEG writer owns the
    memory: no FILE ever opens, the sandbox worker never touches disk
    for a pixel.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "imgc_stb.h"
 
 #include <cstdlib>

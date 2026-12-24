@@ -30,7 +30,7 @@ complète ( tools/build_db.py ) la recopie telle quelle.
 
 Usage :
   python3 tools/migrate_dbs.py
-SPDX-License-Identifier: MIT
+
 """
 import os
 import sqlite3

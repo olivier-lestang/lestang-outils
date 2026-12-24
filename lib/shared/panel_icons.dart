@@ -3,7 +3,7 @@
    information circle ): the paths and the weights come from the SVG
    of the mockup, the colour from the IconTheme of the button, like
    every other icon of the panel.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 /* The icons live in the 24x24 viewport of the mockup, the painter

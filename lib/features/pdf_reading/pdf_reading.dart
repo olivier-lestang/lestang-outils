@@ -4,7 +4,7 @@
    policy of the external links ( lot 189 ), the selectable text of the pages ( lot 235 ).
    The layers:
    domain ( pure, tested ), the worker answers through the sandbox
-   client of the lot 181/182. SPDX-License-Identifier: MIT. */
+   client of the lot 181/182.  */
 export 'domain/display.dart';
 export 'domain/history.dart';
 export 'domain/links.dart';

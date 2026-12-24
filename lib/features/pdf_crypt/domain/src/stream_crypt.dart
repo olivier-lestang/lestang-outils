@@ -13,7 +13,7 @@
    The 64-bit words of SHA-512 / algorithm 2.B live inside
    cryptPrimitives ( package:crypto on the web, the C++ core on the
    desktop ), never in an int of this file.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:typed_data';
 

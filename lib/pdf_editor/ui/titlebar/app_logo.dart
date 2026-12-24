@@ -6,7 +6,7 @@
    for the logo alone: every large editor keeps its name in the
    title of the window and in the help menu, never in the line of
    the commands, where the room belongs to the document.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';

@@ -29,7 +29,7 @@ Usage:
   python3 tools/icon_pipeline.py --check         # verify the installed files match a fresh render
   python3 tools/icon_pipeline.py --verbose       # DEBUG logs ( design-time only, never in release builds )
 
-SPDX-License-Identifier: MIT.
+
 """
 
 import argparse

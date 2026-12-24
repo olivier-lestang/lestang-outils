@@ -1,4 +1,4 @@
-/* Portable job callback registry. SPDX-License-Identifier: MIT. */
+/* Portable job callback registry.  */
 #ifndef LESTANG_NATIVE_WORKER_JOB_CALLBACK_H
 #define LESTANG_NATIVE_WORKER_JOB_CALLBACK_H
 

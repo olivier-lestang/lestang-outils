@@ -3,7 +3,7 @@
    followed by hand so each one is re-checked by the policy, the
    body streams under the cap. Used on the web and the mobile, and
    as the fallback of the desktop when the confined net worker
-   cannot start. SPDX-License-Identifier: MIT. */
+   cannot start.  */
 import 'dart:async';
 import 'dart:typed_data';
 

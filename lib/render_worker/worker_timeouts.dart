@@ -8,7 +8,7 @@
    are tested byte for byte on the same vectors, a timeout says the
    process is stuck, not that the file is corrupt ). Pure Dart
    without any engine import, the tests drive the clock by hand.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The timeout of the render requests ( lot 206ter ): a mute worker
 /// still gets its seventy seconds.

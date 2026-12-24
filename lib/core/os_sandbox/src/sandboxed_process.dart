@@ -4,7 +4,7 @@
    bwrap, Android and iOS rely on the sandbox of the app itself. The
    child always gets the working directory as its only writable
    place.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import 'sandbox_bundle.dart';

@@ -3,7 +3,7 @@
    the free RAM of the machine and the worker count ( the main
    isolate, the background isolates and the pool of render
    processes ), refreshed every second while a document is open.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:async';
 

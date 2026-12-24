@@ -1,5 +1,5 @@
 /* Lot 512: the format detection of the probe.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMGC_DETECT_H
 #define IMGC_DETECT_H
 

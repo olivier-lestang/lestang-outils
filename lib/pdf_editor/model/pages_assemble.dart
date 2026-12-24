@@ -10,7 +10,7 @@
    with 'UI actions are only available on root isolate', the
    regression the pdfrx 3.2.0 upgrade brought over the lot 288
    design.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:io';
 import 'dart:typed_data';

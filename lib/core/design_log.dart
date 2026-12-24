@@ -5,7 +5,7 @@
    next to the executable, like render-debug.log of the render
    channel, the RELEASE never writes. The log tells which lever
    moved when a run misbehaves.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kDebugMode;

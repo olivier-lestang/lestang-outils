@@ -5,7 +5,7 @@
    Lot 519: the separable resize of the tool rides the same file: the
    box keeps its exact areas, lanczos3 answers the quality window
    and the linear option mixes in light.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "imgc_resample.h"
 
 #include <cmath>

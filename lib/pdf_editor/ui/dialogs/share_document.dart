@@ -2,7 +2,6 @@
    Android, the save dialog everywhere else ( the copy carries the
    annotations when marks exist, the semantics sit behind the
    interface like the save ones ). */
-// SPDX-License-Identifier: MIT.
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

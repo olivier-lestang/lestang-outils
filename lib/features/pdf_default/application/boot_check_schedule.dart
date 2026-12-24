@@ -1,6 +1,6 @@
 /* The use case that schedules the boot check in the Run key of the
    current user ( lot 185 ): no admin password, HKCU alone.
-   SPDX-License-Identifier: MIT. */
+    */
 import '../domain/pdf_association.dart';
 import 'ports.dart';
 

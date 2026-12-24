@@ -9,7 +9,7 @@
    And a signed or certified file only accepts INCREMENTAL saves (
    the decision of Olivier, 12/12: append-only, /Prev, a regenerated
    second /ID ): the signature of the original never breaks.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// True when the ByteRange [br] covers the whole file of
 /// [fileBytes] bytes.

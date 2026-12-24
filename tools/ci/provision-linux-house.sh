@@ -16,7 +16,6 @@
 # jq, a bare agent answers "jq not found" and the whole
 # band dies in seconds ( the run 2307 of the 21st walked
 # eight shards to that guard before their first test )
-# SPDX-License-Identifier: MIT.
 set -e
 sudo apt-get update
 sudo apt-get install -y \

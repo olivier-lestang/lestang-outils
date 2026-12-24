@@ -5,7 +5,7 @@
    cannot carry the profile through a re-encode, the pinned
    libjpeg-turbo and libpng will, and the caller deserves to know
    what the input carries.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "imgc_meta.h"
 
 #include <cstring>

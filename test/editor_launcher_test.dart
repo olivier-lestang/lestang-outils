@@ -3,7 +3,7 @@
    ( the editor and the tools ), the identity of their plists and
    the icns their assets carry. Pure code, the provisioning of
    ~/Applications never runs here.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert' show base64Decode;
 import 'dart:io' show File;
 

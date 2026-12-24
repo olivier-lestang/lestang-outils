@@ -2,7 +2,7 @@
    map_traits.g.dart keeps one row per layer, the invariants of the
    spreadsheet are tested here, the CI runs gen_traits.py --check on
    top of them.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart' show Color, Offset;
 
 import 'package:flutter_test/flutter_test.dart';

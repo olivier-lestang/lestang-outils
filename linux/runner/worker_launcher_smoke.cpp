@@ -1,5 +1,5 @@
 /* Runtime contract tests for the native Linux worker launcher.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "worker_launcher.h"
 
 #include <stdio.h>

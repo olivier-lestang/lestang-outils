@@ -15,7 +15,7 @@ actually answer.
 Usage ( from the root of the repo ):
     python3 tools/ci/test_complexity.py            # a readable table
     python3 tools/ci/test_complexity.py --json     # { "test/x.dart": score }
-SPDX-License-Identifier: MIT.
+
 """
 
 import argparse

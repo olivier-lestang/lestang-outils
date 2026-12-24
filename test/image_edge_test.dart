@@ -3,7 +3,7 @@
    that declares a giant canvas dies before any decoder, the ico
    skips its oversized entries and the svg refuses the documents
    too dense to paint.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';

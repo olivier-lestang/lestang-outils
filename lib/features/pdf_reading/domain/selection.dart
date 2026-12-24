@@ -3,7 +3,7 @@
    words and the span of the selection, pure and tested. The rects
    stay in PDF page coordinates ( y up ) like the words of
    page_text.dart.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'page_text.dart';
 
 /// One point of the display frame ( y down, the page turned by

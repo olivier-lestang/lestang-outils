@@ -1,7 +1,7 @@
 /* Lot 284: the License section of the backstage, the mockup's lic
    pane: the license of the app, of the PDF engine and of the fonts,
    plus the open-source note. One row each.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

@@ -7,7 +7,7 @@
    widened the walk: the save of the lot 302 wrote it in the
    middle, other keys follow, the /ProcSet array rides the same
    patch ). Pure Dart on the VM, the zlib stays in memory.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:io' show ZLibEncoder;
 import 'dart:typed_data' show Uint8List;

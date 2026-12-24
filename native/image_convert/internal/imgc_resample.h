@@ -1,6 +1,6 @@
 /* Lot 513: the resample of the conversion plan. Lot 519 adds the
    separable resize of the tool.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMGC_RESAMPLE_H
 #define IMGC_RESAMPLE_H
 

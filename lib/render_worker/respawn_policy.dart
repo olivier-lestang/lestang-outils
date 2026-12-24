@@ -14,7 +14,7 @@
    closes the sandbox road and falls back to the in-process render
    for the rest of the session. Pure Dart without any engine
    import, the tests drive the clock by hand.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:collection';
 

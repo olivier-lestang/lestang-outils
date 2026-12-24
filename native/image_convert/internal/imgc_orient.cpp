@@ -3,7 +3,7 @@
    of the spec: 2 flips horizontally, 3 rotates 180, 4 flips
    vertically, 5 transposes, 6 rotates 90 clockwise, 7 transverses,
    8 rotates 270 clockwise.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "imgc_orient.h"
 
 #include <cstring>

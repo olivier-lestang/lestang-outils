@@ -32,7 +32,7 @@
    between the two tiles without shifting the row; the column
    math walks the slots ( tile + margins ) so a wide rail never
    overflows its rows.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:async';
 

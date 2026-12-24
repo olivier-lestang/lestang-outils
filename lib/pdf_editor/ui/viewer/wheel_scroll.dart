@@ -5,7 +5,7 @@
    ticker, a velocity integrator and a second scroll activity. The mouse
    notch is expressed as a fraction of the viewport, the trackpad keeps
    its native high-frequency pan, and reduced motion keeps a direct jump.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:math' as math;
 

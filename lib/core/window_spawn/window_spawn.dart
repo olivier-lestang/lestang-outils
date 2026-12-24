@@ -4,7 +4,7 @@
    policy, tested ), infrastructure ( the detached spawn, the
    launcher bundle of the editor of the lot 212 ), widgets ( the
    flying ghost and the window fade in ).
-   SPDX-License-Identifier: MIT. */
+    */
 export 'domain/detach_policy.dart';
 export 'infrastructure/detached_spawn.dart';
 export 'infrastructure/editor_launcher.dart';

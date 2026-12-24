@@ -1,21 +1,155 @@
-MIT License
+# Lestang Outils License
 
-Copyright (c) 2026 Olivier Lestang
+## Draft proprietary license with free use of the unmodified application
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+> **Draft for review.** This document is provided for information only and is not legal advice. Complete all bracketed fields and have the text reviewed by a qualified lawyer before publication or use, particularly for international distribution.
+>
+> **Drafting assumptions.** The Licensor is Olivier Lestang. The unmodified application remains free of charge, including for commercial use.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+**Effective Date:** 24/12/2026
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+**Contact:** [olestang@outlook.com](mailto:olestang@outlook.com)
+
+---
+
+## 1. Purpose and definitions
+
+This Agreement governs the use, copying, distribution, and exploitation of Lestang Outils.
+
+For purposes of this Agreement:
+
+- **Licensor** means Olivier Lestang, 13 rue Jacques Prevert, 92240 Malakoff, France, acting as the owner of the rights in the Software;
+- **Software Names** means “Lestang Outils”, “Lestang Tools”, “Lestang Editeur de PDF”, “Lestang PDF Editor”, and any other name or translation that the Licensor uses for the same software;
+- **Software** means the application, source code, documentation, and associated technical materials made available under any of the Software Names, excluding third-party components;
+- **Unmodified Application** means the executable or object-code version of the Software distributed by the Licensor without modification;
+- **Source Code** means the source code of the Software, including C++, Dart, build scripts, and associated technical documentation, excluding third-party components;
+- **Covered Version** means each version of the Software made available by the Licensor under this Agreement after its Effective Date;
+- **Free Use** means the use of the Unmodified Application and the reproduction or distribution of exact, unmodified copies of that application, as permitted by Section 3;
+- **Commercial Use** means any use, reproduction, distribution, or exploitation of the Software for commercial purposes, including use by a business or organization or in connection with a paid product or service, other than the Free Use expressly permitted by Section 3;
+- **Competing Product or Service** means a product or service that competes with the Software or provides functionality substantially similar to the Software, where it is developed or operated using the Source Code or derivative works; independent development without use of the Source Code or derivative works is not restricted by this Agreement;
+- **Commercial License** means a separate written agreement signed by the Licensor under Section 5;
+- **Agreement** means this Lestang Outils License;
+- **Effective Date** means the date stated as the Effective Date at the beginning of this Agreement;
+- **Licensee** means any User that accepts this Agreement or a Commercial License and is granted rights under it;
+- **User** means any natural person or legal entity that accepts this Agreement or exercises any right under it, including by downloading, installing, accessing, using, copying, or distributing a Covered Version, or by consulting the Source Code;
+- **Consumer** means a natural person acting for purposes which are wholly or mainly outside their trade, business, craft, or profession;
+- **Professional User** means a User acting in the course of a trade, business, craft, or profession, including a company, organization, or other legal entity;
+- **Third-party components** means software, libraries, tools, data, fonts, models, or other materials included in or associated with the Software that are not owned by the Licensor and are subject to their own licenses;
+- **Derivative works** means works based on the Source Code or another work, including translations, adaptations, modifications, mergers, transformations, or other works that recast, transform, or adapt the Source Code or other work;
+- **Made available** means provided, distributed, installed, downloaded, accessed, or otherwise made accessible by or for the Licensor;
+- **Use** means any access to, download of, installation of, execution of, consultation of, copying of, reproduction of, distribution of, modification of, or other exploitation of the Software or the Source Code, as the context requires;
+- **Copy** or **reproduce** means to make one or more copies of all or part of the Software or the Source Code in any form or medium, including by downloading, printing, saving, or storing;
+- **Distribute** means to make the Software or the Source Code, or copies of either, available to another person or entity, including by sale, rental, sharing, publication, or making available for download;
+- **Modify** means to alter, adapt, translate, or create a derivative work from the Software or the Source Code;
+- **Exploit** means to use, reproduce, distribute, make available, or otherwise exploit the Software or the Source Code, whether or not for commercial purposes;
+- **Breach** means any act or omission that violates this Agreement;
+- **Royalties** means payments due under a Commercial License;
+- **Audit** means an examination of records relevant to royalty calculations as provided in Section 5;
+- **Termination** means the end of the rights granted under this Agreement in accordance with Section 7;
+
+## 2. Acceptance
+
+By downloading, installing, accessing, using, or distributing a Covered Version, you agree to the terms of this Agreement. If you do not agree, you must stop using the Software.
+
+If you receive the Software on behalf of a company or other organization, you represent that you have the authority to accept this Agreement on its behalf.
+
+## 3. Free license
+
+Subject to compliance with this Agreement, the Licensor grants you a non-exclusive, non-transferable, non-sublicensable, royalty-free, worldwide license to:
+
+1. use the Unmodified Application;
+2. reproduce and distribute exact, unmodified copies of the Unmodified Application, provided that you retain all copyright and license notices and do not imply that the Licensor endorses your use;
+3. consult the Source Code online for information or evaluation purposes, including the right to read, print, and download the Source Code and its associated technical documentation. Any other reproduction, copying, modification, distribution, or creation of derivative works requires the Licensor's prior written authorization.
+
+Free Use is free of charge, including for commercial purposes. It does not grant any ownership right in the Source Code or any right beyond the express permissions in this Section 3.
+
+## 4. Reserved rights and prior authorization
+
+All rights not expressly granted are reserved by the Licensor.
+
+The restrictions in paragraphs 1 to 5 of this Section 4 apply only to the Source Code and derivative works. They do not limit Free Use of the Unmodified Application, including its use for commercial purposes, which remains free of charge under Section 3. Paragraph 6 continues to apply to any copies distributed under Free Use.
+
+Without limiting the foregoing, this Agreement grants no right to:
+
+1. reproduce, copy, modify, adapt, translate, or create derivative works from the Source Code, except for the acts expressly permitted by Section 3(3);
+2. distribute the Source Code or derivative works;
+3. incorporate the Source Code or derivative works into another software product or service;
+4. develop or operate a product or service competing with the Software using the Source Code or derivative works;
+5. make the functionality of the Source Code or derivative works available to third parties as a product or service;
+6. remove or alter copyright, license, or ownership notices, or use the Licensor's trademarks.
+
+The acts described in paragraphs 1 to 5 require a prior written Commercial License, except for the acts expressly permitted by Section 3(3). Compliance with paragraph 6 is required under Free Use and under any other authorization. The fact that Source Code is accessible does not constitute authorization beyond the acts expressly permitted by Section 3(3).
+
+## 5. Commercial license and royalties
+
+Requests for a Commercial License must be sent in writing to the Licensor using the contact details stated at the beginning of this Agreement. The request must describe the proposed use, the Software versions and components concerned, the territory, and the expected commercial terms. The parties will negotiate the Commercial License in good faith.
+
+Any Commercial License must be set out in a written agreement signed by the Licensor. That agreement will specify, among other things:
+
+- the versions and components of the Software covered;
+- the authorized products, services, and uses;
+- the rights to reproduce, modify, distribute, and sublicense;
+- the term and territory of the license;
+- any royalties due, including their calculation base, rate, minimum, and payment terms;
+- reporting, audit, and recordkeeping obligations;
+- ownership and use of modifications made to the Software.
+
+Royalties, when agreed, are set freely in each Commercial License to the extent permitted by applicable law. Unless otherwise agreed, they will be calculated using a base appropriate to the licensed use, such as revenue, licenses, users, seats, or devices. The Commercial License will specify the rate or minimum, currency, reporting frequency, and payment due dates. No royalties are due for Free Use. This Agreement does not set any rate and does not authorize any exploitation of the Source Code without a prior agreement.
+
+The Licensee will keep accurate records relating to royalty calculations and provide reports as agreed in the Commercial License. The Licensor may audit records directly relevant to those calculations upon reasonable notice and during normal business hours, subject to applicable law and confidentiality obligations.
+
+## 6. Intellectual property and notices
+
+The Licensor retains all rights, title, and interest in the Software and its intellectual property. No trademark license is granted.
+
+Third-party components remain subject to their own licenses. This Agreement grants no rights in third-party components and does not modify their terms.
+
+If you are authorized to distribute copies of the Software, you must retain the applicable ownership notices and provide a copy of or link to the applicable license.
+
+## 7. Term and termination
+
+This Agreement applies to each Covered Version from the date it is made available. It applies only to versions made available after the Effective Date and does not apply retroactively. It does not change the license of any version already distributed under another license.
+
+Restrictions on the Source Code remain in force for as long as the applicable intellectual property rights subsist, without automatic conversion to an open-source license, subject to mandatory law.
+
+If you breach this Agreement, the affected use is unlicensed and the rights granted under this Agreement terminate automatically. If the Licensor notifies you of the breach and you cease all violations within thirty days, your rights are reinstated retroactively. Any subsequent violation results in automatic and permanent termination.
+
+Upon termination, you must stop any unauthorized use and, upon request, delete unauthorized copies of the Source Code.
+
+## 8. Disclaimer and limitation of liability
+
+The Software is provided "as is", without any express or implied warranty, to the extent permitted by applicable law.
+
+To the extent permitted by applicable law, the Licensor is not liable for indirect damages, lost profits, or lost data arising from the use of the Software. This limitation does not apply to liabilities that cannot be excluded by law.
+
+## 9. Governing law and disputes
+
+This Agreement is governed by the laws of France, without regard to conflict-of-law rules, subject to any mandatory consumer protection or other mandatory laws of the jurisdiction in which you are located. Nothing in this Agreement limits the right of a user acting as a consumer to bring proceedings before the courts that have jurisdiction under applicable mandatory consumer protection law.
+
+For users acting other than as consumers, the parties will first seek an amicable solution for thirty days. If no agreement is reached, either party may bring proceedings before the courts that have jurisdiction under applicable law, without prejudice to any mandatory rules of jurisdiction applicable to the parties. A Commercial License may contain a different dispute resolution clause agreed between the parties.
+
+## 10. General provisions
+
+This Agreement constitutes the entire agreement between the parties concerning the license of the Software. Any amendment must be in writing and signed by the parties.
+
+If any provision is held unenforceable, the remaining provisions remain in force. The failure to exercise a right does not constitute a waiver of that right. You may not assign your rights without the Licensor's prior written consent.
+
+The English version is the authoritative version. Translations are provided for convenience only.
+
+**Contact:** \[email address\]
+
+---
+
+## Appendix A: Commercial License term sheet
+
+This appendix can serve as the basis for a separate agreement. It is not part of the free license.
+
+- **Licensee and contact details:** \[name and contact information\]
+- **Software and versions covered:** \[specify\]
+- **Authorized products or services:** \[specify\]
+- **Rights granted:** \[use, copying, modification, distribution, sublicensing\]
+- **Term and territory:** \[specify\]
+- **Royalties:** \[calculation base, rate, minimum, payment schedule\]
+- **Reporting and audit:** \[frequency and procedures\]
+- **Modifications and contributions:** \[ownership, reuse, confidentiality\]
+- **Governing law and disputes:** \[specify\]

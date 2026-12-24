@@ -3,7 +3,7 @@
    mode that inverts the rendered pages, and the scale of the
    thumbnails of the rail. The inversion works on the raw BGRA
    pixels of the worker render, pure and tested.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 /// The way the page area shows the pages.

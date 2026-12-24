@@ -5,7 +5,7 @@
    its appearance stream: the stamper writes the result, every reader
    then lists, selects, moves and edits the object, and the author
    and the dates travel with it. Pure, the tests walk it.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:typed_data';
 

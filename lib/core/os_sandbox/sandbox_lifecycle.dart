@@ -20,7 +20,7 @@
    client has the very shape of the network one ( a temp folder, the
    hardening, a watchdog of three seconds ) and 19 of its folders were
    waiting, the oldest from the 11/12, without a single stamp.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:io';
 

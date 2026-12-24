@@ -9,7 +9,7 @@
    436-455 walked out with the module it served. No strut, no
    forced height, no lift: the plain field on the natural line of
    its font, the row of the bar centres it.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

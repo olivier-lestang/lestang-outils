@@ -24,7 +24,7 @@
    The lot 417 stamps the working folder of the worker every minute: a
    client that dies with the app leaves a lestang-net- folder behind,
    and the sweep of the next pool reclaims it.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

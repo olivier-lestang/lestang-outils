@@ -5,7 +5,7 @@
    painters with no context ) call AppScope.of(context) where a
    context exists, the screens that own a translator field receive it
    as a constructor parameter.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/widgets.dart';
 
 import 'package:lestang_outils/core/l10n.dart' show Translator;

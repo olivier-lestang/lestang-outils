@@ -1,7 +1,7 @@
 /* Capacity-checked OCR exports, split from the legacy translation unit so
    each source stays reviewable and below the mobile connector's push limit.
    The build links this file with pdf_ocr_native.cpp; no algorithm lives here.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "pdf_ocr_native.h"
 #include "pdf_ocr_checked.h"
 

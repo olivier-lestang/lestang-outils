@@ -3,7 +3,7 @@
    and the gates of the layers ( the transports at fifteen kilometres,
    the labels of the cities at one ) read the same helper; the strips
    of the rulers of the world read their ticks on the true meridian.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ui' show Rect, Size;
 
 import 'package:flutter/widgets.dart' show Matrix4;

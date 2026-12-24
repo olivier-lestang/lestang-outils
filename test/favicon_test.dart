@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (4 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:convert' show base64Encode, utf8;
 import 'dart:typed_data';
@@ -27,7 +27,7 @@ void main() {
     // original file: favicon_test.dart
     /* The favicons of the shortcuts: the svg renderer answers a png,
        the ico container decodes, the icon links of a page come out
-       ranked and resolved. SPDX-License-Identifier: MIT. */
+       ranked and resolved.  */
     test('the svg renderer paints a filled square', () {
       final png = rasterizeSvgToPng(
           '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
@@ -264,7 +264,7 @@ void main() {
        one hundred distinct hosts, every address https and accepted
        by the policy of the gate, and the argument of the smoke
        belongs to no other mode of the launch.
-       SPDX-License-Identifier: MIT. */
+        */
     test('the smoke walks one hundred sites', () {
       expect(kFaviconSmokeSites.length, 100);
     });
@@ -300,7 +300,7 @@ void main() {
        policy of the gate and sitting in the list of the smoke,
        and the argument of the trace belongs to no other mode of
        the launch ( the smoke included ).
-       SPDX-License-Identifier: MIT. */
+        */
     test('the trace walks its handful of sites', () {
       expect(kFaviconTraceSites, isNotEmpty);
       expect(kFaviconTraceSites.length, lessThan(10));
@@ -337,7 +337,7 @@ void main() {
        board buried the worker under twenty five pages ), the
        failure of a transport never memoizes its host ( a dead
        worker is not the verdict of a chain ). Pure, no network.
-       SPDX-License-Identifier: MIT. */
+        */
     test('the walk limit stays small, the worker breathes', () {
       expect(kFaviconWalkLimit, greaterThan(0));
       expect(kFaviconWalkLimit, lessThan(9));

@@ -11,7 +11,7 @@
    - verify: the per-machine check of the copy ( once per machine,
      section 3 ): every file exists with the manifest size, the
      total matches, and a seeded random sample is re-hashed.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:convert';
 import 'dart:io';

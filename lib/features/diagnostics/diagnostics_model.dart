@@ -8,7 +8,7 @@
    snapshot, the format walks alone and the tests drive it by
    hand. The security log stays bounded by its own rotation, the
    tail reads at most the cap of the file.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:io';
 

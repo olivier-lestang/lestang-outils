@@ -16,7 +16,7 @@
    nothing walked ( the caller keeps the original flow ) and the
    ISO date of xmpIsoDateOfPdfDate answers null when the PDF date
    of the save does not parse: the honest answers never guess.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'dart:io' as io;

@@ -8,7 +8,7 @@
    the barrier wash, the corners, the box width and gaps ) live here
    too, the theme of main.dart and the helpers of views/dialogs read
    them. Sizes of the interface text come from lib/core/style.dart.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 

@@ -1,7 +1,7 @@
 /* Lot 490: the startup barrier reads the one client flight, wears
    the red ring of the HTML mockup and never offers a cancellation or
    a made-up percentage. Lot 491: the same gate serves busy walks.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:async';
 

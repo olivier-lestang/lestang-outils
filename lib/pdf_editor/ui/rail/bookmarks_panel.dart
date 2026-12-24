@@ -1,7 +1,7 @@
 /* Lot 290: the bookmarks panel of the rail: the outline of the
    document flattened into rows ( depth, title, page ), a tap walks
    the stage to the page of the row.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

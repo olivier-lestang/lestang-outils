@@ -6,7 +6,7 @@
    The indeterminate ring follows the HTML mockup: the flat charter
    red on the palette grey track, with no percent invented when the
    worker exposes none.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

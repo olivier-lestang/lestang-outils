@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (2 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:convert';
 import 'dart:typed_data';

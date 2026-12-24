@@ -14,7 +14,7 @@
    shared module of the long labels ( FitText ), the same one the
    title bar reads. Lot 426 brings the strip back to 28 px, the
    row of the browsers.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';

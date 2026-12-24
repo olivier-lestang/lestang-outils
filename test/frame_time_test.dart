@@ -5,7 +5,7 @@
    the store to the disk, the GlassCard drops its backdrop filter
    when the blur retires, and the settings pick the mode with the
    live frame time under it.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ui' show FrameTiming;
 
 import 'package:flutter/material.dart';

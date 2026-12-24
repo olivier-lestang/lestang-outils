@@ -19,7 +19,7 @@
    like the features of geo.db: u32 LE then float32 LE pairs. The kind
    'p' rows are closed fill fragments ( Sutherland-Hodgman ), the 'o'
    rows are open boundary polylines: the cut edges never stroke.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;

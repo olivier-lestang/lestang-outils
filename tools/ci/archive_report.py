@@ -7,7 +7,7 @@ of main for the first arrival of every lot, walks the consolidated
 suite for the groups every lot still answers, and prints the lots
 older than the threshold. The report NEVER deletes anything: it only
 answers the age, a human decides what walks to test/archive/.
-SPDX-License-Identifier: MIT.
+
 """
 
 import argparse

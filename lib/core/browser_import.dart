@@ -9,7 +9,7 @@
    tiles arrive by themselves, the tile icon already fetches them.
    Android and iOS keep the bookmarks of the system to themselves:
    nothing to import there.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert' show jsonDecode, utf8;
 import 'dart:io';
 

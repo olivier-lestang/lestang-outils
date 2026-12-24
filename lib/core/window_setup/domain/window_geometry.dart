@@ -4,7 +4,7 @@
    window whose title band keeps no visible square is brought back
    to the nearest edge of a work area, and the place and size of the
    last session walk through a small string.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
 

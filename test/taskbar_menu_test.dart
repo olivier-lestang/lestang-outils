@@ -1,6 +1,6 @@
 /* The menu of the taskbar ( lot 262 ): the builder alone walks
    here, pure inputs, pure outputs, the labels of the French
-   glossary answer the sections. SPDX-License-Identifier: MIT. */
+   glossary answer the sections.  */
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:lestang_outils/core/l10n.dart';

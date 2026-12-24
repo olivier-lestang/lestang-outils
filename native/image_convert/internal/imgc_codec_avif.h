@@ -9,7 +9,7 @@
    stb table of the lot 513, the finders of the lot 512 never change
    shape. The JPEG XL library stays out of this lot, its format keeps
    the honest IMGC_ERR_NO_CODEC.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMGC_CODEC_AVIF_H
 #define IMGC_CODEC_AVIF_H
 

@@ -2,7 +2,7 @@
    the selection field answers numbers, bounds and its refusals,
    the dialog owns the widgets, the suite owns the grammar alone.
    No engine, no worker, everything runs on the VM.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor/ui/dialogs/'
     'print_selection_dialog.dart';

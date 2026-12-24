@@ -3,7 +3,7 @@
    parsing and the hit test live here, pure and tested. The rects
    arrive in PDF page coordinates ( y up ), the hit test works in
    display coordinates, the caller converts with pdfRectToDisplay.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// One link of one page: its rects in PDF page coordinates
 /// ( [ left, top, right, bottom ], y up ), either an url or the

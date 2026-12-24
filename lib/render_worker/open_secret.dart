@@ -15,7 +15,7 @@
    the secret. What the two sides cannot wipe is the String pdfium
    itself asks for: it lives the length of the open, never longer,
    and the tests pin the wipe of the bytes.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:convert';
 import 'dart:io';

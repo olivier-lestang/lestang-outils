@@ -4,7 +4,7 @@
    already; the raw back and forward buttons arrive as
    PointerDownEvents, this pure mapping tells them apart from
    the plain buttons. Pure Dart, no io inside.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/gestures.dart'
     show kBackMouseButton, kForwardMouseButton;

@@ -12,7 +12,7 @@
    by label and spreads them symmetrically around zero, in units of
    the on-screen lane step. The offset itself is applied at draw time
    ( the geometry is cached across zooms, the lane step is not ).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Path;
 

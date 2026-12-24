@@ -3,7 +3,7 @@
    check, the inference rides fakes, the CI compiles and runs
    this file in seconds where the ONNX smoke of the Dart suite
    cost minutes. A failed check prints NOT OK and the job fails.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "pdf_ocr_native.h"
 
 #include <climits>

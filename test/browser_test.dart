@@ -2,7 +2,7 @@
    browsers, the lookup of their executables, the persisted global
    settings and the tab-separated records of the tiles, the old
    'name url' records still reading.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/browser.dart';
 import 'package:lestang_outils/features/tools/shortcuts.dart';

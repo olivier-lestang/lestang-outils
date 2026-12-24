@@ -7,7 +7,7 @@
    space. The worker process of the next lots keeps this runner to
    itself, one thread and no network. Lot 403: the sessions answer
    the synchronous inference of the native core, the Dart pipeline
-   is gone. SPDX-License-Identifier: MIT. */
+   is gone.  */
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' show Uint8List;
 

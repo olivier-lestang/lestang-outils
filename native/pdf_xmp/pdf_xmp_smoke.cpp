@@ -6,7 +6,7 @@
    declares leaves the flow untouched, the producer escapes its
    entities and the capacity probe answers the needed size. The
    pins answer on stderr, no failure stays mute.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "pdf_xmp.h"
 
 #include <cstdio>

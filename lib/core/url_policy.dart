@@ -4,7 +4,7 @@
    only http and https are allowed at all, and the domains the user
    allowed once for all persist in the preferences ( capped ).
    Pure code, the test suite walks it.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 
 /// The preferences key of the allowed domains.

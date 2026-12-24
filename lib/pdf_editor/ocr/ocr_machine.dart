@@ -10,7 +10,7 @@
    onnxruntime, the runtime of the child, the jpegs of its pages
    ): the rules read the machine, the probe never spawns a
    process, an antivirus never sees a probe.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ffi' as ffi;
 import 'dart:io' show File, Platform;
 

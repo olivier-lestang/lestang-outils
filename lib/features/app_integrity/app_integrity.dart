@@ -6,7 +6,7 @@
    modified or replaced binary cannot run silently. The layers:
    domain ( pure, tested ), application ( the use case ),
    infrastructure ( the native channel through its ports ).
-   SPDX-License-Identifier: MIT. */
+    */
 export 'application/check_app_integrity.dart';
 export 'domain/integrity.dart';
 export 'infrastructure/providers.dart';

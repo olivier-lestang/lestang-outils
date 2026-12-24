@@ -9,7 +9,7 @@
    MissingPluginException, the installer logs the phase in the
    design log and never breaks the startup: the menu decorates the
    icon, a platform that refuses it loses nothing.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';

@@ -5,7 +5,7 @@
    cancel, the sheet and the toast fire their callbacks.
    Lot 366: the confirm box sits without a message and wears the
    cancel verb of the caller ( the gone file box of the recents ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';

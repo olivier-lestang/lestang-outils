@@ -1,5 +1,5 @@
 /* Fail-closed job contract for the confined native worker.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "job.h"
 
 #include "../common/worker_measurement.h"

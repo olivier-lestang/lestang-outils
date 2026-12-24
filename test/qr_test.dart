@@ -3,7 +3,7 @@
    round trip with the reader of the mockup ( reread ): every mask,
    format bit, interleaving and Reed-Solomon block must line up for
    the reader to give the text back.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';

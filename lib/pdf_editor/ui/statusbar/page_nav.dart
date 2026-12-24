@@ -9,7 +9,7 @@
    Lot 327: the editable number walks the shared gabarit of the
    bar ( number_field.dart ): Escape leaves with the page of the
    state, the typed number clamps to the count of pages.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

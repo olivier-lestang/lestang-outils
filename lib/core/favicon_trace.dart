@@ -12,7 +12,7 @@
    their icon inside the page of their wall: when the gate refuses
    the answer the trace says it here, black on white. The release
    ignores the argument and boots normally.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert' show utf8;
 import 'dart:io' show File;
 

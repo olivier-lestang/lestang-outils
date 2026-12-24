@@ -1,6 +1,6 @@
 /* Windows implementation of the boot scheduler port ( lot 185 ):
    the Run key of the current user carries the command of the boot
-   check. SPDX-License-Identifier: MIT. */
+   check.  */
 import 'dart:io';
 
 import '../application/ports.dart';

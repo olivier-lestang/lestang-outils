@@ -19,7 +19,7 @@
    the boot, the rectangle Olivier reported ), the reveal now walks
    behind the post-frame callback and a guard timer keeps a silent
    engine from hiding the app forever.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async';
 import 'dart:ui' show Offset, PlatformDispatcher, Rect, Size;
 

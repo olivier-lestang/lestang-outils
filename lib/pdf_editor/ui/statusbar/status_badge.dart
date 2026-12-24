@@ -4,7 +4,7 @@
    ( shared/ink_badge.dart ): ONE rule for every badge of the app,
    a fixed height, the words centred on both axes, semibold 600 and
    a 1 px frame in the tone of the family.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/style.dart';

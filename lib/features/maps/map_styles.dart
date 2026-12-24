@@ -3,7 +3,7 @@
    points, label thresholds, frame ). The stroke table itself ( one row
    per layer of the three maps ) is generated from tools/maps/
    map-traits.csv into map_traits.g.dart, see map_traits.dart.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';

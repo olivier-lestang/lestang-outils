@@ -1,5 +1,5 @@
 /* Structured, privacy-preserving measurements for confined native workers.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef LESTANG_NATIVE_COMMON_WORKER_MEASUREMENT_H
 #define LESTANG_NATIVE_COMMON_WORKER_MEASUREMENT_H
 

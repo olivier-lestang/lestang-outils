@@ -3,7 +3,7 @@
    the shortcuts ). The url is checked by the pure policy before the
    call, the answer is checked again ( 2xx, under the cap ), the
    transport behind is either the confined net worker ( the default
-   on the desktop ) or a direct client. SPDX-License-Identifier: MIT. */
+   on the desktop ) or a direct client.  */
 import 'dart:convert';
 import 'dart:typed_data';
 

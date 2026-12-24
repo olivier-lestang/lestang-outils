@@ -1,5 +1,5 @@
 /* Lot 512: the JPEG segment walk of the probe.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMGC_JPEG_SCAN_H
 #define IMGC_JPEG_SCAN_H
 

@@ -9,7 +9,7 @@
    Dart libraries from pubspec.yaml. The content stays in French,
    like the info screen; only the title and the headers of the
    columns follow the interface language.
-   SPDX-License-Identifier: MIT. */
+   */
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -49,9 +49,9 @@ const appSources = <_SourceRow>[
       'en continu', 'définitions natives du tchèque'),
   _SourceRow('ro. Wiktionary', 'CC BY-SA 4.0', 'ro.wiktionary.org',
       'en continu', 'définitions natives du roumain'),
-  _SourceRow('projet', 'MIT', 'github.com/olivier-lestang', 'en continu',
+  _SourceRow('projet', 'Lestang Outils License', 'github.com/olivier-lestang', 'en continu',
       'rédaction propre du projet ( glossaires et traductions )'),
-  _SourceRow('Glossaire du générateur du projet', 'MIT',
+  _SourceRow('Glossaire du générateur du projet', 'Lestang Outils License',
       'github.com/olivier-lestang', 'en continu',
       'glossaires anglais et allemands du générateur du site web'),
   _SourceRow('Académie 8e', 'domaine public', 'academie-francaise.fr',

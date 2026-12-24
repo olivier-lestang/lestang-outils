@@ -2,7 +2,7 @@
    reads in the registry of the user answer the verdict. The
    extension must point at the ProgId of the app and the open
    command of the ProgId must launch this very exe.
-   SPDX-License-Identifier: MIT. */
+    */
 import '../domain/pdf_association.dart';
 import 'ports.dart';
 

@@ -1,6 +1,6 @@
 /* The toast of the lot 364: the body of the come back composes
    the name of the file in front of the words of the glossary.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n_gen/fr.dart' as fr;
 import 'package:lestang_outils/core/l10n_gen/en.dart' as en;

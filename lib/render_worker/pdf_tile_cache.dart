@@ -6,7 +6,7 @@
    the age of the tiles, the page the user left last leaves
    first. Pure Dart without any engine import, the test suite
    walks the eviction without a worker.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 /// The LRU of the tiles under one byte budget ( lot 231 ). The

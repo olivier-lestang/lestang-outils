@@ -6,7 +6,7 @@
    carries it. A refusal of the OS is not a failure: the key is wiped by
    the destructor whatever happened, the lock only shrinks the window in
    which the page can reach a file. Best effort, never a throw.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef LESTANG_OUTILS_PDFC_SECURE_H
 #define LESTANG_OUTILS_PDFC_SECURE_H
 

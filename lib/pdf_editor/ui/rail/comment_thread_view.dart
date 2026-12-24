@@ -25,7 +25,7 @@
    charte on its frame and on the frames of its replies, a reply
    keeps 7 px of air from its siblings, and the settings wheel
    carries the Supprimer of a message and of the replies under it.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

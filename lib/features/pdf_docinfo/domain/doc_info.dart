@@ -8,7 +8,7 @@
    executed ), the open action, the signature. No engine, no IO:
    the sandbox worker reads the file and hands the skeleton over,
    the test suite feeds strings.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 
 import '../../pdf_crypt/pdf_crypt.dart';

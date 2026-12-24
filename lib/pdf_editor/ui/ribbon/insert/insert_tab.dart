@@ -1,7 +1,7 @@
 /* Lot 283: the Insert tab, the mockup's insert strip: pages,
    images, the stamp, the header/footer trio, the forms. The buttons live in one declaration file next to this
    assembler ( lot 334 ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import '../ribbon_model.dart';
 import 'insert_buttons.dart';

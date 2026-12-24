@@ -8,7 +8,7 @@
    widget keeps the language of the mockup wherever a slider shows
    up ( the zoom of the status bar today, the opacity of Format
    tomorrow ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 

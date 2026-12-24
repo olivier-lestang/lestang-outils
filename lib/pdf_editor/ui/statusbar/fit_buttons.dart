@@ -1,7 +1,7 @@
 /* Lot 284: the fit buttons of the status bar, the mockup's fitw /
    fith pair at the right end of the footer: fit the page width to
    the stage, fit the whole page. They walk fitWidth / fitHeight.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

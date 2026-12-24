@@ -2,7 +2,6 @@
    documents, the newest first. A tap picks the file ( the details
    column answers ), the trailing button of lot 346 walks a stale
    entry out of the list. */
-// SPDX-License-Identifier: MIT.
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

@@ -6,7 +6,7 @@
    dispose walks the unmount of the box AFTER its exit animation
    ( the lot 383 rule of the password box, the lot 291 comment box
    leaked its controller for ever ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

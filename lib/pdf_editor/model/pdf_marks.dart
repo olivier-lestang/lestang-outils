@@ -28,7 +28,7 @@
    dash array of the page language ).
    All under an MIT or related Apache
    license.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:math' as math;
 
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart';

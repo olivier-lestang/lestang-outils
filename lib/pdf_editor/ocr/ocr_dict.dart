@@ -2,7 +2,7 @@
    the character_dict section of the PaddleOCR yml configs parses
    to the class table: class 0 stays the CTC blank, the trailing
    space of use_space_char closes it, so the class c of a model
-   reads entry c - 1. SPDX-License-Identifier: MIT. */
+   reads entry c - 1.  */
 
 /// Parses the character_dict of a PaddleOCR yml config: the
 /// "  - x" lines under the key, until the next key walks in. A

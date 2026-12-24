@@ -26,7 +26,7 @@
    request, the pair ( client, worker ) ships inside one binary.
    Lot 232: the pixel budget of a giant page, the clamp walks the
    scale of the render down until the answer fits the budget.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:math' show sqrt;
 import 'dart:typed_data';
 

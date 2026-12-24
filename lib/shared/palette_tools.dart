@@ -5,7 +5,7 @@
    so the accent keeps its contrast on the dark chrome. The theme
    of main.dart reads this palette for the tools window, the dialog
    template slots included.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 

@@ -5,7 +5,6 @@
    the wire. Lot 347: the object, font, paragraph and align
    buttons of the mockup's format strip join, they ride the
    single runCommand door like every other button. */
-// SPDX-License-Identifier: MIT.
 
 import '../ribbon_model.dart';
 

@@ -4,7 +4,7 @@
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
    the living comment walks here too (0 pins of 311-590).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:ffi' as ffi;
 import 'dart:io';
@@ -113,7 +113,7 @@ void main() {
        and the signatures of an encrypted file ( the /Contents strings
        decrypted, the ByteRange digested on the original ciphertext ).
        No real password rides here.
-       SPDX-License-Identifier: MIT. */
+        */
 
       group('lot 372 whole-file pitfalls', () {
         test('P1: a nested inline /Encrypt dictionary is blanked whole', () {
@@ -334,7 +334,7 @@ void main() {
        fresh xref. The native twin pins the same /Length1 case in
        native/pdf_crypt/pdf_crypt_smoke.cpp.
        No real password rides here: the file key is a fixed vector.
-       SPDX-License-Identifier: MIT. */
+        */
 
     /* RC4-128 ( /V 2 /R 3, /CFM /V2 ): the object key is
        MD5( fk || obj || gen ) truncated to min( 16 + 5, 16 ) bytes. */
@@ -420,7 +420,7 @@ void main() {
        password bytes. The native twin pins the same decoy, the same table
        and the same bound in native/pdf_crypt/pdf_crypt_smoke.cpp.
        No real password rides here: the file key is a fixed vector.
-       SPDX-License-Identifier: MIT. */
+        */
 
     Uint8List _fk(int n) =>
         Uint8List.fromList(List<int>.generate(n, (int i) => 0x10 + i));
@@ -595,7 +595,7 @@ void main() {
        decryptPdfBytesWith runs the Dart twin, the reference of the desktop,
        on every native veto and answers which pass spoke.
        No real password rides here: the file key is a fixed vector.
-       SPDX-License-Identifier: MIT. */
+        */
 
     Uint8List _fk(int n) =>
         Uint8List.fromList(List<int>.generate(n, (int i) => 0x10 + i));
@@ -745,7 +745,7 @@ void main() {
        the refusals of the lot 391.
        The stream vectors are the ones of the lot 381 ( ISO 32000-2 7.6.2 ),
        the same bytes pdf_crypt_stream_test.dart pins.
-       SPDX-License-Identifier: MIT. */
+        */
 
     Uint8List h(String s) => Uint8List.fromList(hex.decode(s));
     EncryptInfo info(CryptScheme scheme, int lengthBytes, {bool meta = true}) =>
@@ -931,7 +931,7 @@ void main() {
        The symbol is absent on the CI runner and on the web target: the
        test returns without a word there, and the bytes pass of the lots
        367-391 keeps answering.
-       SPDX-License-Identifier: MIT. */
+        */
 
     Uint8List h(String s) => Uint8List.fromList(hex.decode(s));
     EncryptInfo info() => EncryptInfo(
@@ -1013,7 +1013,7 @@ void main() {
        - a reference the file does not hold keeps the old veto ( all or
          nothing ), the /Encrypt entry included.
        The stream vector is the AESV3 one of the lot 381.
-       SPDX-License-Identifier: MIT. */
+        */
 
     Uint8List h(String s) => Uint8List.fromList(hex.decode(s));
     EncryptInfo info(CryptScheme scheme, int lengthBytes, {bool meta = true}) =>
@@ -1145,7 +1145,7 @@ void main() {
        What it must NOT take: the clear copies, the request files, the tiles
        of the render folder ( one stat per tile for nothing ), and a folder
        deeper than its bound.
-       SPDX-License-Identifier: MIT. */
+        */
 
       test('lot 408: the sweep drops the ciphertext leaves, keeps the rest', () {
         final root = Directory.systemTemp.createTempSync('lot408');
@@ -1215,7 +1215,7 @@ void main() {
        The stream vector is AESV3 with the file key of the lot 381 ( the
        object key IS the file key ), and the clear bytes are the zlib stream
        of '6 0 << /Type /Page /Parent 2 0 R >>' ( /First 4 ).
-       SPDX-License-Identifier: MIT. */
+        */
 
     Uint8List h(String s) => Uint8List.fromList(hex.decode(s));
     EncryptInfo info() => EncryptInfo(
@@ -1340,7 +1340,7 @@ void main() {
        pins that the binding never names one the core does not carry, and
        compares the attached core with the pure Dart twin on the published
        paths. Without PDFC_LIB it skips, the local run keeps its twins.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final path = Platform.environment['PDFC_LIB'] ?? '';
       if (path.isEmpty) {
@@ -1430,7 +1430,7 @@ void main() {
        the shape of the signature decryption when no key rides, and the fact
        that a password which opens nothing answers no session instead of a
        handle nobody closes.
-       SPDX-License-Identifier: MIT. */
+        */
 
     Uint8List h(String s) => Uint8List.fromList(hex.decode(s));
     const List<String> _kExports = <String>[
@@ -1562,7 +1562,7 @@ void main() {
        reopened it. The copy carried no /Encrypt any more, so the next open
        asked nothing and the tab lost its lock. This file pins the decision
        the worker reads ( [pdfiumHopeless] ) and the tooltip of the tab.
-       SPDX-License-Identifier: MIT. */
+        */
 
     /// The report as cryptReport shapes it, the keys the worker reads.
     Map<String, dynamic> report({
@@ -1678,7 +1678,7 @@ void main() {
        the password opened. This file pins the surface the worker reads
        now: the report takes the check a caller already ran and answers the
        very same map, and the free mode still reads the EMPTY password.
-       SPDX-License-Identifier: MIT. */
+        */
 
     Uint8List h(String s) => Uint8List.fromList(hex.decode(s));
     /// The R6 fixture of the suite ( user123 / owner456 ): /U, /O, /UE, /OE
@@ -1800,7 +1800,7 @@ void main() {
        environment on both compilers, and this file pins the three halves of
        that contract: no define anywhere, both sources go through the reader,
        and the /W4 /WX of the real build stays in place.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final cmake = File('windows/CMakeLists.txt').readAsStringSync();
@@ -1862,7 +1862,7 @@ void main() {
     // original file: pdf_crypt_lot494_test.dart
     /* Lot 494: the hardening of the crypt boundary, read on the sources:
        the scheme codes of the two sides, the measurable lock of the key
-       pages and the allocator rule. SPDX-License-Identifier: MIT. */
+       pages and the allocator rule.  */
 
     String _read(String p) => File(p).readAsStringSync();
 

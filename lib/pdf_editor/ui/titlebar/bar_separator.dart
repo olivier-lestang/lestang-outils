@@ -3,7 +3,7 @@
    on the bar. It splits the groups of the bar the way every large
    editor does ( the file commands, then the history, then the name
    of the document ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';

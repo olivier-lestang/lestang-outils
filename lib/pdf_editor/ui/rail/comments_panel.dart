@@ -14,7 +14,7 @@
    filters stand 24 px tall in 7 px rounded frames, the three
    filters read Statut, Auteur and Page in that order and the page
    picks its number in a menu, no field asks to type it.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

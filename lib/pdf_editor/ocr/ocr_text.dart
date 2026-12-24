@@ -9,7 +9,7 @@
    the page printed: the reconstitution on copy is risky, the
    raw text never invents the joint.
    Pure code, the test suite walks it.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:math' as math;
 

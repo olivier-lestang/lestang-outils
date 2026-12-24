@@ -15,7 +15,7 @@
    the moves, the style walks and the page turns, and the erasure
    of the object walks the thread away with it. Pure Dart, no
    widget and no io, the tests walk every rule.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:lestang_outils/pdf_editor/model/pdf_annot_meta.dart'
     show pdfAnnotDateTz;

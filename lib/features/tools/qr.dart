@@ -15,7 +15,7 @@
    labels sit muted above them, the placeholders keep the grey
    #9ca3af of the site, and the six pairs of the palette follow the
    blue family of PATCH213, the violet pairs of the mockup leave.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:io' show File;
 import 'dart:math' as math;

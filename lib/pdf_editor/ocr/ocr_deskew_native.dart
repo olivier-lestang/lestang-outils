@@ -1,7 +1,7 @@
 /* Lot 503: FFI binding for the native lower-edge deskew estimator and its
    single-owner RGB page cache. The cache returns a borrowed RGB view and an
    owning pointer. Only the owner is released, in a finally path by the worker.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' show Uint8List;
 

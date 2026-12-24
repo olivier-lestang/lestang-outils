@@ -20,7 +20,7 @@
    table, the AVIF and JPEG XL libraries keep their honest refusals.
    Lot 528: the vendored libavif and libjxl answer AVIF and JPEG XL
    the same way, only the TIFF decoder keeps its honest later lot.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "image_convert.h"
 
 #include <exception>

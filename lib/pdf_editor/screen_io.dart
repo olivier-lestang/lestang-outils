@@ -3,7 +3,7 @@
    and its overrides, the private walks read them from the
    extension, nothing moves in behaviour, the main file
    breathes.
-   SPDX-License-Identifier: MIT. */
+    */
 
 part of 'screen.dart';
 

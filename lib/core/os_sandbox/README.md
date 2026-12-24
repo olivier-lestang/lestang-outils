@@ -35,4 +35,4 @@ await proc.kill();
 | Linux | `bwrap` : `--unshare-net --unshare-pid`, systeme en lecture seule, workDir en tmpfs |
 | Android / iOS | le sandbox de l app ( uid dedie, stockage scope ) couvre deja tout process enfant |
 
-SPDX-License-Identifier: MIT
+

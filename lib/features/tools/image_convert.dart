@@ -14,7 +14,7 @@
    space ride the options of the sandbox, the worker decodes,
    resizes and encodes in its confinement, and the row of each file
    answers the dims of the target.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';

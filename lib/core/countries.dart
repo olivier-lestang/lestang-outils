@@ -3,7 +3,7 @@
    sorts them by their translated name, the code of the city picks the
    row, a code without a translation falls back to the English name
    the city list carries.
-   SPDX-License-Identifier: MIT. */
+    */
 const Map<String, Map<String, String>> _names = {
   'AD': {
     'fr': 'Andorre', 'en': 'Andorra', 'es': 'Andorra', 'pt': 'Andorra',

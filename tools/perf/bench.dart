@@ -12,7 +12,7 @@
    repo ( lib/render_worker/pdf_skeleton.dart, lot 217
    R2 ): the exact structural text the worker of the app scans
    today, through the same scanDocInfo.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:async';
 import 'dart:convert';

@@ -4,7 +4,7 @@
    or a webp that hides its canvas or announces a giant one ( the
    decompression bomb ) never reaches the display. The answer is
    the largest edge in pixels, null when the header stays silent.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The largest edge the header of [bytes] declares, null when the
 /// bytes are not a png, a jpeg, a gif or a webp, or when the

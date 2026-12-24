@@ -26,7 +26,7 @@
    language replaces the western ones inside the same function and
    every screen follows, the module stays the only place that
    knows how a number is written.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 import 'package:lestang_outils/core/l10n.dart' show groupedNumber;

@@ -3,7 +3,6 @@
    declaration per tab, the assembler next door gathers the
    categories, the specs keep their names and their ids stay on
    the wire. */
-// SPDX-License-Identifier: MIT.
 
 import '../ribbon_model.dart';
 

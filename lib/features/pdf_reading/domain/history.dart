@@ -2,7 +2,7 @@
    the run lands here with its label and the size of the mark list
    after it, the panel shows the actions and a tap walks the marks
    back to the chosen point. Pure code, the test suite walks it.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// One recorded action: its label and the mark count after it.
 class HistoryEntry {

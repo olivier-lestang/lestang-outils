@@ -4,7 +4,7 @@
    organiser exports the annotated file when the user picks save )
    and the session file whose JSON survives a crash. The pure
    encode/decode of the session lives in pdf_pages_model, the tests
-   walk it. SPDX-License-Identifier: MIT. */
+   walk it.  */
 import 'dart:async';
 import 'dart:io';
 

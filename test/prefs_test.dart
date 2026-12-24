@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (2 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/prefs_migration.dart';
@@ -17,7 +17,7 @@ void main() {
     // original file: prefs_migration_test.dart
     /* The pure half of the lot 264 and its repair of the lot 266: the
        keys the old identity carries, the walk of the prefixed names,
-       the merge of the lists. SPDX-License-Identifier: MIT. */
+       the merge of the lists.  */
     test('a key the store owns keeps its own value', () {
       final moved = legacyKeysToMove({
         'langue',
@@ -58,7 +58,7 @@ void main() {
   group('prefs union', () {
     // original file: prefs_union_test.dart
     /* The pure half of the union store ( lot 267 ).
-       SPDX-License-Identifier: MIT. */
+        */
     test('a change keeps every key of the disk', () {
       final out = applyUnionChange(
           {'flutter.a': 'x', 'flutter.b': true}, 'flutter.c', 3);

@@ -2,7 +2,7 @@
    content of a stream dies at its boundary, the object streams
    ride inflated, the markers of the binary noise never reach the
    scan. Pure Dart on the VM, the zlib stays in memory.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:io' show ZLibEncoder;
 import 'package:flutter_test/flutter_test.dart';

@@ -11,7 +11,7 @@
    DNS resolution, a DNS name that rebinds to a private address after
    the check stays a risk; the confined net worker ( the default on
    the desktop ) lowers it, it resolves inside the sandbox.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The verdict of the check of one url.
 enum NetVerdict {

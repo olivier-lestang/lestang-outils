@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (3 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -108,7 +108,7 @@ void main() {
        the caller asks for it with anyStatus. Pure, no network: a
        fake transport answers the calls, the policy and the cap stay
        armed.
-       SPDX-License-Identifier: MIT. */
+        */
     test('the gate throws the 403 of a wall by default', () async {
       final gate = NetGate(_FakeTransport([
         (403, Uint8List.fromList('the wall'.codeUnits)),
@@ -169,7 +169,7 @@ void main() {
     /* The pure parts of the network gate ( lot 195 ): the url policy
        ( schemes, credentials, the local hosts of every disguise ), the
        answer rules, and the gate itself on a fake transport.
-       SPDX-License-Identifier: MIT. */
+        */
     const policy = NetPolicy();
 
     test('only http and https leave the app', () {
@@ -346,7 +346,7 @@ void main() {
     /* The waves of one pass of the net worker ( lot 210 ): the requests
        of a pass answer eight by eight, the tail keeps its own shorter
        wave, the nine cities of the weather read in two.
-       SPDX-License-Identifier: MIT. */
+        */
     test('an empty pass answers nothing', () {
       expect(netPassWaves(const <File>[]), isEmpty);
     });

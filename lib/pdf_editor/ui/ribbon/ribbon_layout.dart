@@ -2,7 +2,7 @@
    Dart: every tab assembler ( ribbon/home/home_tab.dart ... )
    builds its categories from the one-file-per-button specs, this
    file only lists the tabs in the mockup order. Pure data.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'home/home_tab.dart';
 import 'insert/insert_tab.dart';

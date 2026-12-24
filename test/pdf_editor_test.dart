@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (29 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -814,7 +814,7 @@ void main() {
        walks a stale recent out, the close walks the user back,
        and the blank PDF builder writes a file that never lies about
        itself ( the offsets of the xref compute while the objects
-       append ). SPDX-License-Identifier: MIT. */
+       append ).  */
     testWidgets('the eight entries sit in the first column',
         (tester) async {
       tester.view.physicalSize = const Size(1400, 900);
@@ -926,7 +926,7 @@ void main() {
        pure function of the flag and the marks, the dialog names the
        document and answers its two buttons, the barrier keeps the tab
        when the user walks away.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the unsaved truth reads the flag and the marks', () {
       expect(docHasUnsavedChanges(marksCount: 3, savedMarks: 3), isFalse);
@@ -998,7 +998,7 @@ void main() {
        every session, the stale walk reads the clock the caller hands
        ( the pure half of draft_files.dart ), the io half never
        throws, a folder that refuses answers the log door alone.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the hash of the draft name walks the same walk every run', () {
       /* the FNV-1a walk, checked against its published vectors */
@@ -1086,7 +1086,7 @@ void main() {
        them apart, the stale walk reads the clock the caller hands (
        the pure half of edit_temp_files.dart ), the purge walk itself
        needs a live folder, it answers the log door alone.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the prefix tells the temps of the page walks', () {
       expect(isEditTempFile('/tmp/lestang-v2-edit-1765287743210.pdf'),
@@ -1130,7 +1130,7 @@ void main() {
     /* Lot 289: the export tasks of the v2 editor: the compressed PDF
        and the PDF/A archive assemble their bytes from the JPEGs of the
        worker and the point sizes of the pages. Pure Dart, no engine.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('compressTask assembles a PDF from jpegs and point sizes',
         () async {
@@ -1173,7 +1173,7 @@ void main() {
        justification, the line spacing and the colours of the
        marks, their /Q /DS /IC export and their read back, the
        palette hands its swatch. Pure walks.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the copies keep align, lineSpacing and fillColor', () {
       const m = PdfMarkModel(
@@ -1340,7 +1340,7 @@ void main() {
     /* Lot 347: the frozen criteria of the Définir par défaut: the
        freeze reads a mark, the encode walks the preferences and back,
        a blank or a rotten string never breaks the birth of a mark.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the frozen criteria walk the preferences and back', () {
       const d = MarkDefaults(color: 0xff00ff00, fontSize: 18, dashed: true);
@@ -1377,7 +1377,7 @@ void main() {
        model carries it, the copies keep it, the export writes it as
        /CA on the annotation and as an ExtGState on its appearance,
        the import reads it back. Pure walks, the test suite judges.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('annotFromMark writes the /CA of a faded mark, never of a full one',
         () {
@@ -1488,7 +1488,7 @@ void main() {
        the other angles, no float dust, no minus zero ) and /Rotation
        rides along for the other editors ( Foxit and PDF-XChange write
        it, Adobe answers /Rotate, PXC carries fractionary values ).
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('norm360 keeps the angle inside 0..359', () {
       expect(norm360(0), 0);
@@ -1881,7 +1881,7 @@ void main() {
     /* Lot 287: the annotations of the v2 editor: the metadata module,
        the mark to annotation converter, the store of the overlay and
        the incremental write of the stamper.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('pdfAnnotDateTz writes the instant with its UTC offset', () {
       expect(pdfAnnotDateTz(DateTime.utc(2026, 12, 8, 0, 56)),
@@ -2437,7 +2437,7 @@ void main() {
        the way the mockup draws it, a pick walks setZoomPercent, and
        the rail resizes behind its handle. Lot 366: the resize waits
        for the release before the panel re-flows. */
-    // SPDX-License-Identifier: MIT.
+    // 
 
     testWidgets('Escape cancels the typed number of the field',
         (tester) async {
@@ -2664,7 +2664,7 @@ void main() {
        its sha256, and every yml dictionary parses to its pinned
        character count. The weights are binaries, they only travel
        through the git of Olivier, the pins say what the engine
-       accepts. SPDX-License-Identifier: MIT. */
+       accepts.  */
     test('every pinned OCR file answers with its pins ( lot 337 )',
         () async {
       for (final f in ocrAllPinnedFiles) {
@@ -2712,7 +2712,7 @@ void main() {
        setUp lands after the invariant. The double tap of the
        stand-in holds the single taps of the blank: every tap pumps
        past its window before its assert.
-       SPDX-License-Identifier: MIT. */
+        */
 
     testWidgets('the bare layer answers the mouse drag',
         (tester) async {
@@ -2875,7 +2875,7 @@ void main() {
        /proc/meminfo walks a fixture, the probe itself answers or
        stays null ( the Linux CI runner walks /proc/meminfo for real,
        the Windows and macOS probes answer the machines of Olivier ).
-       SPDX-License-Identifier: MIT. */
+        */
     test('the meminfo parser reads the total of the machine', () {
       const fixture = 'MemTotal:       16326452 kB\n'
           'MemFree:         2412836 kB\n'
@@ -2931,7 +2931,7 @@ void main() {
        extras, the quiet death retries once, the violation and the
        spent budget fail the session, the pressed machine vetoes the
        extra spawns ( lot 342 ).
-       SPDX-License-Identifier: MIT. */
+        */
     final bytes = Uint8List(0);
 
     test('the workers spawn only under a real backlog', () async {
@@ -3088,7 +3088,7 @@ void main() {
        greedy decode ) lives in the C++ core of the lot 402, its
        native smoke walks every piece on the CI, the pure Dart twins
        and their tests are gone.
-       SPDX-License-Identifier: MIT. */
+        */
     test('the yml dictionary parses and the space closes it ( lot 337 )', () {
       const yml = 'PostProcess:\n  character_dict:\n  - a\n  - b\r\n'
           '  - c\nNext:\n  x: 1';
@@ -3130,7 +3130,7 @@ void main() {
        composition folds the split diacritics, the line bands read
        the flow ( the source of truth of the copy ), the hyphen at
        the end of a line stays what the page printed.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the confidence filter drops the doubtful words', () {
       final words = [
@@ -3248,7 +3248,7 @@ void main() {
        answer walk the same JSON shapes as the worker. Pure code, no
        process spawns here ( the confined child answers the runs of
        the machine of Olivier, the CI keeps its Linux runner without
-       the spawn ). SPDX-License-Identifier: MIT. */
+       the spawn ).  */
     test('the sidecar of a request carries the session and the id',
         () {
       expect(ocrRequestPayloadName('ab12', 7), 'req-ab12-7.bin');
@@ -3301,7 +3301,7 @@ void main() {
     /* Lot 353: the opacity steps of the ribbon button, pure walks:
        the cycle of the four steps, the store op of one tap, the
        button rides the object and the text strips.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the cycle of the opacity steps closes on itself', () {
       expect(nextOpacity(1.0), 0.75);
@@ -3346,7 +3346,7 @@ void main() {
        death of the redo branch on a new push, the eviction of the
        oldest step and the cleanup of the temps. Pure walks, the
        recorder answers for the delete callback of the screen.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the unified history walks back through every kind of step', () {
       final dropped = <String>[];
@@ -3457,7 +3457,7 @@ void main() {
        the rotation, the deletion, the duplication, the insertion, the
        extraction, the expansion of the inserted documents and the
        remap of the marks. Pure Dart, no engine.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('normRotation keeps the angle inside 0..359', () {
       expect(normRotation(0), 0);
@@ -3636,7 +3636,7 @@ void main() {
        Lot 430: the bandeau of the search walked out of the stage, the
        box of the title bar is the one door of the search ( its walk
        lives in the Lot 430 group of test/pdf_lots_test.dart ).
-       SPDX-License-Identifier: MIT. */
+        */
 
     testWidgets('BookmarksPanel lists the rows, a tap answers the page',
         (tester) async {
@@ -3779,7 +3779,7 @@ void main() {
        never rebuilds during the travel ), the settle applies the
        target ONCE at the release, a release outside the viewer
        cancels instead of applying the last focal.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the focal correction keeps the point under the fingers', () {
       /* ( 100 + 50 ) * 1.5 - 50 = 175: the focal stays put */
@@ -3867,7 +3867,7 @@ void main() {
     /* Lot 352: the review states of the third parties ( /Marked,
        /Accepted ... ) parse into the model, they never become marks
        and the map voyage keeps them. Pure walks, the suite judges.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('annotFromParsedDict reads /StateModel and its /State', () {
       final a = annotFromParsedDict({
@@ -3920,7 +3920,7 @@ void main() {
        reads theirs back tolerantly, the mark to annotation bridge
        carries the fragments, the appearance paints them run by run
        and line by line. Pure walks, no widget, no io.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the runs walk to the rich contents and back, stable', () {
       const runs = [
@@ -4288,7 +4288,7 @@ void main() {
        the rotation handle and the styled runs of the typewriter:
        the compact JSON of a session keeps them, the old sessions
        without them read their defaults. Pure walks.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('markToMap rides the rotation and the runs, the roundtrip keeps them', () {
       final map = markToMap(
@@ -4337,7 +4337,7 @@ void main() {
        backstage covers the stage under the title bar when the File tab
        opens. The screen
        behind ( the worker, the files ) is not under test here.
-       SPDX-License-Identifier: MIT. */
+        */
 
     testWidgets('empty stage: the mockup window with the empty viewer',
         (tester) async {
@@ -4662,7 +4662,7 @@ void main() {
     // original file: pdf_editor_side_buttons_test.dart
     /* Lot 333: the pure mapping of the raw side buttons of the
        mouse, back rides the undo, forward rides the redo, the plain
-       buttons answer nothing. SPDX-License-Identifier: MIT. */
+       buttons answer nothing.  */
 
     test('the side buttons of the mouse ride the undo ( lot 333 )', () {
       expect(sideRideOf(kBackMouseButton), -1);
@@ -4687,7 +4687,7 @@ void main() {
        signed file: the original bytes never move, /Prev walks the
        chain, the second /ID regenerates at every save while the first
        keeps the identity of the original.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the ByteRange covers the whole file only when it spans it',
         () {

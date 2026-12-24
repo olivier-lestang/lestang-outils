@@ -10,7 +10,7 @@
    not carry them here ), the helpers pass them to every AlertDialog.
    Lot 367: the file walks to the shared views/dialogs/ layer, the
    dialog boxes are common to the two windows of the app.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/style.dart';

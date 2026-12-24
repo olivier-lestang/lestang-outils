@@ -7,7 +7,6 @@
 # ~/lestang-outils: the guard fails loudly before touching launchd
 # when the clone lives elsewhere.
 # Usage: bash tools/ci/install_heartbeat_launchagent.sh
-# SPDX-License-Identifier: MIT.
 set -euo pipefail
 
 script="$HOME/lestang-outils/tools/ci/heartbeat_house.sh"

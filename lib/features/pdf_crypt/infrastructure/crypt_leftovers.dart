@@ -14,7 +14,7 @@
    document still opens ( the signature check of that one file falls back
    on the clear copy, the rule of the lot 405 ). The failure is benign by
    construction, which is why the sweep may be that simple.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 /// The suffix the worker appends to the sandbox copy it encrypts in place.

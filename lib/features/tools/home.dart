@@ -1,7 +1,7 @@
 /* Home screen: the logo of the application alone, centred on the
    screen ( lot 142 ). The side panel widens while this screen shows,
    the home button of the bar returns to it from any other screen.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 

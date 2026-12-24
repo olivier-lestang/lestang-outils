@@ -11,7 +11,7 @@
    boxes of the marks keep answering the marks overlay. Lot 507:
    a realigned word rides its affine quad and the gate claims the
    polygon, not the corners of its bounding rectangle.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'

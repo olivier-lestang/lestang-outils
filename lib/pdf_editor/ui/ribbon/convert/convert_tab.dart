@@ -1,6 +1,6 @@
 /* Lot 283: the Convert tab, the mockup's convert strip: the JPEG
    conversion, the optimize pair. The buttons live in one declaration file next to this
-   assembler ( lot 334 ). SPDX-License-Identifier: MIT. */
+   assembler ( lot 334 ).  */
 
 import '../ribbon_model.dart';
 import 'convert_buttons.dart';

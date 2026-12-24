@@ -23,7 +23,7 @@
    capacity BEFORE the pixels: the target dims and a conservative
    output bound, the facade allocates once and the double walk of
    the capacity probe retires.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMAGE_CONVERT_H
 #define IMAGE_CONVERT_H
 

@@ -4,7 +4,7 @@
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
    the living comment walks here too (0 pins of 311-590).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -168,7 +168,7 @@ void main() {
        click, the Deplier button of the right end brings it back and
        only shows while the strip is folded. The row reads Affichage
        after the rename, Protéger right after it.
-       SPDX-License-Identifier: MIT. */
+        */
 
     Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
@@ -251,7 +251,7 @@ void main() {
        mockup ( 104 px wide, steps of five between 25 and 400 ), the
        loading wheel turns an arc of the accent, and no Material
        indicator answers the walks of the window any more.
-       SPDX-License-Identifier: MIT. */
+        */
 
     Widget _host(Widget child) =>
         MaterialApp(home: Scaffold(body: Center(child: child)));
@@ -309,7 +309,7 @@ void main() {
     /* Lot 424: the Expand button rides the middle of the tabs and lost its
        chevron, and a ribbon that came for one visit folds at its next
        click, the gesture of Word.
-       SPDX-License-Identifier: MIT. */
+        */
 
       testWidgets('the Expand button rides the tabs and carries no chevron',
           (tester) async {
@@ -401,7 +401,7 @@ void main() {
        of the print and the disabled buttons answer the hover like the
        others; the name of the document runs until 45 px before the search
        box.
-       SPDX-License-Identifier: MIT. */
+        */
 
       const icons = [
         Icons.folder_open_outlined,
@@ -511,7 +511,7 @@ void main() {
        The tabs of the ribbon wear their words in 600, the red seat of
        the charte with white words when they are active and the black
        ink when they are not.
-       SPDX-License-Identifier: MIT. */
+        */
 
       testWidgets('the bar wears its three separators and no app name',
           (tester) async {
@@ -692,7 +692,7 @@ void main() {
        trip are dynamic proofs in win_command_line_smoke.cpp. ACLs, AppContainer
        and handle ownership still require the Windows runner; these source
        checks do not pretend to execute them on Linux.
-       SPDX-License-Identifier: MIT. */
+        */
 
       final native = File('windows/runner/os_sandbox.cpp').readAsStringSync();
       final quoting = File('windows/runner/win_command_line.h').readAsStringSync();
@@ -865,7 +865,7 @@ void main() {
        answers the twin and the loop stays green on both sides ), and
        the source pins keep the native table, the honest eols of the
        lot 524 and the wiring of the CI in one place.
-       SPDX-License-Identifier: MIT. */
+        */
 
     /* The permissions of one scenario: the policy reads the docMdp and
        the two bits of /P it owns, the rest answers true. */

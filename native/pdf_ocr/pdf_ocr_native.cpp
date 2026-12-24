@@ -5,7 +5,7 @@
    deterministic fakes, the CI compiles and runs it in seconds,
    the slow ONNX smoke leaves the Dart suite. The inference rides
    the two callbacks, the core never links onnxruntime.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "pdf_ocr_native.h"
 #include "pdf_ocr_checked.h"
 

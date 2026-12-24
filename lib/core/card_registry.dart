@@ -1,6 +1,6 @@
 /* The card registry: one entry per card of the application, the order
    of the categories and the hidden ones persist in the preferences.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:shared_preferences/shared_preferences.dart';
 
 /* the keys also serve as labels in the glossary, save the world card

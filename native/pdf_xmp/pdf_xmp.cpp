@@ -19,7 +19,7 @@
    the export on DynamicLibrary.process() and falls back on the
    pure Dart twin when the symbol is absent: same walk, same
    fixtures, the contract test proves the two agree.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "pdf_xmp.h"
 
 #include <cstring>

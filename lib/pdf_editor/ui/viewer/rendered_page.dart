@@ -10,7 +10,7 @@
    document keeps its air. Lot 429: the caller names the
    priority of the render ( the rail rides at pri 2, behind the
    page on stage ).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';

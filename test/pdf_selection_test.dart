@@ -2,7 +2,7 @@
    of the display conversion round trips for every rotation, the
    hit test picks the nearest word, the span reads in order with
    its text and its line rects.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 

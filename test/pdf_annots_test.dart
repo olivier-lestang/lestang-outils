@@ -3,7 +3,7 @@
    already in the /Annots array, the tests check the read back, the
    incremental write ( the original bytes never move, the update
    chains through /Prev ), the appearance streams and the removal.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:typed_data';
 

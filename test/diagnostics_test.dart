@@ -2,7 +2,7 @@
    the security log, the formatter of the snapshot. Pure, no
    engine, everything runs on the VM with the temp folder of the
    system.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

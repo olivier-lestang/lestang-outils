@@ -4,7 +4,7 @@
    of lib/ and checks the key exists in the glossary, so no key can
    go missing again. Only pure literals are collected: a key built
    with interpolation or concatenation is not a glossary entry.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:io';
 

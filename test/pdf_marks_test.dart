@@ -2,7 +2,7 @@
    of the fonts of the lot 173 ): the
    model reads in pure Dart, the tests drive the un-rotation of
    the displayed pages, the generator of the content streams and
-   the hit test of the gestures. SPDX-License-Identifier: MIT. */
+   the hit test of the gestures.  */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart';

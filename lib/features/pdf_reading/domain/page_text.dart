@@ -5,7 +5,7 @@
    caller converts the rects to its display frame with
    pdfRectToDisplay ( text_search.dart ), like the hits of the
    search.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The raw answer of the worker for one page: the full text and the
 /// rect of every character ( [ left, top, right, bottom ], y up ).

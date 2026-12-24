@@ -5,7 +5,7 @@
    answers the colour and the dash. The encode walks the
    preferences the same road as the recents, a blank or a rotten
    string answers the plain defaults.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart';
 

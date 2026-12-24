@@ -4,7 +4,7 @@
    A second opt-in hashes the exact frame bytes before the result goes
    to design-debug.log. It never changes preprocessing, inference or
    decoding, and no diagnostic exception crosses the FFI callback.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ffi' as ffi;
 
 import 'package:crypto/crypto.dart' show sha256;

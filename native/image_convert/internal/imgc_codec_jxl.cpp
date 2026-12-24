@@ -5,7 +5,7 @@
    the cap. The jxl buffers of the vendor never cross the boundary:
    the decoder and the encoder own their destroys, the output of the
    encoder grows by doubling until the codestream fits.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "imgc_codec_jxl.h"
 
 #include <cstddef>

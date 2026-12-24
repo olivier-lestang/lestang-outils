@@ -1,7 +1,7 @@
 /* The tests of the highlight builder ( lot 239 ): one annotation
    per line of the span, the rect reordered to [ l b r t ], the
    yellow and the PDF date.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_annot_builder.dart';

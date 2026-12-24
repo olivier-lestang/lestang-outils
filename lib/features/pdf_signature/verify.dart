@@ -7,7 +7,7 @@
    offline and never phones home, the user trusts a certificate by
    its sha256 fingerprint instead. Pure and tested ( the test
    builds its own RSA key and its own CMS ).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 import 'package:convert/convert.dart';

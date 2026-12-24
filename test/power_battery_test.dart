@@ -1,7 +1,7 @@
 /* The battery probes of the lot 246: the pure parsers of the
    native map, the sysfs, pmset and the WMI outputs, and the auto
    energy saver floor. No process, everything runs on the VM.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/power.dart';
 

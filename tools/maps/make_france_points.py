@@ -1,6 +1,5 @@
 # Writes lib/features/maps/france_points.dart from the sub-prefectures of
 # tools/raw.json ( FR_SUBPREFS_STR ), the same points as the web.
-# SPDX-License-Identifier: MIT.
 import json
 import math
 import sys
@@ -29,7 +28,7 @@ head = """/* The sub-prefectures of France, the points of the web
    One town per line: name, a bar, then the position in the plane of
    the map, x = lon * cos(46.245 deg), y = lat, thousandth of degree.
    The string grows again with tools/maps/make_france_points.py.
-   SPDX-License-Identifier: MIT. */
+    */
 import '../database.dart' show NamedPoint;
 
 /* the %d sub-prefectures of the departments */

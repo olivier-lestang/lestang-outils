@@ -14,7 +14,7 @@
    stays free on every line. The call
    rides the platform thread, COM lives in the apartment the
    runner entered at its birth.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef RUNNER_TASKBAR_JUMP_H_
 #define RUNNER_TASKBAR_JUMP_H_
 

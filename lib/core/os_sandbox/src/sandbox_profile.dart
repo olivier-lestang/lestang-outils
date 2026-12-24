@@ -1,6 +1,6 @@
 /* The profile of an OS level sandbox ( lot 181 ): one child process
    of the app runs inside a confinement decided by the operating
-   system itself, not by Dart. SPDX-License-Identifier: MIT. */
+   system itself, not by Dart.  */
 import 'dart:io' show Platform;
 
 /// The confinement mechanism the platform offers.

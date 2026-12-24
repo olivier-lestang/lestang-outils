@@ -16,7 +16,7 @@
    raster the measure of the lots 476 to 478 reads, so the numbers of
    the probe stay comparable.
    Pure math, no import of the framework: the test suite walks every
-   branch without a page. SPDX-License-Identifier: MIT. */
+   branch without a page.  */
 
 import 'dart:math' as math;
 

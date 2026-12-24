@@ -17,7 +17,7 @@
    until the next inference or the end of the page, and a callback
    never throws ( a Dart exception never crosses the FFI boundary,
    the trampolines answer a code ).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert' show utf8;
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' show Uint8List;

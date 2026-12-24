@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (2 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor/model/page_undo_stack.dart';
@@ -38,7 +38,7 @@ void main() {
     // original file: pdf_realign_undo_test.dart
     /* Lot 511: pure contracts of the exact realignment undo state.
        No PDF engine and no Flutter widget are needed for these walks.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('one snapshot restores several pages and keeps the others', () {
       final words = <int, List<PageOcrWord>>{
@@ -189,7 +189,7 @@ void main() {
   group('pdf realign undo widget', () {
     // original file: pdf_realign_undo_widget_test.dart
     /* Lot 511: the thumbnail context menu of the exact realignment undo.
-       SPDX-License-Identifier: MIT. */
+        */
 
     testWidgets('right click restores the selected realigned pages',
         (tester) async {

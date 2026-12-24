@@ -1,7 +1,6 @@
 /* Lot 256: the wide entry button of the backstage, one per action
    of the File menu ( New, Open, Save... ): a full-width outlined
    button, the icon on the left, the same look on every platform. */
-// SPDX-License-Identifier: MIT.
 
 import 'package:flutter/material.dart';
 

@@ -17,7 +17,7 @@
    before ( no font, no image, no page content walks through the
    inflating anymore ). Pure Dart, the zlib stays in memory, the
    tests feed strings.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:convert';
 import 'dart:io' show ZLibDecoder;

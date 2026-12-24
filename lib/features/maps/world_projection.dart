@@ -1,7 +1,7 @@
 /* The Equal Earth projection of the web ( js/monde/carte-monde.js ):
    the same coefficients, the same Newton inversion; plus the subsolar
    point and the night polygon for the world map day-night shading.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:math' as math;
 import 'dart:ui' show Offset;
 

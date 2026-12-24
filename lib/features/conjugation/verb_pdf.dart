@@ -9,7 +9,7 @@
    stroke of the Polish l, the comma below of the Romanian s ),
    which the built-in fonts of the PDF format cannot; without a
    system font the Western languages survive alone.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show Color;

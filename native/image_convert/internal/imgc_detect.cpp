@@ -7,7 +7,7 @@
    Lot 527: the vendored libwebp answers the real bytes: the VP8L
    signature of the spec is 0x2F, the synthetic fixture of the lot
    512 rode a 0x2E the probe mirrored, the real encoder revealed it.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "imgc_detect.h"
 
 #include <cstring>

@@ -23,7 +23,7 @@
    code snippets ( the .pw-out of the generator ), the four old
    callers keep their behaviour untouched ( both flags default to
    false ).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 import 'package:lestang_outils/shared/glass_card.dart' show glassFill, glassFillStrong, glassBorder;

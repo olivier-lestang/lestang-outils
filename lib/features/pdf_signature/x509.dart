@@ -2,7 +2,7 @@
    ( lot 241 ): the fields the chain walk needs, the subject, the
    issuer, the validity, the RSA public key and the signature of
    the certificate itself. Pure and tested.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 import 'package:convert/convert.dart';

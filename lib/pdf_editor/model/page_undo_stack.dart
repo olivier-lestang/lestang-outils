@@ -26,7 +26,7 @@
    redo brings it back unchanged ).
    Pure Dart, no io inside: the caller hands the delete
    callback, the test suite walks every branch with a recorder.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart'
     show PdfMarkModel;

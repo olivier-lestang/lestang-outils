@@ -1,7 +1,6 @@
 /* Lot 256: the Optimize PDF entry of the backstage: the compressed
    copy of the document ( the same pipeline the Convert strip
    offers ). */
-// SPDX-License-Identifier: MIT.
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

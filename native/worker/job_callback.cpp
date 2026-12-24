@@ -1,4 +1,4 @@
-/* Portable job callback registry. SPDX-License-Identifier: MIT. */
+/* Portable job callback registry.  */
 #include "job_callback.h"
 
 #include <string>

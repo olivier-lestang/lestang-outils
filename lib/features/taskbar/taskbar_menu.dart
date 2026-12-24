@@ -23,7 +23,7 @@
        of the tools, dynamic ones for the recents, five shown );
      - iOS: the quick actions of the home screen ( four shown ),
        static and dynamic, the decision of the product waits.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:lestang_outils/core/launch_modes.dart'
     show kCardArg, kToolsArg;
 import 'package:lestang_outils/core/l10n.dart';

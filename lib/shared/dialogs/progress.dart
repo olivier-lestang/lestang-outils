@@ -4,7 +4,7 @@
    the mockup shows 45 % ), a null notifier walks the indeterminate
    bar. The Cancel action answers false, the barrier stays silent (
    the box does not close on an outside tap ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

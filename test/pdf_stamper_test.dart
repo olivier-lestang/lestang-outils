@@ -6,7 +6,7 @@
    update: the original bytes never move, the stamped pages grow
    their contents into an array, the resources arrive through
    the parent, and the stranger pages answer with an error.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:typed_data';
 

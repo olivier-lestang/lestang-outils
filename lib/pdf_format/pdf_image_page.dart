@@ -1,5 +1,5 @@
 /* Pure PDF page builder for one already encoded JPEG.
-   The decoder stays inside the image sandbox. SPDX-License-Identifier: MIT. */
+   The decoder stays inside the image sandbox.  */
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';

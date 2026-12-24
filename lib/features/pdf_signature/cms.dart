@@ -1,6 +1,6 @@
 /* The PKCS#7 / CMS SignedData reader ( lot 241 ): the
    certificates and the signer infos of one /Sig dictionary.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 import 'der.dart';

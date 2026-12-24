@@ -4,7 +4,7 @@
    status bar the page navigation, the layout switch, the zoom
    control and the fit buttons. Lot 366: the quick language
    segment walked out of the bar.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 import 'package:flutter_test/flutter_test.dart';

@@ -4,7 +4,7 @@
    of the user never hears about it: a crash costs minutes of
    work, the recovery proposes the annotations of the draft at
    the reopening. Pure walks first, the io never throws.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:io';
 

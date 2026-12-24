@@ -16,7 +16,7 @@
    Pure geometry, no widget and no controller: the viewer measures
    its pages and its window, this file ranks them, the tests walk
    the corners without a page tree.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ui' show Rect;
 
 /// How much of [page] the [viewport] shows: 0 when the two never

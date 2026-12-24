@@ -10,7 +10,7 @@
    NativeBufferScope owns every allocation from one try/finally. Its
    replace operation forgets the old pointer BEFORE the new allocation,
    so an allocation failure can never free the old buffer twice.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' show Uint8List;
 

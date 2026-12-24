@@ -1,7 +1,7 @@
 /* The application layer of the integrity check ( lot 192 ): the use
    case asks the native self check and turns its raw answer into the
    pure verdict.
-   SPDX-License-Identifier: MIT. */
+    */
 import '../domain/integrity.dart';
 
 /// The raw answer of the native side: signed, sha256, detail, or

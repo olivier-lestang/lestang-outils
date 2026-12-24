@@ -14,7 +14,7 @@
    copy and the buffer goes back at once: no caller owns anything, and the
    bytes of a UTF-8 value survive untouched on both platforms.
 
-   SPDX-License-Identifier: MIT. */
+    */
 
 #ifndef PDFC_ENV_H
 #define PDFC_ENV_H

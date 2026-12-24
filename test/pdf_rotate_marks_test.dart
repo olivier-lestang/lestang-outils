@@ -9,7 +9,7 @@
    asks pdfrx what an assembled plan writes into the file, the
    machine of the author alone answers, the other runners keep
    their silence.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:ffi';
 import 'dart:io';

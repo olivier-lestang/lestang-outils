@@ -1,6 +1,6 @@
 /* Lot 502: capacity-checked FFI boundary for page deskew.
    No exception crosses extern "C"; every returned cache has one owner.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "pdf_ocr_deskew.h"
 
 #include <climits>

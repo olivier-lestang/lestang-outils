@@ -26,7 +26,7 @@
    Snap of Windows ) eases the card toward the width its zone
    allows, the continuous drag keeps tracking the mouse the way
    the SDK itself tracks a child that changes every frame.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -266,7 +266,7 @@ class _ZoneWidthState extends State<_ZoneWidth>
 /* The checkbox of the glass cards: the template every option of a
    block inherits. The box sits at the left of its label, the whole
    row answers to the tap like the <label> of the web options.
-   SPDX-License-Identifier: MIT. */
+    */
 class OptionCheckbox extends StatelessWidget {
   final String label;
   final bool value;

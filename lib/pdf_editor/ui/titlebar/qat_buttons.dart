@@ -14,7 +14,7 @@
    behind its own separator, and each half of the history carries
    the chevron that opens the steps of its stack ( the gesture of
    Word, Excel and of every large editor ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

@@ -9,7 +9,7 @@
    bar, the ribbon, the rail, the status bar ) subscribes to the
    aspects it draws alone and rebuilds alone, a walk of the zoom
    slider never rebuilds the ribbon.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

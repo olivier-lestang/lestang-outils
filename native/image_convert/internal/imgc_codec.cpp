@@ -4,7 +4,7 @@
    Lot 528: the vendored libavif AVIF table answers behind the webp
    one, the vendored libjxl JPEG XL table answers behind the avif
    one, only the TIFF decoder keeps its honest later lot.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "imgc_codec.h"
 
 #include "imgc_codec_avif.h"

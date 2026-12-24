@@ -2,7 +2,7 @@
    organiser strip detaches into its own editor window when the
    mouse is released OUTSIDE the horizontal row of the strip,
    anywhere else ( even inside the same window, like a browser ).
-   Pure code, the test suite walks it. SPDX-License-Identifier: MIT. */
+   Pure code, the test suite walks it.  */
 import 'dart:ui' show Offset, Rect;
 
 /// The pixels of forgiveness around the strip: a release a few

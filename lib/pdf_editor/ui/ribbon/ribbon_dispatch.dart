@@ -5,7 +5,7 @@
    the screen owns the command table behind it and logs the ids
    it does not own yet in design-debug.log ( debug runs alone ),
    so a maquette button is never a dead silent tap.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';

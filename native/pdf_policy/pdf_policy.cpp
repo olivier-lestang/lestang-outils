@@ -25,7 +25,7 @@
    deskewExpandedDimensions of ocr_realign_plan.dart exactly, the
    Dart twin walks them when the symbol is absent and the contract
    test proves the two agree.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "pdf_policy.h"
 
 #include <cmath>

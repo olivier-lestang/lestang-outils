@@ -9,7 +9,7 @@
    of the direct DCT road: the shape of the image dictionary, the
    /Decode array of the inverted scans, the soft masks, the aspect
    drift and the worst-case expanded cache.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "pdf_policy.h"
 
 #include <cstdio>

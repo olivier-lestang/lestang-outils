@@ -2,7 +2,6 @@
    package stays platform-pure: it renders a state, it calls an
    interface, the screen behind the interface owns the workers,
    the files and the platform. */
-// SPDX-License-Identifier: MIT.
 
 import 'package:flutter/foundation.dart';
 import '../ui/rail/comment_row.dart';

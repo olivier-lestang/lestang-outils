@@ -1,7 +1,7 @@
 /* Windows implementation of the notifier port ( lot 185 ): a toast
    through the WinRT types called from PowerShell, the Flutter
    engine is not running in the mini module.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import '../application/ports.dart';

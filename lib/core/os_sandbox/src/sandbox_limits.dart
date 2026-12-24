@@ -1,5 +1,5 @@
 /* Optional resource limits of the shared OS sandbox.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// The smallest memory ceiling accepted from a caller, in MiB.
 const int minSandboxMemoryMb = 64;

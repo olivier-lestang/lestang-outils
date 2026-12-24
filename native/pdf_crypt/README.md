@@ -40,4 +40,4 @@ clear document leaves through `pdfc_free_secure` ( lot 390 ).
 The indirect /Length of a stream is resolved in place ( lot 407
 ), no offset of the header moves.
 
-SPDX-License-Identifier: MIT
+

@@ -9,7 +9,7 @@
    picker, the letter bar on the right that scrolls to a section and
    grows its bubble while the pointer holds, and the tap on a word
    opens the stroke dialog.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';

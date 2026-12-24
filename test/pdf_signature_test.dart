@@ -2,7 +2,7 @@
    its own RSA key, its own certificate and its own CMS, signs a
    fake document, verifies it, then tampers one byte and expects
    the failure.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';

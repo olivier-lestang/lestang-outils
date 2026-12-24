@@ -5,7 +5,7 @@
    fairy-tale openings are folklore, the quotes name their author ).
    The note of a tense the map does not know is empty : the title
    then shows no tooltip at all.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /* the notes, keyed by language then "mood|tense" ; the keys follow
    the names the engines give to the moods and their tenses */

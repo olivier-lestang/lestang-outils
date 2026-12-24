@@ -21,4 +21,4 @@ A new tool builds its screen on these pieces and keeps its own
 logic in its own folder: the shared module stays free of the
 domain, so the tools never import each other through it.
 
-SPDX-License-Identifier: MIT
+

@@ -1,7 +1,7 @@
 /* Settings: language, theme, card order, preference backup, the
    global browser, the blur of the glass blocks and its live frame
    time ( lot 159 ). The choices live in shared_preferences.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:io';
 

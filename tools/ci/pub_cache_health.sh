@@ -22,7 +22,7 @@
 #     never share the cache ).
 # A pub get alone repairs NOTHING: the packages are present, so they
 # are not re-downloaded. The empty files are the signature, the
-# targeted removal is the repair. SPDX-License-Identifier: MIT.
+# targeted removal is the repair. 
 set -euo pipefail
 
 MODE=check

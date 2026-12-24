@@ -5,7 +5,7 @@
    yml dictionary and the inference callbacks to the FFI binding
    of ocr_native.dart, the pure Dart twins and their tests are
    gone, the native smoke of the CI audits every piece.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data' show Uint8List;
 
 import 'package:image/image.dart' as img;

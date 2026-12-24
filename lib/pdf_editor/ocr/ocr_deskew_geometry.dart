@@ -1,6 +1,6 @@
 /* Lot 503: pure Dart geometry around the native quadrilateral transform.
    Reading order and line ids are never recomputed after the inverse transform.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:math' as math;
 
 import 'ocr_deskew_native.dart' show DeskewQuad;

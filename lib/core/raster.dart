@@ -10,7 +10,7 @@
    ( text, css, filters ) is skipped; when nothing paints,
    rasterizeSvg answers null and the caller falls back on the
    initial of the name.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert' show utf8;
 import 'dart:io' show zlib;
 import 'dart:math' as math;

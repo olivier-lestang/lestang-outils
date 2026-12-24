@@ -21,7 +21,7 @@
    Windows, the purge of /tmp of Linux and the sweeps of macOS
    would eat the icons — and one failure per session keeps the
    offline user away from the network.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async' show Completer, TimeoutException;
 import 'dart:convert' show base64, utf8;
 import 'dart:io';

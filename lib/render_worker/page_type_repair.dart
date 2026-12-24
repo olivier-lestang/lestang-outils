@@ -26,7 +26,7 @@
    a healthy file never even decodes. The original of the user
    NEVER walks through here: the worker feeds the copy of the
    sandbox alone, the tasks feed their own copy.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:convert';
 import 'dart:io' show ZLibDecoder;

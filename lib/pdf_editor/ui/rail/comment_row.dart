@@ -3,7 +3,7 @@
    words; the search folds the accents away so the people of every
    language find their notes. The row stays pure Dart, the view
    and the state snapshot read it without Flutter.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// One mark of the document seen as a comment of the rail.
 class PdfCommentRow {

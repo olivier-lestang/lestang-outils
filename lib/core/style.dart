@@ -6,7 +6,7 @@
    The scale, ten steps of the site: micro 10, caption 11, label 12,
    body 13, body strong 15, subheading 16, heading 19, title 20,
    screen title 22, display 28.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 /// The typographic scale of the whole application ( lot 145 ): one size per role, from the status bar to the display logo, so every screen reads the same.

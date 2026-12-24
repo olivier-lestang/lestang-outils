@@ -9,7 +9,7 @@
    Deplier button, 180 ms in both walks. Lot 424: a strip that a
    SINGLE click of a tab opened folds at the next click of its
    body, the gesture of Word.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:async';
 

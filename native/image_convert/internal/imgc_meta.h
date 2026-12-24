@@ -1,5 +1,5 @@
 /* Lot 513: the metadata reads of the probe and the pipeline.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMGC_META_H
 #define IMGC_META_H
 

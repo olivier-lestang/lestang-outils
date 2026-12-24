@@ -2,7 +2,7 @@
    account pane: the identity card of the user and the storage
    gauge. The identity comes from the shell ( the signed-in
    account ), the storage is read-only here.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

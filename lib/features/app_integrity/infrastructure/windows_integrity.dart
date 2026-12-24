@@ -3,7 +3,7 @@
    channel. The runner verifies the Authenticode signature of its
    own exe ( WinVerifyTrust ), hashes it ( SHA-256 through BCrypt )
    and logs security events in the Windows event log.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
     show osSandboxChannel;
 

@@ -4,7 +4,7 @@
    of the format, behind the registered codecs and before the built-in
    stb table of the lot 513. The AVIF and JPEG XL libraries stay out
    of this lot, their formats keep the honest IMGC_ERR_NO_CODEC.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMGC_CODEC_WEBP_H
 #define IMGC_CODEC_WEBP_H
 

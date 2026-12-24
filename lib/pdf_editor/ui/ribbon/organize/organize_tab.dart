@@ -2,7 +2,7 @@
    page sextet, the rotate, split, merge, the bookmarks pair. Lot
    423: the protection lock moved to the Protect tab. The buttons
    live in one declaration file next to this assembler ( lot 334 ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import '../ribbon_model.dart';
 import 'organize_buttons.dart';

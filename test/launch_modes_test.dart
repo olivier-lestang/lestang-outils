@@ -4,7 +4,7 @@
    the tools window of the lot 213, the main mode of the executable
    per platform, the renamed titles, the paths and the PowerShell
    script of the two desktop shortcuts of the lot 214. No process
-   is spawned here. SPDX-License-Identifier: MIT. */
+   is spawned here.  */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/launch_modes.dart';
 

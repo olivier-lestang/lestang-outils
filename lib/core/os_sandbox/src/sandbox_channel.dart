@@ -14,7 +14,7 @@
    The lot 206 adds the alive flag of checkChild ( a dead child is
    no escape ), the lot 206bis adds machineRam ( the ram of the
    machine, the budgets of the app walk with it ).
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/services.dart';
 
 import 'sandbox_limits.dart';

@@ -23,7 +23,7 @@
      desktop environments ;
    - build/icon/ keeps the master render for the stores.
    Usage: python3 tools/make_icon.py
-   SPDX-License-Identifier: MIT."""
+   """
 import math
 import os
 import re

@@ -4,7 +4,7 @@
      the file is then written to the app storage and offered through the
      system share sheet ( save to Downloads, Drive, e-mail... );
    - any other platform without a dialog: documents folder of the app.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:io';
 

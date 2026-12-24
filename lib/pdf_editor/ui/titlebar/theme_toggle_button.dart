@@ -2,7 +2,7 @@
    moon qat-btn: it cycles the theme of the app ( light, dark,
    system ) through toggleTheme, the tooltip says which theme the
    next tap lands on.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

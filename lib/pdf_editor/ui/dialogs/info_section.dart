@@ -1,6 +1,6 @@
 /* Lot 284: the Informations section of the backstage, the mockup's
    info pane: product, version, developer, contact, one row each.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

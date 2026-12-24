@@ -1,5 +1,5 @@
 /* Deterministic contract tests for the fail-closed native worker.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "job.h"
 
 #include <cstdio>

@@ -1,5 +1,5 @@
 /* Runtime escape smoke tests for the Linux native sandbox backend.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "sandbox.h"
 
 #include <cstdio>

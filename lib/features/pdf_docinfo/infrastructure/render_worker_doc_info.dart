@@ -1,7 +1,7 @@
 /* The infrastructure of the trust panel ( lot 187 ): the fetch goes
    through the confined render worker ( lot 199 ), the raw file
    never leaves the child.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:lestang_outils/render_worker/pdf_render_client.dart';
 
 import '../application/fetch_doc_info.dart';

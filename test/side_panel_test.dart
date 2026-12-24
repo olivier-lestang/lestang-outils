@@ -6,7 +6,7 @@
    keeps a lone button on the left column of the two-button layout
    and the centred layout hugs its button instead of spanning the
    panel. These tests pin that wrapping and that geometry.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

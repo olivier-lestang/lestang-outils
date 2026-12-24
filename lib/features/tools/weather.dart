@@ -5,7 +5,7 @@
    country, sunrise and sunset computed on the spot. Lot 237: the
    gusts of the day read under the clock of the city when the source
    answers them, amber over the threshold of the settings.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;

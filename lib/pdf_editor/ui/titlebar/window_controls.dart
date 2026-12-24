@@ -4,7 +4,7 @@
    there since lot 284 ); on Android the bar carries no window
    button. Every control calls the action of the shell, the close
    guard of the app answers first on unsaved changes.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

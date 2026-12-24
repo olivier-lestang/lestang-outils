@@ -3,7 +3,7 @@
    strip to the point where the mouse was released, shrinking and
    fading like a browser tab dragged out of its window. An overlay
    entry, pointer ignored, removed when the flight ends.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 /// One flying tab chip, from [from] ( global rect of the slot in the

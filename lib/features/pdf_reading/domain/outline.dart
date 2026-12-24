@@ -2,7 +2,7 @@
    186 ): the worker reads the outline of the document with pdfium
    inside the sandbox and answers it as nested JSON maps, the parsing
    and the flattening live here, pure and tested.
-   SPDX-License-Identifier: MIT. */
+    */
 
 /// One node of the outline: a title, the page it jumps to ( 1
 /// based, 1 when the destination is unknown ) and its children.

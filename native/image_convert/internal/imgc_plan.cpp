@@ -9,7 +9,7 @@
    the aspect ratio survives every mode, and
    the enlargement answers an honest ask, the caller bounds the
    answer with the guards.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "imgc_plan.h"
 
 #include "imgc_detect.h"

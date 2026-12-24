@@ -8,7 +8,7 @@
    the bar never claims a gesture that lands on the seat's child,
    while the taps of the child keep their road ( the tap wins the
    arena before any pan wakes ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 

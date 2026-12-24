@@ -3,7 +3,7 @@
    them ): the pool size, the tile budget and its current weight,
    the size of the sandbox folders. A ChangeNotifier, the panel
    listens and redraws.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 
 /// The live counters of the render pool.

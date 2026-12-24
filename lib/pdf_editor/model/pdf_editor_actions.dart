@@ -2,7 +2,6 @@
    backstage call these methods, the screen implements them against
    the workers, the files and the platform: the view never touches
    a file handle, a worker or a registry key itself. */
-// SPDX-License-Identifier: MIT.
 
 /// Every action the ribbon and the backstage can trigger. One
 /// interface, grouped by intent: the backstage ( open, save,

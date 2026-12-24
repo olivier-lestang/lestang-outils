@@ -12,7 +12,7 @@ machines actually answer.
 
 Usage ( from the root of the repo, on the runner ):
     python3 tools/ci/extract_durations.py events.json durations.json
-SPDX-License-Identifier: MIT.
+
 """
 
 import json

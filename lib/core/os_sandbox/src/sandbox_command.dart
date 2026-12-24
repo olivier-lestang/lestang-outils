@@ -3,7 +3,7 @@
    nothing on Windows ( the native channel spawns the child inside a
    Job Object ) and on Android / iOS ( the app sandbox already covers
    the child ). Pure functions, the test suite walks them without a
-   process. SPDX-License-Identifier: MIT. */
+   process.  */
 import 'sandbox_profile.dart';
 
 class SandboxCommand {

@@ -8,7 +8,7 @@
    argv carries the resize request of the conversion tool too,
    six entries behind the target format, the worker resizes in
    its sandbox.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';

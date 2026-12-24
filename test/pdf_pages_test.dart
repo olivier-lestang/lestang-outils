@@ -4,7 +4,7 @@
    and never overwrites, the BGRA pixels of the pdfium render
    become a JPEG of the package image. The tests stay free of every
    plugin import, they run without the pdfium engine.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:typed_data';
 

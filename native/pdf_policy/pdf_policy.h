@@ -25,7 +25,7 @@
    filter shape all answer here, in the native table, and the
    Dart twin of ocr_realign_plan.dart walks the same clauses
    when the symbol is absent.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef PDF_POLICY_H
 #define PDF_POLICY_H
 

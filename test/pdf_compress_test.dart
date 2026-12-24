@@ -5,7 +5,7 @@
    stamper must read its own answer back, the round trip walks:
    a stamped annotation on the compressed file lands in its
    /Annots and reads again. Pure Dart, no engine.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:typed_data';
 

@@ -7,7 +7,7 @@
    them and the cut loses two letters where it used to lose none.
    The tests run under Ahem ( every glyph as wide as the size ), the
    measures stay deterministic.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/shared/fit_text.dart';

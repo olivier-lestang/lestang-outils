@@ -5,7 +5,7 @@
    of microsoft/onnxruntime: the table only appends, an index never
    moves. The telemetry drops on the environment, the errors read
    through GetErrorMessage and no handle ever leaks: every release
-   entry sits beside its create. SPDX-License-Identifier: MIT. */
+   entry sits beside its create.  */
 import 'dart:convert' show utf8;
 import 'dart:ffi' as ffi;
 import 'dart:io' show Directory, File, Platform;

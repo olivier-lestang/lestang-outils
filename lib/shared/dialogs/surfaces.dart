@@ -2,7 +2,7 @@
    bold rows, the ephemeral toast, the persistent banner. The colors
    and the corners walk the theme of main.dart, these helpers only
    wire the Material pieces.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

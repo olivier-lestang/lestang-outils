@@ -24,7 +24,7 @@
    /Size the scan does not honour used to delete objects ), the 5..16
    bound of an RC4 key and the empty message of the SHA family.
    Answers 0 when every check passes, 1 otherwise.
-   SPDX-License-Identifier: MIT. */
+    */
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

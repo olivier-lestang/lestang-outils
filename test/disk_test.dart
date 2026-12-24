@@ -1,6 +1,6 @@
 /* The disk probes of the lot 247: the pure parsers of df and the
    WMI outputs, and a real size walk plus prune of a temp folder.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

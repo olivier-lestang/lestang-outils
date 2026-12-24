@@ -9,7 +9,7 @@
    Android, iOS and the other targets only the
    default browser answers, the system owns the choice there and the
    private mode is not reachable from an intent.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:io' show File, Platform, Process, ProcessStartMode;
 
 import 'package:shared_preferences/shared_preferences.dart';

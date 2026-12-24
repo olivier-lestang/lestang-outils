@@ -6,7 +6,7 @@
    the startup purge. The stale walk is pure ( the injected clock
    of the tests ), the io walk behind it never throws, the app
    starts whatever the folder holds.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:io';
 

@@ -4,7 +4,7 @@
    Flutter ships no dashed border, the painter walks the metrics
    of the rounded rectangle and cuts it into dashes itself, the
    way the stroke-dasharray of an SVG does.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 /* the dash of the style sheet: CSS dashed runs its dashes and its

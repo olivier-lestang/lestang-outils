@@ -21,7 +21,7 @@
    vectors of test/pdf_crypt_stream_test.dart come from an independent
    implementation, and the C++ core of the runner pins the same bytes in
    native/pdf_crypt/pdf_crypt_smoke.cpp.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 import 'aes.dart' show Aes;

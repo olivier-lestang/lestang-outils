@@ -1,7 +1,7 @@
 /* The tests of the integrity check of the app ( lot 192 ): the pure
    verdict of the domain and the use case over a fake native check.
    No engine, no channel, everything runs on the VM.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
 

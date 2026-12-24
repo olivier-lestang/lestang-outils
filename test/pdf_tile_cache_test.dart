@@ -2,7 +2,7 @@
    suite walks the eviction without a worker: the budget drops the
    oldest tile first, a read refreshes the age, a tile bigger
    than the whole budget never enters.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';

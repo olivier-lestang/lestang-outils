@@ -1,5 +1,5 @@
 /* Lestang Outils, the walk of the preferences of the old
-   identity into the new one. SPDX-License-Identifier: MIT. */
+   identity into the new one.  */
 import 'dart:convert';
 import 'dart:io';
 

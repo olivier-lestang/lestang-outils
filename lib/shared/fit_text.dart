@@ -20,7 +20,7 @@
    without a dot ) where the ellipsis answers the marker of the
    layout. A box narrower than the marker alone shows the marker,
    never the void.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 /// The marker of the shortened labels ( lot 426: three points, the

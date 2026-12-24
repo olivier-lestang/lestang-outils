@@ -10,7 +10,7 @@
    never move. The rects are in PDF page coordinates ( y up ), the
    /Rect order [ left bottom right top ].
    Standard(s): ISO 32000 (PDF), the /Annots arrays of pages.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:math' show Random;

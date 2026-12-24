@@ -7,7 +7,7 @@
    Lot 513: the built-in table answers first party codecs of the
    build ( the vendored stb ); a format with no registered table and
    no built-in entry answers the honest IMGC_ERR_NO_CODEC.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef IMGC_CODEC_H
 #define IMGC_CODEC_H
 

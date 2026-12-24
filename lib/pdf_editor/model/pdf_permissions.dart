@@ -15,7 +15,7 @@
    modified, which made the application more permissive than the
    readers of reference. This file holds the model, the two gates
    ( the commands of the ribbon and the save ) read it.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart';
 

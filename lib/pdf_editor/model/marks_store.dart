@@ -4,7 +4,7 @@
    creation and modification dates, ISO 32000-1 ) so the save can
    write them into the file. No widget, no io: the screen keeps one
    store per open document and the tests walk every operation.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:math' as math;
 

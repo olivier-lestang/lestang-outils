@@ -8,7 +8,7 @@
    widget finder ), the SDK covers its own overlay.
    Lot 366: the rows sit at the size of the label without weight,
    the headers at the same size in bold on the strip band.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';

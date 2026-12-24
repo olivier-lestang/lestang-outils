@@ -1,7 +1,7 @@
 /* The tests of the machine profile and the power probes ( lot
    242 ): the tiers, the budgets and the pure parsers. No process,
    no preference, everything runs on the VM.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/machine_profile.dart';
 import 'package:lestang_outils/core/power.dart';

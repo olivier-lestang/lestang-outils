@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (3 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
@@ -21,7 +21,7 @@ void main() {
     /* The pure parts of the OS sandbox module ( lot 181 ): the profiles,
        the seatbelt string of macOS, the bwrap command of Linux and the
        wrap decisions. No process is spawned here.
-       SPDX-License-Identifier: MIT. */
+        */
     const work = '/tmp/sb-work';
     const reads = ['/docs'];
     const exe = '/app/build/lestang_outils.exe';
@@ -79,7 +79,7 @@ void main() {
        dropped capabilities, the private work dir ), the wrap decisions
        stay fail closed, a real chmod locks a temp dir on the posix CI
        and a hostile PDF is reported by the trust panel, never run.
-       SPDX-License-Identifier: MIT. */
+        */
     const work = '/tmp/sb-work';
     const reads = ['/docs'];
     const exe = '/app/build/lestang_outils';

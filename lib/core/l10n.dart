@@ -4,7 +4,7 @@
    for the app, lib/pdf_editor/l10n/ for the PDF editor, the
    source of truth of the translations ), tools/arb_to_l10n.py
    regenerates them; the scaffold of this file is hand-written.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ui' as ui;
 
 import 'l10n_gen/cs.dart';

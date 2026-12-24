@@ -8,7 +8,7 @@
    keeps the defaults and the find/replace pair of the lot 283.
    The buttons live in one declaration file next to this
    assembler ( lot 334 ).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import '../ribbon_model.dart';
 import 'format_buttons.dart';

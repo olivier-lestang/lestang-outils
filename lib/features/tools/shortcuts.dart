@@ -18,7 +18,7 @@
    tile can drop its favicon for its initial ( the walled sites
    serve placeholders ).
    Simplified port of js/outils/raccourcis.js.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;

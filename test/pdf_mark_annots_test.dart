@@ -2,7 +2,7 @@
    ( the colors, the frame flips, the boxes of the point runs and
    the whole list ). The subtypes and the stamper round trip live in
    test/pdf_v2_marks_test.dart.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_mark_annots.dart';

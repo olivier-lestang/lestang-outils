@@ -13,7 +13,7 @@
    shared road of the conversion tool and of the PDF editor: the
    pure plan and the separable resample of the core ride the same
    facade, no pixel walk ever crosses the UI process.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' show Uint8List;
 

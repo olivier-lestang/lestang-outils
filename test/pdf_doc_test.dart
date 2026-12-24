@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (3 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,7 +98,7 @@ void main() {
     // original file: pdf_doc_mdp_test.dart
     /* Lot 472: the certification signature read on the raw bytes
        ( /Perms /DocMDP, ISO 32000-2 12.8.2.2 ).
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the catalog names the certification and its level ( lot 472 )', () {
       for (final p in [1, 2, 3]) {
@@ -158,7 +158,7 @@ void main() {
        smaller or loses its last letters: the tests never read those
        letters, they walk the tab itself ( its tooltip answers the whole
        path ) and the frame it paints.
-       SPDX-License-Identifier: MIT. */
+        */
 
     testWidgets('a strip of ten tabs scrolls and never overflows',
         (tester) async {
@@ -283,7 +283,7 @@ void main() {
     /* The tests of the trust panel ( lot 187 ): the pure domain of
        pdf_docinfo, the scan of the raw text of a PDF and the verdicts.
        No engine, no worker, everything runs on the VM.
-       SPDX-License-Identifier: MIT. */
+        */
     group('scanDocInfo Info dictionary', () {
       test('literal fields with escapes and balanced parens', () {
         const raw = '/Title (Rapport \\(final\\) 2026) /Author (Olivier) '

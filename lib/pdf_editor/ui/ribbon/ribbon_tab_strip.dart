@@ -11,7 +11,7 @@
    on the middle of the tabs and drops its chevron, the word alone
    says what it does. The taps are logged in design-debug.log,
    debug runs alone.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

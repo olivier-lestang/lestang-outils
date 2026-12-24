@@ -1,7 +1,7 @@
 /* The pure parts of the installable categories ( lot 194 ): the specs
    of the panel, the visible order with the hidden and the installed
    ones, the category of a card. No preference is read here.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/card_registry.dart';
 

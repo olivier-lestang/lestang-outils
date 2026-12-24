@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (2 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -105,7 +105,7 @@ void main() {
        /LThread of the roots, the real round trip of the stamper on a
        fixture file, and the rebuild of the threads from the seats of a
        file another editor commented.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('the review states speak the names of the standard', () {
       expect(pdfReviewStateName(null), isNull);
@@ -522,7 +522,7 @@ void main() {
        the store and its filters, the widget walks read the panel:
        the pill of a born thread, the reply composer, the fold and
        the Nouveau commentaire button.
-       SPDX-License-Identifier: MIT. */
+        */
 
     TestWidgetsFlutterBinding.ensureInitialized();
 

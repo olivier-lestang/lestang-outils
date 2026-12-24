@@ -9,7 +9,7 @@
    the caller decides ( the respawn policy of the pool lands with
    the lot 339 ). A worker that never starts throws and the
    caller answers its honest dialog.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
@@ -35,6 +35,10 @@ const Duration kOcrCallTimeout = Duration(seconds: 120);
 /// Deskew adds native estimation and one full-page resampling before OCR.
 /// A timeout kills the child because deleting its request cannot stop native code.
 const Duration kOcrRealignCallTimeout = Duration(seconds: 300);
+
+/// Three full OCR passes in one diagnostic worker: the comparison keeps
+/// a longer watchdog than one ordinary recognition call.
+const Duration kOcrCompareCallTimeout = Duration(seconds: 600);
 
 class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
   OcrWorkerClient._(this.process, this.workDir, this.token) {
@@ -84,6 +88,11 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
   String? get lastRecognizeError => _lastRecognizeError;
 
   String? _lastRealignError;
+
+  String? _lastCompareError;
+
+  /// The cause of the latest diagnostic comparison refusal.
+  String? get lastCompareError => _lastCompareError;
 
   /// The cause of the latest realign refusal, timeout or malformed answer.
   String? get lastRealignError => _lastRealignError;
@@ -473,6 +482,64 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
       _lastRecognizeError = '$e';
       designDebugLog('ocr worker: recognize failed ( timeout of '
           'the mute worker or dead worker ): $e');
+      return null;
+    }
+  }
+
+  /// Runs the RGB, 140-level gray and threshold-140 comparison in one
+  /// confined worker. The JPEG rides the usual sidecar; the worker keeps
+  /// the decoded page and every deskewed cache in memory between stages.
+  Future<Map<String, dynamic>?> compare(
+    Uint8List jpeg, {
+    required double pageWidthPt,
+    required double pageHeightPt,
+    int grayLevels = 140,
+    int threshold = 140,
+  }) async {
+    _lastCompareError = null;
+    if (_dead) {
+      _lastCompareError = 'worker died';
+      return null;
+    }
+    final id = ++_id;
+    final sidecar = File('$workDir/in/${ocrRequestPayloadName(token, id)}');
+    final c = Completer<Map<String, dynamic>>();
+    try {
+      final r = ocrCompareCmd(pageWidthPt, pageHeightPt,
+          grayLevels: grayLevels, threshold: threshold);
+      r['id'] = id;
+      r['token'] = token;
+      r['v'] = channelProtocolVersion;
+      sidecar.writeAsBytesSync(jpeg);
+      _pending[id] = c;
+      File('$workDir/in/${requestFileName(token, id)}')
+          .writeAsStringSync(encodeRequest(r));
+      _schedule();
+      final res = await c.future.timeout(kOcrCompareCallTimeout);
+      if (res['ok'] != true) {
+        final rawError = res['error'];
+        _lastCompareError = rawError == null ||
+                rawError.toString().isEmpty
+            ? 'refused'
+            : rawError.toString();
+        return null;
+      }
+      final raw = res['compare'];
+      if (raw is! Map<String, dynamic>) {
+        _lastCompareError = 'malformed compare response';
+        return null;
+      }
+      return Map<String, dynamic>.from(raw);
+    } on TimeoutException {
+      _lastCompareError = 'compare timeout';
+      await _die('compare timeout');
+      return null;
+    } catch (e) {
+      _pending.remove(id);
+      try {
+        if (sidecar.existsSync()) sidecar.deleteSync();
+      } catch (_) {}
+      _lastCompareError = '$e';
       return null;
     }
   }

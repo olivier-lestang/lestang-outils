@@ -3,7 +3,7 @@
    the decision itself stays a pure function so the tests pin it.
    Lot 388: the box walks to the shared confirm helper, the barrier
    stays closed while the question lives.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import '../../../core/l10n.dart';

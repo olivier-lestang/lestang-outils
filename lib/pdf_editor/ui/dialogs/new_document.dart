@@ -3,7 +3,6 @@
    page, an empty stream, the xref table the offsets compute ),
    then the temp file opens through the sandbox worker like any
    other document. */
-// SPDX-License-Identifier: MIT.
 
 import 'dart:io';
 import 'dart:typed_data';

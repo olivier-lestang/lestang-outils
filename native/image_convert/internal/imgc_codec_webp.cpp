@@ -4,7 +4,7 @@
    too, the encode answers the size through outLen and never writes
    past the cap. The WebP buffers of the vendor never cross the
    boundary: WebPFree owns them, the vectors own the answers.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "imgc_codec_webp.h"
 
 #include <cstring>

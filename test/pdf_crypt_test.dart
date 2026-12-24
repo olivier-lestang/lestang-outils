@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (4 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:typed_data';
 import 'package:convert/convert.dart';
@@ -174,7 +174,7 @@ void main() {
        implementation generated, the /Perms proof, the dictionary parser
        and the report. The test passwords ( user123 / owner456 ) are
        public fixtures, no real password rides here.
-       SPDX-License-Identifier: MIT. */
+        */
     group('AES ( FIPS-197 )', () {
       test('AES-128 block, FIPS-197 C.1', () {
         final aes = Aes(h('000102030405060708090a0b0c0d0e0f'));
@@ -624,7 +624,7 @@ void main() {
        ( the CI runner included ), the second compares the native object key
        against the pure Dart twin on every scheme when the symbols resolve
        ( desktop only, early return on the CI runner ).
-       SPDX-License-Identifier: MIT. */
+        */
     test('the CryptScheme ordinals pin the C++ contract (0..8)', () {
       expect(CryptScheme.none.index, 0);
       expect(CryptScheme.rc4_40.index, 1);
@@ -969,7 +969,7 @@ void main() {
        when it is present. No real password rides here: the fixture file
        opens with the empty user password, the owner entries stay out of
        the fixtures on purpose.
-       SPDX-License-Identifier: MIT. */
+        */
     group('the pure Dart twins pin on the standard vectors', () {
       final p = CryptPrimitivesDart();
 
@@ -1112,7 +1112,7 @@ void main() {
        produced from the code they test, so they froze the bug: AESV3 without
        a derivation, AESV2 without the 'sAlT' salt ), plus the whole-file
        decrypted copy. No real password rides here.
-       SPDX-License-Identifier: MIT. */
+        */
     /* Vectors of node:crypto: AESV3 fileKey 000102..1f, object 12
        generation 0, AES-256-CBC( IV at the head, PKCS#7 ). */
     const fkV3 = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';

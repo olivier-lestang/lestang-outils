@@ -145,9 +145,12 @@ application + normalised workshop tables for that language),
 
 ## Licences
 
+Les versions jusqu’au tag mit-final inclus sont sous MIT. Les versions suivantes sont sous la licence « Lestang Outils License ».
+
 Application code and conjugation engines (Dart ports of the web
 project engines for fr/en/es/de/it/pt, `Pl`/`Cs` engines written
-for the app): MIT (`LICENSE`). The conjugation data mixes the
+for the app) are covered by `LICENSE` for versions distributed under
+the Lestang Outils License. The conjugation data mixes the
 Wiktionary (CC BY-SA), public-domain dictionaries (Academie,
 Littre, Webster, RAE, Sanders, Petrocchi, Figueiredo, Slownik
 warszawski, Dictionarul Academiei) and house work: the

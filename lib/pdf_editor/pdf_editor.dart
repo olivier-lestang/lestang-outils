@@ -5,7 +5,6 @@
    tests import the pieces they need, this barrel stays the
    public door of the module ( the lot 330 groups the tree in
    model, io and ui layers ). */
-// SPDX-License-Identifier: MIT.
 
 export 'model/pdf_editor_actions.dart';
 export 'model/pdf_editor_state.dart';

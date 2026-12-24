@@ -3,7 +3,7 @@
    hover of a mark shows it on the stage and the readers read it
    on the file. The field types, the screen debounces its write
    to the preferences.
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';

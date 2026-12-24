@@ -1,5 +1,5 @@
 /* Portable job contract for the confined native worker.
-   SPDX-License-Identifier: MIT. */
+    */
 #ifndef LESTANG_NATIVE_WORKER_JOB_H
 #define LESTANG_NATIVE_WORKER_JOB_H
 

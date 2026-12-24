@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (2 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,7 +59,7 @@ void main() {
        the arguments and the single instance read like the models of
        the core, the keys of the registry stay on the machine of the
        user ( reg.exe answers there ).
-       SPDX-License-Identifier: MIT. */
+        */
     test('the argument filter keeps the real PDF alone', () {
       final base = Directory.systemTemp.path;
       final pdf =
@@ -139,7 +139,7 @@ void main() {
     /* Tests of the default PDF viewer feature ( lot 185 ): the domain
        functions and the use cases driven by fakes, no registry, no
        PowerShell, no waiting.
-       SPDX-License-Identifier: MIT. */
+        */
     test('parseRegQueryValue reads the REG_SZ line of a reg query', () {
       const out = '\r\n'
           'HKEY_CURRENT_USER\\Software\\Classes\\.pdf\r\n'

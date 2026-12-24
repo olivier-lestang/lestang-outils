@@ -11,7 +11,7 @@
    word never reads across two lines, every label top-aligns
    inside a fixed box of labelLines lines, and a label too long
    ends on a period, never on an ellipsis.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'package:flutter/material.dart';
 
 import 'package:lestang_outils/core/style.dart' show kFsCaption, kFsMicro, ts;

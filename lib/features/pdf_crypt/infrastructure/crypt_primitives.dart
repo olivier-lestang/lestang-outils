@@ -8,7 +8,7 @@
    the RC4 of the domain ). Both sides answer the same bytes: the test
    suite pins the standard vectors on each and compares them when the
    native core is present.
-   SPDX-License-Identifier: MIT. */
+    */
 import 'dart:typed_data';
 
 import 'crypt_primitives_dart.dart';

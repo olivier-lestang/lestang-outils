@@ -1,7 +1,7 @@
 /* Dynamic vectors for the portable Windows argument quoting helper.
    Linux proves the exact bytes of the command line. Windows additionally
    asks CommandLineToArgvW to parse them back. No process is spawned.
-   SPDX-License-Identifier: MIT. */
+    */
 #include "win_command_line.h"
 
 #include <cstdio>

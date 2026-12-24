@@ -6,7 +6,7 @@
    analyze ), a colliding name walks the prefix of the
    original lot of its file. The ceiling pin of the
    living comment walks here too (2 sources, 311-582).
-   SPDX-License-Identifier: MIT. */
+    */
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,7 +29,7 @@ void main() {
        names, the run action sleeps half a second, the columns never
        mirror under rtl and the Enter key runs the recognition.
        Pure Dart and one widget, no engine.
-       SPDX-License-Identifier: MIT. */
+        */
 
     test('every pinned pack answers its label and its languages', () {
       expect(ocrBaseLangKeys, hasLength(50));
@@ -224,7 +224,7 @@ void main() {
        the confidence cut dropped. The report of the two documents
        that answered "Aucun texte n'a été reconnu" without a single
        recognition is the reason of the verdict. Pure code, the CI
-       walks it. SPDX-License-Identifier: MIT. */
+       walks it.  */
     test('a page carrying its text ends the walk on the text', () {
       final end = ocrWalkEnd(
           pages: 3,
