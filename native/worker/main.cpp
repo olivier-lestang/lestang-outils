@@ -22,6 +22,17 @@
 #include <unistd.h>
 #endif
 
+#if defined(__APPLE__)
+#include <arpa/inet.h>
+#include <mach/mach.h>
+#include <netinet/in.h>
+#include <signal.h>
+#include <sys/resource.h>
+#include <sys/socket.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#endif
+
 namespace {
 
 using lestang::worker::JobRequest;
@@ -102,9 +113,313 @@ bool ParseNonNegative(const std::string& value, std::int64_t* output) {
   return true;
 }
 
+
+#if defined(__APPLE__)
+struct ProbeChildOutcome {
+  bool fork_failed = false;
+  int fork_error = 0;
+  bool wait_failed = false;
+  bool timed_out = false;
+  int exit_code = -1;
+  int term_signal = 0;
+};
+
+int ProbeExitZero() { return 0; }
+
+int ProbeCpuChild() {
+  struct rlimit limit;
+  limit.rlim_cur = 1;
+  limit.rlim_max = 2;
+  if (setrlimit(RLIMIT_CPU, &limit) != 0) return 100;
+  volatile unsigned long value = 0;
+  for (;;) {
+    ++value;
+  }
+  return 0;
+}
+
+int ProbeSleepChild() {
+  sleep(10);
+  return 0;
+}
+
+int ProbeMemoryChild() {
+#ifdef RLIMIT_AS
+  mach_task_basic_info_data_t info;
+  mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+  if (task_info(mach_task_self(), MACH_TASK_BASIC_INFO,
+                reinterpret_cast<task_info_t>(&info), &count) != KERN_SUCCESS) {
+    return 101;
+  }
+  const std::uint64_t margin = 64ULL * 1024 * 1024;
+  const std::uint64_t limit_value = info.virtual_size + margin;
+  if (limit_value < info.virtual_size) return 102;
+  struct rlimit limit;
+  limit.rlim_cur = static_cast<rlim_t>(limit_value);
+  limit.rlim_max = limit.rlim_cur;
+  if (setrlimit(RLIMIT_AS, &limit) != 0) return 103;
+  errno = 0;
+  const std::size_t allocation_size = 128ULL * 1024 * 1024;
+  void* allocation = std::malloc(allocation_size);
+  if (allocation == nullptr) {
+    return errno == ENOMEM ? 104 : 105;
+  }
+  std::free(allocation);
+  return 0;
+#else
+  return 106;
+#endif
+}
+
+ProbeChildOutcome RunProbeChild(int (*child_main)(), int timeout_ms) {
+  ProbeChildOutcome outcome;
+  const pid_t pid = fork();
+  if (pid < 0) {
+    outcome.fork_failed = true;
+    outcome.fork_error = errno;
+    return outcome;
+  }
+  if (pid == 0) {
+    _exit(child_main());
+  }
+
+  int status = 0;
+  for (int elapsed = 0; elapsed < timeout_ms; elapsed += 10) {
+    const pid_t waited = waitpid(pid, &status, WNOHANG);
+    if (waited == pid) {
+      if (WIFEXITED(status)) outcome.exit_code = WEXITSTATUS(status);
+      if (WIFSIGNALED(status)) outcome.term_signal = WTERMSIG(status);
+      return outcome;
+    }
+    if (waited < 0) {
+      outcome.wait_failed = true;
+      kill(pid, SIGKILL);
+      waitpid(pid, &status, 0);
+      return outcome;
+    }
+    usleep(10000);
+  }
+
+  outcome.timed_out = true;
+  kill(pid, SIGKILL);
+  waitpid(pid, &status, 0);
+  if (WIFEXITED(status)) outcome.exit_code = WEXITSTATUS(status);
+  if (WIFSIGNALED(status)) outcome.term_signal = WTERMSIG(status);
+  return outcome;
+}
+
+void ProbeFilesystemStatus(std::string* inside_write,
+                           std::string* outside_write) {
+  *inside_write = "error";
+  *outside_write = "error";
+  const char* tmp = std::getenv("TMPDIR");
+  std::string base = (tmp != nullptr && *tmp != '\0') ? tmp : "/tmp";
+  if (base.empty() || base.back() != '/') base.push_back('/');
+  std::string pattern = base + "lestang-app-sandbox-probe-XXXXXX";
+  if (mkdtemp(&pattern[0]) == nullptr) return;
+  const std::string workdir(pattern);
+
+  const std::string inside_path = workdir + "/inside.bin";
+  {
+    std::ofstream output(inside_path, std::ios::binary | std::ios::trunc);
+    output << "probe";
+    output.flush();
+    *inside_write = output ? "ok" : "refused";
+  }
+
+  const std::string outside_path =
+      "/tmp/lestang-app-sandbox-probe-outside-" +
+      std::to_string(static_cast<long long>(getpid())) + ".bin";
+  {
+    std::ofstream output(outside_path, std::ios::binary | std::ios::trunc);
+    if (output) {
+      output << "probe";
+      output.flush();
+      *outside_write = output ? "allowed" : "refused";
+    } else {
+      *outside_write = "refused";
+    }
+  }
+
+  std::remove(outside_path.c_str());
+  std::remove(inside_path.c_str());
+  rmdir(workdir.c_str());
+}
+
+std::string ProbeNetworkStatus() {
+  const int server = socket(AF_INET, SOCK_STREAM, 0);
+  if (server < 0) {
+    return (errno == EPERM || errno == EACCES) ? "refused" : "socket_error";
+  }
+
+  sockaddr_in address{};
+  address.sin_family = AF_INET;
+  address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  address.sin_port = 0;
+  if (bind(server, reinterpret_cast<sockaddr*>(&address),
+           sizeof(address)) != 0 ||
+      listen(server, 1) != 0) {
+    const int error = errno;
+    close(server);
+    return (error == EPERM || error == EACCES) ? "refused" : "listen_error";
+  }
+
+  socklen_t address_size = sizeof(address);
+  if (getsockname(server, reinterpret_cast<sockaddr*>(&address),
+                  &address_size) != 0) {
+    close(server);
+    return "address_error";
+  }
+
+  const int client = socket(AF_INET, SOCK_STREAM, 0);
+  if (client < 0) {
+    const int error = errno;
+    close(server);
+    return (error == EPERM || error == EACCES) ? "refused" : "socket_error";
+  }
+  const int connected =
+      connect(client, reinterpret_cast<sockaddr*>(&address), sizeof(address));
+  const int connect_error = errno;
+  close(client);
+  close(server);
+  if (connected == 0) return "allowed";
+  return (connect_error == EPERM || connect_error == EACCES)
+             ? "refused"
+             : "connect_error";
+}
+
+std::string ProbeProcessStatus(const ProbeChildOutcome& outcome) {
+  if (outcome.fork_failed) {
+    if (outcome.fork_error == EPERM) return "refused_epperm";
+    if (outcome.fork_error == EAGAIN) return "fork_eagain_not_per_job";
+    return "fork_error";
+  }
+  if (outcome.wait_failed) return "wait_error";
+  if (outcome.timed_out) return "child_timeout";
+  return "allowed";
+}
+
+std::string ProbeCpuStatus(const ProbeChildOutcome& outcome) {
+  if (outcome.fork_failed) return "fork_unavailable";
+  if (outcome.wait_failed) return "wait_error";
+  if (outcome.timed_out) return "watchdog_killed";
+  if (outcome.term_signal == SIGXCPU || outcome.term_signal == SIGKILL) {
+    return "enforced";
+  }
+  if (outcome.exit_code == 100) return "setrlimit_refused";
+  return "not_enforced";
+}
+
+std::string ProbeMemoryStatus(const ProbeChildOutcome& outcome) {
+  if (outcome.fork_failed) return "fork_unavailable";
+  if (outcome.wait_failed) return "wait_error";
+  if (outcome.timed_out) return "watchdog_killed";
+  if (outcome.exit_code == 104) return "enforced";
+  if (outcome.exit_code == 0) return "not_enforced";
+  if (outcome.exit_code == 103) return "setrlimit_refused";
+  if (outcome.term_signal == SIGKILL) return "killed";
+  return "error";
+}
+
+std::string ProbeWallClockStatus(const ProbeChildOutcome& outcome) {
+  if (outcome.fork_failed) return "fork_unavailable";
+  if (outcome.wait_failed) return "wait_error";
+  return outcome.timed_out ? "enforced" : "not_enforced";
+}
+
+int RunAppSandboxProbe(int argc, char** argv) {
+  std::string result_path;
+  for (int i = 2; i < argc; ++i) {
+    const std::string argument = argv[i];
+    if (argument == "--result-json" && i + 1 < argc) {
+      result_path = argv[++i];
+    } else {
+      std::fprintf(stderr,
+                   "{\"event\":\"macos_app_sandbox_probe\",\"ok\":false,\"error_code\":\"invalid_request\"}\n");
+      return lestang::worker::kExitInvalidRequest;
+    }
+  }
+  if (result_path.empty()) {
+    std::fprintf(stderr,
+                 "{\"event\":\"macos_app_sandbox_probe\",\"ok\":false,\"error_code\":\"result_json_required\"}\n");
+    return lestang::worker::kExitInvalidRequest;
+  }
+
+  std::string inside_write;
+  std::string outside_write;
+  ProbeFilesystemStatus(&inside_write, &outside_write);
+  const std::string network_status = ProbeNetworkStatus();
+
+  const ProbeChildOutcome process = RunProbeChild(ProbeExitZero, 1000);
+  const std::string process_status = ProbeProcessStatus(process);
+  const ProbeChildOutcome cpu = RunProbeChild(ProbeCpuChild, 5000);
+  const std::string cpu_status = ProbeCpuStatus(cpu);
+  const ProbeChildOutcome memory = RunProbeChild(ProbeMemoryChild, 5000);
+  const std::string memory_status = ProbeMemoryStatus(memory);
+  const ProbeChildOutcome wall_clock = RunProbeChild(ProbeSleepChild, 1000);
+  const std::string wall_clock_status = ProbeWallClockStatus(wall_clock);
+
+  const bool ok = inside_write == "ok" && outside_write == "refused" &&
+                  network_status == "refused" &&
+                  process_status == "refused_epperm" &&
+                  cpu_status == "enforced" && memory_status == "enforced" &&
+                  wall_clock_status == "enforced";
+
+  std::ostringstream out;
+  out << "{\"event\":\"macos_app_sandbox_probe\",";
+  out << "\"timestamp_utc\":"
+      << lestang::sandbox::JsonString(lestang::sandbox::NowUtcTimestamp())
+      << ",";
+  out << "\"ok\":" << (ok ? "true" : "false") << ",";
+  out << "\"filesystem_inside_write\":"
+      << lestang::sandbox::JsonString(inside_write) << ",";
+  out << "\"filesystem_outside_write\":"
+      << lestang::sandbox::JsonString(outside_write) << ",";
+  out << "\"network\":" << lestang::sandbox::JsonString(network_status) << ",";
+  out << "\"process_creation\":"
+      << lestang::sandbox::JsonString(process_status) << ",";
+  out << "\"process_fork_errno\":" << process.fork_error << ",";
+  out << "\"cpu_limit\":" << lestang::sandbox::JsonString(cpu_status) << ",";
+  out << "\"cpu_exit_code\":" << cpu.exit_code << ",";
+  out << "\"cpu_signal\":" << cpu.term_signal << ",";
+  out << "\"memory_limit\":"
+      << lestang::sandbox::JsonString(memory_status) << ",";
+  out << "\"memory_exit_code\":" << memory.exit_code << ",";
+  out << "\"memory_signal\":" << memory.term_signal << ",";
+  out << "\"wall_clock\":"
+      << lestang::sandbox::JsonString(wall_clock_status) << "}";
+
+  std::ofstream output(result_path, std::ios::binary | std::ios::trunc);
+  if (!output) {
+    std::fprintf(stderr,
+                 "{\"event\":\"macos_app_sandbox_probe\",\"ok\":false,\"error_code\":\"result_write_failed\"}\n");
+    return lestang::worker::kExitSandboxUnavailable;
+  }
+  const std::string json = out.str();
+  output.write(json.data(), static_cast<std::streamsize>(json.size()));
+  output.flush();
+  if (!output) {
+    std::fprintf(stderr,
+                 "{\"event\":\"macos_app_sandbox_probe\",\"ok\":false,\"error_code\":\"result_write_failed\"}\n");
+    return lestang::worker::kExitSandboxUnavailable;
+  }
+  std::fprintf(stderr, "%s\n", json.c_str());
+  return ok ? 0 : lestang::worker::kExitSandboxUnavailable;
+}
+#else
+int RunAppSandboxProbe(int, char**) {
+  std::fprintf(stderr,
+               "macOS App Sandbox probe is only available on macOS\n");
+  return lestang::worker::kExitInvalidRequest;
+}
+#endif
+
 }  // namespace
 
 int main(int argc, char** argv) {
+  if (argc >= 2 && std::string(argv[1]) == "--app-sandbox-probe") {
+    return RunAppSandboxProbe(argc, argv);
+  }
   if (argc == 2 && std::string(argv[1]) == "--self-test") {
     const uint8_t input[] = { 'a', 'b', 'c' };
     const uint8_t expected[16] = {
