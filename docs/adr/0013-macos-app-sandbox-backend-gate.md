@@ -138,14 +138,19 @@ command line, so a job cannot raise them back, and no RLIMIT_NPROC anywhere
 because the per-job process ceiling stays with the ProcessTreeSupervisor.
 RLIMIT_AS is applied best-effort: a kernel that refuses or ignores it must
 not fail the whole job silently, so the trampoline records the outcome in
-the probe log. The first wired run measured exactly that need: both
-supervised helpers died with the trampoline refusal exit before any probe
-event, because the null stderr of the supervised run swallowed the
-setrlimit diagnostics. The memory boundary therefore has two measured
-lines: the address-space rlimit when the kernel honors it, and a per-job
-physical footprint ceiling in the supervisor, read through proc_pid_rusage
-between two polls with SIGKILL for the whole tree, the same resident
-accounting the kernel charges. The --xpc-resource-probe mode measures one
+the probe log. The wired runs measured both faces of that boundary. The
+first run died in the trampoline before any probe event, because the null
+stderr of the supervised run swallowed the setrlimit diagnostics. The
+second run measured the refusal precisely: setrlimit(RLIMIT_AS) answers
+EINVAL (errno 22) on the physical runner while the CPU and file-size bounds
+apply, and the same run proved the file-size bound with EFBIG, the CPU
+bound with SIGXCPU and the wall clock with the supervisor kill. The memory
+boundary therefore has two measured lines: the address-space rlimit when a
+kernel honors it, and a per-job physical footprint ceiling in the
+supervisor, read through proc_pidinfo PROC_PIDTASKINFO between two polls
+with SIGKILL for the whole tree, the same resident accounting the kernel
+charges. proc_pid_rusage is not used because the sandboxed service measured
+it unavailable for the supervised children. The --xpc-resource-probe mode measures one
 boundary per supervised run beneath App Sandbox: a write stops at the
 file-size bound with EFBIG, the CPU burn receives SIGXCPU at the soft bound
 and exits through its own async-signal-safe handler, the memory burn holds

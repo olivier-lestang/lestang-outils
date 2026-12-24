@@ -4,7 +4,7 @@
 #include <libproc.h>
 #include <stdint.h>
 #include <sys/types.h>
-#include <sys/resource.h>
+#include <sys/proc_info.h>
 #include <sys/sysctl.h>
 #include <sys/proc.h>
 #include <errno.h>
@@ -85,14 +85,14 @@ static inline int LestangProcessStartTime(pid_t pid, uint64_t *seconds,
 
 static inline int LestangProcessFootprint(pid_t pid, uint64_t *bytes) {
   if (bytes == NULL) return -1;
-  // ri_phys_footprint is the same resident accounting the kernel uses for
-  // jetsam, so the supervisor ceiling matches what the system charges.
-  rusage_info_current info;
-  if (proc_pid_rusage(pid, RUSAGE_INFO_CURRENT,
-                      (rusage_info_t *)&info) != 0) {
-    return -1;
-  }
-  *bytes = (uint64_t)info.ri_phys_footprint;
+  // PROC_PIDTASKINFO walks the same libproc door as the identity checks
+  // below, which App Sandbox already allows for the supervised children,
+  // and pti_phys_footprint is the resident accounting the kernel charges.
+  struct proc_taskinfo info;
+  const int size = proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &info,
+                                sizeof(info));
+  if (size != (int)sizeof(info)) return -1;
+  *bytes = (uint64_t)info.pti_phys_footprint;
   return 0;
 }
 
