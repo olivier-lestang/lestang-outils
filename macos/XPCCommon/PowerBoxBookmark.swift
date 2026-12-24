@@ -76,11 +76,10 @@ enum PowerBoxBookmark {
             guard url.startAccessingSecurityScopedResource() else {
                 throw PowerBoxBookmarkError.securityScopeDenied
             }
-            defer { url.stopAccessingSecurityScopedResource() }
-        } else {
-            // The default transient resolution already acquired the scope.
-            defer { url.stopAccessingSecurityScopedResource() }
         }
+        // Balance either the explicit start above or the implicit scope
+        // acquired by default transient resolution, after the body finishes.
+        defer { url.stopAccessingSecurityScopedResource() }
         return try body(url)
     }
 
