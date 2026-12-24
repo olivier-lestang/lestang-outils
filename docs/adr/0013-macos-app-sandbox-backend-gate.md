@@ -48,3 +48,14 @@ in-process implementation.
   silent network capability.
 - The next macOS lot must record the measured evidence and the final backend
   decision in a new revision of this ADR.
+
+## Probe added in lot 589
+
+The debug app and the embedded helper now provide a test-only App Sandbox
+probe. It measures filesystem, network, process creation, CPU, memory and
+wall-clock behavior when the helper is launched by the real application.
+
+This probe is feasibility evidence, not production validation. It does not
+register a production adapter or activate a hostile role handler. The ADR
+remains gated until the physical-Mac evidence and a real-document test are
+recorded.

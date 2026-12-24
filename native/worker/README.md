@@ -137,3 +137,33 @@ input size, process count, memory range and total RAM.
 
 The standalone self-test also pins that render, OCR and image handlers are
 absent and that a render job is refused with `role_handler_unavailable`.
+
+## macOS App Sandbox probe (lot 589)
+
+The debug app accepts `--macos-app-sandbox-probe`. Launch the real app binary
+directly after `flutter build macos --debug --no-pub`:
+
+    "build/macos/Build/Products/Debug/LestangPdfEditor.app/Contents/MacOS/LestangPdfEditor" --macos-app-sandbox-probe
+
+The app starts the embedded helper with `--app-sandbox-probe`, sets `TMPDIR` to
+the app container temporary directory, and applies a 30-second outer timeout.
+The probe is test-only: it does not register a production backend or a hostile
+role handler.
+
+The probe writes these files in the app container temporary directory:
+
+- `lestang-macos-app-sandbox-probe.json`
+- `lestang-macos-app-sandbox-probe.log`
+
+For the default debug bundle identifier, the directory is
+`~/Library/Containers/com.example.lestangOutils/Data/tmp`.
+
+The JSON reports filesystem, network, process creation, CPU, memory and
+wall-clock results. `ok:true` requires every mandatory check to pass.
+`fork_eagain_not_per_job` is never accepted as a per-job process limit because
+Darwin counts `RLIMIT_NPROC` per user. `fork_unavailable` means that the
+child-based CPU, memory and wall-clock probes could not run; it is not a pass.
+
+App Sandbox inheritance only carries static entitlements. User-selected
+PowerBox access must be tested separately by opening a real document after the
+production backend is implemented.
