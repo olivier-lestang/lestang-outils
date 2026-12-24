@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-582.
+    # The ceiling of the living comment is 311-583.
     branches:
       - main
       - pdf-162
@@ -351,9 +351,30 @@ jobs:
       # ( the tests answer five, like the SDK on its cold day ),
       # and the paths of the libraries ride GITHUB_ENV between
       # the two
+      # lot 583: the static complexity of the suite walks before
+      # the run: the score of every file answers the same weights
+      # as the plan of the consolidation, the shard 0 prints the
+      # ranking and the LPT walk of the next lots reads it ( the
+      # step never gates the run, a runner without python3 stays
+      # silent )
+      - name: Print the static complexity of the suite
+        if: matrix.shard == 0
+        continue-on-error: true
+        run: |
+          command -v python3 >/dev/null 2>&1 || {
+            echo 'no python3 on the runner, the static score stays silent'
+            exit 0
+          }
+          python3 tools/ci/test_complexity.py | head -20
+        timeout-minutes: 3
+      # lot 583: the json file reporter rides beside the expanded
+      # console of the shard: the events of every suite land in
+      # $RUNNER_TEMP/test-events.json, the steps at the end of the
+      # job walk them into an artifact, the words of test.txt keep
+      # their honest tail
       - name: Run the shard of the suite
         run: |
-          flutter test --no-pub -r expanded --total-shards ${{ needs.runners.outputs.linux_total }} --shard-index ${{ matrix.shard }} > test.txt 2>&1 && rc=0 || rc=$?
+          flutter test --no-pub -r expanded --total-shards ${{ needs.runners.outputs.linux_total }} --shard-index ${{ matrix.shard }} --file-reporter json:$RUNNER_TEMP/test-events.json > test.txt 2>&1 && rc=0 || rc=$?
           tail -40 test.txt
           # the failing test and its expected/actual become public
           # annotations of the run ( 10 max ), no log download
@@ -461,6 +482,40 @@ jobs:
           git push -q -f \
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-analyze
+        timeout-minutes: 3
+      # lot 583: the shard walks the real clock of every suite into
+      # one artifact: the extractor reads the events of the file
+      # reporter above, the artifact rides the run and the LPT walk
+      # of the next lots pairs it with the static score. The steps
+      # NEVER gate the verdict of the shard: a red suite keeps its
+      # durations, a runner without python3 stays silent
+      - name: Record the durations of the shard
+        if: always()
+        continue-on-error: true
+        run: |
+          if [ ! -f "$RUNNER_TEMP/test-events.json" ]; then
+            echo 'no test events file, the durations stay silent'
+            exit 0
+          fi
+          command -v python3 >/dev/null 2>&1 || {
+            echo 'no python3 on the runner, the durations stay silent'
+            exit 0
+          }
+          python3 tools/ci/extract_durations.py \
+            "$RUNNER_TEMP/test-events.json" "$RUNNER_TEMP/durations.json" || {
+            echo 'the durations extractor refused, the shard stays honest'
+            exit 0
+          }
+          tail -5 "$RUNNER_TEMP/durations.json"
+        timeout-minutes: 3
+      - name: Upload the durations of the shard
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-durations-${{ matrix.shard }}
+          path: ${{ runner.temp }}/durations.json
+          if-no-files-found: ignore
         timeout-minutes: 3
 
 
