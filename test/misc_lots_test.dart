@@ -1143,7 +1143,10 @@ void main() {
     });
 
     test('PowerBox uses explicit security scoped access', () {
+      expect(bookmark, contains('createPersistentBookmarkData'));
       expect(bookmark, contains('.withSecurityScope'));
+      expect(bookmark, contains('.securityScopeAllowOnlyReadAccess'));
+      expect(bookmark, contains('withResolvedPersistentURL'));
       expect(bookmark, contains('.withoutImplicitStartAccessing'));
       expect(bookmark, contains('startAccessingSecurityScopedResource'));
       expect(bookmark, contains('stopAccessingSecurityScopedResource'));

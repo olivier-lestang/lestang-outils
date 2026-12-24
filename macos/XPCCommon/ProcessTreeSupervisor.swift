@@ -24,17 +24,32 @@ final class ProcessTreeSupervisor {
         let seconds: UInt64
         let microseconds: UInt64
 
-        static func capture(_ pid: Int32) -> Identity? {
+        static func capture(_ pid: Int32) -> IdentityCapture {
             var seconds: UInt64 = 0
             var microseconds: UInt64 = 0
+            errno = 0
             let status = withUnsafeMutablePointer(to: &seconds) { secondsPointer in
                 withUnsafeMutablePointer(to: &microseconds) { microsecondsPointer in
                     LestangProcessStartTime(pid, secondsPointer, microsecondsPointer)
                 }
             }
-            guard status == 0 else { return nil }
-            return Identity(pid: pid, seconds: seconds, microseconds: microseconds)
+            if status == 0 {
+                return .captured(Identity(pid: pid, seconds: seconds, microseconds: microseconds))
+            }
+            // ESRCH is the normal exit path. Any other error means that the
+            // process boundary cannot be verified and must fail closed.
+            let error = errno == 0 ? EIO : errno
+            if error == ESRCH {
+                return .disappeared
+            }
+            return .failed(error)
         }
+    }
+
+    private enum IdentityCapture {
+        case captured(Identity)
+        case disappeared
+        case failed(Int32)
     }
 
     private let executable: String
@@ -124,49 +139,73 @@ final class ProcessTreeSupervisor {
     private func track(_ pid: Int32, isRoot: Bool = false) {
         guard !finished, !finishing else { return }
         if let existing = identities[pid] {
-            guard let current = Identity.capture(pid) else {
-                active.remove(pid)
-                sources[pid]?.cancel()
-                sources.removeValue(forKey: pid)
+            switch Identity.capture(pid) {
+            case .captured(let current):
+                if current != existing {
+                    fail("process_identity_changed")
+                }
+            case .disappeared:
+                removeInactive(pid)
+            case .failed:
+                fail("process_identity_unavailable")
+            }
+            return
+        }
+        switch Identity.capture(pid) {
+        case .captured(let identity):
+            if active.count >= maxProcesses {
+                processLimitExceeded = true
+                // The identity was just captured, so this PID is safe to
+                // terminate even though it is not added to the active set.
+                kill(pid, SIGKILL)
+                fail("process_limit_exceeded")
                 return
             }
-            if current != existing {
-                fail("process_identity_changed")
+            identities[pid] = identity
+            active.insert(pid)
+            let source = DispatchSource.makeProcessSource(identifier: pid,
+                                                           eventMask: [.fork, .exit],
+                                                           queue: queue)
+            sources[pid] = source
+            source.setEventHandler { [weak self] in
+                self?.handleProcessEvent(pid)
             }
-            return
+            source.resume()
+        case .disappeared:
+            // A child that already disappeared is not part of the active
+            // tree. A root without an identity is an unavailable boundary.
+            if isRoot {
+                fail("process_identity_unavailable")
+            }
+        case .failed:
+            // The PID came from the job's process tree, but its identity can
+            // no longer be verified. Kill it before failing the job.
+            kill(pid, SIGKILL)
+            fail("process_identity_unavailable")
         }
-        if active.count >= maxProcesses {
-            processLimitExceeded = true
-            fail("process_limit_exceeded")
-            return
-        }
-        guard let identity = Identity.capture(pid) else {
-            // A root without identity is an unavailable boundary. A child
-            // that already disappeared is simply not tracked anymore.
-            if isRoot { fail("process_identity_unavailable") }
-            return
-        }
-        identities[pid] = identity
-        active.insert(pid)
-        let source = DispatchSource.makeProcessSource(identifier: pid,
-                                                       eventMask: [.fork, .exit],
-                                                       queue: queue)
-        sources[pid] = source
-        source.setEventHandler { [weak self] in
-            self?.handleProcessEvent(pid)
-        }
-        source.resume()
+    }
+
+    private func removeInactive(_ pid: Int32) {
+        active.remove(pid)
+        sources[pid]?.cancel()
+        sources.removeValue(forKey: pid)
     }
 
     private func handleProcessEvent(_ pid: Int32) {
         guard !finished, !finishing else { return }
-        if identities[pid] != nil, Identity.capture(pid) == nil {
-            active.remove(pid)
-            sources[pid]?.cancel()
-            sources.removeValue(forKey: pid)
-        } else if let identity = identities[pid], Identity.capture(pid) != identity {
-            fail("process_identity_changed")
-            return
+        if let identity = identities[pid] {
+            switch Identity.capture(pid) {
+            case .captured(let current):
+                if current != identity {
+                    fail("process_identity_changed")
+                    return
+                }
+            case .disappeared:
+                removeInactive(pid)
+            case .failed:
+                fail("process_identity_unavailable")
+                return
+            }
         }
         discoverChildren()
     }
@@ -174,11 +213,15 @@ final class ProcessTreeSupervisor {
     private func discoverChildren() {
         guard !finished, !finishing else { return }
         for pid in Array(active) {
-            if Identity.capture(pid) == nil {
-                active.remove(pid)
-                sources[pid]?.cancel()
-                sources.removeValue(forKey: pid)
+            switch Identity.capture(pid) {
+            case .captured(_):
+                break
+            case .disappeared:
+                removeInactive(pid)
                 continue
+            case .failed:
+                fail("process_identity_unavailable")
+                return
             }
             guard let children = childPIDs(of: pid) else {
                 fail("process_enumeration_failed")
@@ -195,11 +238,22 @@ final class ProcessTreeSupervisor {
         var count = 128
         for _ in 0..<5 {
             var buffer = [pid_t](repeating: 0, count: count)
+            errno = 0
             let found = buffer.withUnsafeMutableBufferPointer { pointer in
                 LestangListChildPIDs(pid, pointer.baseAddress, Int32(pointer.count))
             }
             if found >= 0 {
-                return Array(buffer.prefix(Int(found))).map { Int32($0) }
+                let foundCount = Int(found)
+                if foundCount > count {
+                    return nil
+                }
+                if foundCount == count {
+                    // The buffer was exactly full; retry with more room so
+                    // a busy process tree cannot be silently truncated.
+                    count *= 4
+                    continue
+                }
+                return Array(buffer.prefix(foundCount)).map { Int32($0) }
             }
             count *= 4
         }
@@ -218,10 +272,17 @@ final class ProcessTreeSupervisor {
     private func finishRoot() {
         guard !finished, !finishing else { return }
         discoverChildren()
-        for pid in Array(active) where Identity.capture(pid) == nil {
-            active.remove(pid)
-            sources[pid]?.cancel()
-            sources.removeValue(forKey: pid)
+        guard !finishing else { return }
+        for pid in Array(active) {
+            switch Identity.capture(pid) {
+            case .captured(_):
+                continue
+            case .disappeared:
+                removeInactive(pid)
+            case .failed:
+                fail("process_identity_unavailable")
+                return
+            }
         }
         if !active.isEmpty {
             if failure == nil { failure = "process_tree_not_empty" }
@@ -242,12 +303,39 @@ final class ProcessTreeSupervisor {
     }
 
     private func killTree() {
-        if let root = rootPID, let identity = identities[root],
-           Identity.capture(root) == identity, getpgid(root) == root {
-            kill(-root, SIGKILL)
+        if let root = rootPID {
+            if let identity = identities[root] {
+                switch Identity.capture(root) {
+                case .captured(let current):
+                    if current == identity, getpgid(root) == root {
+                        kill(-root, SIGKILL)
+                    }
+                case .disappeared:
+                    break
+                case .failed:
+                    // The root was launched by this job. Do not leave an
+                    // unverifiable process running when its identity cannot
+                    // be checked anymore.
+                    kill(root, SIGKILL)
+                }
+            } else {
+                // Launch can fail before the root identity is stored. The
+                // PID is still the process created by Process.run().
+                kill(root, SIGKILL)
+            }
         }
         for pid in active {
-            if let identity = identities[pid], Identity.capture(pid) == identity {
+            guard let identity = identities[pid] else { continue }
+            switch Identity.capture(pid) {
+            case .captured(let current):
+                if current == identity {
+                    kill(pid, SIGKILL)
+                }
+            case .disappeared:
+                break
+            case .failed:
+                // This PID was discovered as part of the job. Fail closed
+                // instead of silently dropping it from the supervised tree.
                 kill(pid, SIGKILL)
             }
         }

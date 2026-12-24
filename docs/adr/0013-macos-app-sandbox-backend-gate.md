@@ -56,9 +56,11 @@ The validation must cover:
    network entitlement, the network service has network.client only, and
    network.server stays on the debug Runner only for the Flutter VM service;
 4. CPU, memory, filesystem and wall-clock limit tests beneath App Sandbox;
-5. a PowerBox security-scoped bookmark round trip with document scope, with
-   explicit startAccessingSecurityScopedResource and
-   stopAccessingSecurityScopedResource calls;
+5. a PowerBox bookmark round trip with document scope, with explicit
+   startAccessingSecurityScopedResource and stopAccessingSecurityScopedResource
+   calls. Transient cross-process bookmarks and persistent security-scoped
+   bookmarks are distinct: the persistent case must be proven after an actual
+   application relaunch, not only in one XCTest process;
 6. structured logs and a refusal test when any mandatory capability is absent.
 
 Until this evidence exists, a valid job returns sandbox_backend_unavailable or
@@ -73,7 +75,11 @@ native probe modes for self-test, process-limit and network behavior, and XCTest
 integration coverage. Production runJob calls still refuse with
 sandbox_backend_unavailable. The integration tests are compiled by CI and are
 executed on a physical Mac on demand; CI also validates signatures,
-entitlements and the exact helper entitlement set.
+entitlements and the exact helper entitlement set. The Flutter-built app is
+strictly checked for temporary exceptions. An XCTest host may contain
+Xcode-injected test exceptions and is compile-only evidence; the diagnostic
+CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO mode does not change that distinction.
+Tests run with test-without-building against the exact validated artifact.
 
 ## Consequences
 

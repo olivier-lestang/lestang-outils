@@ -3028,9 +3028,16 @@ jobs:
           cat native-worker-self-test.txt
           exit $rc
         timeout-minutes: 3
-      - name: Validate macOS XPC services and compile their integration tests
-        run: bash tools/ci/test_macos_xpc.sh
-        timeout-minutes: 12
+      - name: Validate macOS XPC services and run MacBook integration tests
+        env:
+          MACOS_RUNNER_ENV: ${{ runner.environment }}
+        run: |
+          if [ "$MACOS_RUNNER_ENV" = 'self-hosted' ]; then
+            RUN_XPC_INTEGRATION=1 XPC_DIAG_NO_BASE_ENTITLEMENTS=1 bash tools/ci/test_macos_xpc.sh
+          else
+            bash tools/ci/test_macos_xpc.sh
+          fi
+        timeout-minutes: 20
       - name: Answer the failure on the ci-log branch
         if: failure()
         continue-on-error: true
@@ -3456,5 +3463,6 @@ jobs:
           git add ci-tail-windows-build.txt
           git commit -q -m "windows-build tail of run $env:GITHUB_RUN_ID"
           git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
+
 
 

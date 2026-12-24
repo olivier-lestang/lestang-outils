@@ -9,12 +9,30 @@ enum PowerBoxBookmarkError: Error {
 
 enum PowerBoxBookmark {
     static func createBookmarkData(for url: URL, readOnly: Bool = true) throws -> Data {
-        let started = url.startAccessingSecurityScopedResource()
-        defer {
-            if started { url.stopAccessingSecurityScopedResource() }
-        }
+        // A bookmark passed to another process (here: from the app to an XPC
+        // service) must be created WITHOUT .withSecurityScope. A security-scoped
+        // bookmark is bound to the creating process: resolving it in another
+        // process fails with a invalid bookmark. Cross-process bookmarks are
+        // created with empty options and the receiving process extends its own
+        // sandbox when it resolves the URL. The readOnly flag only applies to
+        // security-scoped bookmarks persisted across launches, so it does not
+        // change the options used here.
+        _ = readOnly
+        return try url.bookmarkData(options: [],
+                                    includingResourceValuesForKeys: nil,
+                                    relativeTo: nil)
+    }
+
+    static func createPersistentBookmarkData(for url: URL,
+                                              readOnly: Bool = true) throws -> Data {
+        // Unlike the transient bookmark above, this form is intended to be
+        // stored by the application and resolved after a relaunch. The explicit
+        // security scope is required for that lifecycle. Read-only access is
+        // requested when the caller does not need to write the document.
         var options: URL.BookmarkCreationOptions = [.withSecurityScope]
-        if readOnly { options.insert(.securityScopeAllowOnlyReadAccess) }
+        if readOnly {
+            options.insert(.securityScopeAllowOnlyReadAccess)
+        }
         return try url.bookmarkData(options: options,
                                     includingResourceValuesForKeys: nil,
                                     relativeTo: nil)
@@ -22,11 +40,27 @@ enum PowerBoxBookmark {
 
     static func withResolvedURL<T>(_ data: Data,
                                    body: (URL) throws -> T) throws -> T {
+        try withResolvedURL(data,
+                            options: [.withoutImplicitStartAccessing],
+                            body: body)
+    }
+
+    static func withResolvedPersistentURL<T>(_ data: Data,
+                                              body: (URL) throws -> T) throws -> T {
+        // A stored security-scoped bookmark is resolved with .withSecurityScope.
+        // Keep the explicit access bracket even when the system has already
+        // granted implicit access: callers must release it with stop below.
+        try withResolvedURL(data, options: [.withSecurityScope], body: body)
+    }
+
+    private static func withResolvedURL<T>(_ data: Data,
+                                            options: URL.BookmarkResolutionOptions,
+                                            body: (URL) throws -> T) throws -> T {
         let url: URL
         var stale = false
         do {
             url = try URL(resolvingBookmarkData: data,
-                          options: [.withSecurityScope, .withoutImplicitStartAccessing],
+                          options: options,
                           relativeTo: nil,
                           bookmarkDataIsStale: &stale)
         } catch {

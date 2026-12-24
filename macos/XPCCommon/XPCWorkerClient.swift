@@ -21,14 +21,12 @@ private final class XPCResponseBox {
 final class XPCWorkerClient {
     private let role: XPCServiceRole
     private let connection: NSXPCConnection
-    private let remote: XPCWorkerServiceProtocol?
 
     init(role: XPCServiceRole) {
         self.role = role
         connection = NSXPCConnection(serviceName: role.serviceName)
         connection.remoteObjectInterface = NSXPCInterface(with: XPCWorkerServiceProtocol.self)
         connection.resume()
-        remote = connection.remoteObjectProxy as? XPCWorkerServiceProtocol
     }
 
     deinit {
@@ -49,11 +47,16 @@ final class XPCWorkerClient {
 
     private func perform(_ body: (XPCWorkerServiceProtocol, @escaping (NSDictionary) -> Void) -> Void,
                          completion: @escaping (NSDictionary?, Error?) -> Void) {
-        guard let remote = remote else {
+        let box = XPCResponseBox()
+        let proxy = connection.remoteObjectProxyWithErrorHandler { error in
+            if box.finish() {
+                completion(nil, error)
+            }
+        } as? XPCWorkerServiceProtocol
+        guard let remote = proxy else {
             completion(nil, XPCWorkerClientError.unavailable)
             return
         }
-        let box = XPCResponseBox()
         let timeout = DispatchWorkItem {
             if box.finish() {
                 completion(nil, XPCWorkerClientError.timeout)

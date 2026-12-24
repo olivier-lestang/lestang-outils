@@ -70,18 +70,35 @@ final class XPCWorkerIntegrationTests: XCTestCase {
     }
 
     func testPowerBoxBookmarkRoundTrip() throws {
+        // Create the fixture inside the test host's own container. A shell
+        // created /tmp fixture is outside the app sandbox and would require
+        // the temporary absolute-path exception that this test must not rely on.
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("lestang-powerbox-\(UUID().uuidString).txt")
+            .appendingPathComponent("lestang-powerbox-fixture.txt")
         try Data("powerbox".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         let bookmark = try PowerBoxBookmark.createBookmarkData(for: url, readOnly: true)
         let response = waitForResponse(role: .documents) { client, completion in
             client.probe(["command": "powerbox", "bookmark": bookmark], completion: completion)
         }
-        XCTAssertEqual(response["ok"] as? Bool, true)
+        XCTAssertEqual(response["ok"] as? Bool, true, "PowerBox response: \(response)")
         let metadata = response["bookmark"] as? [String: Any]
         XCTAssertEqual(metadata?["size"] as? Int, 8)
         XCTAssertEqual(metadata?["readable"] as? Bool, true)
+    }
+
+    func testPersistentPowerBoxBookmarkRoundTrip() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lestang-powerbox-persistent-fixture.txt")
+        try? FileManager.default.removeItem(at: url)
+        try Data("powerbox".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let bookmark = try PowerBoxBookmark.createPersistentBookmarkData(for: url, readOnly: true)
+        let contents = try PowerBoxBookmark.withResolvedPersistentURL(bookmark) { resolved -> String in
+            String(decoding: try Data(contentsOf: resolved), as: UTF8.self)
+        }
+        XCTAssertEqual(contents, "powerbox")
     }
 
 }
