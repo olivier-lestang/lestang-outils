@@ -97,9 +97,12 @@ application launch, and RUN_XPC_EXTERNAL_NETWORK=1 enables a fixed HTTP GET to
 example.com:80 through NetworkXPC. The CI script can run the two-launch PowerBox
 proof with RUN_XPC_POWERBOX_PERSISTENT=1. It also pins the network.server audit:
 debug Runner only, no network.client on the Runner, and no network.server on the
-Release Runner or either XPC service. These probes remain unvalidated until they
-are compiled and run on a physical Mac; they do not register a production adapter
-or activate a hostile role handler. The persistent inspection resolves the
+Release Runner or either XPC service. Both probes are wired into the self-hosted
+path of the macos-build CI job: every push now runs RUN_XPC_INTEGRATION=1,
+RUN_XPC_POWERBOX_PERSISTENT=1 and RUN_XPC_EXTERNAL_NETWORK=1 together, so the
+two-launch PowerBox proof and the external HTTP diagnostic land as recorded run
+evidence on the physical Mac runner instead of waiting for a manual session.
+They do not register a production adapter or activate a hostile role handler. The persistent inspection resolves the
 security scope explicitly and releases it only after the bookmark body returns.
 
 ## Consequences
