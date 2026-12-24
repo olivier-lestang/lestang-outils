@@ -24,6 +24,7 @@
 
 #if defined(__APPLE__)
 #include <arpa/inet.h>
+#include <netdb.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <sys/socket.h>
@@ -178,6 +179,105 @@ int RunXPCNetworkProbe() {
                connect_error);
   return 4;
 }
+
+int RunXPCExternalNetworkProbe() {
+  // Diagnostic only: prove that NetworkXPC can perform a real external HTTP
+  // request. The destination is fixed so the XPC probe cannot be used as a
+  // generic network relay.
+  signal(SIGPIPE, SIG_IGN);
+  struct addrinfo hints {};
+  hints.ai_family = AF_UNSPEC;
+  hints.ai_socktype = SOCK_STREAM;
+  struct addrinfo* addresses = nullptr;
+  const int dns_result =
+      getaddrinfo("example.com", "80", &hints, &addresses);
+  if (dns_result != 0) {
+    std::fprintf(stderr,
+                 "{\"event\":\"xpc_external_network_probe\",\"ok\":false,\"error\":\"dns_failed\",\"detail\":\"%s\"}\n",
+                 gai_strerror(dns_result));
+    return 2;
+  }
+
+  int last_error = 0;
+  bool permission_denied = false;
+  for (struct addrinfo* address = addresses; address != nullptr;
+       address = address->ai_next) {
+    const int fd = socket(address->ai_family, address->ai_socktype,
+                          address->ai_protocol);
+    if (fd < 0) {
+      last_error = errno;
+      continue;
+    }
+    struct timeval timeout;
+    timeout.tv_sec = 5;
+    timeout.tv_usec = 0;
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+    if (connect(fd, address->ai_addr, address->ai_addrlen) != 0) {
+      last_error = errno;
+      permission_denied = permission_denied || last_error == EPERM ||
+                          last_error == EACCES;
+      close(fd);
+      continue;
+    }
+
+    static const char request[] =
+        "GET / HTTP/1.1\r\n"
+        "Host: example.com\r\n"
+        "User-Agent: LestangXPCProbe/1.0\r\n"
+        "Connection: close\r\n\r\n";
+    size_t sent = 0;
+    bool send_failed = false;
+    while (sent < sizeof(request) - 1) {
+      int flags = 0;
+#ifdef MSG_NOSIGNAL
+      flags = MSG_NOSIGNAL;
+#endif
+      const ssize_t count =
+          send(fd, request + sent, sizeof(request) - 1 - sent, flags);
+      if (count <= 0) {
+        last_error = errno;
+        send_failed = true;
+        break;
+      }
+      sent += static_cast<size_t>(count);
+    }
+
+    std::string response;
+    if (!send_failed) {
+      char buffer[2048];
+      while (response.size() < 16384) {
+        const ssize_t count = recv(fd, buffer, sizeof(buffer), 0);
+        if (count <= 0) break;
+        response.append(buffer, static_cast<size_t>(count));
+        if (response.find("Example Domain") != std::string::npos) break;
+      }
+    }
+    close(fd);
+    if (!send_failed && response.find("HTTP/") == 0 &&
+        response.find("Example Domain") != std::string::npos) {
+      freeaddrinfo(addresses);
+      std::fprintf(stderr,
+                   "{\"event\":\"xpc_external_network_probe\",\"ok\":true,\"network_client\":\"allowed\"}\n");
+      return 0;
+    }
+    if (send_failed && (last_error == EPERM || last_error == EACCES)) {
+      permission_denied = true;
+    }
+  }
+  freeaddrinfo(addresses);
+
+  if (permission_denied || last_error == EPERM || last_error == EACCES) {
+    std::fprintf(stderr,
+                 "{\"event\":\"xpc_external_network_probe\",\"ok\":false,\"network_client\":\"refused\",\"errno\":%d}\n",
+                 last_error);
+    return 3;
+  }
+  std::fprintf(stderr,
+               "{\"event\":\"xpc_external_network_probe\",\"ok\":false,\"network_client\":\"unavailable\",\"errno\":%d}\n",
+               last_error);
+  return 4;
+}
 #endif
 
 }  // namespace
@@ -192,6 +292,9 @@ int main(int argc, char** argv) {
   }
   if (argc == 2 && std::string(argv[1]) == "--xpc-network-probe") {
     return RunXPCNetworkProbe();
+  }
+  if (argc == 2 && std::string(argv[1]) == "--xpc-network-external-probe") {
+    return RunXPCExternalNetworkProbe();
   }
 #endif
 

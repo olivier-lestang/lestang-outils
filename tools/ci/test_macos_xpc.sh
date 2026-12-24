@@ -99,6 +99,11 @@ validate_package() (
   done
   assert_contains macos/Runner/Release.entitlements 'com.apple.security.files.bookmarks.document-scope'
   assert_not_contains macos/Runner/Release.entitlements 'com.apple.security.network.server'
+  # Audit pin: network.server remains debug-only for the Flutter VM service.
+  # The production Runner and both XPC services must never inherit it.
+  assert_contains macos/Runner/DebugProfile.entitlements 'com.apple.security.network.server'
+  assert_not_contains macos/Runner/DebugProfile.entitlements 'com.apple.security.network.client'
+  assert_not_contains macos/Runner/Release.entitlements 'com.apple.security.network.client'
 )
 if ! validate_package "$app" "$tmp/prebuilt-package.log"; then
   cp "$tmp/prebuilt-package.log" tools/ci/.xpc-prebuilt-entitlements.log || true
@@ -144,8 +149,14 @@ if [[ "${RUN_XPC_INTEGRATION:-0}" == '1' ]]; then
     find "$container" \( -name 'lestang-xpc-probe.log' -o -name 'lestang-xpc-probe.result' \) -delete 2>/dev/null || true
   fi
   open_log="$tmp/xpc-open.log"
+  external_network_arg=
+  if [[ "${RUN_XPC_EXTERNAL_NETWORK:-0}" == '1' ]]; then
+    external_network_arg='--xpc-external-network'
+  fi
   set +e
-  open -n -a "$fresh_app" "$fixture" --args --xpc-integration-probe --xpc-document "$fixture" > "$open_log" 2>&1
+  # The external network probe is opt-in because it depends on outbound DNS
+  # and HTTP access from the physical runner.
+  open -n -a "$fresh_app" "$fixture" --args --xpc-integration-probe --xpc-document "$fixture" $external_network_arg > "$open_log" 2>&1
   open_rc=$?
   set -e
   if [[ "$open_rc" -ne 0 ]]; then
@@ -187,9 +198,119 @@ if [[ "${RUN_XPC_INTEGRATION:-0}" == '1' ]]; then
     exit 1
   fi
 fi
+
+if [[ "${RUN_XPC_POWERBOX_PERSISTENT:-0}" == '1' ]]; then
+  # Two real application launches are required: the first one stores a
+  # security-scoped bookmark in the app container, the second one resolves it
+  # through DocumentsXPC after the process has exited.
+  fixture="$tmp/powerbox-persistent-fixture.txt"
+  printf 'persistent-powerbox' > "$fixture"
+  bundle_id="$(plutil -extract CFBundleIdentifier raw "$fresh_app/Contents/Info.plist")"
+  container="$HOME/Library/Containers/$bundle_id"
+  bookmark_name='lestang-xpc-persistent.bookmark'
+  if [[ -d "$container" ]]; then
+    find "$container" \( -name 'lestang-xpc-probe.log' -o -name 'lestang-xpc-probe.result' -o -name "$bookmark_name" \) -delete 2>/dev/null || true
+  fi
+
+  persist_open_log="$tmp/xpc-powerbox-persist-open.log"
+  set +e
+  open -n -a "$fresh_app" "$fixture" --args --xpc-powerbox-persist --xpc-document "$fixture" > "$persist_open_log" 2>&1
+  persist_open_rc=$?
+  set -e
+  if [[ "$persist_open_rc" -ne 0 ]]; then
+    cat "$persist_open_log" >&2
+    echo "::error::LaunchServices could not open the persistent PowerBox probe" >&2
+    exit "$persist_open_rc"
+  fi
+  persist_result=
+  for _ in {1..60}; do
+    if [[ -d "$container" ]]; then
+      persist_result="$(find "$container" -name 'lestang-xpc-probe.result' -print -quit 2>/dev/null)"
+    fi
+    if [[ -n "$persist_result" ]]; then
+      break
+    fi
+    sleep 1
+  done
+  persist_log=
+  if [[ -d "$container" ]]; then
+    persist_log="$(find "$container" -name 'lestang-xpc-probe.log' -print -quit 2>/dev/null)"
+  fi
+  if [[ -n "$persist_log" ]]; then
+    cp "$persist_log" tools/ci/.xpc-powerbox-persist.log
+    cat "$persist_log"
+  else
+    cat "$persist_open_log"
+  fi
+  if [[ -z "$persist_result" ]] || [[ "$(cat "$persist_result")" != '0' ]] || \
+     [[ -z "$persist_log" ]] || ! grep -qF 'XPC_POWERBOX_PERSIST_OK' "$persist_log"; then
+    echo "::error::the first launch did not store a persistent PowerBox bookmark" >&2
+    exit 1
+  fi
+  bookmark_path=
+  if [[ -d "$container" ]]; then
+    bookmark_path="$(find "$container" -name "$bookmark_name" -print -quit 2>/dev/null)"
+  fi
+  if [[ -z "$bookmark_path" ]]; then
+    echo "::error::the persistent bookmark file is missing from the app container" >&2
+    exit 1
+  fi
+
+  # Keep the bookmark, remove only the previous probe outputs, then launch a
+  # fresh process to resolve it through DocumentsXPC.
+  if [[ -d "$container" ]]; then
+    find "$container" \( -name 'lestang-xpc-probe.log' -o -name 'lestang-xpc-probe.result' \) -delete 2>/dev/null || true
+  fi
+  persistent_open_log="$tmp/xpc-powerbox-persistent-open.log"
+  set +e
+  open -n -a "$fresh_app" --args --xpc-powerbox-persistent > "$persistent_open_log" 2>&1
+  persistent_open_rc=$?
+  set -e
+  if [[ "$persistent_open_rc" -ne 0 ]]; then
+    cat "$persistent_open_log" >&2
+    echo "::error::LaunchServices could not open the persistent PowerBox relaunch probe" >&2
+    exit "$persistent_open_rc"
+  fi
+  persistent_result=
+  for _ in {1..60}; do
+    if [[ -d "$container" ]]; then
+      persistent_result="$(find "$container" -name 'lestang-xpc-probe.result' -print -quit 2>/dev/null)"
+    fi
+    if [[ -n "$persistent_result" ]]; then
+      break
+    fi
+    sleep 1
+  done
+  persistent_log=
+  if [[ -d "$container" ]]; then
+    persistent_log="$(find "$container" -name 'lestang-xpc-probe.log' -print -quit 2>/dev/null)"
+  fi
+  if [[ -n "$persistent_log" ]]; then
+    cp "$persistent_log" tools/ci/.xpc-powerbox-persistent.log
+    cat "$persistent_log"
+  else
+    cat "$persistent_open_log"
+  fi
+  if [[ -z "$persistent_result" ]] || [[ "$(cat "$persistent_result")" != '0' ]] || \
+     [[ -z "$persistent_log" ]] || ! grep -qF 'XPC_POWERBOX_PERSISTENT_PROBE_OK' "$persistent_log"; then
+    echo "::error::the relaunched application could not resolve the persistent PowerBox bookmark" >&2
+    exit 1
+  fi
+fi
+
 echo 'macOS XPC package validation passed'
 if [[ "${RUN_XPC_INTEGRATION:-0}" == '1' ]]; then
-  echo 'Native application XPC integration passed; persistent PowerBox access still requires a real relaunch proof'
+  echo 'Native application XPC integration passed'
+  if [[ "${RUN_XPC_EXTERNAL_NETWORK:-0}" == '1' ]]; then
+    echo 'External network diagnostic passed'
+  else
+    echo 'External network diagnostic was not run; set RUN_XPC_EXTERNAL_NETWORK=1 to prove it'
+  fi
 else
   echo 'Xcode compilation passed; native XPC integration was not run'
+fi
+if [[ "${RUN_XPC_POWERBOX_PERSISTENT:-0}" == '1' ]]; then
+  echo 'Persistent PowerBox relaunch probe passed'
+else
+  echo 'Persistent PowerBox relaunch proof was not run; set RUN_XPC_POWERBOX_PERSISTENT=1 to prove it'
 fi
