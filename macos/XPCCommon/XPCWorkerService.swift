@@ -106,34 +106,35 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 completion(result, [:])
             }
         } catch {
+            let helperError = (error as NSError).localizedDescription
             completion(ProcessTreeSupervisor.Result(exitCode: -1, termSignal: 0,
                                                      errorCode: "helper_unavailable",
-                                                     processLimitExceeded: false, timedOut: false), [:])
+                                                     processLimitExceeded: false, timedOut: false),
+                       ["helperError": helperError])
         }
     }
 
     private func helperURL() throws -> URL {
-        // The service bundle lives in Contents/XPCServices/<name>.xpc, while
-        // hosted tests run with the .app as main bundle. Both must resolve
-        // the helper embedded in Contents/MacOS of the application.
-        let bundle = Bundle.main.bundleURL
-        let contents: URL
-        if bundle.lastPathComponent == "Contents" {
-            contents = bundle
-        } else if bundle.pathExtension == "xpc" {
-            contents = bundle.deletingLastPathComponent().deletingLastPathComponent()
-        } else if bundle.pathExtension == "app" {
-            contents = bundle.appendingPathComponent("Contents")
-        } else {
-            throw NSError(domain: "com.example.lestangOutils.xpc", code: 2,
-                          userInfo: [NSLocalizedDescriptionKey: "Helper lookup requires the app or an XPC service bundle"])
+        // An XPC service can report either its .xpc bundle or its Contents
+        // directory as Bundle.main. Walk ancestors and select only the enclosing
+        // application bundle, then use the helper embedded in that app.
+        var cursor = Bundle.main.bundleURL
+        for _ in 0..<8 {
+            if cursor.pathExtension == "app" {
+                let helper = cursor
+                    .appendingPathComponent("Contents")
+                    .appendingPathComponent("MacOS")
+                    .appendingPathComponent("LestangPdfEditorHelper")
+                if FileManager.default.isExecutableFile(atPath: helper.path) {
+                    return helper
+                }
+            }
+            let parent = cursor.deletingLastPathComponent()
+            if parent.path == cursor.path { break }
+            cursor = parent
         }
-        let helper = contents.appendingPathComponent("MacOS").appendingPathComponent("LestangPdfEditorHelper")
-        guard FileManager.default.isExecutableFile(atPath: helper.path) else {
-            throw NSError(domain: "com.example.lestangOutils.xpc", code: 1,
-                          userInfo: [NSLocalizedDescriptionKey: "Helper is not embedded"])
-        }
-        return helper
+        throw NSError(domain: "com.example.lestangOutils.xpc", code: 1,
+                      userInfo: [NSLocalizedDescriptionKey: "Helper is not embedded in the enclosing application bundle"])
     }
 
     private func probeResponse(ok: Bool, command: String, result: ProcessTreeSupervisor.Result,
