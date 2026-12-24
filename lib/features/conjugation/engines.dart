@@ -1,7 +1,7 @@
 /* The six conjugation engines, faithful port of the JavaScript engines
    of the project ( .js files under web/js/conjugaison ): french,
    english, spanish, german, italian, portuguese. Data of the
-   home-made generator, SPDX-License-Identifier: MIT. */
+   home-made generator, License: Lestang Outils License. */
 import 'dart:math' as math;
 
 import 'package:lestang_outils/features/conjugation/core.dart';
@@ -2606,7 +2606,7 @@ class ConjugTables {
   String kottOf(String v) => kott[v] ?? '';
 
   /// The source of the conjugation of a verb: 'w' Wiktionary (CC BY-SA
-  /// 4.0), 'g' home-made generator of the project (MIT, public domain
+  /// 4.0), 'g' home-made generator of the project (Lestang Outils License, public domain
   /// data).
   String verbSource(String v) => fromWiktionary.contains(v) ? 'w' : 'g';
 

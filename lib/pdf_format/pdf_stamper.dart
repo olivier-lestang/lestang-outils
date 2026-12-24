@@ -20,8 +20,7 @@
    the update as a Type0 font ( the glyphs read by their ids, the
    widths in the /W array, the file of the outlines in the
    FontFile2 stream ), the resources of the pages reference them
-   beside the Helvetica. All under an MIT or related Apache
-   license.
+   beside the Helvetica.
    The lot 236 adds the native annotations: readAnnots walks the
    /Annots arrays of the pages back into the model of pdf_annots,
    stampAnnots appends the new annotations as objects of the arrays

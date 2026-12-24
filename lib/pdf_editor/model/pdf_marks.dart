@@ -26,8 +26,6 @@
    the stamp ( a framed text, the date preset included ), the double
    arrow ( heads on both ends ) and the dashed stroke ( the [4 3] 0 d
    dash array of the page language ).
-   All under an MIT or related Apache
-   license.
     */
 import 'dart:math' as math;
 
