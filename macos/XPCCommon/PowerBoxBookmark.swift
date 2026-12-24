@@ -40,9 +40,10 @@ enum PowerBoxBookmark {
 
     static func withResolvedURL<T>(_ data: Data,
                                    body: (URL) throws -> T) throws -> T {
-        try withResolvedURL(data,
-                            options: [.withoutImplicitStartAccessing],
-                            body: body)
+        // A transient cross-process bookmark receives its security scope when
+        // the receiving process resolves it. The balanced stop below releases
+        // that implicit scope; persistent bookmarks use the explicit path.
+        try withResolvedURL(data, options: [], body: body)
     }
 
     static func withResolvedPersistentURL<T>(_ data: Data,
@@ -69,10 +70,17 @@ enum PowerBoxBookmark {
         if stale {
             throw PowerBoxBookmarkError.staleBookmark
         }
-        guard url.startAccessingSecurityScopedResource() else {
-            throw PowerBoxBookmarkError.securityScopeDenied
+        let needsExplicitAccess = options.contains(.withoutImplicitStartAccessing) ||
+            options.contains(.withSecurityScope)
+        if needsExplicitAccess {
+            guard url.startAccessingSecurityScopedResource() else {
+                throw PowerBoxBookmarkError.securityScopeDenied
+            }
+            defer { url.stopAccessingSecurityScopedResource() }
+        } else {
+            // The default transient resolution already acquired the scope.
+            defer { url.stopAccessingSecurityScopedResource() }
         }
-        defer { url.stopAccessingSecurityScopedResource() }
         return try body(url)
     }
 

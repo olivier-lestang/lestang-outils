@@ -183,6 +183,7 @@ private final class XPCIntegrationProbe {
     let errorCode = response["errorCode"] as? String ?? "none"
     let result = response["result"] as? [String: Any]
     let helperError = response["helperError"] as? String ?? "none"
-    return "ok=\(ok) errorCode=\(errorCode) result=\(result ?? [:]) helperError=\(helperError)"
+    let message = response["message"] as? String ?? "none"
+    return "ok=\(ok) errorCode=\(errorCode) result=\(result ?? [:]) helperError=\(helperError) message=\(message)"
   }
 }
