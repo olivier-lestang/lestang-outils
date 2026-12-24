@@ -128,6 +128,29 @@ cross-process route the integration probe proved. The service keeps the
 powerbox-persistent command so the direct refusal stays measurable on every
 macOS version.
 
+## Lot 593
+
+Lot 593 closes validation item 4 under the target architecture: the XPC
+supervisor, not an inherited profile, now owns the per-job resource limits.
+The helper gains a trampoline mode: --apply-limits lowers RLIMIT_CPU,
+RLIMIT_AS and RLIMIT_FSIZE on itself before exec'ing the real command line,
+with matching soft and hard bounds so a job cannot raise them back, and no
+RLIMIT_NPROC anywhere because the per-job process ceiling stays with the
+ProcessTreeSupervisor. The --xpc-resource-probe mode then measures each
+enforcement beneath App Sandbox: memory allocation stops at the address-space
+bound, a write stops at the file-size bound with EFBIG, the CPU burn receives
+SIGXCPU at the soft bound and exits through its own handler, and a sleeping
+helper is killed by the supervisor wall clock. The service exposes one
+resource-limits probe command that runs the measurement with small diagnostic
+limits (1 CPU second, 64 MiB, 1 MiB file) and the sleep under a 6 second wall
+clock, and the --xpc-integration-probe asserts every domain through
+DocumentsXPC on the self-hosted Mac runner. This is the enforcement machinery
+production runJob will use; no production adapter is registered and no role
+handler is enabled. With the lot 591 and 592 evidence, validation items 1 to 7
+are now proven on the physical Mac. The only remaining gate of this ADR is a
+real PDF through a production handler, which requires the pdfium render
+strategy decision.
+
 ## Consequences
 
 - No Dart twin is removed before the corresponding macOS native path is
