@@ -2381,7 +2381,7 @@ jobs:
               >>webp-link.tmp echo webpobj\%%~nF.obj
               set /a VN+=1
             )
-            cl /nologo /O2 /DNOMINMAX /MP /I native\image_convert\vendor\libwebp /Fo:webpobj\ @webp-compile.rsp >> native-msvc-image.txt 2>&1
+            cl /nologo /O2 /DNOMINMAX /MP /c /I native\image_convert\vendor\libwebp /Fo:webpobj\ @webp-compile.rsp >> native-msvc-image.txt 2>&1
             if errorlevel 1 (
               del webp-link.tmp 2>nul
               type native-msvc-image.txt
@@ -2436,7 +2436,7 @@ jobs:
               >>avif-link.tmp echo avifobj\%%~nF.obj
               set /a AVIFVN+=1
             )
-            cl /nologo /O2 /DNOMINMAX /MP /DAVIF_CODEC_AOM=1 /DAVIF_CODEC_AOM_ENCODE=1 /DAVIF_CODEC_AOM_DECODE=1 ^
+            cl /nologo /O2 /DNOMINMAX /MP /c /DAVIF_CODEC_AOM=1 /DAVIF_CODEC_AOM_ENCODE=1 /DAVIF_CODEC_AOM_DECODE=1 ^
               /I native\image_convert\vendor\libavif\include ^
               /I native\image_convert\vendor\libaom ^
               /I native\image_convert\vendor\libyuv\include ^
@@ -2466,7 +2466,7 @@ jobs:
               >>yuv-link.tmp echo yuvobj\%%~nF.obj
               set /a YUVVN+=1
             )
-            cl /nologo /O2 /DNOMINMAX /MP /EHsc /std:c++17 ^
+            cl /nologo /O2 /DNOMINMAX /MP /c /EHsc /std:c++17 ^
               /I native\image_convert\vendor\libyuv\include ^
               /Fo:yuvobj\ @yuv-compile.rsp >> native-msvc-image.txt 2>&1
             if errorlevel 1 (
