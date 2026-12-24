@@ -4,9 +4,13 @@ import Darwin
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  private var probeDocumentURL: URL?
+  private var probeDidFinishLaunching = false
+  private var probeExitScheduled = false
+
   override func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
     // The CI probe owns the process lifetime and exits with its result.
-    if CommandLine.arguments.contains("--xpc-integration-probe") {
+    if isProbeMode {
       return false
     }
     return true
@@ -17,26 +21,73 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   override func applicationDidFinishLaunching(_ aNotification: Notification) {
-    guard CommandLine.arguments.contains("--xpc-integration-probe") else {
+    guard isProbeMode else {
       return
     }
-    // This mode runs in the real sandboxed application, not in the XCTest
-    // host. It never enables a production job or a Dart fallback.
-    DispatchQueue.global().async {
-      let result = XPCIntegrationProbe.run()
-      exit(result)
+    probeDidFinishLaunching = true
+    scheduleProbeIfPossible()
+    // LaunchServices delivers openFiles asynchronously. If no document is
+    // supplied, run the other probes and fail the PowerBox step explicitly.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+      guard let self = self, !self.probeExitScheduled else {
+        return
+      }
+      self.probeExitScheduled = true
+      self.runProbe(documentURL: nil)
     }
   }
 
   /* the Finder opens a PDF: the system asks the running app,
      the path walks to the Dart door of the lot 179 */
   override func application(_ application: NSApplication, openFiles filenames: [String]) {
+    if isProbeMode {
+      if let filename = filenames.first {
+        probeDocumentURL = URL(fileURLWithPath: filename)
+      }
+      scheduleProbeIfPossible()
+      return
+    }
     for filename in filenames {
       if let channel = MainFlutterWindow.pdfChannel {
         channel.invokeMethod("open", arguments: filename)
       } else {
         MainFlutterWindow.pendingFiles.append(filename)
       }
+    }
+  }
+
+  private var isProbeMode: Bool {
+    return CommandLine.arguments.contains("--xpc-integration-probe")
+  }
+
+  private func scheduleProbeIfPossible() {
+    guard probeDidFinishLaunching, !probeExitScheduled, let documentURL = probeDocumentURL else {
+      return
+    }
+    probeExitScheduled = true
+    runProbe(documentURL: documentURL)
+  }
+
+  private func runProbe(documentURL: URL?) {
+    DispatchQueue.global().async {
+      // LaunchServices does not forward a GUI app's stdout to the open
+      // command. Keep a private probe log in the app container so the CI
+      // runner can retrieve the exact physical result.
+      let logURL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("lestang-xpc-probe.log")
+      try? FileManager.default.removeItem(at: logURL)
+      FileManager.default.createFile(atPath: logURL.path, contents: nil)
+      if let handle = FileHandle(forWritingAtPath: logURL.path) {
+        dup2(handle.fileDescriptor, STDOUT_FILENO)
+        dup2(handle.fileDescriptor, STDERR_FILENO)
+        try? handle.close()
+      }
+      let result = XPCIntegrationProbe.run(documentURL: documentURL)
+      let resultURL = FileManager.default.temporaryDirectory
+        .appendingPathComponent("lestang-xpc-probe.result")
+      try? FileManager.default.removeItem(at: resultURL)
+      try? "\(result)\n".write(to: resultURL, atomically: true, encoding: .utf8)
+      exit(result)
     }
   }
 }
@@ -47,9 +98,14 @@ private enum XPCIntegrationProbeError: Error {
 
 private final class XPCIntegrationProbe {
   private var clients: [String: XPCWorkerClient] = [:]
+  private let documentURL: URL?
 
-  static func run() -> Int32 {
-    return XPCIntegrationProbe().execute()
+  init(documentURL: URL?) {
+    self.documentURL = documentURL
+  }
+
+  static func run(documentURL: URL?) -> Int32 {
+    return XPCIntegrationProbe(documentURL: documentURL).execute()
   }
 
   private func execute() -> Int32 {
@@ -109,15 +165,14 @@ private final class XPCIntegrationProbe {
                   documentsNetwork["networkClient"] as? String == "refused",
                   "network-isolation", documentsNetwork)
 
-      let fixture = FileManager.default.temporaryDirectory
-        .appendingPathComponent("lestang-xpc-probe-\(UUID().uuidString).txt")
-      do {
-        try Data("powerbox".utf8).write(to: fixture)
-      } catch {
-        throw XPCIntegrationProbeError.failed("powerbox-fixture: \(error.localizedDescription)")
+      guard let documentURL = documentURL else {
+        throw XPCIntegrationProbeError.failed("powerbox-fixture: no document supplied")
       }
-      defer { try? FileManager.default.removeItem(at: fixture) }
-      let bookmark = try PowerBoxBookmark.createBookmarkData(for: fixture, readOnly: true)
+      guard documentURL.startAccessingSecurityScopedResource() else {
+        throw XPCIntegrationProbeError.failed("powerbox-fixture: security scope denied")
+      }
+      defer { documentURL.stopAccessingSecurityScopedResource() }
+      let bookmark = try PowerBoxBookmark.createBookmarkData(for: documentURL, readOnly: true)
       let powerbox = try call(.documents) { client, completion in
         client.probe(["command": "powerbox", "bookmark": bookmark], completion: completion)
       }

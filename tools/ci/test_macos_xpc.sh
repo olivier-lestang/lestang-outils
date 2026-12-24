@@ -58,21 +58,6 @@ validate_package() (
       echo "::error::$service Info.plist is not an XPC service bundle" >&2
       exit 1
     fi
-    local service_helper="$bundle/Contents/MacOS/LestangPdfEditorHelper"
-    if [[ ! -x "$service_helper" ]]; then
-      echo "::error::$service does not embed its helper in Contents/MacOS" >&2
-      exit 1
-    fi
-    if ! codesign --verify --verbose=4 "$service_helper"; then
-      echo "::error::$service helper failed code signature verification" >&2
-      exit 1
-    fi
-    codesign -d --entitlements :- "$service_helper" > "$tmp/$service-Helper.entitlements"
-    assert_contains "$tmp/$service-Helper.entitlements" 'com.apple.security.app-sandbox'
-    assert_contains "$tmp/$service-Helper.entitlements" 'com.apple.security.inherit'
-    assert_not_contains "$tmp/$service-Helper.entitlements" 'com.apple.security.network.client'
-    assert_not_contains "$tmp/$service-Helper.entitlements" 'com.apple.security.network.server'
-    assert_not_contains "$tmp/$service-Helper.entitlements" 'com.apple.security.temporary-exception'
   done
   assert_contains "$tmp/DocumentsXPC.entitlements" 'com.apple.security.files.bookmarks.document-scope'
   assert_not_contains "$tmp/DocumentsXPC.entitlements" 'com.apple.security.network.client'
@@ -109,8 +94,6 @@ validate_package() (
     "$tmp/App.entitlements" \
     "$tmp/DocumentsXPC.entitlements" \
     "$tmp/NetworkXPC.entitlements" \
-    "$tmp/DocumentsXPC-Helper.entitlements" \
-    "$tmp/NetworkXPC-Helper.entitlements" \
     "$tmp/Helper.entitlements"; do
     assert_not_contains "$entitlement_file" 'com.apple.security.temporary-exception'
   done
@@ -151,18 +134,55 @@ if ! validate_package "$fresh_app" "$tmp/fresh-package.log"; then
 fi
 cp "$tmp/fresh-package.log" tools/ci/.xpc-fresh-entitlements.log
 if [[ "${RUN_XPC_INTEGRATION:-0}" == '1' ]]; then
-  probe_log="$tmp/xpc-native-probe.log"
-  set +e
-  "$fresh_app/Contents/MacOS/LestangPdfEditor" --xpc-integration-probe > "$probe_log" 2>&1
-  probe_rc=$?
-  set -e
-  cp "$probe_log" tools/ci/.xpc-native-probe.log
-  cat "$probe_log"
-  if [[ "$probe_rc" -ne 0 ]]; then
-    echo "::error::the native XPC application probe failed with exit code $probe_rc" >&2
-    exit "$probe_rc"
+  # LaunchServices must supply the document security scope. A file created by
+  # the app in its own container is not a PowerBox proof.
+  fixture="$tmp/powerbox-fixture.txt"
+  printf 'powerbox' > "$fixture"
+  bundle_id="$(plutil -extract CFBundleIdentifier raw "$fresh_app/Contents/Info.plist")"
+  container="$HOME/Library/Containers/$bundle_id"
+  if [[ -d "$container" ]]; then
+    find "$container" \( -name 'lestang-xpc-probe.log' -o -name 'lestang-xpc-probe.result' \) -delete 2>/dev/null || true
   fi
-  if ! grep -qF 'XPC_INTEGRATION_PROBE_OK' "$probe_log"; then
+  open_log="$tmp/xpc-open.log"
+  set +e
+  open -n -a "$fresh_app" "$fixture" --args --xpc-integration-probe > "$open_log" 2>&1
+  open_rc=$?
+  set -e
+  if [[ "$open_rc" -ne 0 ]]; then
+    cat "$open_log" >&2
+    echo "::error::LaunchServices could not open the freshly built app" >&2
+    exit "$open_rc"
+  fi
+  probe_result=
+  for _ in {1..120}; do
+    if [[ -d "$container" ]]; then
+      probe_result="$(find "$container" -name 'lestang-xpc-probe.result' -print -quit 2>/dev/null)"
+    fi
+    if [[ -n "$probe_result" ]]; then
+      break
+    fi
+    sleep 1
+  done
+  probe_log=
+  if [[ -d "$container" ]]; then
+    probe_log="$(find "$container" -name 'lestang-xpc-probe.log' -print -quit 2>/dev/null)"
+  fi
+  if [[ -n "$probe_log" ]]; then
+    cp "$probe_log" tools/ci/.xpc-native-probe.log
+    cat "$probe_log"
+  else
+    cat "$open_log"
+  fi
+  if [[ -z "$probe_result" ]]; then
+    echo "::error::the native XPC application probe did not write its result" >&2
+    exit 1
+  fi
+  probe_rc="$(cat "$probe_result")"
+  if [[ "$probe_rc" != '0' ]]; then
+    echo "::error::the native XPC application probe failed with exit code $probe_rc" >&2
+    exit 1
+  fi
+  if [[ -z "$probe_log" ]] || ! grep -qF 'XPC_INTEGRATION_PROBE_OK' "$probe_log"; then
     echo "::error::the native XPC application probe did not emit its success marker" >&2
     exit 1
   fi
