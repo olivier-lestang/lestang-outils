@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-591.
+    # The ceiling of the living comment is 311-592.
     branches:
       - main
       - pdf-162
@@ -3033,7 +3033,7 @@ jobs:
           MACOS_RUNNER_ENV: ${{ runner.environment }}
         run: |
           if [ "$MACOS_RUNNER_ENV" = 'self-hosted' ]; then
-            RUN_XPC_INTEGRATION=1 bash tools/ci/test_macos_xpc.sh
+            RUN_XPC_INTEGRATION=1 RUN_XPC_POWERBOX_PERSISTENT=1 RUN_XPC_EXTERNAL_NETWORK=1 bash tools/ci/test_macos_xpc.sh
           else
             bash tools/ci/test_macos_xpc.sh
           fi
@@ -3053,6 +3053,14 @@ jobs:
             tail -60 native-worker-self-test.txt 2>/dev/null || true
             echo "===== native XPC probe (tail)"
             tail -120 tools/ci/.xpc-native-probe.log 2>/dev/null || true
+            echo "===== XPC PowerBox persist probe (tail)"
+            tail -80 tools/ci/.xpc-powerbox-persist.log 2>/dev/null || true
+            echo "===== XPC PowerBox persist open (tail)"
+            tail -40 tools/ci/.xpc-powerbox-persist-open.log 2>/dev/null || true
+            echo "===== XPC PowerBox persistent probe (tail)"
+            tail -80 tools/ci/.xpc-powerbox-persistent.log 2>/dev/null || true
+            echo "===== XPC PowerBox persistent open (tail)"
+            tail -40 tools/ci/.xpc-powerbox-persistent-open.log 2>/dev/null || true
             echo "===== Xcode build (tail)"
             tail -80 tools/ci/.xcodebuild.log 2>/dev/null || true
           } > ci-tail-macos.txt || true

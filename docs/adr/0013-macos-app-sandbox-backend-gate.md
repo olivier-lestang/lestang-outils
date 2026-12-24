@@ -61,7 +61,9 @@ The validation must cover:
    calls. Transient cross-process bookmarks and persistent security-scoped
    bookmarks are distinct: the persistent case must be proven after an actual
    application relaunch, not only in one XCTest process;
-6. structured logs and a refusal test when any mandatory capability is absent.
+6. structured logs and a refusal test when any mandatory capability is absent;
+7. an opt-in real external HTTP request through NetworkXPC, using a fixed
+   destination and response check rather than a generic network relay.
 
 Until this evidence exists, a valid job returns sandbox_backend_unavailable or
 a more specific capability refusal. It never falls back to Dart or to an
@@ -69,21 +71,62 @@ in-process implementation.
 
 ## Lot 591
 
-Lot 591 adds the DocumentsXPC and NetworkXPC Xcode targets, the shared XPC
-protocol and models, the process tree supervisor, the PowerBox bookmark helper,
-native probe modes for self-test, process-limit and network behavior, and a
-native --xpc-integration-probe mode in the real application. Production runJob
-calls still refuse with sandbox_backend_unavailable. CI uses a normal
-xcodebuild build, validates the exact app and embedded services, then launches
-the probe on a self-hosted macOS runner. This avoids the Swift Build testing-
-action exceptions that otherwise contaminate every sandboxed product. The probe
-covers service ping, fail-closed production jobs, invalid roles, helper
-self-test, process limits, network isolation and a transient PowerBox bookmark
-round trip. The self-hosted runner passes this probe with a LaunchServices-supplied
-external document and explicit security-scope start/stop calls in DocumentsXPC.
-Persistent PowerBox access after a real application relaunch, processing of a real
-PDF through a production handler, and a real external network request remain
-explicit validation gates; no production handler is enabled.
+Lot 591, merged by PR #327, adds the DocumentsXPC and NetworkXPC Xcode targets,
+the shared XPC protocol and models, the process tree supervisor, the PowerBox
+bookmark helper, native probe modes for self-test, process-limit and network
+behavior, and a native --xpc-integration-probe mode in the real application.
+Production runJob calls still refuse with sandbox_backend_unavailable. CI uses a
+normal xcodebuild build, validates the exact app and embedded services, then
+launches the probe on a self-hosted macOS runner. This avoids the Swift Build
+testing-action exceptions that otherwise contaminate every sandboxed product.
+The probe covers service ping, fail-closed production jobs, invalid roles,
+helper self-test, process limits, network isolation and a transient PowerBox
+bookmark round trip. The self-hosted runner passes this probe with a
+LaunchServices-supplied external document and explicit security-scope start/stop
+calls in DocumentsXPC. Persistent PowerBox access after a real application
+relaunch, processing of a real PDF through a production handler, and a real
+external network request remain explicit validation gates; no production handler
+is enabled. PR #324 and PR #321 are closed as superseded.
+
+## Lot 592 diagnostics
+
+Lot 592 adds opt-in diagnostics without changing the production gate:
+--xpc-powerbox-persist stores a security-scoped bookmark in the app container,
+--xpc-powerbox-persistent resolves it through DocumentsXPC after a fresh
+application launch, and RUN_XPC_EXTERNAL_NETWORK=1 enables a fixed HTTP GET to
+example.com:80 through NetworkXPC. The CI script can run the two-launch PowerBox
+proof with RUN_XPC_POWERBOX_PERSISTENT=1. It also pins the network.server audit:
+debug Runner only, no network.client on the Runner, and no network.server on the
+Release Runner or either XPC service. Both probes are wired into the self-hosted
+path of the macos-build CI job: every push now runs RUN_XPC_INTEGRATION=1,
+RUN_XPC_POWERBOX_PERSISTENT=1 and RUN_XPC_EXTERNAL_NETWORK=1 together, so the
+two-launch PowerBox proof and the external HTTP diagnostic land as recorded run
+evidence on the physical Mac runner instead of waiting for a manual session.
+They do not register a production adapter or activate a hostile role handler. The persistent inspection resolves the
+security scope explicitly and releases it only after the bookmark body returns.
+
+The first wired run measured the physical evidence: the self-hosted Mac runner
+passed the full integration probe including network-external, so NetworkXPC
+really performs the fixed outbound HTTP request under its network.client
+entitlement. The persistent PowerBox relaunch still refuses: the first launch
+stores the security-scoped bookmark and the script finds it in the app
+container, but the relaunched application cannot resolve it through
+DocumentsXPC yet. The run now archives the persist and relaunch probe logs on
+the ci-log-macos branch, and the relaunch probe also resolves the bookmark
+in-process first to separate a damaged bookmark from a service-side refusal.
+No production handler depends on these diagnostics; the backend gate stays
+closed.
+
+The second wired run isolated the refusal with the archived probe logs: after
+the relaunch the application resolves the stored security-scoped bookmark
+in-process under its explicit scope bracket, but DocumentsXPC cannot decode
+the same data and answers invalidBookmark. macOS binds the embedded
+document-scope extension to the process that holds the durable claim. The
+relaunch proof therefore resolves the persistent bookmark in the app, then
+hands DocumentsXPC a fresh transient bookmark for the same document, the same
+cross-process route the integration probe proved. The service keeps the
+powerbox-persistent command so the direct refusal stays measurable on every
+macOS version.
 
 ## Consequences
 
@@ -95,5 +138,4 @@ explicit validation gates; no production handler is enabled.
 - The next macOS lot must record the measured evidence and the final backend
   decision in a new revision of this ADR.
 - This revision reconciles the lot 589 probe ADR with the lot 591 XPC
-  architecture. The draft PR #321 must be rebased or closed in favor of this
-  revision before either branch is merged.
+  architecture. PR #327 is merged; PR #324 and PR #321 are closed as superseded.

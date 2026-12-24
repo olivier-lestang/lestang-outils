@@ -33,7 +33,7 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
             reply(XPCRequest.error("invalid_request", "command is required.") as NSDictionary)
             return
         }
-        if command == "powerbox" {
+        if command == "powerbox" || command == "powerbox-persistent" {
             guard role == .documents else {
                 reply(XPCRequest.error("invalid_role", "PowerBox is only available on DocumentsXPC.") as NSDictionary)
                 return
@@ -43,7 +43,9 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 return
             }
             do {
-                let metadata = try PowerBoxBookmark.inspect(bookmark)
+                let metadata = command == "powerbox-persistent"
+                    ? try PowerBoxBookmark.inspectPersistent(bookmark)
+                    : try PowerBoxBookmark.inspect(bookmark)
                 reply(["ok": true, "probe": command, "bookmark": metadata] as NSDictionary)
             } catch {
                 reply(XPCRequest.error("powerbox_failed", "inspect: \(String(describing: error))") as NSDictionary)
@@ -78,6 +80,19 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 var extra = extra
                 extra["networkClient"] = allowed ? "allowed" : "refused"
                 let errorCode = ok ? nil : (expected ? "network_client_unavailable" : "network_isolation_failed")
+                reply(self.probeResponse(ok: ok, command: command, result: result,
+                                         extra: extra, errorCode: errorCode))
+            }
+        case "network-external":
+            guard self.role == .network else {
+                reply(XPCRequest.error("invalid_role", "External network probes are only available on NetworkXPC.") as NSDictionary)
+                return
+            }
+            runHelper(arguments: ["--xpc-network-external-probe"], maxProcesses: 1, timeout: 30) { result, extra in
+                let ok = result.errorCode == nil && result.exitCode == 0
+                var extra = extra
+                extra["externalNetwork"] = ok ? "allowed" : "refused"
+                let errorCode = ok ? nil : "external_network_unavailable"
                 reply(self.probeResponse(ok: ok, command: command, result: result,
                                          extra: extra, errorCode: errorCode))
             }
