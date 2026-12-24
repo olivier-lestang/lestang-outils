@@ -54,7 +54,7 @@ assert_contains "$tmp/Helper.entitlements" 'com.apple.security.inherit'
 assert_not_contains "$tmp/Helper.entitlements" 'com.apple.security.network.client'
 assert_not_contains "$tmp/Helper.entitlements" 'com.apple.security.network.server'
 assert_not_contains "$tmp/Helper.entitlements" 'com.apple.security.files.bookmarks.document-scope'
-helper_keys="$(grep -o '<key>com.apple.security.' "$tmp/Helper.entitlements" | wc -l || true)"
+helper_keys="$(grep -o '<key>com.apple.security.' "$tmp/Helper.entitlements" | awk 'END { print NR }' || true)"
 if [[ "$helper_keys" != '2' ]]; then
   echo "::error::Helper must keep exactly app-sandbox and inherit entitlements" >&2
   exit 1
