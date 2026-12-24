@@ -4,6 +4,7 @@
 #include <libproc.h>
 #include <stdint.h>
 #include <sys/types.h>
+#include <sys/resource.h>
 #include <sys/sysctl.h>
 #include <sys/proc.h>
 #include <errno.h>
@@ -78,6 +79,20 @@ static inline int LestangProcessStartTime(pid_t pid, uint64_t *seconds,
   if (size != (int)sizeof(info)) return -1;
   *seconds = (uint64_t)info.pbi_start_tvsec;
   *microseconds = (uint64_t)info.pbi_start_tvusec;
+  return 0;
+}
+
+
+static inline int LestangProcessFootprint(pid_t pid, uint64_t *bytes) {
+  if (bytes == NULL) return -1;
+  // ri_phys_footprint is the same resident accounting the kernel uses for
+  // jetsam, so the supervisor ceiling matches what the system charges.
+  struct rusage_info_current info;
+  if (proc_pid_rusage(pid, (rusage_info_t *)&info,
+                      RUSAGE_INFO_CURRENT) != 0) {
+    return -1;
+  }
+  *bytes = (uint64_t)info.ri_phys_footprint;
   return 0;
 }
 
