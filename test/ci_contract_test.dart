@@ -3144,6 +3144,7 @@ void main() {
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     final worker = File('native/worker/main.cpp').readAsStringSync();
     final service = File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
+    final supervisor = File('macos/XPCCommon/ProcessTreeSupervisor.swift').readAsStringSync();
 
     test('the worker trampoline and probe carry the resource limits', () {
       expect(worker, contains('--apply-limits'));
@@ -3159,7 +3160,14 @@ void main() {
       expect(service, contains('wall_clock_exceeded'));
       expect(service, contains('resource_probe_cpu'));
       expect(service, contains('--sleep-seconds'));
+      expect(service, contains('memory_limit_exceeded'));
       expect(service, isNot(contains('RLIMIT_NPROC')));
+    });
+
+    test('the supervisor enforces the per-job memory footprint', () {
+      expect(supervisor, contains('memory_limit_exceeded'));
+      expect(supervisor, contains('LestangProcessFootprint'));
+      expect(supervisor, isNot(contains('RLIMIT_NPROC')));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {

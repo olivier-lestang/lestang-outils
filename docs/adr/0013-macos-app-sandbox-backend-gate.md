@@ -131,25 +131,36 @@ macOS version.
 ## Lot 593
 
 Lot 593 closes validation item 4 under the target architecture: the XPC
-supervisor, not an inherited profile, now owns the per-job resource limits.
-The helper gains a trampoline mode: --apply-limits lowers RLIMIT_CPU,
-RLIMIT_AS and RLIMIT_FSIZE on itself before exec'ing the real command line,
-with matching soft and hard bounds so a job cannot raise them back, and no
-RLIMIT_NPROC anywhere because the per-job process ceiling stays with the
-ProcessTreeSupervisor. The --xpc-resource-probe mode then measures each
-enforcement beneath App Sandbox: memory allocation stops at the address-space
-bound, a write stops at the file-size bound with EFBIG, the CPU burn receives
-SIGXCPU at the soft bound and exits through its own handler, and a sleeping
-helper is killed by the supervisor wall clock. The service exposes one
-resource-limits probe command that runs the measurement with small diagnostic
-limits (1 CPU second, 64 MiB, 1 MiB file) and the sleep under a 6 second wall
-clock, and the --xpc-integration-probe asserts every domain through
-DocumentsXPC on the self-hosted Mac runner. This is the enforcement machinery
-production runJob will use; no production adapter is registered and no role
-handler is enabled. With the lot 591 and 592 evidence, validation items 1 to 7
-are now proven on the physical Mac. The only remaining gate of this ADR is a
-real PDF through a production handler, which requires the pdfium render
-strategy decision.
+supervisor, not an inherited profile, owns the per-job resource limits. The
+helper gains a trampoline mode: --apply-limits lowers RLIMIT_CPU and
+RLIMIT_FSIZE with matching soft and hard bounds before exec'ing the real
+command line, so a job cannot raise them back, and no RLIMIT_NPROC anywhere
+because the per-job process ceiling stays with the ProcessTreeSupervisor.
+RLIMIT_AS is applied best-effort: a kernel that refuses or ignores it must
+not fail the whole job silently, so the trampoline records the outcome in
+the probe log. The first wired run measured exactly that need: both
+supervised helpers died with the trampoline refusal exit before any probe
+event, because the null stderr of the supervised run swallowed the
+setrlimit diagnostics. The memory boundary therefore has two measured
+lines: the address-space rlimit when the kernel honors it, and a per-job
+physical footprint ceiling in the supervisor, read through proc_pid_rusage
+between two polls with SIGKILL for the whole tree, the same resident
+accounting the kernel charges. The --xpc-resource-probe mode measures one
+boundary per supervised run beneath App Sandbox: a write stops at the
+file-size bound with EFBIG, the CPU burn receives SIGXCPU at the soft bound
+and exits through its own async-signal-safe handler, the memory burn holds
+resident pages until either line stops it, and a sleeping helper is killed
+by the supervisor wall clock. The service exposes one resource-limits probe
+command that runs the measurements with small diagnostic limits (1 CPU
+second, 64 MiB, 1 MiB file, a 64 MiB footprint ceiling, a 6 second wall
+clock) and reports which mechanism enforced the memory. The
+--xpc-integration-probe asserts every domain through DocumentsXPC on the
+self-hosted Mac runner. This is the enforcement machinery production runJob
+will use; no production adapter is registered and no role handler is
+enabled. With the lot 591 and 592 evidence, validation items 1 to 7 are
+proven on the physical Mac once this lot's wired run is green. The only
+remaining gate of this ADR is a real PDF through a production handler, which
+requires the pdfium render strategy decision.
 
 ## Consequences
 
