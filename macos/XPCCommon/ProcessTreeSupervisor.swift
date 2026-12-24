@@ -10,6 +10,7 @@ final class ProcessTreeSupervisor {
         let launchError: String?
         let processLimitExceeded: Bool
         let timedOut: Bool
+        var memoryLimitExceeded = false
 
         var dictionary: [String: Any] {
             ["exitCode": exitCode,
@@ -17,7 +18,8 @@ final class ProcessTreeSupervisor {
              "errorCode": errorCode.map { $0 as Any } ?? NSNull(),
              "launchError": launchError.map { $0 as Any } ?? NSNull(),
              "processLimitExceeded": processLimitExceeded,
-             "timedOut": timedOut]
+             "timedOut": timedOut,
+             "memoryLimitExceeded": memoryLimitExceeded]
         }
     }
 
@@ -59,6 +61,7 @@ final class ProcessTreeSupervisor {
     private let workingDirectory: String
     private let maxProcesses: Int
     private let timeoutSeconds: TimeInterval
+    private let memoryMiB: Int
     private let queue = DispatchQueue(label: "com.example.lestangOutils.xpc.supervisor")
     private var process: Process?
     private var rootPID: Int32?
@@ -74,17 +77,20 @@ final class ProcessTreeSupervisor {
     private var launchError: String?
     private var processLimitExceeded = false
     private var timedOut = false
+    private var memoryLimitExceeded = false
     private var rootExitCode = -1
     private var rootSignal = 0
 
     init(executable: String, arguments: [String], workingDirectory: String,
-         maxProcesses: Int, timeoutSeconds: TimeInterval) {
+         maxProcesses: Int, timeoutSeconds: TimeInterval, memoryMiB: Int = 0) {
         precondition(maxProcesses >= 1)
+        precondition(memoryMiB >= 0)
         self.executable = executable
         self.arguments = arguments
         self.workingDirectory = workingDirectory
         self.maxProcesses = maxProcesses
         self.timeoutSeconds = timeoutSeconds
+        self.memoryMiB = memoryMiB
     }
 
     func start(completion: @escaping (Result) -> Void) {
@@ -227,6 +233,26 @@ final class ProcessTreeSupervisor {
                 fail("process_identity_unavailable")
                 return
             }
+            if memoryMiB > 0 {
+                var footprint: UInt64 = 0
+                if LestangProcessFootprint(pid, &footprint) != 0 {
+                    // The pid may have exited between the identity capture
+                    // and this read; only a live process fails the job here.
+                    switch Identity.capture(pid) {
+                    case .disappeared:
+                        removeInactive(pid)
+                        continue
+                    default:
+                        fail("process_footprint_unavailable")
+                        return
+                    }
+                }
+                if footprint > UInt64(memoryMiB) << 20 {
+                    memoryLimitExceeded = true
+                    fail("memory_limit_exceeded")
+                    return
+                }
+            }
             guard let children = childPIDs(of: pid) else {
                 fail("process_enumeration_failed")
                 return
@@ -358,7 +384,8 @@ final class ProcessTreeSupervisor {
                             errorCode: failure,
                             launchError: launchError,
                             processLimitExceeded: processLimitExceeded,
-                            timedOut: timedOut)
+                            timedOut: timedOut,
+                            memoryLimitExceeded: memoryLimitExceeded)
         let callback = completion
         completion = nil
         process = nil
