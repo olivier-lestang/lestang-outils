@@ -11,16 +11,19 @@
 # never saves the running job, a restart of a service with a job in
 # flight cancels the job. The units exist to prevent the death of
 # the listener, not to resurrect it fast. The drop-in below answers:
-#   - OOMPolicy=continue and OOMScoreAdjust=-500: the kernel never
-#     feeds a shard with the listener, an OOM child never stops the
-#     unit;
+#   - OOMScoreAdjust=-500: the kernel never feeds a shard with the
+#     listener, an OOM child never stops the unit;
 #   - Restart=on-failure, RestartSec=10, StartLimitBurst=5,
 #     StartLimitIntervalSec=60: a dead listener walks back in ten
 #     seconds, five failed walks stop the storm;
 #   - After= and Wants=network-online.target: the listener never
 #     starts before the network;
-#   - an ExecStart under flock -n: two listeners on one agent
-#     directory never answer together.
+#   - no ExecStart= of its own: the base unit of svc.sh already answers
+#     one ( runsvc.sh ), and systemd refuses a second ExecStart= unless
+#     Type=oneshot. Lot 590: the bad-setting of the 24th kept the six
+#     agents offline at the next WSL boot. The nonexistent OOM policy
+#     directive is retired too. The anti-double listener lock of the
+#     lot 579 never cold-started and stays out until a cold-start test.
 #
 # The band lives inside one VM of WSL: the .wslconfig of the profile
 # ( memory=20GB, swap=8GB ) arbitrates the VM, AGENT_COUNT=6
@@ -88,9 +91,7 @@ StartLimitIntervalSec=60
 [Service]
 Restart=on-failure
 RestartSec=10
-OOMPolicy=continue
 OOMScoreAdjust=-500
-ExecStart=/usr/bin/flock -n /run/lock/actions-runner-$i.lock $D/run.sh
 "
   if sudo test -f "$DROPIN" && printf '%s' "$BODY" | sudo diff -q - "$DROPIN" >/dev/null 2>&1; then
     echo "  agent $i: doctrine already in place, nothing to do"
