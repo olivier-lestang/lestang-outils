@@ -23,12 +23,17 @@ enum PowerBoxBookmark {
     static func withResolvedURL<T>(_ data: Data,
                                    body: (URL) throws -> T) throws -> T {
         let url: URL
+        var stale = false
         do {
-            url = try URL(bookmarkData: data,
+            url = try URL(resolvingBookmarkData: data,
                           options: [.withSecurityScope, .withoutImplicitStartAccessing],
-                          relativeTo: nil)
+                          relativeTo: nil,
+                          bookmarkDataIsStale: &stale)
         } catch {
             throw PowerBoxBookmarkError.invalidBookmark
+        }
+        if stale {
+            throw PowerBoxBookmarkError.staleBookmark
         }
         guard url.startAccessingSecurityScopedResource() else {
             throw PowerBoxBookmarkError.securityScopeDenied
