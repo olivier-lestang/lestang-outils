@@ -4,7 +4,7 @@
    reads the same catalogue, the labels of the definitions of the
    payload name their dictionaries and kott.db brings the Czech
    attestation.
-   SPDX-License-Identifier: MIT. */
+   */
 import 'package:flutter/material.dart';
 
 import '../../core/l10n.dart';

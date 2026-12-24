@@ -10,7 +10,7 @@
    from the Natural Earth GeoJSONs; the file never travels in the
    depot, the gravure builds it once on the machine that runs it.
    Usage: python3 tools/maps/union_countries_ne.py [path of geo.db]
-   SPDX-License-Identifier: MIT."""
+   """
 import base64
 import gzip
 import os

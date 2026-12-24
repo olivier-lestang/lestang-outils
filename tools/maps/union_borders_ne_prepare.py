@@ -24,7 +24,7 @@
    ISO_A2_EH field of Natural Earth labels every other country,
    the ADM0_A3 overrides catch the older quirks of the field.
    Usage: python3 tools/maps/union_borders_ne_prepare.py
-   SPDX-License-Identifier: MIT."""
+   """
 import base64
 import gzip
 import json

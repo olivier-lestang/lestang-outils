@@ -15,7 +15,7 @@ et sources.json ( classes grammaticales a recalculer, commentaires de
 verbes non transportes ).
 
 L'ancienne base unique assets/lestang_outils.db ne se reconstruit plus :
-tools/migrate_dbs.py l'a separee une fois. SPDX-License-Identifier: MIT.
+tools/migrate_dbs.py l'a separee une fois.
 
 Les geometries vivent dans le plan propre de chaque carte, comme dans le
 fichier HTML d origine :

@@ -16,7 +16,6 @@ versions.json ; lib/core/database.dart compare la version gravee de la copie
 installee a l entree du manifeste embarque et la rafraichit des qu une
 base change. Plus aucune constante a tenir a jour.
 
-SPDX-License-Identifier : MIT.
 """
 import hashlib
 import json

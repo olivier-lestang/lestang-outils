@@ -7,7 +7,7 @@
    The compressed layer travels as base64 fragments
    ( world-borders-10m.b64.part* ) joined here.
    Usage: python3 tools/maps/world_borders_10m.py [path of geo.db]
-   SPDX-License-Identifier: MIT."""
+   """
 import base64
 import glob
 import gzip

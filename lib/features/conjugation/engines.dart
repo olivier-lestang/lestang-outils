@@ -2699,7 +2699,7 @@ class ConjugTables {
    auxiliaries.
    RO token: name:present(6):imperfect(6):perfect(6):pluperfect(6):
    subjunctive(6):imperative(2):participle:gerund, ';' fields.
-   SPDX-License-Identifier: MIT. */
+   */
 
 const _persRo = ['eu', 'tu', 'el·ea', 'noi', 'voi', 'ei·ele'];
 const _persImpRo = ['(tu)', '(voi)'];
@@ -2794,7 +2794,7 @@ class Ro {
    verbatim; future, conditional and compound perfect assembled with
    the regular auxiliaries (a vrea, a avea).
    Token: name:s1[:s3]:p3:W:V:imp2:aspect; additional forms computed.
-   SPDX-License-Identifier: MIT. */
+   */
 class SlTok {
   final List<String> c;
   SlTok(this.c);

@@ -32,7 +32,6 @@ Usage :
   python tools/maps/world_overlays.py --frozen ne_10m.zip
       regenere world-rivers.b64 depuis le zip Natural Earth.
 
-SPDX-License-Identifier: MIT.
 """
 import base64
 import gzip
