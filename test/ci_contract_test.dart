@@ -3,8 +3,8 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (51 pins of 311-590).
-    */
+   the living comment walks here too (52 pins of 311-591).
+   SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +22,7 @@ void main() {
        cache and the macOS build walks behind its path filter and
        behind the heartbeat probe of the lot 535 ( the MacBook of
        the house answers, the GitHub runners walk the fallback ).
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
@@ -106,7 +106,7 @@ void main() {
         // the ceiling of the living comment, the pin walks with it,
         // the lot 533 moved it again, the lot 534 moves it once
         // more
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
   });
 
@@ -122,7 +122,7 @@ void main() {
        its shards on parallel runners ( the lot 533 moved the two of
        this lot to four, the lot 534 moves them to eight ) so the
        suite stops growing into the wall of the CI.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
@@ -194,7 +194,7 @@ void main() {
         // the ceiling of the living comment, the pin walks with it,
         // the lot 533 moved it the same way, the lot 534 moves it
         // again
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
   });
 
@@ -213,7 +213,7 @@ void main() {
        band answers its matrix behind the probe ( the lot 536 reads
        the shards of the destination )
        with the compiler cache of the shared libraries.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
@@ -274,7 +274,7 @@ void main() {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it,
            the lot 534 moves it the same way */
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
   });
 
@@ -299,7 +299,7 @@ void main() {
        tests answer separate steps, the paths of the libraries ride
        GITHUB_ENV, and the dylibs of macOS compile behind the
        compiler cache like the Linux band.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
@@ -381,7 +381,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
   });
 
@@ -406,7 +406,7 @@ void main() {
        machine ), and the fallback keeps the caps of the measured
        runs: the GitHub fallback walks the whole suite behind its
        fifteen and its eighteen, the MacBook answers faster.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final hb = File('.github/workflows/heartbeat.yml').readAsStringSync();
@@ -468,7 +468,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
   });
 
@@ -489,7 +489,7 @@ void main() {
        matrix.
        The ping of the PC answered green for the first time the
        21 December 2026, the bands walk to the house.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final hb = File('.github/workflows/heartbeat.yml').readAsStringSync();
@@ -544,7 +544,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
 
       test('the fallback never walks in silence, WSL_READY is only a secondary guard', () {
@@ -572,7 +572,7 @@ void main() {
        the suite answers the brew of the MacBook and the apt of the
        GitHub runners, the floor of the house answers the same
        packages the jobs ask, and the branch answers on every push.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final floor = File('tools/ci/provision-linux-house.sh').readAsStringSync();
@@ -599,7 +599,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
   });
 
@@ -619,7 +619,7 @@ void main() {
        mac or github above the probe of the heartbeats, the absent
        variable answers the heartbeats alone ), and the branch
        answers on every push.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
@@ -664,7 +664,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
   });
 
@@ -674,7 +674,7 @@ void main() {
        fast GitHub fallback. The fixed PC keeps priority for
        Linux x64 and Windows; the ARM64 VM is a native fallback
        only when the PC x64 heartbeat is unavailable.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final hb = File('.github/workflows/heartbeat.yml').readAsStringSync();
@@ -724,7 +724,7 @@ void main() {
 
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
   });
 
@@ -733,7 +733,7 @@ void main() {
     /* Lot 541: the MacBook no longer answers a Linux fallback.
        The fixed PC and the GitHub fallback keep six shards;
        the MacBook is reserved for the macOS band.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
@@ -751,14 +751,14 @@ void main() {
 
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
   });
 
   group('Lot 542', () {
     // original file: ci_lot542_test.dart
     /* Lot 542: source contracts for the native sandbox foundation.
-        */
+       SPDX-License-Identifier: MIT. */
 
       test('the common native policy and its smoke test are present', () {
         final policy = File('native/common/resource_limits.h').readAsStringSync();
@@ -905,7 +905,7 @@ void main() {
   group('Lot 543', () {
     // original file: ci_lot543_test.dart
     /* Lot 543: native path filters and independent CI roots.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
@@ -926,7 +926,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-542')));
       });
 
@@ -940,7 +940,7 @@ void main() {
   group('Lot 544', () {
     // original file: ci_lot544_test.dart
     /* Lot 544: best-effort caches and native Linux diagnostics.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
@@ -963,7 +963,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-543')));
       });
 
@@ -977,7 +977,7 @@ void main() {
   group('Lot 545', () {
     // original file: ci_lot545_test.dart
     /* Lot 545: macOS sandbox runtime fixes.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final debug = File('macos/Runner/DebugProfile.entitlements').readAsStringSync();
@@ -1015,7 +1015,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-544')));
       });
 
@@ -1029,7 +1029,7 @@ void main() {
   group('Lot 546', () {
     // original file: ci_lot546_test.dart
     /* Lot 546: Linux production sandbox, resource limits and hostile callback.
-        */
+       SPDX-License-Identifier: MIT. */
 
       test('the Linux address-space policy keeps the Windows reference', () {
         final policy =
@@ -1102,7 +1102,7 @@ void main() {
       test('the branch and ceiling of the lot answer on every push', () {
         final ci = File('.github/workflows/ci.yml').readAsStringSync();
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-545')));
       });
 
@@ -1117,7 +1117,7 @@ void main() {
   group('Lot 547', () {
     // original file: ci_lot547_test.dart
     /* Lot 547: manual CI relaunches force every filtered band.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
@@ -1142,7 +1142,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-546')));
       });
 
@@ -1159,7 +1159,7 @@ void main() {
        routing. The fixed PC keeps priority for x64 and Windows; the
        ARM64 VM answers only compatible native halves when the PC x64
        is unavailable. The Flutter shards remain on x64.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final hb = File('.github/workflows/heartbeat.yml').readAsStringSync();
@@ -1320,7 +1320,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-547')));
       });
   });
@@ -1329,7 +1329,7 @@ void main() {
     // original file: ci_lot549_test.dart
     /* Lot 549: adaptive ping spacing, per-target dispatch and the
        pub-cache isolation in the Flutter jobs.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final hb = File('.github/workflows/heartbeat.yml').readAsStringSync();
@@ -1385,7 +1385,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-548')));
       });
   });
@@ -1396,7 +1396,7 @@ void main() {
        Flutter SDK instead of restoring the 2.12 GB SDK archive at
        each run. The GitHub-hosted fallback keeps its actions cache,
        and the separate pub-cache step owns the dependencies.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final macosBuild = ci.split('  macos-build:')[1].split('  macos-test:')[0];
@@ -1412,7 +1412,7 @@ void main() {
 
       test('the separate pub cache and the lot branch stay pinned', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, contains(r'path: ${{ runner.temp }}/pub-cache'));
       });
   });
@@ -1424,7 +1424,7 @@ void main() {
        keys separated by OS and architecture. The pub cache of each agent
        is persistent, ccache is isolated per agent and job, and the Windows
        job reuses its installed Flutter SDK.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final windowsBuild = ci.split('  windows-build:')[1];
@@ -1509,7 +1509,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
   });
 
@@ -1519,7 +1519,7 @@ void main() {
        in every Flutter job. In particular, the analyze band keeps its
        SDK cache on the GitHub fallback without letting flutter-action
        create a second pub cache there.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final analyze = ci
@@ -1541,7 +1541,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
   });
 
@@ -1551,7 +1551,7 @@ void main() {
        only when that cache cannot satisfy the lockfile. The Flutter SDK has
        one version file. Lot 556 limits its actions cache to GitHub-hosted
        runners; self-hosted agents reuse local SDK paths while the local action
-       serializes cold WSL installation.  */
+       serializes cold WSL installation. SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final flutterAction =
@@ -1593,7 +1593,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
       });
   });
 
@@ -1601,7 +1601,7 @@ void main() {
     // original file: ci_lot556_test.dart
     /* Lot 556: self-hosted Flutter SDKs stay local, GitHub-hosted SDK
        caches are saved only after a valid setup, and the CI contracts stay
-       maintainable.  */
+       maintainable. SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final flutterAction =
@@ -1667,7 +1667,7 @@ void main() {
       test('branch patterns and the lot ceiling answer on every push', () {
         expect(ci, contains("'lot-*'"));
         expect(ci, contains("'lots-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci.contains('timeout-minutes: 5'), isFalse);
       });
@@ -1676,7 +1676,7 @@ void main() {
   group('Lot 557', () {
     // original file: ci_lot557_test.dart
     /* Lot 557: the house agents are provisioned with the pinned Flutter SDK
-       and a warm Pub cache, without changing the CI routing graph.  */
+       and a warm Pub cache, without changing the CI routing graph. SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final provision =
@@ -1707,7 +1707,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci.contains('timeout-minutes: 5'), isFalse);
       });
@@ -1724,7 +1724,7 @@ void main() {
   group('Lot 558', () {
     // original file: ci_lot558_test.dart
     /* Lot 558: lockfile drift and the retired heartbeat scheduler.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final pubGet = File('tools/ci/pub_get.sh').readAsStringSync();
@@ -1747,7 +1747,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
       });
   });
@@ -1755,7 +1755,7 @@ void main() {
   group('Lot 560', () {
     // original file: ci_lot560_test.dart
     /* Lot 560: Linux wall-clock deadline contracts.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final limits = File('native/common/resource_limits.h').readAsStringSync();
@@ -1785,7 +1785,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
       });
   });
@@ -1793,7 +1793,7 @@ void main() {
   group('Lot 561', () {
     // original file: ci_lot561_test.dart
     /* Lot 561: Linux output file-size limit contracts.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final limits = File('native/common/resource_limits.h').readAsStringSync();
@@ -1823,7 +1823,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -1831,7 +1831,7 @@ void main() {
   group('Lot 562', () {
     // original file: ci_lot562_test.dart
     /* Lot 562: Linux CPU deadline contracts.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final job = File('native/worker/job.h').readAsStringSync();
@@ -1859,7 +1859,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -1867,7 +1867,7 @@ void main() {
   group('Lot 563', () {
     // original file: ci_lot563_test.dart
     /* Lot 563: Linux sandbox escape probe contracts.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final header = File('linux/runner/sandbox/sandbox.h').readAsStringSync();
@@ -1892,7 +1892,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -1900,7 +1900,7 @@ void main() {
   group('Lot 564', () {
     // original file: ci_lot564_test.dart
     /* Lot 564: native worker self-test limit contracts.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final launcher = File('native/worker/main.cpp').readAsStringSync();
@@ -1923,7 +1923,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -1931,7 +1931,7 @@ void main() {
   group('Lot 565', () {
     // original file: ci_lot565_test.dart
     /* Lot 565: macOS native worker callback linkage.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final project =
@@ -1954,7 +1954,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -1962,7 +1962,7 @@ void main() {
   group('Lot 566', () {
     // original file: ci_lot566_test.dart
     /* Lot 566: Mingw portable worker compile contracts.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final readme = File('native/worker/README.md').readAsStringSync();
@@ -1978,7 +1978,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -1986,7 +1986,7 @@ void main() {
   group('Lot 567', () {
     // original file: ci_lot567_test.dart
     /* Lot 567: Windows portable worker self-test contracts.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final cmake = File('windows/worker/CMakeLists.txt').readAsStringSync();
@@ -2009,7 +2009,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2017,7 +2017,7 @@ void main() {
   group('Lot 568', () {
     // original file: ci_lot568_test.dart
     /* Lot 568: fail-closed hostile role handler self-test contracts.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final workerMain = File('native/worker/main.cpp').readAsStringSync();
@@ -2043,7 +2043,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2051,7 +2051,7 @@ void main() {
   group('Lot 569', () {
     // original file: ci_lot569_test.dart
     /* Lot 569: Linux portable worker self-test contracts.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final readme = File('native/worker/README.md').readAsStringSync();
@@ -2069,7 +2069,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2077,7 +2077,7 @@ void main() {
   group('Lot 570', () {
     // original file: ci_lot570_test.dart
     /* Lot 570: worker self-test resource limit validation contracts.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final workerMain = File('native/worker/main.cpp').readAsStringSync();
@@ -2098,7 +2098,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2106,7 +2106,7 @@ void main() {
   group('Lot 571', () {
     // original file: ci_lot571_test.dart
     /* Lot 571: Windows common resource and measurement smoke contracts.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final readme = File('native/worker/README.md').readAsStringSync();
@@ -2122,7 +2122,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2130,7 +2130,7 @@ void main() {
   group('Lot 572', () {
     // original file: ci_lot572_test.dart
     /* Lot 572: native network handler self-test contracts.
-       *  */
+       * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final launcher = File('native/worker/main.cpp').readAsStringSync();
@@ -2160,7 +2160,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2176,7 +2176,7 @@ void main() {
        answers no double dispatch, and the probe of the CI keeps
        reading the same branches. The routing, the graph of the eight
        jobs and the timeouts stay untouched.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final hb = File('.github/workflows/heartbeat.yml').readAsStringSync();
@@ -2245,7 +2245,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-572')));
       });
   });
@@ -2262,7 +2262,7 @@ void main() {
        the timeouts and the labels stay untouched. Lot 575 aligns the
        pins below: the house target walks the macOS band too and the
        house script stamps its push from house.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final hb = File('.github/workflows/heartbeat.yml').readAsStringSync();
@@ -2319,7 +2319,7 @@ void main() {
         expect(ci, contains('-lt 7'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-573')));
       });
   });
@@ -2335,7 +2335,7 @@ void main() {
        versioned plist with its idempotent installer migrates the clock
        to another Mac with a clone and one command. The routing, the
        probe, the timeouts and the labels stay untouched.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final hb = File('.github/workflows/heartbeat.yml').readAsStringSync();
@@ -2405,7 +2405,7 @@ void main() {
         expect(ci, contains('-lt 7'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-574')));
       });
   });
@@ -2420,7 +2420,7 @@ void main() {
        stable-* siblings left by a version bump leave the disk. The
        probe, the routing, the graph, the timeouts and the labels
        stay untouched.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final hb = File('.github/workflows/heartbeat.yml').readAsStringSync();
@@ -2473,7 +2473,7 @@ void main() {
         expect(ci, contains('-lt 7'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-575')));
       });
   });
@@ -2483,7 +2483,7 @@ void main() {
     /* Lot 577: the real Linux runner project builds and packages the production
        worker with the Landlock/seccomp adapter. CI executes the network role through
        RunJob and pins fail-closed refusal of a hostile render role.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final cmake = File('linux/runner/CMakeLists.txt').readAsStringSync();
@@ -2546,7 +2546,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-576')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2557,7 +2557,7 @@ void main() {
     /* Lot 578: the packaged Linux worker has a native launcher, a Flutter channel,
        a bounded structured result protocol and a real Linux build check. Hostile
        role handlers and every Dart fallback stay disabled.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final cmake = File('linux/runner/CMakeLists.txt').readAsStringSync();
@@ -2648,7 +2648,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-578')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2663,7 +2663,7 @@ void main() {
        ( .wslconfig memory=20GB swap=8GB ), the units carry the
        anti-OOM doctrine of the 23rd and a fast Restart never saves the
        running job.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final setup = File('tools/ci/setup-wsl-agents.sh').readAsStringSync();
@@ -2715,7 +2715,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-578')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2730,7 +2730,7 @@ void main() {
        the real durations, and the LPT walk of the next lots reads
        the pair ( none of it gates the run: a red suite keeps its
        durations, a runner without python3 stays silent ).
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final complexity =
@@ -2782,7 +2782,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-582')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2800,7 +2800,7 @@ void main() {
        artifact of every shard carries the name of its runner in
        environment.json, and a runner without the plan falls back
        on the equal split of the flags of the tool.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final plan = File('tools/ci/shard_plan.json').readAsStringSync();
@@ -2849,7 +2849,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-583')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2868,7 +2868,7 @@ void main() {
        read Ninja when the machine answers it with the serial NMake
        as the fallback, and webp, avif and yuv read one cl /MP batch
        instead of the file per file loop.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
@@ -2904,7 +2904,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-584')));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect("vars.CI_WINDOWS != 'false'".allMatches(ci).length, 3);
@@ -2922,7 +2922,7 @@ void main() {
        recommendations of the analyzer too: the pins of the contract
        join their string literals as neighbours, the '+' between two
        literals walks away.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final arc = File('.github/workflows/archive-report.yml').readAsStringSync();
@@ -2957,7 +2957,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-585')));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect("vars.CI_WINDOWS != 'false'".allMatches(ci).length, 3);
@@ -2973,7 +2973,7 @@ void main() {
        lot 583 with what every environment actually answered, the plan
        of the shards stays on the static score until a human decides
        the day it walks on the real clocks.
-        */
+       SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final dr = File('.github/workflows/durations-report.yml').readAsStringSync();
@@ -3005,7 +3005,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-590'));
+        expect(ci, contains('311-591'));
         expect(ci, isNot(contains('311-586')));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect("vars.CI_WINDOWS != 'false'".allMatches(ci).length, 3);
@@ -3018,7 +3018,7 @@ void main() {
        guards refuse the repair ( disk, sleep, running pub ), the empty
        files at 0 bytes are detected, the repair is targeted per package
        and never a global cache repair, and the ceiling pin walks to
-       311-590. */
+       311-591. */
     final health = File('tools/ci/pub_cache_health.sh').readAsStringSync();
     final healthDoc = File('docs/PUB-CACHE-HEALTH.md').readAsStringSync();
     final ciYml = File('.github/workflows/ci.yml').readAsStringSync();
@@ -3041,7 +3041,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ciYml, contains('311-590'));
+      expect(ciYml, contains('311-591'));
       expect(ciYml, isNot(contains('311-587')));
       expect(ciYml.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3053,7 +3053,7 @@ void main() {
        agents offline at the next boot as a bad-setting. The installer
        writes a drop-in without OOMPolicy and without its own
        ExecStart=, the probe of the CI freshness threshold walks to
-       seven minutes, and the ceiling pin walks to 311-590. */
+       seven minutes, and the ceiling pin walks to 311-591. */
     final setup = File('tools/ci/setup-wsl-agents.sh').readAsStringSync();
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     final adr = File('docs/adr/0008-wsl-band-memory.md').readAsStringSync();
@@ -3077,8 +3077,30 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-590'));
+      expect(ci, contains('311-591'));
       expect(ci, isNot(contains('311-588')));
+      expect(ci.split('    needs: [changes, runners]').length - 1, 9);
+    });
+  });
+
+  group('Lot 591', () {
+    /* Lot 591: the macOS XPC services separate document and network
+       workers, supervise the process tree without RLIMIT_NPROC, and
+       keep production jobs fail closed until physical validation.
+       The ceiling pin walks to 311-591. */
+    final project = File('macos/Runner.xcodeproj/project.pbxproj').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('the XPC targets and their embedding stay in the project', () {
+      expect(project, contains('com.apple.product-type.xpc-service'));
+      expect(project, contains('DocumentsXPC.xpc'));
+      expect(project, contains('NetworkXPC.xpc'));
+      expect(project, contains('dstSubfolderSpec = 16'));
+    });
+
+    test('the CI graph and the lot ceiling stay intact', () {
+      expect(ci, contains('311-591'));
+      expect(ci, isNot(contains('311-590')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
   });
