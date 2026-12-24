@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (1 pins of 311-583).
+   the living comment walks here too (1 pins of 311-584).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -3987,7 +3987,7 @@ void main() {
         expect(ci, contains(r'"PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"'));
         expect(ci, contains('native/pdf_xmp/pdf_xmp_smoke.cpp'));
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-583'));
+        expect(ci, contains('311-584'));
         final win = File('windows/runner/CMakeLists.txt').readAsStringSync();
         expect(win,
             contains(r'"${CMAKE_SOURCE_DIR}/../native/pdf_xmp/pdf_xmp.cpp"'));
