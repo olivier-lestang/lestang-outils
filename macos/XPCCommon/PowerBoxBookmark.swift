@@ -66,12 +66,18 @@ enum PowerBoxBookmark {
         }
         let needsExplicitAccess = options.contains(.withoutImplicitStartAccessing) ||
             options.contains(.withSecurityScope)
+        var didStartAccessing = false
         if needsExplicitAccess {
             guard url.startAccessingSecurityScopedResource() else {
                 throw PowerBoxBookmarkError.securityScopeDenied
             }
-            // Balance only the explicit access bracket after the body finishes.
-            defer { url.stopAccessingSecurityScopedResource() }
+            didStartAccessing = true
+        }
+        // Balance only the explicit access bracket after the body finishes.
+        defer {
+            if didStartAccessing {
+                url.stopAccessingSecurityScopedResource()
+            }
         }
         return try body(url)
     }
