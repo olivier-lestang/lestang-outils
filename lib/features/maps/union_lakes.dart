@@ -8,7 +8,7 @@
    y = lat, rounded to the thousandth of degree; one feature per line:
    an optional label, a bar, then the "x y" pairs. The strings grow
    again with tools/lakes_prepare.py.
-   SPDX-License-Identifier: MIT. */
+   */
 import 'dart:typed_data';
 
 import 'package:lestang_outils/core/database.dart' show GeoFeature;

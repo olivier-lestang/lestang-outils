@@ -4,7 +4,7 @@
    the question of the redistribution rights of the speaker ). When the
    device has no Chinese voice the speaker stays silent and the screen
    says it.
-   SPDX-License-Identifier: MIT. */
+   */
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_tts/flutter_tts.dart';

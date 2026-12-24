@@ -145,7 +145,7 @@ application + normalised workshop tables for that language),
 
 ## Licences
 
-Les versions jusqu’au tag mit-final inclus sont sous MIT. Les versions suivantes sont sous la licence « Lestang Outils License ».
+Les versions jusqu’au tag mit-final inclus sont sous leur licence d’origine. Les versions suivantes sont sous la licence « Lestang Outils License ».
 
 Application code and conjugation engines (Dart ports of the web
 project engines for fr/en/es/de/it/pt, `Pl`/`Cs` engines written

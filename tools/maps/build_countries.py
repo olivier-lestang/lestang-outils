@@ -6,7 +6,7 @@
    as an SVG document (uncompressed, ready for a vector renderer).
    Data sources: Wikidata (CC0) and the flag-icons collection (MIT).
    Usage: python3 tools/maps/build_countries.py [path of geo.db]
-   SPDX-License-Identifier: MIT."""
+   """
 import base64
 import gzip
 import json

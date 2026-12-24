@@ -1,5 +1,4 @@
 # Writes lib/features/maps/union_lakes.dart from the lakes_prepare.py payloads.
-# SPDX-License-Identifier: MIT.
 import sys
 
 TR = chr(39) * 3  # the Dart raw string delimiter '''
@@ -65,7 +64,7 @@ head = """/* The European lakes and the Channel Islands of the Union map, drawn
    y = lat, rounded to the thousandth of degree; one feature per line:
    an optional label, a bar, then the "x y" pairs. The strings grow
    again with tools/maps/lakes_prepare.py.
-   SPDX-License-Identifier: MIT. */
+   */
 import 'dart:typed_data';
 
 import '../database.dart' show GeoFeature;

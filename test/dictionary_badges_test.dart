@@ -6,7 +6,7 @@
    no dictionary appears twice, the Wiktionary sits last when it
    sits at all, and the labels that are not dictionaries ( the
    glossaries of the project ) carry no badge.
-   SPDX-License-Identifier: MIT. */
+   */
 import 'dart:convert';
 import 'dart:io';
 

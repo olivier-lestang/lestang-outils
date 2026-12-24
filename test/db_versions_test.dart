@@ -8,7 +8,7 @@
    feed the badge of the conjugation screen and the historic pool
    of the Czech draw. A host without the sqlite3 native library
    skips silently.
-   SPDX-License-Identifier: MIT. */
+   */
 import 'dart:convert';
 import 'dart:io';
 

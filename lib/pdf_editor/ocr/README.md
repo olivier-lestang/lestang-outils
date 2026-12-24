@@ -51,5 +51,3 @@ menu of the lot 523 ), the cache of the deskew bounds its bytes
 ( `kRealignMaxCacheBytes` ) and its sides (
 `kRealignMaxSide` ), the correction stays under
 `kRealignMaxCorrectionDeg`.
-
-SPDX-License-Identifier: MIT

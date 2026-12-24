@@ -10,8 +10,7 @@
    reader, the model of Foxit ), the shaping of the Arabic ( the joining
    forms, the ligature of the lam-alef ), the bidi of the Hebrew,
    the matras of the Devanagari, the split of the runs and the
-   report of the missing characters. SPDX-License-Identifier:
-   MIT. */
+   report of the missing characters. */
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';

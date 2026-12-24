@@ -7,7 +7,7 @@
    selected countries. The compressed layer travels as one base64
    file ( world-countries-110m.b64 ) decoded here.
    Usage: python3 tools/maps/world_countries_110m.py [path of geo.db]
-   SPDX-License-Identifier: MIT."""
+   """
 import base64
 import gzip
 import os

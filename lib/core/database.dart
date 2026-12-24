@@ -9,7 +9,7 @@
    tools ( tools/db_versions.py ): the stamped version of a database
    is the fingerprint of its content, so the installed copy follows
    every change of the embedded databases.
-   SPDX-License-Identifier: MIT. */
+   */
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';

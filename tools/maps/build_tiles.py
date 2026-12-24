@@ -24,7 +24,6 @@ float32 LE. La table meta porte l empreinte db_versions, le manifeste
 assets/db/versions.json est regenere a la fin ( toutes les bases ).
 
 Usage : python tools/maps/build_tiles.py
-SPDX-License-Identifier : MIT.
 """
 import math
 import os

@@ -26,7 +26,7 @@
      OCR_PROBE_PACK  the pinned pack of the models ( default the
                      socle of the fifty languages )
    Pure parsing in ocrProbeConfig, the process itself in runOcrProbe.
-   SPDX-License-Identifier: MIT. */
+   */
 
 import 'dart:convert' show jsonEncode;
 import 'dart:io';

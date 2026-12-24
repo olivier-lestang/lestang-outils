@@ -8,7 +8,7 @@
    tables, before the built-in stb table of the lot 513, the
    finders of the lot 512 never change shape. Only the TIFF
    decoder keeps its honest later lot.
-   SPDX-License-Identifier: MIT. */
+   */
 #ifndef IMGC_CODEC_JXL_H
 #define IMGC_CODEC_JXL_H
 
