@@ -1304,7 +1304,38 @@ void main() {
       expect(facade, contains('macos_worker_client.dart'));
       expect(facade, contains('renderPdfPage(MacosWorkerRenderRequest('));
       expect(facade, contains('native tile refused'));
-      expect(facade, contains('_passwords.containsKey(path)'));
+      /* lot 599 walks the pin: the stored secret rides the channel ask,
+         the confined pool no longer renders any tile on macOS */
+      expect(facade, contains('password: _passwords[path]'));
+    });
+  });
+
+  group('Lot 599', () {
+    /* Lot 599: the opening secret of a password-open document rides the
+       thin request of the channel when the document asked for one, and
+       the facade hands the stored secret to every native tile ask of
+       macOS. The pool keeps the reads, the tiles of the locked documents
+       leave it. */
+    final facade =
+        File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+
+    test('the request carries the secret only when the document asks', () {
+      const bare = MacosWorkerRenderRequest(path: '/tmp/document.pdf');
+      expect(bare.password, isNull);
+      expect(bare.toMap().containsKey('password'), isFalse);
+      const locked = MacosWorkerRenderRequest(
+          path: '/tmp/document.pdf', password: 'secret');
+      expect(locked.password, 'secret');
+      expect(locked.toMap()['password'], 'secret');
+      /* the thin contract keeps its shape without the secret */
+      expect(locked.toMap().containsKey('workerPath'), isFalse);
+      expect(locked.toMap().containsKey('bookmark'), isFalse);
+    });
+
+    test('the facade hands the stored secret to the native tile', () {
+      expect(facade, contains('password: _passwords[path]'));
+      expect(facade, contains('renderPdfPage(MacosWorkerRenderRequest('));
+      expect(facade, isNot(contains('_passwords.containsKey(path)')));
     });
   });
 }
