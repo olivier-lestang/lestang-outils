@@ -1,0 +1,91 @@
+===== native.txt ( le compilateur et le smoke )
+[ 68%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_cms.cc.obj
+[ 68%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_epf.cc.obj
+[ 69%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_from_linear.cc.obj
+[ 69%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_gaborish.cc.obj
+[ 70%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_noise.cc.obj
+[ 70%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_patches.cc.obj
+[ 72%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_splines.cc.obj
+[ 72%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_spot.cc.obj
+[ 73%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_to_linear.cc.obj
+[ 73%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_tone_mapping.cc.obj
+[ 74%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_upsampling.cc.obj
+[ 74%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_write.cc.obj
+[ 75%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_xyb.cc.obj
+[ 75%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/render_pipeline/stage_ycbcr.cc.obj
+[ 76%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/simd_util.cc.obj
+[ 76%] Building CXX object lib/CMakeFiles/jxl_cms.dir/jxl/cms/jxl_cms.cc.obj
+[ 77%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/splines.cc.obj
+[ 78%] Building CXX object lib/CMakeFiles/jxl_cms.dir/__/third_party/skcms/skcms.cc.obj
+[ 78%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/toc.cc.obj
+[ 78%] Building CXX object lib/CMakeFiles/jxl_cms.dir/__/third_party/skcms/src/skcms_TransformBaseline.cc.obj
+[ 79%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/box_content_decoder.cc.obj
+[ 80%] Linking CXX static library libjxl_cms.a
+[ 80%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/decode_to_jpeg.cc.obj
+[ 81%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/jpeg/dec_jpeg_data.cc.obj
+[ 81%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/jpeg/dec_jpeg_data_writer.cc.obj
+[ 82%] Building CXX object lib/CMakeFiles/jxl_dec-obj.dir/jxl/jpeg/jpeg_data.cc.obj
+[ 82%] Built target jxl_dec-obj
+[ 83%] Building C object third_party/brotli/CMakeFiles/brotlidec.dir/c/dec/bit_reader.c.obj
+[ 83%] Building C object third_party/brotli/CMakeFiles/brotlidec.dir/c/dec/decode.c.obj
+[ 84%] Building C object third_party/brotli/CMakeFiles/brotlidec.dir/c/dec/huffman.c.obj
+[ 84%] Building C object third_party/brotli/CMakeFiles/brotlidec.dir/c/dec/prefix.c.obj
+[ 86%] Building C object third_party/brotli/CMakeFiles/brotlidec.dir/c/dec/state.c.obj
+[ 86%] Building C object third_party/brotli/CMakeFiles/brotlidec.dir/c/dec/static_init.c.obj
+[ 87%] Linking C static library libbrotlidec.a
+[ 87%] Built target jxl_cms
+[ 87%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/backward_references.c.obj
+[ 88%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/backward_references_hq.c.obj
+[ 88%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/bit_cost.c.obj
+[ 89%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/block_splitter.c.obj
+[ 89%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/brotli_bit_stream.c.obj
+[ 90%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/cluster.c.obj
+[ 90%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/command.c.obj
+[ 91%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/compound_dictionary.c.obj
+[ 91%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/compress_fragment.c.obj
+[ 92%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/compress_fragment_two_pass.c.obj
+[ 92%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/dictionary_hash.c.obj
+[ 92%] Built target brotlidec
+[ 93%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/encode.c.obj
+[ 93%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/encoder_dict.c.obj
+[ 94%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/entropy_encode.c.obj
+[ 94%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/fast_log.c.obj
+[ 95%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/histogram.c.obj
+[ 95%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/literal_cost.c.obj
+[ 96%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/memory.c.obj
+[ 96%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/metablock.c.obj
+[ 97%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/static_dict_lut.c.obj
+[ 97%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/static_dict.c.obj
+[ 98%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/utf8_util.c.obj
+[ 98%] Building C object third_party/brotli/CMakeFiles/brotlienc.dir/c/enc/static_init.c.obj
+[100%] Linking C static library libbrotlienc.a
+[100%] Built target brotlienc
+[100%] Linking CXX static library libjxl.a
+[100%] Built target jxl
+native/worker/main.cpp:6515:18: warning: missing terminating " character
+ 6515 |                  "{\"event\":\"docinfo_probe_json\",\"empty\":%s,\"\"
+      |                  ^
+native/worker/main.cpp:6515:18: error: missing terminating " character
+ 6515 |                  "{\"event\":\"docinfo_probe_json\",\"empty\":%s,\"\"
+      |                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+native/worker/main.cpp: In function ‘int main(int, char**)’:
+native/worker/main.cpp:6516:18: warning: too many arguments for format [-Wformat-extra-args]
+ 6516 |                  "\"password\":%s}\n",
+      |                  ^~~~~~~~~~~~~~~~~~~~
+native/worker/main.cpp: At global scope:
+native/worker/main.cpp:2938:6: warning: ‘bool {anonymous}::ReadWholeFile(const std::string&, size_t, std::string*)’ defined but not used [-Wunused-function]
+ 2938 | bool ReadWholeFile(const std::string& path, size_t cap, std::string* out) {
+      |      ^~~~~~~~~~~~~
+native/worker/main.cpp:2204:6: warning: ‘bool {anonymous}::ReadTrustScanWindow(const std::string&, std::string*)’ defined but not used [-Wunused-function]
+ 2204 | bool ReadTrustScanWindow(const std::string& path, std::string* window) {
+      |      ^~~~~~~~~~~~~~~~~~~
+===== les erreurs
+716- 6515 |                  "{\"event\":\"docinfo_probe_json\",\"empty\":%s,\"\"
+717-      |                  ^
+718:native/worker/main.cpp:6515:18: error: missing terminating " character
+719- 6515 |                  "{\"event\":\"docinfo_probe_json\",\"empty\":%s,\"\"
+720-      |                  ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+721-native/worker/main.cpp: In function ‘int main(int, char**)’:
+722-native/worker/main.cpp:6516:18: warning: too many arguments for format [-Wformat-extra-args]
+723- 6516 |                  "\"password\":%s}\n",
+724-      |                  ^~~~~~~~~~~~~~~~~~~~
