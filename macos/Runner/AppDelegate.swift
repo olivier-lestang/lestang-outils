@@ -281,17 +281,40 @@ private final class XPCIntegrationProbe {
                     "ping-\(role.rawValue)", response)
       }
 
-      let jobCases: [(XPCServiceRole, String)] = [
-        (.documents, "render"), (.network, "network")
-      ]
-      for (role, jobRole) in jobCases {
-        let response = try call(role) { client, completion in
-          client.runJob(["jobId": "lot-591-native-probe", "role": jobRole], completion: completion)
-        }
-        try require(response["ok"] as? Bool == false &&
-                    response["errorCode"] as? String == "sandbox_backend_unavailable",
-                    "fail-closed-\(role.rawValue)", response)
+      // The production backend is registered (lot 595): a valid documents
+      // job now reaches the supervised worker through the real runJob
+      // protocol and answers the measured refusal of the empty role handler
+      // registry. The network production route keeps its own gate.
+      guard let documentURL = documentURL else {
+        throw XPCIntegrationProbeError.failed("job-fixture: no document supplied")
       }
+      guard documentURL.startAccessingSecurityScopedResource() else {
+        throw XPCIntegrationProbeError.failed("job-fixture: security scope denied")
+      }
+      defer { documentURL.stopAccessingSecurityScopedResource() }
+      let bookmark: Data
+      do {
+        bookmark = try PowerBoxBookmark.createBookmarkData(for: documentURL, readOnly: true)
+      } catch {
+        throw XPCIntegrationProbeError.failed("powerbox-create: \(error.localizedDescription)")
+      }
+
+      let documentsJob = try call(.documents) { client, completion in
+        client.runJob(["jobId": "lot-595-native-probe", "role": "render",
+                       "bookmark": bookmark], completion: completion)
+      }
+      print("XPC_PRODUCTION_JOB_DETAIL \(String(describing: documentsJob))")
+      try require(documentsJob["ok"] as? Bool == false &&
+                  documentsJob["errorCode"] as? String == "role_handler_unavailable" &&
+                  (documentsJob["backend"] as? String) == "macos_app_sandbox",
+                  "production-documents-refusal", documentsJob)
+
+      let networkJob = try call(.network) { client, completion in
+        client.runJob(["jobId": "lot-595-native-probe", "role": "network"], completion: completion)
+      }
+      try require(networkJob["ok"] as? Bool == false &&
+                  networkJob["errorCode"] as? String == "sandbox_backend_unavailable",
+                  "fail-closed-network", networkJob)
 
       let invalidRole = try call(.network) { client, completion in
         client.runJob(["jobId": "lot-591-native-probe", "role": "render"], completion: completion)
@@ -349,19 +372,6 @@ private final class XPCIntegrationProbe {
                     "network-external", externalNetwork)
       }
 
-      guard let documentURL = documentURL else {
-        throw XPCIntegrationProbeError.failed("powerbox-fixture: no document supplied")
-      }
-      guard documentURL.startAccessingSecurityScopedResource() else {
-        throw XPCIntegrationProbeError.failed("powerbox-fixture: security scope denied")
-      }
-      defer { documentURL.stopAccessingSecurityScopedResource() }
-      let bookmark: Data
-      do {
-        bookmark = try PowerBoxBookmark.createBookmarkData(for: documentURL, readOnly: true)
-      } catch {
-        throw XPCIntegrationProbeError.failed("powerbox-create: \(error.localizedDescription)")
-      }
       let powerbox = try call(.documents) { client, completion in
         client.probe(["command": "powerbox", "bookmark": bookmark], completion: completion)
       }

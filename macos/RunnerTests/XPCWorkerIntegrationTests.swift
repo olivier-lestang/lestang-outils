@@ -27,15 +27,29 @@ final class XPCWorkerIntegrationTests: XCTestCase {
         }
     }
 
-    func testProductionJobsRemainFailClosed() {
-        let cases: [(XPCServiceRole, String)] = [(.documents, "render"), (.network, "network")]
-        for (role, jobRole) in cases {
-            let response = waitForResponse(role: role) { client, completion in
-                client.runJob(["jobId": "lot-591-test", "role": jobRole], completion: completion)
-            }
-            XCTAssertEqual(response["ok"] as? Bool, false)
-            XCTAssertEqual(response["errorCode"] as? String, "sandbox_backend_unavailable")
+    func testProductionJobsRemainFailClosed() throws {
+        // The documents backend is registered (lot 595): the production
+        // route reaches the supervised worker and answers the measured
+        // refusal of the empty role handler registry.
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lestang-production-job-fixture.txt")
+        try? FileManager.default.removeItem(at: url)
+        try Data("production".utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let bookmark = try PowerBoxBookmark.createBookmarkData(for: url, readOnly: true)
+        let documents = waitForResponse(role: .documents) { client, completion in
+            client.runJob(["jobId": "lot-595-test", "role": "render",
+                           "bookmark": bookmark], completion: completion)
         }
+        XCTAssertEqual(documents["ok"] as? Bool, false)
+        XCTAssertEqual(documents["errorCode"] as? String, "role_handler_unavailable")
+
+        // The network production route keeps its own gate.
+        let network = waitForResponse(role: .network) { client, completion in
+            client.runJob(["jobId": "lot-595-test", "role": "network"], completion: completion)
+        }
+        XCTAssertEqual(network["ok"] as? Bool, false)
+        XCTAssertEqual(network["errorCode"] as? String, "sandbox_backend_unavailable")
     }
 
     func testNetworkServiceRejectsDocumentRole() {

@@ -21,10 +21,123 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
             reply(validationError as NSDictionary)
             return
         }
-        // Production jobs stay disabled until process supervision, network
-        // entitlements, a real document and PowerBox are validated on macOS.
-        reply(XPCRequest.error("sandbox_backend_unavailable",
-            "Production worker jobs remain disabled pending macOS XPC validation.") as NSDictionary)
+        // The network production route keeps its own gate: its worker path
+        // stays a separate lot with its own evidence (ADR 0013).
+        guard role == .documents else {
+            reply(XPCRequest.error("sandbox_backend_unavailable",
+                "Production network jobs remain disabled pending their own validation lot.") as NSDictionary)
+            return
+        }
+        guard let bookmark = dictionary["bookmark"] as? Data else {
+            reply(XPCRequest.error("invalid_job",
+                "bookmark data is required for a production job.") as NSDictionary)
+            return
+        }
+        queue.async { [weak self] in
+            guard let self = self else { return }
+            self.runProductionJob(dictionary, bookmark: bookmark, reply: reply)
+        }
+    }
+
+    // The production job route of the documents service (lot 595). The
+    // transient PowerBox bookmark supplies the document, the copy into the
+    // per-job directory happens before any supervised run, the trampoline
+    // lowers the CPU and file bounds, and the supervisor owns the process
+    // tree, the resident footprint ceiling and the wall clock. The worker
+    // answers with the measured backend refusal until a role handler lot
+    // registers a real handler: role_handler_unavailable is the honest
+    // production answer of this lot.
+    private func runProductionJob(_ dictionary: [String: Any], bookmark: Data,
+                                  reply: @escaping (NSDictionary) -> Void) {
+        let jobId = dictionary["jobId"] as? String ?? ""
+        let roleName = dictionary["role"] as? String ?? "render"
+        let limits = dictionary["limits"] as? [String: Any] ?? [:]
+        func limit(_ key: String) -> Int? {
+            (limits[key] as? NSNumber)?.intValue
+        }
+        let memoryMiB = limit("memoryMiB") ?? 1024
+        let cpuSeconds = limit("cpuSeconds") ?? 120
+        let wallClockSeconds = limit("wallClockSeconds") ?? 90
+        let maxProcesses = limit("maxProcesses") ?? 1
+        let maxInputBytes = limit("maxInputBytes") ?? 0
+        let maxOutputBytes = limit("maxOutputBytes") ?? 0
+        let buildMode = (dictionary["buildMode"] as? String) ?? "debug"
+        let totalRAMMiB = limit("totalRAMMiB") ?? 0
+        // The file bound of the trampoline caps the writes of the job: the
+        // requested output bound when present, otherwise the 128 MiB the
+        // lot 594 render probe already measured.
+        var fsizeMiB = 128
+        if maxOutputBytes > 0 {
+            fsizeMiB = max(1, (maxOutputBytes + 1024 * 1024 - 1) / (1024 * 1024))
+        }
+        let jobDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("xpc-job-\(UUID().uuidString)")
+        do {
+            let document = try PowerBoxBookmark.withResolvedURL(bookmark) { url in
+                try Data(contentsOf: url)
+            }
+            if maxInputBytes > 0 && document.count > maxInputBytes {
+                reply(XPCRequest.error("input_too_large",
+                    "the document exceeds maxInputBytes of the job request.") as NSDictionary)
+                return
+            }
+            try FileManager.default.createDirectory(at: jobDirectory,
+                                                    withIntermediateDirectories: true)
+            let inputURL = jobDirectory.appendingPathComponent("input.bin")
+            let outputURL = jobDirectory.appendingPathComponent("output.bin")
+            let resultURL = jobDirectory.appendingPathComponent("result.json")
+            try document.write(to: inputURL, options: .atomic)
+            var arguments = ["--apply-limits", "--cpu-seconds", String(cpuSeconds),
+                             "--memory-mib", String(memoryMiB),
+                             "--fsize-mib", String(fsizeMiB), "--",
+                             "--job-id", jobId,
+                             "--role", roleName,
+                             "--input", inputURL.path,
+                             "--output", outputURL.path,
+                             "--result-json", resultURL.path,
+                             "--build-mode", buildMode]
+            if totalRAMMiB > 0 {
+                arguments += ["--total-ram-mib", String(totalRAMMiB)]
+            }
+            if maxInputBytes > 0 {
+                arguments += ["--max-input-bytes", String(maxInputBytes)]
+            }
+            if maxOutputBytes > 0 {
+                arguments += ["--max-output-bytes", String(maxOutputBytes)]
+            }
+            arguments += ["--max-processes", String(maxProcesses),
+                          "--wall-clock-seconds", String(wallClockSeconds)]
+            runHelper(arguments: arguments, maxProcesses: maxProcesses,
+                      timeout: TimeInterval(wallClockSeconds),
+                      memoryMiB: memoryMiB) { result, _ in
+                var response: [String: Any] = ["jobId": jobId,
+                                               "role": roleName,
+                                               "backend": "macos_app_sandbox",
+                                               "result": result.dictionary,
+                                               "inputBytes": document.count]
+                var ok = result.errorCode == nil && result.exitCode == 0
+                if let text = try? String(contentsOf: resultURL, encoding: .utf8),
+                   let data = text.data(using: .utf8),
+                   let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+                    let workerExit = object["exit_code"] as? Int ?? -1
+                    response["workerExitCode"] = workerExit
+                    response["errorCode"] = object["error_code"] ?? NSNull()
+                    if let message = object["message"] as? String {
+                        response["message"] = message
+                    }
+                    ok = ok && workerExit == 0
+                } else {
+                    response["errorCode"] = result.errorCode ?? "result_missing"
+                    ok = false
+                }
+                response["ok"] = ok
+                try? FileManager.default.removeItem(at: jobDirectory)
+                reply(response as NSDictionary)
+            }
+        } catch {
+            reply(XPCRequest.error("powerbox_failed",
+                "job: \(String(describing: error))") as NSDictionary)
+        }
     }
 
     func probe(_ request: NSDictionary, reply: @escaping (NSDictionary) -> Void) {
