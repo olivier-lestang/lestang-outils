@@ -92,6 +92,18 @@ honest `read_failed` refusal of the walk budget instead of a truncated
 guess, and the rects of the links keep the PDF page coordinates (y up)
 of the reader contract.
 
+Lot 601 widens the `read` role with the page text: `--role read
+--role-params {\"kind\":\"text\",\"page\":1}` answers the text of one
+page and the rect of every character as JSON in the plain output file.
+The `text` kind requires the strict `page` key (an integer between 1
+and 10000) and the structure kinds refuse it, so one ask still names
+exactly one read. The walk budget is 65536 characters: a hostile page
+answers the honest `read_failed` refusal instead of a truncated guess.
+The answer carries the UTF-16 code units of the text and one rect per
+code unit, so the rects align with the code units of the domain
+parser, and the rects keep the PDF page coordinates (y up) of the
+reader contract.
+
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
 policy then uses the Windows fallback reference.
 
@@ -178,7 +190,10 @@ tile on macOS anymore; it keeps only the reading calls until their native
 ports exist. Since lot 600 the `read` method of the channel answers the
 outline and the links of a document with the same supervised route and the
 stored secret of the ask, so the confined pool keeps only the reads the
-channel does not serve yet (text, search, docinfo, signatures).
+channel does not serve yet (text, search, docinfo, signatures). Since
+lot 601 the `read` method also answers the page text: the ask carries
+the page of the text kind, and the confined pool keeps only the reads
+the channel does not serve yet (search, docinfo, signatures).
 
 The standalone self-test also exercises the native network SHA-256 handler
 with synthetic bounded input and output files. It also covers CLI overflow and

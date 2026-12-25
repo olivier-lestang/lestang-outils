@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision, the native channel route in the Lot 597 revision, the tile route of the editor in the Lot 598 revision, the password route of the channel in the Lot 599 revision and the structure reads of the channel in the Lot 600 revision)
+Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision, the native channel route in the Lot 597 revision, the tile route of the editor in the Lot 598 revision, the password route of the channel in the Lot 599 revision, the structure reads of the channel in the Lot 600 revision and the page text of the channel in the Lot 601 revision)
 
 ## Context
 
@@ -354,6 +354,33 @@ of the channel is a refusal: the facade answers the empty structure
 exactly like the confined pool answers its own refusals, and no read
 walks an in-process path behind the door. The remaining reading calls
 (text, search) and the pool retirement stay separate lots.
+
+## Lot 601
+
+Lot 601 walks the first reading call to the native door: the page text
+with the rect of every character answers the same supervised read route
+as the structure reads of lot 600, so the confined Dart pool keeps only
+the reading calls the channel does not serve yet (search, docinfo,
+signatures). The read parser gains the strict `page` key: the `text`
+kind requires an integer page between 1 and 10000 and the structure
+kinds refuse it, so the role params of a read name exactly one ask and
+anything else answers `invalid_params`. The documents service joins the
+page to its params protocol with the same honest refusal messages, and
+the ObjC++ channel `read` method carries the page of the text ask. The
+worker resolves the text page surfaces of the same pinned pdfium
+(`FPDFText_LoadPage`, `FPDFText_CountChars`, `FPDFText_GetUnicode`,
+`FPDFText_GetCharBox`) and writes the text JSON to the plain output
+file of the job: the UTF-16 code units of the text and one rect per
+code unit, so the rects align with the Dart code units of the domain
+parser exactly like the pool answer. The budget of the walk (65536
+characters) answers a hostile page with the honest `read_failed`
+refusal instead of a truncated guess. The CI probe of the channel
+reads a real fixture with real text, so the measured evidence proves
+the text extraction, not an empty answer. A refusal of the channel is
+a refusal: the facade answers null exactly like the confined pool
+answers its own refusals, and no read walks an in-process path behind
+the door. The remaining reading calls and the pool retirement stay
+separate lots.
 
 ## Consequences
 
