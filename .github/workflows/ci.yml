@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-596.
+    # The ceiling of the living comment is 311-597.
     branches:
       - main
       - pdf-162
@@ -3036,6 +3036,8 @@ jobs:
             # lot 594: RUN_XPC_PDF_RENDER=1 embeds the pinned precompiled
             # pdfium in the documents service and proves a real PDF render
             # beneath the per-job limits, closing the last ADR 0013 gate.
+            # lot 597: the same probe walks the native macos_worker channel
+            # entry, proving the exact Flutter route with the bitmap bytes.
             RUN_XPC_INTEGRATION=1 RUN_XPC_POWERBOX_PERSISTENT=1 RUN_XPC_EXTERNAL_NETWORK=1 RUN_XPC_PDF_RENDER=1 bash tools/ci/test_macos_xpc.sh
           else
             bash tools/ci/test_macos_xpc.sh

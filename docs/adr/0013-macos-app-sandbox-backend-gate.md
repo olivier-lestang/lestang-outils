@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision and the render role handler activation in the Lot 596 revision)
+Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision and the native channel route in the Lot 597 revision)
 
 ## Context
 
@@ -248,6 +248,33 @@ honest pdfium_unavailable refusal there instead of rendering: the activation
 is real but the unsandboxed binary still cannot render. OCR and image keep
 the role_handler_unavailable refusal of the empty registry slots, and the
 network production route keeps its own gate with its own future evidence.
+
+## Lot 597
+
+Lot 597 opens the native channel route of the application: the step that
+carries the app itself to the validated production path, with the maximum
+of C++ and the thinnest possible Dart. The route is native end to end: the
+`macos_worker` method channel lives in `macos/Runner/XPCWorkerChannel.mm`
+(Objective-C++, Runner target), registered beside the pdf door on the same
+binary messenger of the Flutter engine. A render call answers with the
+transient PowerBox bookmark created in the app process, the production
+`runJob` protocol of the documents service, the supervised helper with the
+pinned pdfium, and the bitmap bytes of the rendered page riding the reply.
+The XPC request carries the validated render params (page and dpi) through
+a strict JSON object: the service validates the ranges, the worker parses
+the string again with a portable strict parser, and anything outside the
+accepted shapes answers `invalid_params` (handler) or `invalid_request`
+(command line) instead of reaching pdfium. The response of a channel job
+carries the rendered bitmap itself, capped by the output bound of the job
+request. The Dart side keeps only a thin fail-closed client mirroring the
+lot 578 Linux client: a missing channel, a refused job, a timeout or a
+malformed answer never reads as success, and there is no Dart or in-process
+render fallback anywhere on the route. The CI probe of the real PDF walks
+the same channel entry the Flutter door registers and prints
+`XPC_CHANNEL_RENDER_OK` with the measured response, so the physical
+evidence covers the exact route of the application. The full PdfRenderClient
+rewiring of the editor stays a separate lot: this revision opens the
+native door without closing the old Dart pool yet.
 
 ## Consequences
 
