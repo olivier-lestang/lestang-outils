@@ -244,13 +244,16 @@ bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
 // names exactly one kind of document structure: the outline ( bookmarks )
 // or the links of every page. Lot 601: the page text joins the read with
 // its page, the strict integer of the render parser; the two structure
-// kinds keep refusing it. The same strictness rides here: a compact JSON
+// kinds keep refusing it. Lot 602: the search joins the read with its
+// query, one strict string of the password bound; the page kinds keep
+// refusing it. The same strictness rides here: a compact JSON
 // object, a duplicate key, a decimal, a string or an unknown name is a
 // refusal. The portable self-test of every platform pins the accepted
 // and refused shapes.
 struct ReadJobParams {
   std::string kind;
   int page = 0;
+  std::string query;
 };
 
 bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
@@ -269,6 +272,7 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
   skip_spaces();
   bool have_kind = false;
   bool have_page = false;
+  bool have_query = false;
   if (i < text.size() && text[i] == '}') {
     ++i;
   } else {
@@ -290,7 +294,7 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
       ++i;
       skip_spaces();
       if (key == "kind") {
-        // One strict string literal alone, the three accepted kinds.
+        // One strict string literal alone, the four accepted kinds.
         if (have_kind) return false;
         if (i >= text.size() || text[i] != '"') return false;
         ++i;
@@ -303,7 +307,7 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
         parsed.kind = text.substr(value_start, i - value_start);
         ++i;
         if (parsed.kind != "outline" && parsed.kind != "links" &&
-            parsed.kind != "text") {
+            parsed.kind != "text" && parsed.kind != "search") {
           return false;
         }
         have_kind = true;
@@ -323,6 +327,25 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
         if (value < 1 || value > 10000) return false;
         parsed.page = static_cast<int>(value);
         have_page = true;
+      } else if (key == "query") {
+        // Lot 602: the query of the search kind, one strict escape-free
+        // string of 1...1024 code points ( the password bound ): the
+        // roles stay isolated, the kinds name their own key alone.
+        if (have_query) return false;
+        if (i >= text.size() || text[i] != '"') return false;
+        ++i;
+        const size_t value_start = i;
+        while (i < text.size() && text[i] != '"') {
+          if (text[i] == '\\') return false;
+          ++i;
+        }
+        if (i >= text.size()) return false;
+        parsed.query = text.substr(value_start, i - value_start);
+        ++i;
+        if (parsed.query.size() < 1 || parsed.query.size() > 1024) {
+          return false;
+        }
+        have_query = true;
       } else {
         return false;
       }
@@ -344,12 +367,233 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
   // The kind is required: a read job without a named structure is a
   // refusal, never a silent default. Lot 601: the text kind names its
   // page, the structure kinds keep refusing it, so the kinds of the
-  // read stay isolated.
+  // read stay isolated. Lot 602: the search kind names its query, the
+  // text kind keeps refusing it, one ask still names exactly one read.
   if (!have_kind) return false;
   if (parsed.kind == "text" && !have_page) return false;
   if (parsed.kind != "text" && have_page) return false;
+  if (parsed.kind == "search" && !have_query) return false;
+  if (parsed.kind != "search" && have_query) return false;
   *params = parsed;
   return true;
+}
+
+/* Lot 602: the search fold of the reader domain ( text_search.dart ),
+   the honest C++ twin of the Dart fold so the native channel answers
+   the same hits the confined pool answers: lower case, base letters
+   for the accented Latin letters, one space for every run of
+   whitespace. The map keeps the original code unit index of every
+   folded unit, a hit of the folded text walks back to the exact code
+   units of the page. The helpers stay portable: the standalone
+   self-test pins their parity on every platform. */
+struct FoldedText {
+  std::vector<unsigned int> text;
+  std::vector<int> map;
+};
+
+// The fold map of the precomposed Latin letters ( the twin of
+// _foldAccents of the domain ): every accented letter of the Latin-1
+// supplement and of the Latin extended-A block walks to its base
+// letter, one code unit for one code unit, the index map stays exact.
+unsigned int FoldAccentForSearch(unsigned int cu) {
+  switch (cu) {
+    case 0xC0: case 0xC1: case 0xC2: case 0xC3: case 0xC4: case 0xC5:
+    case 0xE0: case 0xE1: case 0xE2: case 0xE3: case 0xE4: case 0xE5:
+    case 0xC6: case 0xE6: case 0x105:
+      return 0x61;
+    case 0xC7: case 0xE7: case 0x107: case 0x10D:
+      return 0x63;
+    case 0xC8: case 0xC9: case 0xCA: case 0xCB:
+    case 0xE8: case 0xE9: case 0xEA: case 0xEB: case 0x119: case 0x11B:
+      return 0x65;
+    case 0xCC: case 0xCD: case 0xCE: case 0xCF:
+    case 0xEC: case 0xED: case 0xEE: case 0xEF: case 0x131:
+      return 0x69;
+    case 0xD1: case 0xF1: case 0x144: case 0x148:
+      return 0x6E;
+    case 0xD2: case 0xD3: case 0xD4: case 0xD5: case 0xD6: case 0xD8:
+    case 0xF2: case 0xF3: case 0xF4: case 0xF5: case 0xF6: case 0xF8:
+    case 0x14D: case 0x151:
+      return 0x6F;
+    case 0xD9: case 0xDA: case 0xDB: case 0xDC:
+    case 0xF9: case 0xFA: case 0xFB: case 0xFC: case 0x173:
+      return 0x75;
+    case 0xDD: case 0xFD: case 0xFF:
+      return 0x79;
+    case 0xDE: case 0xFE: case 0x165: case 0x163:
+      return 0x74;
+    case 0xDF: case 0x15A: case 0x15B: case 0x15F:
+      return 0x73;
+    case 0x141: case 0x142:
+      return 0x6C;
+    case 0x179: case 0x17A: case 0x17B: case 0x17C:
+      return 0x7A;
+    case 0x111:
+      return 0x64;
+    case 0x159:
+      return 0x72;
+    case 0x175:
+      return 0x77;
+    default:
+      return 0;
+  }
+}
+
+// Folds the code units of one page text for the search ( the twin of
+// foldForSearch of the domain ): a surrogate pair leaves the fold
+// untouched, the map keeps its two code units.
+FoldedText FoldForSearch(const std::vector<unsigned int>& units) {
+  FoldedText out;
+  for (size_t i = 0; i < units.size(); ++i) {
+    const unsigned int cu = units[i];
+    if (cu >= 0xD800 && cu <= 0xDBFF && i + 1 < units.size()) {
+      out.text.push_back(cu);
+      out.text.push_back(units[i + 1]);
+      out.map.push_back(static_cast<int>(i));
+      out.map.push_back(static_cast<int>(i + 1));
+      ++i;
+      continue;
+    }
+    unsigned int f = cu;
+    if (cu >= 0x41 && cu <= 0x5A) {
+      f = cu + 32;
+    } else {
+      const unsigned int m = FoldAccentForSearch(cu);
+      if (m != 0) f = m;
+    }
+    if (f == 0x20 || f == 0x09 || f == 0x0A || f == 0x0D || f == 0xA0) {
+      if (!out.text.empty() && out.text.back() == 0x20) {
+        continue;
+      }
+      f = 0x20;
+    }
+    out.text.push_back(f);
+    out.map.push_back(static_cast<int>(i));
+  }
+  return out;
+}
+
+// One hit in the original page text: [start] and [length] are code
+// unit indices of the page text ( the twin of SearchHitRaw ).
+struct SearchHitRange {
+  int start;
+  int length;
+};
+
+// Every hit of the folded query in the folded page text ( the twin of
+// findHits of the domain ): the folded query trims its ends, a hit of
+// the folded text walks back through the map.
+std::vector<SearchHitRange> FindHits(const FoldedText& page,
+                                     const FoldedText& query) {
+  size_t b = 0;
+  size_t e = query.text.size();
+  while (b < e && query.text[b] == 0x20) ++b;
+  while (e > b && query.text[e - 1] == 0x20) --e;
+  std::vector<SearchHitRange> out;
+  if (b >= e) return out;
+  const size_t qlen = e - b;
+  size_t i = 0;
+  for (;;) {
+    size_t j = i;
+    bool found = false;
+    while (j + qlen <= page.text.size()) {
+      size_t k = 0;
+      while (k < qlen && page.text[j + k] == query.text[b + k]) ++k;
+      if (k == qlen) {
+        found = true;
+        break;
+      }
+      ++j;
+    }
+    if (!found) break;
+    const int first = page.map[j];
+    const int last = page.map[j + qlen - 1];
+    out.push_back(SearchHitRange{first, last - first + 1});
+    i = j + qlen;
+  }
+  return out;
+}
+
+// One merged rect of a hit, [ left, top, right, bottom ] in PDF page
+// coordinates ( y up ).
+struct SearchRect {
+  double left;
+  double top;
+  double right;
+  double bottom;
+};
+
+// Merges the character rects of one hit ( the twin of mergeRects of
+// the domain ): the characters of one line share their band, the
+// rects of the band that overlap or touch merge into one.
+std::vector<SearchRect> MergeRects(std::vector<SearchRect> rects) {
+  if (rects.empty()) return {};
+  std::sort(rects.begin(), rects.end(),
+            [](const SearchRect& a, const SearchRect& b) {
+              if (a.top != b.top) return a.top < b.top;
+              return a.left < b.left;
+            });
+  std::vector<SearchRect> out;
+  constexpr double kGap = 2.0;
+  for (const SearchRect& r : rects) {
+    if (!out.empty() &&
+        r.top <= out.back().top + (out.back().bottom - out.back().top) * 0.6 &&
+        r.left <= out.back().right + kGap) {
+      SearchRect& last = out.back();
+      last.right = r.right > last.right ? r.right : last.right;
+      last.bottom = r.bottom > last.bottom ? r.bottom : last.bottom;
+      if (r.top < last.top) last.top = r.top;
+    } else {
+      out.push_back(r);
+    }
+  }
+  return out;
+}
+
+// Lot 602: the query of the search arrives as UTF-8 ( the role params
+// JSON ), the fold of the search walks the UTF-16 code units of the
+// domain: the conversion keeps the surrogate pairs, an invalid byte
+// answers the replacement character instead of running past the
+// buffer. The helper stays portable: the standalone self-test pins
+// the parity of the fold on every platform.
+std::vector<unsigned int> Utf8ToUnits(const std::string& value) {
+  std::vector<unsigned int> out;
+  const auto push = [&](unsigned int code) {
+    if (code >= 0x10000) {
+      out.push_back(0xD800 + ((code - 0x10000) >> 10));
+      out.push_back(0xDC00 + ((code - 0x10000) & 0x3FF));
+    } else {
+      out.push_back(code);
+    }
+  };
+  size_t i = 0;
+  while (i < value.size()) {
+    const unsigned char b0 = static_cast<unsigned char>(value[i]);
+    if (b0 < 0x80) {
+      push(b0);
+      ++i;
+    } else if ((b0 & 0xE0) == 0xC0 && i + 1 < value.size()) {
+      const unsigned char b1 = static_cast<unsigned char>(value[i + 1]);
+      push(((b0 & 0x1F) << 6) | (b1 & 0x3F));
+      i += 2;
+    } else if ((b0 & 0xF0) == 0xE0 && i + 2 < value.size()) {
+      const unsigned char b1 = static_cast<unsigned char>(value[i + 1]);
+      const unsigned char b2 = static_cast<unsigned char>(value[i + 2]);
+      push(((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F));
+      i += 3;
+    } else if ((b0 & 0xF8) == 0xF0 && i + 3 < value.size()) {
+      const unsigned char b1 = static_cast<unsigned char>(value[i + 1]);
+      const unsigned char b2 = static_cast<unsigned char>(value[i + 2]);
+      const unsigned char b3 = static_cast<unsigned char>(value[i + 3]);
+      push(((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) |
+           (b3 & 0x3F));
+      i += 4;
+    } else {
+      push(0xFFFD);
+      ++i;
+    }
+  }
+  return out;
 }
 
 #if defined(__APPLE__)
@@ -1430,6 +1674,11 @@ struct OutlineWalkBudget {
 // bound answers the read_failed refusal, never a truncated guess.
 constexpr int kMaxReadTextChars = 65536;
 
+// Lot 602: the budget of a search walk, the honest bound of the hit
+// count: a document over the bound answers the read_failed refusal,
+// never a truncated guess.
+constexpr int kMaxSearchHits = 4096;
+
 // One bookmark of the tree: the title, the destination page and the
 // children. A hostile tree ( circular references, a bomb of nodes )
 // answers the budget refusals instead of running forever.
@@ -1543,6 +1792,58 @@ void ReadOneLink(const PdfiumApi& api, void* document, void* link,
   *json += "}";
 }
 
+/* Lot 602: the code units and the rects of one page text, the shared
+   walk of the text read and the search read. The answer carries one
+   UTF-16 code unit per rect ( a surrogate pair carries its rect twice
+   ), so the rects align with the code units of the domain parser
+   exactly like the pool answer. */
+enum class PageTextWalk {
+  kOk,
+  kNoTextPage,
+  kOverBudget,
+};
+
+struct PageTextData {
+  std::vector<unsigned int> units;
+  std::vector<SearchRect> rects;
+};
+
+// Walks the text page of the pinned pdfium: the unicode code point of
+// every character becomes its UTF-16 code units, the char box of the
+// character rides every unit. The page stays owned by the caller.
+PageTextWalk ReadPageTextData(const PdfiumApi& api, void* page,
+                              PageTextData* data) {
+  void* text_page = api.text_load_page(page);
+  if (text_page == nullptr) {
+    return PageTextWalk::kNoTextPage;
+  }
+  const int chars = api.text_count_chars(text_page);
+  if (chars < 0 || chars > kMaxReadTextChars) {
+    api.text_close_page(text_page);
+    return PageTextWalk::kOverBudget;
+  }
+  data->units.clear();
+  data->rects.clear();
+  for (int ci = 0; ci < chars; ++ci) {
+    const unsigned int code = api.text_get_unicode(text_page, ci);
+    double left = 0.0, right = 0.0, bottom = 0.0, top = 0.0;
+    api.text_get_char_box(text_page, ci, &left, &right, &bottom, &top);
+    unsigned int units[2] = {code, 0};
+    int unit_count = 1;
+    if (code >= 0x10000) {
+      units[0] = 0xD800 + ((code - 0x10000) >> 10);
+      units[1] = 0xDC00 + ((code - 0x10000) & 0x3FF);
+      unit_count = 2;
+    }
+    for (int u = 0; u < unit_count; ++u) {
+      data->units.push_back(units[u]);
+      data->rects.push_back(SearchRect{left, top, right, bottom});
+    }
+  }
+  api.text_close_page(text_page);
+  return PageTextWalk::kOk;
+}
+
 int ReadPdfStructure(const std::string& input_path,
                      const std::string& output_path,
                      const RenderJobParams& open_params,
@@ -1645,6 +1946,92 @@ int ReadPdfStructure(const std::string& input_path,
       api.close_page(page);
     }
     json += "]}";
+  } else if (read_params.kind == "search") {
+    // Lot 602: the search of the document. The walk folds the text of
+    // every page exactly like the reader domain ( the C++ twin of the
+    // Dart fold of text_search.dart ), the hits walk back to the code
+    // units of the page text and their merged character rects keep the
+    // PDF page coordinates ( y up ), the same answer the confined
+    // pool gives. A page over the text budget or a walk over the hit
+    // budget answers the honest read_failed refusal, never a
+    // truncated guess.
+    const FoldedText folded_query =
+        FoldForSearch(Utf8ToUnits(read_params.query));
+    json = "{\"kind\":\"search\",\"hits\":[";
+    bool first_hit = true;
+    int hits_count = 0;
+    const int pages = api.get_page_count(document);
+    for (int page_index = 0; page_index < pages; ++page_index) {
+      void* page = api.load_page(document, page_index);
+      if (page == nullptr) {
+        continue;
+      }
+      PageTextData data;
+      const PageTextWalk walk = ReadPageTextData(api, page, &data);
+      api.close_page(page);
+      if (walk == PageTextWalk::kNoTextPage) {
+        continue;
+      }
+      if (walk == PageTextWalk::kOverBudget) {
+        api.close_document(document);
+        api.destroy_library();
+        if (outcome != nullptr) {
+          *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                               "read_failed",
+                               "the page text stays inside the accepted "
+                               "read budget"};
+        }
+        return 4;
+      }
+      const FoldedText folded_page = FoldForSearch(data.units);
+      const std::vector<SearchHitRange> found =
+          FindHits(folded_page, folded_query);
+      for (const SearchHitRange& hit : found) {
+        if (hits_count >= kMaxSearchHits) {
+          api.close_document(document);
+          api.destroy_library();
+          if (outcome != nullptr) {
+            *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                                 "read_failed",
+                                 "the search hits stay inside the "
+                                 "accepted read budget"};
+          }
+          return 4;
+        }
+        std::vector<SearchRect> hit_rects;
+        const int end = hit.start + hit.length;
+        for (int ci = hit.start;
+             ci < end && ci < static_cast<int>(data.rects.size()); ++ci) {
+          hit_rects.push_back(data.rects[ci]);
+        }
+        const std::vector<SearchRect> merged =
+            MergeRects(std::move(hit_rects));
+        if (!first_hit) json += ",";
+        first_hit = false;
+        json += "{\"page\":" + std::to_string(page_index + 1) +
+                ",\"start\":" + std::to_string(hit.start) +
+                ",\"len\":" + std::to_string(hit.length) + ",\"rects\":[";
+        bool first_rect = true;
+        for (const SearchRect& r : merged) {
+          if (!first_rect) json += ",";
+          first_rect = false;
+          char rect_line[128];
+          const int written = std::snprintf(
+              rect_line, sizeof(rect_line), "[%.2f,%.2f,%.2f,%.2f]", r.left,
+              r.top, r.right, r.bottom);
+          if (written > 0) {
+            json.append(
+                rect_line,
+                static_cast<size_t>(written) < sizeof(rect_line) - 1
+                    ? static_cast<size_t>(written)
+                    : sizeof(rect_line) - 1);
+          }
+        }
+        json += "]}";
+        ++hits_count;
+      }
+    }
+    json += "]}";
   } else {
     // Lot 601: the page text with the rect of every character. The
     // answer string carries one UTF-16 code unit per rect ( a
@@ -1675,9 +2062,10 @@ int ReadPdfStructure(const std::string& input_path,
       }
       return 4;
     }
-    void* text_page = api.text_load_page(page);
-    if (text_page == nullptr) {
-      api.close_page(page);
+    PageTextData data;
+    const PageTextWalk walk = ReadPageTextData(api, page, &data);
+    api.close_page(page);
+    if (walk == PageTextWalk::kNoTextPage) {
       api.close_document(document);
       api.destroy_library();
       if (outcome != nullptr) {
@@ -1687,10 +2075,7 @@ int ReadPdfStructure(const std::string& input_path,
       }
       return 4;
     }
-    const int chars = api.text_count_chars(text_page);
-    if (chars < 0 || chars > kMaxReadTextChars) {
-      api.text_close_page(text_page);
-      api.close_page(page);
+    if (walk == PageTextWalk::kOverBudget) {
       api.close_document(document);
       api.destroy_library();
       if (outcome != nullptr) {
@@ -1702,37 +2087,25 @@ int ReadPdfStructure(const std::string& input_path,
       return 4;
     }
     std::vector<unsigned char> text_le;
+    for (const unsigned int unit : data.units) {
+      text_le.push_back(static_cast<unsigned char>(unit & 0xFF));
+      text_le.push_back(static_cast<unsigned char>((unit >> 8) & 0xFF));
+    }
     std::string rects_json;
-    for (int ci = 0; ci < chars; ++ci) {
-      const unsigned int code = api.text_get_unicode(text_page, ci);
-      double left = 0.0, right = 0.0, bottom = 0.0, top = 0.0;
-      api.text_get_char_box(text_page, ci, &left, &right, &bottom, &top);
-      unsigned int units[2] = {code, 0};
-      int unit_count = 1;
-      if (code >= 0x10000) {
-        units[0] = 0xD800 + ((code - 0x10000) >> 10);
-        units[1] = 0xDC00 + ((code - 0x10000) & 0x3FF);
-        unit_count = 2;
-      }
-      for (int u = 0; u < unit_count; ++u) {
-        text_le.push_back(static_cast<unsigned char>(units[u] & 0xFF));
-        text_le.push_back(static_cast<unsigned char>((units[u] >> 8) & 0xFF));
-        if (!rects_json.empty()) rects_json += ",";
-        char rect_line[128];
-        const int written = std::snprintf(
-            rect_line, sizeof(rect_line), "[%.2f,%.2f,%.2f,%.2f]", left, top,
-            right, bottom);
-        if (written > 0) {
-          rects_json.append(
-              rect_line,
-              static_cast<size_t>(written) < sizeof(rect_line) - 1
-                  ? static_cast<size_t>(written)
-                  : sizeof(rect_line) - 1);
-        }
+    for (const SearchRect& r : data.rects) {
+      if (!rects_json.empty()) rects_json += ",";
+      char rect_line[128];
+      const int written = std::snprintf(
+          rect_line, sizeof(rect_line), "[%.2f,%.2f,%.2f,%.2f]", r.left,
+          r.top, r.right, r.bottom);
+      if (written > 0) {
+        rects_json.append(
+            rect_line,
+            static_cast<size_t>(written) < sizeof(rect_line) - 1
+                ? static_cast<size_t>(written)
+                : sizeof(rect_line) - 1);
       }
     }
-    api.text_close_page(text_page);
-    api.close_page(page);
     json = "{\"kind\":\"text\",\"page\":" +
            std::to_string(read_params.page) + ",\"text\":\"" +
            JsonEscapeText(Utf16LeToUtf8(text_le.data(), text_le.size())) +
@@ -2053,12 +2426,12 @@ JobResult RunRenderJobCallback(const JobRequest& request) {
 
 // Lot 600: the read role handler activation, the structure sibling of
 // the render handler. The handler only runs beneath the supervised
-// backend adapter, reads the outline, the links or the page text of
-// the document through the same pinned pdfium, and never touches a
-// page bitmap: the render parser keeps refusing a kind key and the
-// read parser accepts a page for the text kind alone, so the two
-// roles stay isolated. A locked document answers the same honest
-// password refusal as the render route.
+// backend adapter, reads the outline, the links, the page text or the
+// search hits of the document through the same pinned pdfium, and never
+// touches a page bitmap: the render parser keeps refusing a kind key and
+// the read parser accepts a page for the text kind and a query for the
+// search kind alone, so the two roles stay isolated. A locked document
+// answers the same honest password refusal as the render route.
 JobResult RunReadJobCallback(const JobRequest& request) {
   ReadJobParams read_params;
   // The kind is required: a read job without a named structure is a
@@ -2367,6 +2740,13 @@ int main(int argc, char** argv) {
                            &accepted_read_params) &&
         accepted_read_params.kind == "text" &&
         accepted_read_params.page == 5;
+    // Lot 602: the search kind names its query, one strict string of
+    // the password bound.
+    const bool read_params_search_ok =
+        ParseReadJobParams("{\"kind\":\"search\",\"query\":\"abc\"}",
+                           &accepted_read_params) &&
+        accepted_read_params.kind == "search" &&
+        accepted_read_params.query == "abc";
     const bool read_params_refused =
         !ParseReadJobParams("{}", &accepted_read_params) &&
         !ParseReadJobParams("{\"kind\":\"text\"}", &accepted_read_params) &&
@@ -2388,16 +2768,93 @@ int main(int argc, char** argv) {
         !ParseReadJobParams("{\"kind\":1}", &accepted_read_params) &&
         !ParseReadJobParams("{\"kind\":\"outline\",\"page\":2}",
                             &accepted_read_params) &&
+        // Lot 602: the search kind refuses every shape but its own
+        // strict query string.
+        !ParseReadJobParams("{\"kind\":\"search\"}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"search\",\"query\":\"\"}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"search\",\"query\":\"" +
+                std::string(1025, 'a') + "\"}",
+            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"search\",\"query\":5}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"search\",\"query\":\"a\\b\"}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"search\",\"query\":\"a\",\"query\":\"b\"}",
+            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"search\",\"query\":\"a\",\"page\":2}",
+            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"text\",\"page\":5,\"query\":\"a\"}",
+            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"outline\",\"query\":\"a\"}",
+                            &accepted_read_params) &&
         !ParseReadJobParams("not json", &accepted_read_params);
     // The render parser never accepts a kind key and the read parser
-    // accepts a page for the text kind alone: the roles stay isolated.
+    // accepts a page for the text kind and a query for the search kind
+    // alone: the roles stay isolated.
     const bool read_params_isolated =
         !ParseRenderJobParams("{\"kind\":\"outline\"}", &accepted_params) &&
-        !ParseReadJobParams("{\"page\":2}", &accepted_read_params);
+        !ParseReadJobParams("{\"page\":2}", &accepted_read_params) &&
+        !ParseReadJobParams("{\"query\":\"a\"}", &accepted_read_params);
+    // Lot 602: the search fold twins the Dart fold of the reader domain
+    // ( text_search.dart ) on every platform: the accents fold to their
+    // base letters, the case folds, the whitespace runs collapse, a
+    // hit walks back to the exact code units, the merged rects keep
+    // the bands of the characters.
+    const FoldedText folded_heritage =
+        FoldForSearch(Utf8ToUnits("H\xC3\xA9" "ritage"));
+    bool search_fold_heritage_ok = folded_heritage.text.size() == 8;
+    const unsigned int heritage_units[8] = {'h', 'e', 'r', 'i',
+                                            't', 'a', 'g', 'e'};
+    for (size_t hu = 0; hu < folded_heritage.text.size() && hu < 8; ++hu) {
+      if (folded_heritage.text[hu] != heritage_units[hu]) {
+        search_fold_heritage_ok = false;
+      }
+    }
+    bool search_fold_map_ok = true;
+    for (size_t hm = 0; hm < folded_heritage.map.size(); ++hm) {
+      if (folded_heritage.map[hm] != static_cast<int>(hm)) {
+        search_fold_map_ok = false;
+      }
+    }
+    const FoldedText folded_probe_page =
+        FoldForSearch(Utf8ToUnits("Lestang probe text.  A second "
+                                  "Lestang line."));
+    const FoldedText folded_probe_query =
+        FoldForSearch(Utf8ToUnits(" Lestang "));
+    const std::vector<SearchHitRange> probe_hits =
+        FindHits(folded_probe_page, folded_probe_query);
+    const bool search_find_ok = probe_hits.size() == 2 &&
+                                probe_hits[0].start == 0 &&
+                                probe_hits[0].length == 7 &&
+                                probe_hits[1].start == 30 &&
+                                probe_hits[1].length == 7;
+    std::vector<SearchRect> probe_rects;
+    probe_rects.push_back(SearchRect{0.0, 700.0, 10.0, 710.0});
+    probe_rects.push_back(SearchRect{11.0, 700.0, 20.0, 710.0});
+    probe_rects.push_back(SearchRect{30.0, 650.0, 40.0, 660.0});
+    const std::vector<SearchRect> probe_merged = MergeRects(probe_rects);
+    const bool search_merge_ok = probe_merged.size() == 2 &&
+                                 probe_merged[0].left == 30.0 &&
+                                 probe_merged[0].right == 40.0 &&
+                                 probe_merged[1].left == 0.0 &&
+                                 probe_merged[1].right == 20.0 &&
+                                 probe_merged[1].top == 700.0 &&
+                                 probe_merged[1].bottom == 710.0;
+    const bool search_helpers_ok = search_fold_heritage_ok &&
+                                  search_fold_map_ok && search_find_ok &&
+                                  search_merge_ok;
     const bool read_params_ok = read_params_outline_ok &&
                                 read_params_links_ok &&
                                 read_params_text_ok &&
-                                read_params_refused && read_params_isolated;
+                                read_params_search_ok &&
+                                read_params_refused && read_params_isolated &&
+                                search_helpers_ok;
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
         render_params_ok && read_params_ok;
@@ -2561,7 +3018,8 @@ int main(int argc, char** argv) {
       // role carries its kind, the strict parser of the role walks here,
       // so the render parser keeps refusing a kind key. Lot 601: the
       // text kind names its page and the read parser accepts a page for
-      // the text kind alone.
+      // the text kind alone. Lot 602: the search kind names its query
+      // and the read parser accepts a query for the search kind alone.
       if (request.role == lestang::sandbox::WorkerRole::kRead) {
         ReadJobParams parsed_read_params;
         if (value[0] != '\0' &&
