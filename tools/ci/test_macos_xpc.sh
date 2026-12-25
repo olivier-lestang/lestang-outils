@@ -427,6 +427,8 @@ if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
   # path. LaunchServices supplies the PowerBox claim on the fixture, the
   # app hands a transient bookmark to DocumentsXPC, and the supervised
   # helper renders page one with the pinned pdfium beneath the job limits.
+  # Lot 596: the same probe also proves the production runJob protocol
+  # renders the document through the activated render role handler.
   fixture_pdf="$tmp/pdf-render-fixture.pdf"
   cp test/corpus/pdf-render-probe.pdf "$fixture_pdf"
   bundle_id="$(plutil -extract CFBundleIdentifier raw "$fresh_app/Contents/Info.plist")"
@@ -466,8 +468,9 @@ if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
     cat "$render_open_log"
   fi
   if [[ -z "$render_result" ]] || [[ "$(cat "$render_result")" != '0' ]] || \
-     [[ -z "$render_log" ]] || ! grep -qF 'XPC_PDF_RENDER_PROBE_OK' "$render_log"; then
-    echo "::error::the supervised pdfium render probe did not prove the real PDF" >&2
+     [[ -z "$render_log" ]] || ! grep -qF 'XPC_PDF_RENDER_PROBE_OK' "$render_log" || \
+     ! grep -qF 'XPC_PRODUCTION_RENDER_OK' "$render_log"; then
+    echo "::error::the supervised pdfium render probe did not prove the real PDF and the production render job" >&2
     exit 1
   fi
 fi
@@ -489,7 +492,7 @@ else
   echo 'Persistent PowerBox relaunch proof was not run; set RUN_XPC_POWERBOX_PERSISTENT=1 to prove it'
 fi
 if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
-  echo 'Real PDF render probe passed'
+  echo 'Real PDF render probe passed, including the production render job'
 else
   echo 'Real PDF render proof was not run; set RUN_XPC_PDF_RENDER=1 to prove it'
 fi
