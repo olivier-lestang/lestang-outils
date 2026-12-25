@@ -3,15 +3,18 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-597).
+   the living comment walks here too (0 pins of 311-598).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
+import 'dart:typed_data' show Uint8List;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/image_edge.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/os_sandbox/src/macos_worker_client.dart';
+import 'package:lestang_outils/render_worker/pdf_render_client.dart'
+    show nativeTileDpiOf, nativeTileRouteFits, nativeTileBitmapOk;
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart' show EditorPermissions;
@@ -1154,7 +1157,7 @@ void main() {
     });
 
     test('CI validates the XPC bundle on macOS', () {
-      expect(ci, contains('311-597'));
+      expect(ci, contains('311-598'));
       expect(ci, contains('tools/ci/test_macos_xpc.sh'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -1215,6 +1218,93 @@ void main() {
       expect(channel, contains('macos_worker_unavailable'));
       expect(channel, contains('MissingPluginException'));
       expect(channel, isNot(contains('Process.start')));
+    });
+  });
+
+  group('Lot 598', () {
+    /* Lot 598: the tile route of the editor rides the native channel on
+       macOS. The pure helpers of the facade stay testable without a
+       platform: the dpi of a tile ask walks the scale and the budget
+       factor, the route serves the full upright page alone, and the
+       bitmap of the channel answers its header before anything reads
+       it. */
+    final facade =
+        File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+
+    test('the dpi of a native tile ask walks the scale and the budget', () {
+      expect(nativeTileDpiOf(1.0, 1.0), 72);
+      expect(nativeTileDpiOf(2.0, 1.0), 144);
+      expect(nativeTileDpiOf(1.0, 0.85), 61);
+      /* the accepted range of the service clamps the ask */
+      expect(nativeTileDpiOf(0.05, 1.0), 10);
+      expect(nativeTileDpiOf(40.0, 1.0), 1200);
+    });
+
+    test('the native route serves the full upright page alone', () {
+      expect(
+          nativeTileRouteFits(rotation: 0, invert: false, crop: null),
+          isTrue);
+      expect(
+          nativeTileRouteFits(rotation: 1, invert: false, crop: null),
+          isFalse);
+      expect(
+          nativeTileRouteFits(rotation: 0, invert: true, crop: null),
+          isFalse);
+      expect(
+          nativeTileRouteFits(
+              rotation: 0, invert: false, crop: [1.0, 2.0, 3.0, 4.0]),
+          isFalse);
+    });
+
+    test('the bitmap of the channel answers its header', () {
+      /* the plain 24-bit bitmap of the render core: header 54 bytes,
+         width and height little-endian at 18 and 22, the payload pads
+         every row to four bytes */
+      Uint8List bmpOf(int w, int h, int payload) {
+        final b = Uint8List(54 + payload);
+        b[0] = 0x42;
+        b[1] = 0x4D;
+        void put32(int offset, int value) {
+          b[offset] = value & 0xFF;
+          b[offset + 1] = (value >> 8) & 0xFF;
+          b[offset + 2] = (value >> 16) & 0xFF;
+          b[offset + 3] = (value >> 24) & 0xFF;
+        }
+        put32(18, w);
+        put32(22, h);
+        return b;
+      }
+
+      final one = bmpOf(2, 2, 16);
+      expect(nativeTileBitmapOk(one, 2, 2), isTrue);
+      /* a name that is not a bitmap never passes */
+      expect(nativeTileBitmapOk(bmpOf(2, 2, 16)..[1] = 0x43, 2, 2), isFalse);
+      /* the header names the dimensions of the answer alone */
+      expect(nativeTileBitmapOk(one, 2, 3), isFalse);
+      /* a truncated payload never reaches the tile cache */
+      expect(
+          nativeTileBitmapOk(Uint8List.sublistView(one, 0, 59), 2, 2),
+          isFalse);
+      /* the row padding of the format walks the size check */
+      final padded = bmpOf(3, 1, 12);
+      expect(nativeTileBitmapOk(padded, 3, 1), isTrue);
+    });
+
+    test('the request carries the annotations flag of the tile ask', () {
+      const bare =
+          MacosWorkerRenderRequest(path: '/tmp/document.pdf', page: 3);
+      expect(bare.annotations, isFalse);
+      expect(bare.toMap()['annotations'], isFalse);
+      const withAnnots = MacosWorkerRenderRequest(
+          path: '/tmp/document.pdf', page: 3, dpi: 200, annotations: true);
+      expect(withAnnots.toMap()['annotations'], isTrue);
+    });
+
+    test('the facade keeps the channel door and the honest refusal', () {
+      expect(facade, contains('macos_worker_client.dart'));
+      expect(facade, contains('renderPdfPage(MacosWorkerRenderRequest('));
+      expect(facade, contains('native tile refused'));
+      expect(facade, contains('_passwords.containsKey(path)'));
     });
   });
 }

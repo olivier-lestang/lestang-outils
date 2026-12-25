@@ -65,9 +65,12 @@ LestangPdfEditorHelper --job-id ID --role render|ocr|image|network \
 `role_params` is the compact JSON object of the validated role parameters
 (lot 597): `{"page":2,"dpi":200}` selects the rendered page and DPI. An empty
 value keeps the handler defaults of lot 596 (page one at 150 DPI under the
-1600 pixel cap). The parser is strict: only `page` (1...10000) and `dpi`
-(10...1200) integers are accepted, and anything else answers
-`invalid_params` in the handler or `invalid_request` on the command line.
+1600 pixel cap). Lot 598 adds the `annotations` boolean: `true` draws the
+baked annotations of the page through the render flags of pdfium, `false`
+keeps the bare page of the earlier lots. The parser is strict: only `page`
+(1...10000), `dpi` (10...1200) and `annotations` (the true and false
+literals alone) are accepted, and anything else answers `invalid_params` in
+the handler or `invalid_request` on the command line.
 
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
 policy then uses the Windows fallback reference.
@@ -146,6 +149,10 @@ of the document, calls the production `runJob` protocol of the documents
 service with the validated `page` and `dpi` params, and returns the rendered
 bitmap bytes to the thin fail-closed Dart client. Dart never supplies an
 executable path and there is no in-process render fallback on the route.
+Since lot 598 the render asks of the editor ride this channel on macOS: the
+tile route of `PdfRenderClient` walks the door with the page, the dpi and
+the `annotations` flag, and the confined Dart pool keeps only the reading
+calls and the tiles of the password-open documents.
 
 The standalone self-test also exercises the native network SHA-256 handler
 with synthetic bounded input and output files. It also covers CLI overflow and

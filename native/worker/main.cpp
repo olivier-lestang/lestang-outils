@@ -128,13 +128,19 @@ bool ParseNonNegative(const std::string& value, std::int64_t* output) {
 struct RenderJobParams {
   int page = 1;
   int dpi = 150;
+  // Lot 598: false keeps the bare page of the lots 594 to 597, true asks
+  // pdfium to draw the baked annotations of the file ( the stage tiles of
+  // the editor hide them behind the imported marks, the thumbnails of the
+  // rail show them ).
+  bool annotations = false;
 };
 
 // Strict parser of the validated role params: a compact JSON object with
-// optional "page" (1...10000) and "dpi" (10...1200) integers, in any order.
-// Anything else, a duplicate key, a decimal, a string or an unknown name is
-// a refusal. The parser is portable: the standalone self-test of every
-// platform pins its accepted and refused shapes.
+// optional "page" (1...10000) and "dpi" (10...1200) integers and an
+// "annotations" boolean, in any order. Anything else, a duplicate key, a
+// decimal, a string or an unknown name is a refusal. The parser is
+// portable: the standalone self-test of every platform pins its accepted
+// and refused shapes.
 bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
   if (params == nullptr) return false;
   RenderJobParams parsed;
@@ -151,6 +157,7 @@ bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
   skip_spaces();
   bool have_page = false;
   bool have_dpi = false;
+  bool have_annotations = false;
   if (i < text.size() && text[i] == '}') {
     ++i;
   } else {
@@ -171,6 +178,23 @@ bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
       if (i >= text.size() || text[i] != ':') return false;
       ++i;
       skip_spaces();
+      if (key == "annotations") {
+        // Lot 598: the annotations flag accepts the strict true and
+        // false literals alone, a duplicate, a number or any other
+        // spelling is a refusal.
+        if (have_annotations) return false;
+        bool flag = false;
+        if (text.compare(i, 4, "true") == 0) {
+          flag = true;
+          i += 4;
+        } else if (text.compare(i, 5, "false") == 0) {
+          i += 5;
+        } else {
+          return false;
+        }
+        parsed.annotations = flag;
+        have_annotations = true;
+      } else {
       const size_t digits_start = i;
       if (i < text.size() && text[i] == '-') ++i;
       const size_t number_end = i;
@@ -189,6 +213,7 @@ bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
         have_dpi = true;
       } else {
         return false;
+      }
       }
       skip_spaces();
       if (i >= text.size()) return false;
@@ -919,7 +944,11 @@ int RenderPdfPageToBitmap(const std::string& input_path,
     return 5;
   }
   api.bitmap_fill_rect(bitmap, 0, 0, width_px, height_px, 0xFFFFFFFFu);
-  api.render_page_bitmap(bitmap, page, 0, 0, width_px, height_px, 0, 0);
+  // Lot 598: the last argument of FPDF_RenderPageBitmap is the flag set,
+  // FPDF_ANNOT ( 0x01 ) draws the baked annotations of the page. The bare
+  // page of the lots 594 to 597 stays the default of the params.
+  api.render_page_bitmap(bitmap, page, 0, 0, width_px, height_px, 0,
+                         render_params.annotations ? 1 : 0);
   api.close_page(page);
   api.close_document(document);
   unsigned char* buffer = api.bitmap_buffer(bitmap);
@@ -1502,7 +1531,8 @@ int main(int argc, char** argv) {
     // Lot 597: the strict role params parser answers its accepted and
     // refused shapes on every platform; the empty defaults keep the lot
     // 596 render behavior and the channel route validates the same
-    // ranges before the job is scheduled.
+    // ranges before the job is scheduled. Lot 598: the annotations flag
+    // rides the same parser and its shapes walk the same self-test.
     RenderJobParams accepted_params;
     const bool params_defaults_ok =
         ParseRenderJobParams("{}", &accepted_params) &&
@@ -1520,9 +1550,25 @@ int main(int argc, char** argv) {
                               &accepted_params) &&
         !ParseRenderJobParams("not json", &accepted_params) &&
         !ParseRenderJobParams("{\"page\":1.5}", &accepted_params);
+    // Lot 598: the annotations flag rides the same strict parser: the two
+    // literals are accepted in any order beside the numbers, a duplicate,
+    // a number or any other spelling is a refusal.
+    const bool params_annot_true_ok =
+        ParseRenderJobParams("{\"page\":2,\"annotations\":true}",
+                             &accepted_params) &&
+        accepted_params.page == 2 && accepted_params.annotations;
+    const bool params_annot_false_ok =
+        ParseRenderJobParams("{\"annotations\":false}", &accepted_params) &&
+        !accepted_params.annotations;
+    const bool params_annot_refused =
+        !ParseRenderJobParams("{\"annotations\":yes}", &accepted_params) &&
+        !ParseRenderJobParams("{\"annotations\":1}", &accepted_params) &&
+        !ParseRenderJobParams(
+            "{\"annotations\":true,\"annotations\":false}", &accepted_params);
     const bool render_params_ok =
         params_defaults_ok && params_full_ok && params_order_ok &&
-        params_refused;
+        params_refused && params_annot_true_ok && params_annot_false_ok &&
+        params_annot_refused;
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
         render_params_ok;

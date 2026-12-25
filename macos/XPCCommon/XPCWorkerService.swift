@@ -51,7 +51,9 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
     // Lot 597 adds the channel route inputs: the validated render params
     // (page and dpi) ride the command line, and a request that asks for
     // the output receives the rendered bitmap bytes themselves, capped by
-    // the output bound of the job.
+    // the output bound of the job. Lot 598 adds the annotations boolean:
+    // true draws the baked annotations of the page, false keeps the bare
+    // page of the earlier lots.
     private func runProductionJob(_ dictionary: [String: Any], bookmark: Data,
                                   reply: @escaping (NSDictionary) -> Void) {
         let jobId = dictionary["jobId"] as? String ?? ""
@@ -63,6 +65,9 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
         // Lot 597: the render params of the channel. Only page and dpi are
         // accepted, both as integers inside the ranges the worker parser
         // pins again; any other key or role is an invalid_job refusal.
+        // Lot 598: the annotations boolean joins the accepted keys, the
+        // strict true and false literals alone ride the command line and
+        // the worker parser pins the same shapes again.
         var roleParamsJson: String? = nil
         if let rawParams = dictionary["params"] {
             guard roleName == "render", let params = rawParams as? [String: Any] else {
@@ -71,9 +76,9 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 return
             }
             for key in params.keys {
-                if key != "page" && key != "dpi" {
+                if key != "page" && key != "dpi" && key != "annotations" {
                     reply(XPCRequest.error("invalid_job",
-                        "params accept only page and dpi.") as NSDictionary)
+                        "params accept only page, dpi and annotations.") as NSDictionary)
                     return
                 }
             }
@@ -90,6 +95,15 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                     }
                     parts.append("\"\(key)\":\(number.intValue)")
                 }
+            }
+            if let value = params["annotations"] {
+                guard let number = value as? NSNumber,
+                      CFGetTypeID(number) == CFBooleanGetTypeID() else {
+                    reply(XPCRequest.error("invalid_job",
+                        "annotations accepts only true or false.") as NSDictionary)
+                    return
+                }
+                parts.append("\"annotations\":\(number.boolValue ? "true" : "false")")
             }
             if !parts.isEmpty {
                 roleParamsJson = "{" + parts.joined(separator: ",") + "}"

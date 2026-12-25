@@ -1,5 +1,7 @@
 /* Thin fail-closed client for the native macOS worker channel (lot 597).
-    */
+   Lot 598 adds the annotations flag of the tile asks: the channel owns
+   the flag the same way it owns the bookmark, Dart only names the page it
+   wants with or without the baked annotations of the file. */
 import 'package:flutter/services.dart';
 
 const MethodChannel macosWorkerChannel = MethodChannel('macos_worker');
@@ -12,16 +14,23 @@ class MacosWorkerRenderRequest {
     required this.path,
     this.page = 1,
     this.dpi = 150,
+    this.annotations = false,
   });
 
   final String path;
   final int page;
   final int dpi;
 
+  /// Lot 598: true asks the page with the baked annotations of the file
+  /// ( the thumbnails of the rail ), false keeps the bare page ( the
+  /// stage tiles of the editor and the OCR rasters ).
+  final bool annotations;
+
   Map<String, dynamic> toMap() => <String, dynamic>{
         'path': path,
         'page': page,
         'dpi': dpi,
+        'annotations': annotations,
       };
 }
 

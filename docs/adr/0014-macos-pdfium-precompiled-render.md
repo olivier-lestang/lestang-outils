@@ -62,6 +62,10 @@ The decision was taken by the project owner on 25 December 2026.
   Lot 597 revision): the channel carries the validated page and dpi params
   through to the same render core, and the bitmap bytes ride the response
   back to the thin Dart client. No new PDFium decision walks with it.
+- Lot 598 carries the tiles of the editor onto that channel (ADR 0013, Lot
+  598 revision): the render asks add the annotations flag, drawn through
+  the standard render flags of the same pinned library. The flag changes
+  no PDFium decision and the artifact stays pinned.
 
 ## Measured lesson: App Sandbox implies library validation
 
