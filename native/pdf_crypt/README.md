@@ -48,4 +48,16 @@ the file through the inflate the core already owns, and the
 export keeps the memory of the scan bounded where the Dart twin
 answers the whole unbounded decode.
 
+Lot 604 exports `pdfc_rsa_verify` on the same C ABI ( 1 = the EMSA
+block of the signature matches the digest, 0 = it does not, a
+signature of the wrong length included; -1 = bad args, a null
+pointer, a modulus past 1024 bytes, an even modulus, an exponent
+under 3, a digest that does not name its algorithm ): the
+signature core of the native read role runs sig^e mod n on a
+Montgomery multiplication of 32-bit limbs and compares every byte
+of the PKCS#1 v1.5 block. The door reads no secret: the key walks
+in from the certificate, the hashes stay the doors of the lot 407,
+and the smoke proves the walk on a 512-bit and a 2048-bit fixed
+vector on every platform.
+
 

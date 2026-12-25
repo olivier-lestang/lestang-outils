@@ -1356,13 +1356,14 @@ void main() {
           .map((RegExpMatch m) => m.group(1)!)
           .toSet();
 
-      test('the header still publishes the 35 exports of the core', () {
+      test('the header still publishes the 36 exports of the core', () {
         /* lot 411: the four exports of the session joined the 23 of the
            lots 367-410 */
         /* lot 431: pdfc_last_error and pdfc_last_error_clear join the 27 */
         /* lot 496: the capacity-checked _ex variants join the 32 */
         /* lot 603: pdfc_inflate joins the 34 */
-        expect(exported.length, 35, reason: 'a forgotten export is a dead lot ( lot 494: pdfc_session_locked )');
+        /* lot 604: pdfc_rsa_verify joins the 35 */
+        expect(exported.length, 36, reason: 'a forgotten export is a dead lot ( lot 494: pdfc_session_locked )');
       });
 
       test('every export of the header resolves in the shared library', () {

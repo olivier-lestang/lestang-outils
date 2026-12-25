@@ -334,6 +334,23 @@ PDFC_EXPORT int pdfc_inflate(const uint8_t *in, size_t n,
                             uint8_t **outBuf, size_t *outLen,
                             size_t cap);
 
+/* Lot 604: the RSA PKCS#1 v1.5 verification of the signature core. The
+   walk of the worker hands the public key, the signature and the digest
+   it covered; the door runs sig^e mod n on the Montgomery mul and
+   compares every byte of the EMSA block: 00 01, at least eight 0xff,
+   00, the DigestInfo of the digest, the digest. The hashes stay the
+   doors of the lot 407; only the public operation of the key lives
+   here, no secret ever crosses. 1 = the block matches the digest,
+   0 = it does not ( a signature of the wrong length answers 0 ),
+   -1 = a bad argument ( a null pointer, a modulus past 1024 bytes, an
+   even modulus, an exponent under 3, a digest that does not name its
+   algorithm ). digest_alg: 0 = sha256, 1 = sha384, 2 = sha512. */
+PDFC_EXPORT int pdfc_rsa_verify(const uint8_t *n, size_t n_len,
+                                const uint8_t *e, size_t e_len,
+                                const uint8_t *sig, size_t sig_len,
+                                int digest_alg,
+                                const uint8_t *digest, size_t digest_len);
+
 /* Lot 411: the SESSION, the file key never in Dart. The standard
    security handler derives the file key from the password inside the
    core and keeps it there: the caller holds a handle and never a key.

@@ -135,6 +135,20 @@ with a zero page count, the honest verdict of an unreadable file, and
 the scan of the original bytes reads `encrypted: true` where the pool
 answered on its possibly decrypted copy, the more honest verdict.
 
+Lot 604 lands the native signature core: the worker owns the
+DER/X.509/CMS walk of a /Sig dictionary in its portable region
+(`SignatureVerifyOf`), and the public operation of the key rides the
+`pdfc_rsa_verify` export of the crypt core. The self-test walks the
+fixed parity vectors of `tools/ci/sig_vector_gen.py` on every platform
+and reports a `signature_scan` flag: the positive verdict ( the
+signer, the issuer, the dates, the trusted fingerprint ), the refusals
+of a tampered document, a corrupted signature, a broken chain, an
+expired window, a bundle without certificates, and the honest answers
+of a dictionary that lies about its range or its CMS. The route ( the
+`signatures` kind, the trusted params, the channel probe, the pool
+retirement ) walks its own lot 605; this lot changes no role and no
+protocol, it only proves the core.
+
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
 policy then uses the Windows fallback reference.
 
