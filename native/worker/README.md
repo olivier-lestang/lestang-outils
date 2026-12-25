@@ -104,6 +104,21 @@ code unit, so the rects align with the code units of the domain
 parser, and the rects keep the PDF page coordinates (y up) of the
 reader contract.
 
+Lot 602 widens the `read` role with the search: `--role read
+--role-params {\"kind\":\"search\",\"query\":\"word\"}` answers the hits
+of the query as JSON in the plain output file. The `search` kind
+requires the strict `query` key (an escape-free string between 1 and
+1024 bytes) and the other kinds refuse it, so one ask still names
+exactly one read. The fold of the search is the honest C++ twin of the
+Dart domain: lower case, base letters for the accented Latin letters,
+one space for every run of whitespace, and a hit of the folded text
+walks back to the exact code units of the page text. The walk budgets
+are 65536 characters per page and 4096 hits per document: a hostile
+document answers the honest `read_failed` refusal instead of a
+truncated guess. Every hit carries its page (1 based), its code unit
+range in the page text and its merged character rects, and the rects
+keep the PDF page coordinates (y up) of the reader contract.
+
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
 policy then uses the Windows fallback reference.
 
@@ -193,7 +208,10 @@ stored secret of the ask, so the confined pool keeps only the reads the
 channel does not serve yet (text, search, docinfo, signatures). Since
 lot 601 the `read` method also answers the page text: the ask carries
 the page of the text kind, and the confined pool keeps only the reads
-the channel does not serve yet (search, docinfo, signatures).
+the channel does not serve yet (search, docinfo, signatures). Since
+lot 602 the `read` method also answers the search: the ask carries the
+query of the search kind, and the confined pool keeps only the reads
+the channel does not serve yet (docinfo, signatures).
 
 The standalone self-test also exercises the native network SHA-256 handler
 with synthetic bounded input and output files. It also covers CLI overflow and
