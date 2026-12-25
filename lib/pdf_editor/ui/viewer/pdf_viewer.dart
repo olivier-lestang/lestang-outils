@@ -109,6 +109,7 @@ import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'package:lestang_outils/shared/visible_page.dart';
 
+import 'pixel_grid_debug.dart';
 import 'wheel_scroll.dart';
 
 export 'wheel_scroll.dart';
@@ -898,6 +899,18 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
           ),
         ]),
       );
+    }
+    /* lot 608: the debug pixel grid rides above the stage behind
+       the compile flag of the overlay ( --dart-define=
+       PIXEL_GRID_DEBUG=true ): the painter shades one physical
+       row of two, a border on the grid and a border between two
+       rows read at once on a capture. The flag stays false in
+       the shipped builds, the tree shakes the painter out. */
+    if (kPixelGridDebug) {
+      stage = Stack(children: [
+        stage,
+        const Positioned.fill(child: PixelGridDebug()),
+      ]);
     }
     /* lot 450: the cursor of the hand: the open hand asks the
        drag, the closed hand travels, the other tools defer to
