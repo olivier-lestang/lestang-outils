@@ -6268,8 +6268,9 @@ int main(int argc, char** argv) {
     // and the empty check keeps its own answer for the free mode.
     std::string docinfo_crypt_password_json;
     const std::string docinfo_report_password("secret");
-    CryptReportJson(docinfo_encrypt, &docinfo_crypt_password_json,
-                    &docinfo_report_password);
+    CryptReportOfJson(docinfo_encrypt_raw, docinfo_encrypt,
+                       &docinfo_crypt_password_json,
+                       &docinfo_report_password);
     const bool docinfo_password_report_ok =
         docinfo_crypt_password_json ==
             "{\"scheme\":\"rc4_128\",\"labelKey\":\"pdf-crypt-rc4-128\","
@@ -6282,7 +6283,7 @@ int main(int argc, char** argv) {
             "\"pdf-crypt-p-fill\",\"pdf-crypt-p-extract\","
             "\"pdf-crypt-p-assemble\",\"pdf-crypt-p-hqprint\"],"
             "\"permsDenied\":[\"pdf-crypt-p-modify\","
-            "\"pdf-crypt-p-annot\"]}";
+            "\"pdf-crypt-p-annot\"],\"signed\":false}";
     const std::string docinfo_body_raw =
         "1 0 obj << /Title (Lestang probe) /Producer (Lestang worker) >> "
         "endobj trailer << /Size 11 /Root 1 0 R /Info 10 0 R >>";
@@ -6496,26 +6497,6 @@ int main(int argc, char** argv) {
         docinfo_skeleton_ok && docinfo_inflate_ok &&
         docinfo_inflate_refused && docinfo_encrypt_ok && docinfo_report_ok &&
         docinfo_password_report_ok && docinfo_body_ok;
-    std::fprintf(stderr,
-                 "{\"event\":\"docinfo_probe\",\"field\":%s,\"decode\":%s,"
-                 "\"nav\":%s,\"skeleton\":%s,\"inflate\":%s,"
-                 "\"inflate_refused\":%s,\"encrypt\":%s,\"report\":%s,"
-                 "\"password_report\":%s,\"body\":%s}\n",
-                 docinfo_field_ok ? "true" : "false",
-                 docinfo_decode_ok ? "true" : "false",
-                 docinfo_nav_ok ? "true" : "false",
-                 docinfo_skeleton_ok ? "true" : "false",
-                 docinfo_inflate_ok ? "true" : "false",
-                 docinfo_inflate_refused ? "true" : "false",
-                 docinfo_encrypt_ok ? "true" : "false",
-                 docinfo_report_ok ? "true" : "false",
-                 docinfo_password_report_ok ? "true" : "false",
-                 docinfo_body_ok ? "true" : "false");
-    std::fprintf(stderr,
-                 "{\"event\":\"docinfo_probe_json\",\"empty\":%s,"
-                 "\"password\":%s}\n",
-                 docinfo_crypt_json.c_str(),
-                 docinfo_crypt_password_json.c_str());
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
         render_params_ok && read_params_ok && image_params_ok &&
