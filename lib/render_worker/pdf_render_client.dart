@@ -1425,7 +1425,7 @@ class PdfRenderClient {
         'document opens on demand');
     renderDebugLog('machine profile: tier=$tier '
         'ram=${ram ?? 'null'}MB batt=${batt?.level} '
-        'battery=$onBattery eco=$eco '
+        'battery=$onBattery '
         'pool=$size tile=${budgets.tileBudgetBytes} '
         'prefetch=${budgets.prefetch}');
     client._startMemoryWatch();
