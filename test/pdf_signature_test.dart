@@ -233,4 +233,133 @@ void main() {
     expect(infos.length, 1);
     expect(infos.first.valid, true);
   });
+  /* Lot 604: the twin of the native signature core. The worker
+     self-test walks these very vectors in C++ ( the fixed generator
+     of tools/ci/sig_vector_gen.py, its primes are constants ); this
+     test proves the Dart verifier answers the same verdicts on the
+     same bytes, so the route of the lot 605 can swap the engine
+     without moving the truth. */
+  test('the lot 604 parity vectors answer the same verdicts', () {
+    final doc = Uint8List.fromList(hex.decode(
+      '4c657374616e67207369676e61747572652070617269747920766563746f7220'
+      '3630343a200000000000746865206e61746976652077616c6b20747275737473'
+      '206e6f206f6e652e747261696c696e67206279746573206f7574736964652074'
+      '68652072616e6765'));
+    final cms = hex.decode(
+      '3082036d06092a864886f70d010702a082035e3082035a3021020101310f300d'
+      '06096086480165030402010500300b06092a864886f70d010701a082023f3082'
+      '011c3081c7a003020102020102300d06092a864886f70d01010b050030173115'
+      '301306035504030c0c4c657374616e6720526f6f74301e170d32363031303130'
+      '30303030305a170d3237303130313030303030305a3017311530130603550403'
+      '0c0c4c657374616e67204c656166305c300d06092a864886f70d010101050003'
+      '4b0030480241009286155f940e07528f19144800238f81eed0a1bffc2d3695d6'
+      '753b1a320cdc5ce880093a7d7547c7d644fb73db25d117e7cc6fa9f4b795c0bd'
+      '00e4c3cdc764290203010001300d06092a864886f70d01010b050003410010e3'
+      '90f5859487efc090909bff4cd872c4d9cb867a3854d7fd031e33c0eea3f58245'
+      '0257de02a0ba78512536ad7da8966677a527736830453beed6e1be40bcda3082'
+      '011b3081c6a003020102020101300d06092a864886f70d01010b050030173115'
+      '301306035504030c0c4c657374616e6720526f6f74301e170d32363031303130'
+      '30303030305a170d3237303130313030303030305a3017311530130603550403'
+      '0c0c4c657374616e6720526f6f74305b300d06092a864886f70d010101050003'
+      '4a003047024075e2c9ef633279b5daa3039f66488e97aa66ffe23a90187305b8'
+      '283f59a0633c9c7a813dab3ab431ca6b9e277cabb2e0c2831e973671fe9bea3b'
+      'd87e075bd8db0203010001300d06092a864886f70d01010b05000341001b7b7c'
+      '61a6e6c2f9df9b303ab58c327f4ddb749a5c7c4b6216b61c37436d04cffe093d'
+      '05d79c1793507645d12c384749351b57e3890540ec717f7457adf0c6a73181f1'
+      '3081ee020101301c30173115301306035504030c0c4c657374616e6720526f6f'
+      '74020102300d06096086480165030402010500a06b301a06092a864886f70d01'
+      '0903310d300b06092a864886f70d010701301c06092a864886f70d010905310f'
+      '170d3236303631353132303030305a302f06092a864886f70d01090431220420'
+      '843a4123a3bfd2c00d9a79839adbdc7a2c425d817f83086540deac75db5a3f71'
+      '300d06092a864886f70d01010b050004401758d678f80168d39e7aea54ef4f9d'
+      '29c3d41d7fd611d3238c7f86ebd3260fcba927400f40ce7e88077c76068ebd21'
+      'e07abef8b10d1120798dacdc1f6f80fa7a');
+    final cmsNoCerts = hex.decode(
+      '3082012a06092a864886f70d010702a082011b308201173021020101310f300d'
+      '06096086480165030402010500300b06092a864886f70d0107013181f13081ee'
+      '020101301c30173115301306035504030c0c4c657374616e6720526f6f740201'
+      '02300d06096086480165030402010500a06b301a06092a864886f70d01090331'
+      '0d300b06092a864886f70d010701301c06092a864886f70d010905310f170d32'
+      '36303631353132303030305a302f06092a864886f70d01090431220420843a41'
+      '23a3bfd2c00d9a79839adbdc7a2c425d817f83086540deac75db5a3f71300d06'
+      '092a864886f70d01010b050004401758d678f80168d39e7aea54ef4f9d29c3d4'
+      '1d7fd611d3238c7f86ebd3260fcba927400f40ce7e88077c76068ebd21e07abe'
+      'f8b10d1120798dacdc1f6f80fa7a');
+    const byteRange = [0, 37, 42, 30];
+    final at = DateTime.utc(2026, 7, 1);
+    const leafFingerprint = '198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde';
+    final raw = <String, dynamic>{
+      'byteRange': byteRange,
+      'contents': hex.encode(cms),
+    };
+    final ok = verifyOne(doc, raw, trusted: {leafFingerprint}, now: at);
+    expect(ok.valid, true, reason: ok.reason);
+    expect(ok.reason, 'ok');
+    expect(ok.trusted, true);
+    expect(ok.signer, 'CN=Lestang Leaf');
+    expect(ok.issuer, 'CN=Lestang Root');
+    expect(ok.notBefore, '2026-01-01T00:00:00.000Z');
+    expect(ok.notAfter, '2027-01-01T00:00:00.000Z');
+    expect(ok.signedAt, '2026-06-15T12:00:00.000Z');
+    expect(ok.certFingerprint, leafFingerprint);
+    final bare = verifyOne(doc, raw, now: at);
+    expect(bare.valid, true);
+    expect(bare.trusted, false);
+    final tampered = Uint8List.fromList(doc);
+    tampered[0] ^= 1;
+    final digestCase = verifyOne(tampered, raw, now: at);
+    expect(digestCase.valid, false);
+    expect(digestCase.reason, 'digest');
+    final brokenCms = Uint8List.fromList(cms);
+    brokenCms[brokenCms.length - 1] ^= 0xff;
+    final signatureCase = verifyOne(doc, {
+      'byteRange': byteRange,
+      'contents': hex.encode(brokenCms),
+    }, now: at);
+    expect(signatureCase.valid, false);
+    expect(signatureCase.reason, 'signature');
+    /* the chain: the root certificate rides second in the bundle, at
+       the fixed offset 350 of the vector, 287 bytes long; the last
+       byte of its DER walks the signature it left */
+    final chainCms = Uint8List.fromList(cms);
+    chainCms[350 + 287 - 1] ^= 0xff;
+    final chainCase = verifyOne(doc, {
+      'byteRange': byteRange,
+      'contents': hex.encode(chainCms),
+    }, now: at);
+    expect(chainCase.valid, false);
+    expect(chainCase.reason, 'chain');
+    final noCerts = verifyOne(doc, {
+      'byteRange': byteRange,
+      'contents': hex.encode(cmsNoCerts),
+    }, now: at);
+    expect(noCerts.valid, false);
+    expect(noCerts.reason, 'no-cert');
+    final late = verifyOne(doc, raw, now: DateTime.utc(2028, 1, 1));
+    expect(late.valid, false);
+    expect(late.reason, 'expired');
+    final badDict = verifyOne(doc, {
+      'byteRange': [0, 37, 42],
+      'contents': hex.encode(cms),
+    }, now: at);
+    expect(badDict.valid, false);
+    expect(badDict.reason, 'bad-sig-dict');
+    final badCms = verifyOne(doc, {
+      'byteRange': byteRange,
+      'contents': '3082000100',
+    }, now: at);
+    expect(badCms.valid, false);
+    expect(badCms.reason, 'bad-cms');
+    final lying = verifyOne(doc, {
+      'byteRange': [0, 37, 42, 900],
+      'contents': hex.encode(cms),
+    }, now: at);
+    expect(lying.valid, false);
+    expect(lying.reason, 'error');
+    final infos = verifyPdfSignatures(doc, [raw],
+        trusted: {leafFingerprint}, now: at);
+    expect(infos.length, 1);
+    expect(infos.first.valid, true);
+    expect(infos.first.trusted, true);
+  });
 }
