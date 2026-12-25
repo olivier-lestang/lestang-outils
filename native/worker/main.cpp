@@ -307,7 +307,8 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
         parsed.kind = text.substr(value_start, i - value_start);
         ++i;
         if (parsed.kind != "outline" && parsed.kind != "links" &&
-            parsed.kind != "text" && parsed.kind != "search") {
+            parsed.kind != "text" && parsed.kind != "search" &&
+            parsed.kind != "docinfo") {
           return false;
         }
         have_kind = true;
@@ -374,6 +375,10 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
   if (parsed.kind != "text" && have_page) return false;
   if (parsed.kind == "search" && !have_query) return false;
   if (parsed.kind != "search" && have_query) return false;
+  // Lot 603: the docinfo kind names the trust scan alone, no page and
+  // no query rides it ( the isolation above already refuses both for
+  // every kind but text and search, the pin stays honest here ).
+  if (parsed.kind == "docinfo" && (have_page || have_query)) return false;
   *params = parsed;
   return true;
 }
@@ -595,6 +600,1431 @@ std::vector<unsigned int> Utf8ToUnits(const std::string& value) {
   }
   return out;
 }
+
+
+/* Lot 603: the trust scan of the document ( docinfo ), the honest C++
+   twin of the Dart scan of pdf_docinfo ( doc_info.dart, pdf_skeleton.dart
+   and the /Encrypt report of pdf_crypt.dart ): the window of the file (
+   its head plus its tail ), the skeleton of the window ( the structural
+   text without the content of the streams, the object streams ride
+   inflated ), the Info dictionary fields, the markers of the dangerous
+   entries and, for an encrypted file, the crypt report through the
+   proven primitives of pdf_crypt ( pdfc_check_password with the empty
+   password, pdfc_decrypt_perms for the effective /P ). The Dart domain
+   reads latin1: every byte of the file walks as one code unit, the
+   helpers below keep that spelling ( raw carries the bytes, At() reads
+   one as 0...255 ). The regexes of the Dart domain are ECMAScript
+   regexes: their \s walks the eight latin1 whitespace codes ( the PDF
+   six plus 0x0B, 0x85 and 0xA0 ) while the PDF grammar walks its six
+   delimiters alone, the two sets never mix. The helpers stay portable:
+   the standalone self-test pins their parity on every platform, and the
+   answer keeps the exact key order of the pool shard so the domain
+   parse of the facade never sees a moved key. */
+std::string JsonEscapeText(const std::string& value);
+
+const size_t kScanHeadBytes = 8u * 1024u * 1024u;
+const size_t kScanTailBytes = 64u * 1024u;
+// The object streams of a hostile file may inflate without end: the
+// Dart decoder is unbounded, the native walk refuses past this cap and
+// the raw text of the stream answers instead ( the walk never dies ).
+const size_t kObjStmInflateCap = 64u * 1024u * 1024u;
+
+unsigned char At(const std::string& s, size_t i) {
+  return static_cast<unsigned char>(s[i]);
+}
+
+// The PDF whitespace of the keyword grammar ( the _isWs of the domain ).
+bool PdfIsSpace(unsigned char c) {
+  return c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
+}
+
+// The ECMAScript \s over the latin1 text of a PDF: the PDF six plus
+// 0x0B, 0x85 and 0xA0 ( the Dart RegExp of the domain reads these ).
+bool PdfIsRegexSpace(unsigned char c) {
+  return c == 9 || c == 10 || c == 11 || c == 12 || c == 13 || c == 32 ||
+         c == 0x85 || c == 0xA0;
+}
+
+bool PdfIsDigit(unsigned char c) { return c >= 48 && c <= 57; }
+
+// The PDF delimiters ( the _isDelim of the domain ).
+bool PdfIsDelim(unsigned char c) {
+  return PdfIsSpace(c) || c == 40 || c == 41 || c == 60 || c == 62 ||
+         c == 91 || c == 93 || c == 47 || c == 37;
+}
+
+int PdfHexDigit(unsigned char c) {
+  if (c >= 48 && c <= 57) return c - 48;
+  if (c >= 65 && c <= 70) return c - 55;
+  if (c >= 97 && c <= 102) return c - 87;
+  return -1;
+}
+
+// The value of one hex pair of the Dart int.tryParse( radix: 16 ): a
+// pair of hex digits, or a leading '+' with a single digit behind. A
+// '-' pair crashes the Dart scan later ( the pool answers an error
+// job ); the native walk refuses it here, the scan stays fail-closed.
+int PdfHexPair(unsigned char a, unsigned char b) {
+  const int hb = PdfHexDigit(b);
+  if (a == 43 && hb >= 0) return hb;
+  const int ha = PdfHexDigit(a);
+  if (ha < 0 || hb < 0) return -1;
+  return ha * 16 + hb;
+}
+
+// int.tryParse of a decimal token: a sign then digits, nothing else,
+// and the answer must fit the 64-bit range of a Dart int.
+bool PdfTryParseInt64(const std::string& token, long long* out) {
+  if (token.empty()) return false;
+  size_t i = 0;
+  bool negative = false;
+  if (token[0] == 43 || token[0] == 45) {
+    negative = token[0] == 45;
+    ++i;
+  }
+  if (i >= token.size()) return false;
+  unsigned long long value = 0;
+  for (; i < token.size(); ++i) {
+    if (!PdfIsDigit(static_cast<unsigned char>(token[i]))) return false;
+    if (value > 0x0FFFFFFFFFFFFFFFull) return false;
+    value = value * 10u +
+            static_cast<unsigned long long>(token[i] - 48);
+  }
+  const unsigned long long bound =
+      negative ? 0x8000000000000000ull : 0x7FFFFFFFFFFFFFFFull;
+  if (value > bound) return false;
+  *out = negative ? -static_cast<long long>(value)
+                  : static_cast<long long>(value);
+  return true;
+}
+
+// double.tryParse of a token the grammar built as sign, digits, a dot
+// and digits ( the parser never reaches an exponent character ).
+bool PdfTryParseDouble(const std::string& token, double* out) {
+  if (token.empty()) return false;
+  size_t i = 0;
+  if (token[0] == 43 || token[0] == 45) ++i;
+  bool digits = false;
+  for (; i < token.size(); ++i) {
+    if (PdfIsDigit(static_cast<unsigned char>(token[i]))) {
+      digits = true;
+    } else if (token[i] == 46) {
+      ++i;
+      for (; i < token.size(); ++i) {
+        if (!PdfIsDigit(static_cast<unsigned char>(token[i]))) return false;
+        digits = true;
+      }
+      break;
+    } else {
+      return false;
+    }
+  }
+  if (!digits) return false;
+  *out = std::strtod(token.c_str(), nullptr);
+  return true;
+}
+
+/* The bytes of one literal PDF string ( the shared walk of the Info
+   fields and the dictionary parser ): the balanced parentheses, the
+   backslash escapes, the octal codes and the line continuations,
+   exactly the two Dart copies. */
+void AppendLiteralStringBytes(const std::string& raw, size_t i,
+                              std::vector<unsigned char>* out) {
+  ++i;  // the opening parenthesis
+  int depth = 1;
+  const size_t n = raw.size();
+  while (i < n && depth > 0) {
+    const unsigned char c = At(raw, i);
+    if (c == 92) {
+      if (i + 1 >= n) break;
+      const unsigned char e = At(raw, i + 1);
+      if (e >= 48 && e <= 55) {
+        unsigned int code = e - 48;
+        size_t k = i + 2;
+        int digits = 1;
+        while (k < n && digits < 3) {
+          const unsigned char d = At(raw, k);
+          if (d < 48 || d > 55) break;
+          code = code * 8 + (d - 48);
+          ++k;
+          ++digits;
+        }
+        out->push_back(static_cast<unsigned char>(code & 0xFF));
+        i = k;
+        continue;
+      }
+      switch (e) {
+        case 110:
+          out->push_back(10);
+          break;
+        case 114:
+          out->push_back(13);
+          break;
+        case 116:
+          out->push_back(9);
+          break;
+        case 98:
+          out->push_back(8);
+          break;
+        case 102:
+          out->push_back(12);
+          break;
+        default:
+          if (e == 10 || e == 13) {
+            i += 2;
+            if (i < n && At(raw, i) == 10 && e == 13) ++i;
+            continue;
+          }
+          out->push_back(e);
+      }
+      i += 2;
+      continue;
+    }
+    if (c == 40) {
+      ++depth;
+    } else if (c == 41) {
+      --depth;
+      if (depth == 0) {
+        ++i;
+        break;
+      }
+    }
+    out->push_back(c);
+    ++i;
+  }
+}
+
+/* The WinAnsi glyphs of the C1 slot ( 0x80-0x9F ): the sanitizer maps
+   the slot to its glyph, the unmapped codes stay controls and drop. */
+unsigned int C1GlyphOf(unsigned int c) {
+  switch (c) {
+    case 0x80: return 0x20AC; case 0x82: return 0x201A; case 0x83: return 0x0192;
+    case 0x84: return 0x201E; case 0x85: return 0x2026; case 0x86: return 0x2020;
+    case 0x87: return 0x2021; case 0x88: return 0x02C6; case 0x89: return 0x2030;
+    case 0x8A: return 0x0160; case 0x8B: return 0x2039; case 0x8C: return 0x0152;
+    case 0x8E: return 0x017D; case 0x91: return 0x2018; case 0x92: return 0x2019;
+    case 0x93: return 0x201C; case 0x94: return 0x201D; case 0x95: return 0x2022;
+    case 0x96: return 0x2013; case 0x97: return 0x2014; case 0x98: return 0x02DC;
+    case 0x99: return 0x2122; case 0x9A: return 0x0161; case 0x9B: return 0x203A;
+    case 0x9C: return 0x0153; case 0x9E: return 0x017E; case 0x9F: return 0x0178;
+    default: return 0;
+  }
+}
+
+// One code point reads printable ( the _printableUnit of the domain on
+// code points: a valid pair of the UTF-16 walk arrives combined, the
+// astral plane stays ).
+bool PrintableCode(unsigned int c) {
+  if (c == 9 || c == 10 || c == 13) return true;
+  if (c >= 0x20 && c < 0x7F) return true;
+  if (c >= 0xA0 && c <= 0xFFFD) return true;
+  if (c >= 0x10000) return true;
+  return false;
+}
+
+// The sanitizer of the domain: the controls and the lone surrogates
+// drop, the C1 slot rides its WinAnsi glyphs, the rest stays.
+std::vector<unsigned int> SanitizeCodes(
+    const std::vector<unsigned int>& codes) {
+  bool clean = true;
+  for (const unsigned int c : codes) {
+    if ((c >= 0xD800 && c <= 0xDFFF) || !PrintableCode(c)) {
+      clean = false;
+      break;
+    }
+  }
+  if (clean) return codes;
+  std::vector<unsigned int> out;
+  for (const unsigned int c : codes) {
+    if ((c >= 0xD800 && c <= 0xDFFF) || !PrintableCode(c)) {
+      const unsigned int glyph = C1GlyphOf(c);
+      if (glyph != 0) out.push_back(glyph);
+      continue;
+    }
+    out.push_back(c);
+  }
+  return out;
+}
+
+// The UTF-16 units of [bytes] from [start] as code points: a valid
+// surrogate pair combines, a lone unit stays ( the sanitizer drops
+// it later, exactly like the Dart walk ).
+std::vector<unsigned int> Utf16ToCodes(const std::vector<unsigned char>& b,
+                                      size_t start, bool big) {
+  std::vector<unsigned int> codes;
+  for (size_t k = start; k + 1 < b.size(); k += 2) {
+    const unsigned int u =
+        big ? b[k] * 256u + b[k + 1] : b[k + 1] * 256u + b[k];
+    if (u >= 0xD800 && u <= 0xDBFF && k + 3 < b.size()) {
+      const unsigned int lo = big ? b[k + 2] * 256u + b[k + 3]
+                                  : b[k + 3] * 256u + b[k + 2];
+      if (lo >= 0xDC00 && lo <= 0xDFFF) {
+        codes.push_back(0x10000u + ((u - 0xD800u) << 10) + (lo - 0xDC00u));
+        k += 2;
+        continue;
+      }
+    }
+    codes.push_back(u);
+  }
+  return codes;
+}
+
+// The latin plausibility of the domain ( the high zero bytes of two of
+// three units, every unit printable, the pairs whole ).
+bool Utf16Plausible(const std::vector<unsigned char>& b, bool big) {
+  if (b.size() < 4 || b.size() % 2 != 0) return false;
+  const size_t pairs = b.size() / 2;
+  size_t zeros_high = 0;
+  for (size_t k = 0; k + 1 < b.size(); k += 2) {
+    const unsigned int hi = big ? b[k] : b[k + 1];
+    if (hi == 0) ++zeros_high;
+  }
+  if (zeros_high * 3 < pairs * 2) return false;
+  for (size_t k = 0; k + 1 < b.size(); k += 2) {
+    const unsigned int u =
+        big ? b[k] * 256u + b[k + 1] : b[k + 1] * 256u + b[k];
+    if (u == 0) return false;
+    if (u < 0x20 && u != 9 && u != 10 && u != 13) return false;
+    if (u >= 0x7F && u <= 0x9F) return false;
+    if (u == 0xFFFE || u == 0xFFFF) return false;
+    if (u >= 0xD800 && u <= 0xDFFF) {
+      if (u >= 0xDC00) return false;
+      if (k + 3 >= b.size()) return false;
+      const unsigned int lo = big ? b[k + 2] * 256u + b[k + 3]
+                                  : b[k + 3] * 256u + b[k + 2];
+      if (lo < 0xDC00 || lo > 0xDFFF) return false;
+      k += 2;
+    }
+  }
+  return true;
+}
+
+// The known script ranges of the non latin texts.
+bool InScriptRange(unsigned int u) {
+  return (u >= 0x0370 && u <= 0x03FF) || (u >= 0x0400 && u <= 0x04FF) ||
+         (u >= 0x0590 && u <= 0x05FF) || (u >= 0x0600 && u <= 0x06FF) ||
+         (u >= 0x0900 && u <= 0x097F) || (u >= 0x0980 && u <= 0x09FF) ||
+         (u >= 0x0E00 && u <= 0x0E7F) || (u >= 0x1000 && u <= 0x109F) ||
+         (u >= 0x3040 && u <= 0x30FF) || (u >= 0x4E00 && u <= 0x9FFF) ||
+         (u >= 0xAC00 && u <= 0xD7AF);
+}
+
+// The script plausibility of the domain ( every unit of a known range,
+// the ideograph streams ride high bytes ).
+bool Utf16ScriptPlausible(const std::vector<unsigned char>& b, bool big) {
+  if (b.size() < 4 || b.size() % 2 != 0) return false;
+  bool ideographs = false;
+  for (size_t k = 0; k + 1 < b.size(); k += 2) {
+    const unsigned int u =
+        big ? b[k] * 256u + b[k + 1] : b[k + 1] * 256u + b[k];
+    if (u == 0) return false;
+    if (u < 0x20 && u != 9 && u != 10 && u != 13) return false;
+    if (!InScriptRange(u)) return false;
+    if (u >= 0x4E00 && u <= 0x9FFF) ideographs = true;
+  }
+  if (!ideographs) return true;
+  for (const unsigned char byte : b) {
+    if (byte >= 0x80) return true;
+  }
+  return false;
+}
+
+// The strict UTF-8 pass of the domain ( utf8.decode without
+// allowMalformed ): the overlong forms, the surrogate codes and the
+// codes past the plane refuse, the latin1 floor answers below.
+bool StrictUtf8ToCodes(const std::vector<unsigned char>& b,
+                       std::vector<unsigned int>* codes) {
+  size_t i = 0;
+  while (i < b.size()) {
+    const unsigned char c0 = b[i];
+    if (c0 < 0x80) {
+      codes->push_back(c0);
+      ++i;
+      continue;
+    }
+    if ((c0 & 0xE0) == 0xC0 && i + 1 < b.size()) {
+      const unsigned char c1 = b[i + 1];
+      if ((c1 & 0xC0) != 0x80) return false;
+      const unsigned int cp = ((c0 & 0x1Fu) << 6) | (c1 & 0x3Fu);
+      if (cp < 0x80) return false;
+      codes->push_back(cp);
+      i += 2;
+      continue;
+    }
+    if ((c0 & 0xF0) == 0xE0 && i + 2 < b.size()) {
+      const unsigned char c1 = b[i + 1];
+      const unsigned char c2 = b[i + 2];
+      if ((c1 & 0xC0) != 0x80 || (c2 & 0xC0) != 0x80) return false;
+      const unsigned int cp =
+          ((c0 & 0x0Fu) << 12) | ((c1 & 0x3Fu) << 6) | (c2 & 0x3Fu);
+      if (cp < 0x800) return false;
+      if (cp >= 0xD800 && cp <= 0xDFFF) return false;
+      codes->push_back(cp);
+      i += 3;
+      continue;
+    }
+    if ((c0 & 0xF8) == 0xF0 && i + 3 < b.size()) {
+      const unsigned char c1 = b[i + 1];
+      const unsigned char c2 = b[i + 2];
+      const unsigned char c3 = b[i + 3];
+      if ((c1 & 0xC0) != 0x80 || (c2 & 0xC0) != 0x80 ||
+          (c3 & 0xC0) != 0x80) {
+        return false;
+      }
+      const unsigned int cp = ((c0 & 0x07u) << 18) |
+                              ((c1 & 0x3Fu) << 12) | ((c2 & 0x3Fu) << 6) |
+                              (c3 & 0x3Fu);
+      if (cp < 0x10000 || cp > 0x10FFFF) return false;
+      codes->push_back(cp);
+      i += 4;
+      continue;
+    }
+    return false;
+  }
+  return true;
+}
+
+std::string CodesToUtf8(const std::vector<unsigned int>& codes) {
+  std::string out;
+  for (const unsigned int c : codes) {
+    if (c < 0x80) {
+      out.push_back(static_cast<char>(c));
+    } else if (c < 0x800) {
+      out.push_back(static_cast<char>(0xC0 | (c >> 6)));
+      out.push_back(static_cast<char>(0x80 | (c & 0x3F)));
+    } else if (c < 0x10000) {
+      out.push_back(static_cast<char>(0xE0 | (c >> 12)));
+      out.push_back(static_cast<char>(0x80 | ((c >> 6) & 0x3F)));
+      out.push_back(static_cast<char>(0x80 | (c & 0x3F)));
+    } else {
+      out.push_back(static_cast<char>(0xF0 | (c >> 18)));
+      out.push_back(static_cast<char>(0x80 | ((c >> 12) & 0x3F)));
+      out.push_back(static_cast<char>(0x80 | ((c >> 6) & 0x3F)));
+      out.push_back(static_cast<char>(0x80 | (c & 0x3F)));
+    }
+  }
+  return out;
+}
+
+/* The shared decoder of the raw bytes of one PDF text string ( lot 219
+   of the domain ): the byte order marks, the plausibility passes of
+   the unmarked UTF-16, the strict UTF-8 and the latin1 floor, every
+   path sanitized. */
+std::string DecodePdfTextBytes(const std::vector<unsigned char>& bytes) {
+  if (bytes.empty()) return std::string();
+  if (bytes.size() >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
+    return CodesToUtf8(SanitizeCodes(Utf16ToCodes(bytes, 2, true)));
+  }
+  if (bytes.size() >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) {
+    return CodesToUtf8(SanitizeCodes(Utf16ToCodes(bytes, 2, false)));
+  }
+  if (Utf16Plausible(bytes, true)) {
+    return CodesToUtf8(SanitizeCodes(Utf16ToCodes(bytes, 0, true)));
+  }
+  if (Utf16Plausible(bytes, false)) {
+    return CodesToUtf8(SanitizeCodes(Utf16ToCodes(bytes, 0, false)));
+  }
+  if (Utf16ScriptPlausible(bytes, true)) {
+    return CodesToUtf8(SanitizeCodes(Utf16ToCodes(bytes, 0, true)));
+  }
+  if (Utf16ScriptPlausible(bytes, false)) {
+    return CodesToUtf8(SanitizeCodes(Utf16ToCodes(bytes, 0, false)));
+  }
+  std::vector<unsigned int> codes;
+  if (StrictUtf8ToCodes(bytes, &codes)) {
+    return CodesToUtf8(SanitizeCodes(codes));
+  }
+  codes.clear();
+  for (const unsigned char b : bytes) codes.push_back(b);
+  return CodesToUtf8(SanitizeCodes(codes));
+}
+
+/* One field of the Info dictionary: the LAST /name of the raw text
+   wins ( the saves stack their dictionaries at the end of the file ),
+   its literal or hexadecimal bytes walk the shared decoder. */
+std::string InfoFieldText(const std::string& raw, const std::string& name) {
+  const std::string marker = "/" + name;
+  size_t value_at = std::string::npos;
+  size_t scan = 0;
+  for (;;) {
+    const size_t hit = raw.find(marker, scan);
+    if (hit == std::string::npos) break;
+    size_t i = hit + marker.size();
+    while (i < raw.size() && PdfIsRegexSpace(At(raw, i))) ++i;
+    value_at = i;
+    scan = hit + 1;
+  }
+  if (value_at == std::string::npos || value_at >= raw.size()) {
+    return std::string();
+  }
+  if (At(raw, value_at) == 40) {
+    std::vector<unsigned char> bytes;
+    AppendLiteralStringBytes(raw, value_at, &bytes);
+    return DecodePdfTextBytes(bytes);
+  }
+  if (At(raw, value_at) == 60) {
+    const size_t e = raw.find('>', value_at);
+    if (e == std::string::npos) return std::string();
+    std::string hex;
+    for (size_t k = value_at + 1; k < e; ++k) {
+      if (!PdfIsRegexSpace(At(raw, k))) hex.push_back(raw[k]);
+    }
+    if (hex.empty() || hex.size() % 2 == 1) return std::string();
+    std::vector<unsigned char> bytes;
+    for (size_t k = 0; k + 1 < hex.size(); k += 2) {
+      const int value =
+          PdfHexPair(static_cast<unsigned char>(hex[k]),
+                     static_cast<unsigned char>(hex[k + 1]));
+      if (value < 0) return std::string();
+      bytes.push_back(static_cast<unsigned char>(value));
+    }
+    return DecodePdfTextBytes(bytes);
+  }
+  return std::string();
+}
+
+/* The open actions of the skeleton ( lot 221 of the domain ): every
+   /OpenAction must resolve to a plain destination, one unresolved or
+   foreign value keeps the warning. The answer is true only when at
+   least one marker rides and every one of them navigates. */
+bool RefIsDestination(const std::string& raw, const std::string& n,
+                      const std::string& g) {
+  const std::string header = n + " " + g + " obj";
+  size_t i = raw.find(header);
+  while (i != std::string::npos) {
+    if (i == 0 || !PdfIsDigit(At(raw, i - 1))) {
+      const size_t after = i + header.size();
+      size_t end = raw.find("endobj", after);
+      if (end == std::string::npos || end > after + 512) {
+        end = raw.size() < after + 512 ? raw.size() : after + 512;
+      }
+      const std::string win = raw.substr(after, end - after);
+      return win.find("/GoTo") != std::string::npos ||
+             win.find('[') != std::string::npos;
+    }
+    i = raw.find(header, i + 1);
+  }
+  return false;
+}
+
+bool IsDestinationValue(const std::string& raw, size_t start) {
+  size_t i = start;
+  while (i < raw.size() && PdfIsSpace(At(raw, i))) ++i;
+  if (i >= raw.size()) return false;
+  const unsigned char c = At(raw, i);
+  if (c == 91) return true;
+  if (c == 60) {
+    size_t end = raw.find(">>", i);
+    if (end == std::string::npos || end > i + 512) {
+      end = raw.size() < i + 512 ? raw.size() : i + 512;
+    } else {
+      end += 2;
+    }
+    return raw.substr(i, end - i).find("/GoTo") != std::string::npos;
+  }
+  // The reference grammar N G R ( the ECMAScript \s of the Dart regex ).
+  size_t q = i;
+  while (q < raw.size() && PdfIsDigit(At(raw, q))) ++q;
+  if (q == i) return false;
+  size_t w = q;
+  while (w < raw.size() && PdfIsRegexSpace(At(raw, w))) ++w;
+  if (w == q) return false;
+  const size_t gs = w;
+  while (w < raw.size() && PdfIsDigit(At(raw, w))) ++w;
+  if (w == gs) return false;
+  size_t r = w;
+  while (r < raw.size() && PdfIsRegexSpace(At(raw, r))) ++r;
+  if (r == w || r >= raw.size() || At(raw, r) != 82) return false;
+  return RefIsDestination(raw, raw.substr(i, q - i), raw.substr(gs, w - gs));
+}
+
+bool OpenActionsAreDestinations(const std::string& raw) {
+  const std::string marker = "/OpenAction";
+  bool seen = false;
+  size_t i = raw.find(marker);
+  while (i != std::string::npos) {
+    seen = true;
+    if (!IsDestinationValue(raw, i + marker.size())) return false;
+    i = raw.find(marker, i + 1);
+  }
+  return seen;
+}
+
+/* The skeleton of the scan window ( lot 217 R2 of the domain ): every
+   stream content dies at its declared boundary, the object streams
+   ride inflated, everything else stays as it lies. */
+bool SkeletonOpensStream(const std::string& raw, size_t k) {
+  if (k == 0) return true;
+  const unsigned char c = At(raw, k - 1);
+  return PdfIsSpace(c) || c == 62;
+}
+
+size_t SkeletonObjectStart(const std::string& raw, size_t k) {
+  size_t obj_k = std::string::npos;
+  if (raw.size() >= 3) {
+    const size_t top = k < raw.size() - 3 ? k : raw.size() - 3;
+    for (size_t p = top + 1; p-- > 0;) {
+      if (raw.compare(p, 3, "obj") == 0) {
+        obj_k = p;
+        break;
+      }
+    }
+  }
+  if (obj_k != std::string::npos && k - obj_k < 4096) return obj_k + 3;
+  return k > 2048 ? k - 2048 : 0;
+}
+
+// 0 none, 1 direct ( *length ), 2 an indirect reference vetoes.
+int SkeletonDeclaredLength(const std::string& w, long long* length) {
+  bool found = false;
+  size_t scan = 0;
+  for (;;) {
+    const size_t hit = w.find("/Length", scan);
+    if (hit == std::string::npos) break;
+    size_t i = hit + 7;
+    size_t q = i;
+    while (q < w.size() && PdfIsRegexSpace(At(w, q))) ++q;
+    if (q == i || q >= w.size() || !PdfIsDigit(At(w, q))) {
+      scan = hit + 1;
+      continue;
+    }
+    const size_t ds = q;
+    while (q < w.size() && PdfIsDigit(At(w, q))) ++q;
+    // The optional reference group vetoes the walk, any match.
+    size_t r = q;
+    while (r < w.size() && PdfIsRegexSpace(At(w, r))) ++r;
+    if (r > q && r < w.size() && PdfIsDigit(At(w, r))) {
+      size_t r2 = r;
+      while (r2 < w.size() && PdfIsDigit(At(w, r2))) ++r2;
+      size_t r3 = r2;
+      while (r3 < w.size() && PdfIsRegexSpace(At(w, r3))) ++r3;
+      if (r3 < w.size() && At(w, r3) == 82) return 2;
+    }
+    if (!PdfTryParseInt64(w.substr(ds, q - ds), length)) return 2;
+    found = true;
+    scan = q;
+  }
+  return found ? 1 : 0;
+}
+
+std::string PdfSkeletonOf(const std::string& raw) {
+  std::string out;
+  size_t pos = 0;
+  for (;;) {
+    const size_t k = raw.find("stream", pos);
+    if (k == std::string::npos) {
+      out.append(raw, pos, std::string::npos);
+      break;
+    }
+    if (!SkeletonOpensStream(raw, k)) {
+      out.append(raw, pos, k + 6 - pos);
+      pos = k + 6;
+      continue;
+    }
+    size_t a = k + 6;
+    if (a < raw.size() && At(raw, a) == 13) ++a;
+    if (a < raw.size() && At(raw, a) == 10) ++a;
+    out.append(raw, pos, k + 6 - pos);
+    const size_t window_start = SkeletonObjectStart(raw, k);
+    const std::string window(raw, window_start, k - window_start);
+    long long declared = 0;
+    const int length_kind = SkeletonDeclaredLength(window, &declared);
+    size_t content_end = 0;
+    if (length_kind == 1 &&
+        static_cast<unsigned long long>(a) +
+                static_cast<unsigned long long>(declared) <=
+            static_cast<unsigned long long>(raw.size())) {
+      content_end = a + static_cast<size_t>(declared);
+      pos = content_end;
+    } else {
+      const size_t word = raw.find("endstream", a);
+      if (word == std::string::npos) {
+        pos = raw.size();
+        break;
+      }
+      content_end = word;
+      pos = word + 9;
+    }
+    if (window.find("/ObjStm") != std::string::npos && a <= content_end) {
+      uint8_t* inflated = nullptr;
+      size_t inflated_len = 0;
+      if (pdfc_inflate(reinterpret_cast<const uint8_t*>(raw.data() + a),
+                       content_end - a, &inflated, &inflated_len,
+                       kObjStmInflateCap) == 0) {
+        out.append(reinterpret_cast<const char*>(inflated), inflated_len);
+      } else {
+        out.append(raw, a, content_end - a);
+      }
+      pdfc_free(inflated);
+    }
+  }
+  return out;
+}
+
+/* The first element of the /ID array of the skeleton, the salt of the
+   old algorithms ( empty when the trailer carries none ). */
+std::vector<unsigned char> Id0Of(const std::string& raw) {
+  size_t scan = 0;
+  for (;;) {
+    const size_t hit = raw.find("/ID", scan);
+    if (hit == std::string::npos) return std::vector<unsigned char>();
+    size_t i = hit + 3;
+    while (i < raw.size() && PdfIsRegexSpace(At(raw, i))) ++i;
+    if (i >= raw.size() || At(raw, i) != 91) {
+      scan = hit + 1;
+      continue;
+    }
+    ++i;
+    while (i < raw.size() && PdfIsRegexSpace(At(raw, i))) ++i;
+    if (i >= raw.size() || At(raw, i) != 60) {
+      scan = hit + 1;
+      continue;
+    }
+    ++i;
+    const size_t cs = i;
+    while (i < raw.size() &&
+           (PdfHexDigit(At(raw, i)) >= 0 || PdfIsRegexSpace(At(raw, i)))) {
+      ++i;
+    }
+    if (i == cs || i >= raw.size() || At(raw, i) != 62) {
+      scan = hit + 1;
+      continue;
+    }
+    std::string clean;
+    for (size_t k = cs; k < i; ++k) {
+      if (!PdfIsRegexSpace(At(raw, k))) clean.push_back(raw[k]);
+    }
+    if (clean.empty()) return std::vector<unsigned char>();
+    if (clean.size() % 2 == 1) clean.push_back('0');
+    std::vector<unsigned char> bytes;
+    for (size_t k = 0; k + 1 < clean.size(); k += 2) {
+      const int value =
+          PdfHexPair(static_cast<unsigned char>(clean[k]),
+                     static_cast<unsigned char>(clean[k + 1]));
+      if (value < 0) return std::vector<unsigned char>();
+      bytes.push_back(static_cast<unsigned char>(value));
+    }
+    return bytes;
+  }
+}
+
+/* The bounded dictionary parser of the /Encrypt walk ( the _Parser of
+   pdf_crypt.dart ): dictionaries, arrays, names, numbers, references,
+   literal and hex strings, with the 4096 guards. The maps keep their
+   insertion order, the values answer the kinds the domain reads. */
+struct DocinfoValue {
+  enum Kind { kNull, kInt, kDouble, kName, kBool, kBytes, kArray, kDict };
+  Kind kind = kNull;
+  long long i = 0;
+  double d = 0.0;
+  bool b = false;
+  std::string name;
+  std::vector<unsigned char> bytes;
+  std::vector<DocinfoValue> array;
+  std::vector<std::pair<std::string, DocinfoValue>> dict;
+};
+
+void SetDictValue(std::vector<std::pair<std::string, DocinfoValue>>* dict,
+                  const std::string& key, const DocinfoValue& value) {
+  for (auto& pair : *dict) {
+    if (pair.first == key) {
+      pair.second = value;
+      return;
+    }
+  }
+  dict->push_back(std::make_pair(key, value));
+}
+
+const DocinfoValue* FindDictValue(
+    const std::vector<std::pair<std::string, DocinfoValue>>& dict,
+    const std::string& key) {
+  for (const auto& pair : dict) {
+    if (pair.first == key) return &pair.second;
+  }
+  return nullptr;
+}
+
+class DocinfoParser {
+ public:
+  DocinfoParser(const std::string& s, size_t at) : s_(s), i_(at) {}
+
+  bool ParseDict(std::vector<std::pair<std::string, DocinfoValue>>* out) {
+    SkipWs();
+    if (i_ + 1 >= s_.size() || At(s_, i_) != 60 || At(s_, i_ + 1) != 60) {
+      return false;
+    }
+    i_ += 2;
+    int guard = 0;
+    while (guard++ < 4096) {
+      SkipWs();
+      if (i_ + 1 >= s_.size()) return false;
+      if (At(s_, i_) == 62 && At(s_, i_ + 1) == 62) {
+        i_ += 2;
+        return true;
+      }
+      if (At(s_, i_) != 47) {
+        ++i_;
+        continue;
+      }
+      ++i_;
+      const size_t name_start = i_;
+      while (i_ < s_.size() && !PdfIsDelim(At(s_, i_))) ++i_;
+      const std::string name = s_.substr(name_start, i_ - name_start);
+      const DocinfoValue value = ParseValue();
+      if (value.kind != DocinfoValue::kNull) SetDictValue(out, name, value);
+    }
+    return false;
+  }
+
+  bool ParseArray(std::vector<DocinfoValue>* out) {
+    SkipWs();
+    if (i_ >= s_.size() || At(s_, i_) != 91) return false;
+    ++i_;
+    int guard = 0;
+    while (guard++ < 4096) {
+      SkipWs();
+      if (i_ >= s_.size()) return false;
+      if (At(s_, i_) == 93) {
+        ++i_;
+        return true;
+      }
+      const DocinfoValue v = ParseValue();
+      if (v.kind != DocinfoValue::kNull) out->push_back(v);
+    }
+    return false;
+  }
+
+  DocinfoValue ParseValue() {
+    SkipWs();
+    if (i_ >= s_.size()) return DocinfoValue();
+    const unsigned char c = At(s_, i_);
+    if (c == 60 && i_ + 1 < s_.size() && At(s_, i_ + 1) == 60) {
+      DocinfoValue v;
+      v.kind = DocinfoValue::kDict;
+      if (!ParseDict(&v.dict)) return DocinfoValue();
+      return v;
+    }
+    if (c == 91) {
+      DocinfoValue v;
+      v.kind = DocinfoValue::kArray;
+      if (!ParseArray(&v.array)) return DocinfoValue();
+      return v;
+    }
+    if (c == 60) {
+      DocinfoValue v;
+      v.kind = DocinfoValue::kBytes;
+      ParseHexString(&v.bytes);
+      return v;
+    }
+    if (c == 40) {
+      DocinfoValue v;
+      v.kind = DocinfoValue::kBytes;
+      AppendLiteralStringBytes(s_, i_, &v.bytes);
+      return v;
+    }
+    if (c == 47) {
+      ++i_;
+      const size_t start = i_;
+      while (i_ < s_.size() && !PdfIsDelim(At(s_, i_))) ++i_;
+      DocinfoValue v;
+      v.kind = DocinfoValue::kName;
+      v.name = s_.substr(start, i_ - start);
+      return v;
+    }
+    if (PdfIsDigit(c) || c == 45 || c == 43) {
+      const size_t start = i_;
+      if (c == 45 || c == 43) ++i_;
+      while (i_ < s_.size() && PdfIsDigit(At(s_, i_))) ++i_;
+      if (i_ < s_.size() && At(s_, i_) == 46) {
+        ++i_;
+        while (i_ < s_.size() && PdfIsDigit(At(s_, i_))) ++i_;
+        DocinfoValue v;
+        double d = 0.0;
+        if (!PdfTryParseDouble(s_.substr(start, i_ - start), &d)) {
+          return DocinfoValue();
+        }
+        v.kind = DocinfoValue::kDouble;
+        v.d = d;
+        return v;
+      }
+      DocinfoValue num;
+      long long parsed = 0;
+      if (PdfTryParseInt64(s_.substr(start, i_ - start), &parsed)) {
+        num.kind = DocinfoValue::kInt;
+        num.i = parsed;
+      }
+      const size_t save = i_;
+      SkipWs();
+      const size_t start2 = i_;
+      if (i_ < s_.size() && PdfIsDigit(At(s_, i_))) {
+        while (i_ < s_.size() && PdfIsDigit(At(s_, i_))) ++i_;
+        SkipWs();
+        if (i_ < s_.size() && At(s_, i_) == 82 && i_ - start2 > 0) {
+          ++i_;
+          DocinfoValue v;
+          v.kind = DocinfoValue::kArray;
+          v.array.push_back(num);
+          DocinfoValue gen;
+          long long gen_value = 0;
+          if (PdfTryParseInt64(s_.substr(start2, i_ - 1 - start2),
+                               &gen_value)) {
+            gen.kind = DocinfoValue::kInt;
+            gen.i = gen_value;
+          }
+          v.array.push_back(gen);
+          return v;
+        }
+        i_ = save;
+      }
+      return num;
+    }
+    if (s_.compare(i_, 4, "true") == 0) {
+      i_ += 4;
+      DocinfoValue v;
+      v.kind = DocinfoValue::kBool;
+      v.b = true;
+      return v;
+    }
+    if (s_.compare(i_, 5, "false") == 0) {
+      i_ += 5;
+      DocinfoValue v;
+      v.kind = DocinfoValue::kBool;
+      v.b = false;
+      return v;
+    }
+    if (s_.compare(i_, 4, "null") == 0) {
+      i_ += 4;
+      return DocinfoValue();
+    }
+    ++i_;
+    return DocinfoValue();
+  }
+
+ private:
+  void SkipWs() {
+    while (i_ < s_.size() && PdfIsSpace(At(s_, i_))) ++i_;
+  }
+
+  void ParseHexString(std::vector<unsigned char>* out) {
+    ++i_;  // '<'
+    std::string h;
+    while (i_ < s_.size() && At(s_, i_) != 62) {
+      const unsigned char c = At(s_, i_);
+      if (c != 32 && c != 9 && c != 10 && c != 13 && c != 12 && c != 0) {
+        h.push_back(s_[i_]);
+      }
+      ++i_;
+    }
+    if (i_ < s_.size()) ++i_;  // '>'
+    if (h.size() % 2 == 1) h.push_back('0');
+    for (size_t k = 0; k + 1 < h.size(); k += 2) {
+      const int hi = PdfHexDigit(static_cast<unsigned char>(h[k]));
+      const int lo = PdfHexDigit(static_cast<unsigned char>(h[k + 1]));
+      if (hi < 0 || lo < 0) {
+        out->clear();
+        return;
+      }
+      out->push_back(static_cast<unsigned char>(hi * 16 + lo));
+    }
+  }
+
+  const std::string& s_;
+  size_t i_;
+};
+
+// The dictionary of the object `n g obj` ( the _dictOfObject of the
+// domain ): the digit guard before the header, the first guarded
+// occurrence answers alone.
+bool DictOfObject(const std::string& s, const std::string& n,
+                  const std::string& g,
+                  std::vector<std::pair<std::string, DocinfoValue>>* out) {
+  const std::string header = n + " " + g + " obj";
+  size_t i = s.find(header);
+  while (i != std::string::npos) {
+    if (i == 0 || !PdfIsDigit(At(s, i - 1))) {
+      size_t j = i + header.size();
+      while (j < s.size() && PdfIsSpace(At(s, j))) ++j;
+      if (j + 1 < s.size() && At(s, j) == 60 && At(s, j + 1) == 60) {
+        DocinfoParser parser(s, j);
+        return parser.ParseDict(out);
+      }
+      return false;
+    }
+    i = s.find(header, i + 1);
+  }
+  return false;
+}
+
+/* The parsed /Encrypt dictionary ( the EncryptInfo of the domain ): the
+   codes of the scheme ride the C ABI of the core, the entries keep
+   their raw bytes, /P keeps the 64-bit value the parser read. */
+struct EncryptScanInfo {
+  std::string filter = "Standard";
+  long long v = 0;
+  long long r = 2;
+  long long p = 0;
+  int length_bytes = 32;
+  bool encrypt_metadata = true;
+  std::string cfm;
+  std::string stm_f = "Identity";
+  std::string str_f = "Identity";
+  std::vector<unsigned char> u;
+  std::vector<unsigned char> o;
+  std::vector<unsigned char> ue;
+  std::vector<unsigned char> oe;
+  std::vector<unsigned char> perms;
+  std::vector<unsigned char> id0;
+  int scheme = 7;
+  bool dict_resolved = true;
+};
+
+int ClampLengthBytes(long long v, long long length_bytes) {
+  if (v >= 5) return 32;
+  if (length_bytes < 5) return 5;
+  if (length_bytes > 16) return 16;
+  return static_cast<int>(length_bytes);
+}
+
+// The code of the C ABI ( the CryptScheme of the domain, lot 494 ).
+int SchemeCodeOf(const std::string& filter, long long v, long long r,
+                 const std::string& cfm) {
+  std::string f = filter;
+  std::string c = cfm;
+  for (char& ch : f) {
+    if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 32);
+  }
+  for (char& ch : c) {
+    if (ch >= 'a' && ch <= 'z') ch = static_cast<char>(ch - 32);
+  }
+  if (f.find("PPK") != std::string::npos ||
+      f.find("PUBSEC") != std::string::npos) {
+    return 6;
+  }
+  if (v == 1) return 1;
+  if (v == 2) return 2;
+  if (v == 4) {
+    if (c == "AESV2") return 3;
+    if (c == "V2") return 2;
+    return 7;
+  }
+  if (v == 5) return r <= 5 ? 4 : 5;
+  if (v == 6) {
+    if (c == "AESV4") return r >= 7 ? 8 : 7;
+    return 7;
+  }
+  return 7;
+}
+
+const char* SchemeNameOf(int code) {
+  switch (code) {
+    case 0: return "none";
+    case 1: return "rc4_40";
+    case 2: return "rc4_128";
+    case 3: return "aes128";
+    case 4: return "aes256R5";
+    case 5: return "aes256R6";
+    case 6: return "pubSec";
+    case 8: return "aesGcm";
+    default: return "unknown";
+  }
+}
+
+const char* CryptLabelKeyOf(int code) {
+  switch (code) {
+    case 0: return "pdf-crypt-none";
+    case 1: return "pdf-crypt-rc4-40";
+    case 2: return "pdf-crypt-rc4-128";
+    case 3: return "pdf-crypt-aes-128";
+    case 4: return "pdf-crypt-aes-256-r5";
+    case 5: return "pdf-crypt-aes-256-r6";
+    case 6: return "pdf-crypt-pubsec";
+    case 8: return "pdf-crypt-aes-gcm";
+    default: return "pdf-crypt-unknown";
+  }
+}
+
+// One parsed dictionary map into an EncryptScanInfo ( the
+// _encryptInfoOf of the domain ).
+bool EncryptInfoOfDict(
+    const std::vector<std::pair<std::string, DocinfoValue>>& dict,
+    const std::vector<unsigned char>& id0, EncryptScanInfo* out) {
+  EncryptScanInfo e;
+  const auto as_int = [&](const std::string& key, long long def) {
+    const DocinfoValue* v = FindDictValue(dict, key);
+    if (v != nullptr && v->kind == DocinfoValue::kInt) return v->i;
+    if (v != nullptr && v->kind == DocinfoValue::kName) {
+      long long parsed = 0;
+      if (PdfTryParseInt64(v->name, &parsed)) return parsed;
+    }
+    return def;
+  };
+  const auto as_name = [&](const std::string& key,
+                           const std::string& def) {
+    const DocinfoValue* v = FindDictValue(dict, key);
+    return v != nullptr && v->kind == DocinfoValue::kName ? v->name : def;
+  };
+  const auto as_bytes = [&](const std::string& key) {
+    const DocinfoValue* v = FindDictValue(dict, key);
+    return v != nullptr && v->kind == DocinfoValue::kBytes ? v->bytes
+                                                           : std::vector<unsigned char>();
+  };
+  e.v = as_int("V", 0);
+  e.r = as_int("R", 2);
+  e.filter = as_name("Filter", "Standard");
+  long long cf_length = 0;
+  const DocinfoValue* cf = FindDictValue(dict, "CF");
+  if (cf != nullptr && cf->kind == DocinfoValue::kDict) {
+    for (const auto& entry : cf->dict) {
+      if (entry.second.kind != DocinfoValue::kDict) continue;
+      const DocinfoValue* c = FindDictValue(entry.second.dict, "CFM");
+      if (c != nullptr && c->kind == DocinfoValue::kName) e.cfm = c->name;
+      const DocinfoValue* l = FindDictValue(entry.second.dict, "Length");
+      if (l != nullptr && l->kind == DocinfoValue::kInt && l->i > 0) {
+        cf_length = l->i;
+      }
+      break;
+    }
+  }
+  if (e.cfm.empty()) e.cfm = as_name("CFM", "");
+  const long long length_bits = as_int("Length", e.v <= 2 ? 40 : 128);
+  e.length_bytes = ClampLengthBytes(
+      e.v, cf_length > 0 ? cf_length : (e.v >= 5 ? 32 : length_bits / 8));
+  e.p = as_int("P", -1);
+  const DocinfoValue* meta = FindDictValue(dict, "EncryptMetadata");
+  e.encrypt_metadata =
+      meta != nullptr && meta->kind == DocinfoValue::kBool ? meta->b : true;
+  e.stm_f = as_name("StmF", "Identity");
+  e.str_f = as_name("StrF", "Identity");
+  e.u = as_bytes("U");
+  e.o = as_bytes("O");
+  e.ue = as_bytes("UE");
+  e.oe = as_bytes("OE");
+  e.perms = as_bytes("Perms");
+  e.id0 = id0;
+  e.scheme = SchemeCodeOf(e.filter, e.v, e.r, e.cfm);
+  *out = e;
+  return true;
+}
+
+/* The /Encrypt dictionary of the skeleton ( the parseEncrypt of the
+   domain ): inline in the trailer or behind a reference, the first
+   readable dictionary answers, an unresolved reference proves the
+   encryption alone. */
+bool ParseEncryptOf(const std::string& skeleton,
+                     const std::vector<unsigned char>& id0_in,
+                     EncryptScanInfo* out) {
+  std::vector<unsigned char> id0 = id0_in;
+  if (id0.empty()) id0 = Id0Of(skeleton);
+  bool unresolved_ref = false;
+  size_t scan = 0;
+  for (;;) {
+    const size_t hit = skeleton.find("/Encrypt", scan);
+    if (hit == std::string::npos) break;
+    if (hit + 8 < skeleton.size()) {
+      const unsigned char next = At(skeleton, hit + 8);
+      if ((next >= 65 && next <= 90) || (next >= 97 && next <= 122)) {
+        scan = hit + 1;
+        continue;
+      }
+    }
+    size_t i = hit + 8;
+    while (i < skeleton.size() && PdfIsSpace(At(skeleton, i))) ++i;
+    if (i >= skeleton.size()) {
+      scan = hit + 8;
+      continue;
+    }
+    std::vector<std::pair<std::string, DocinfoValue>> dict;
+    bool have_dict = false;
+    if (At(skeleton, i) == 60 && i + 1 < skeleton.size() &&
+        At(skeleton, i + 1) == 60) {
+      DocinfoParser parser(skeleton, i);
+      have_dict = parser.ParseDict(&dict);
+    } else {
+      const size_t ns = i;
+      size_t q = i;
+      while (q < skeleton.size() && PdfIsDigit(At(skeleton, q))) ++q;
+      if (q == ns) {
+        scan = hit + 8;
+        continue;
+      }
+      size_t w = q;
+      while (w < skeleton.size() && PdfIsRegexSpace(At(skeleton, w))) ++w;
+      if (w == q) {
+        scan = hit + 8;
+        continue;
+      }
+      const size_t gs = w;
+      while (w < skeleton.size() && PdfIsDigit(At(skeleton, w))) ++w;
+      if (w == gs) {
+        scan = hit + 8;
+        continue;
+      }
+      size_t r = w;
+      while (r < skeleton.size() && PdfIsRegexSpace(At(skeleton, r))) ++r;
+      if (r == w || r >= skeleton.size() || At(skeleton, r) != 82) {
+        scan = hit + 8;
+        continue;
+      }
+      have_dict = DictOfObject(skeleton, skeleton.substr(ns, q - ns),
+                               skeleton.substr(gs, w - gs), &dict);
+      if (!have_dict) unresolved_ref = true;
+    }
+    if (!have_dict) {
+      scan = hit + 8;
+      continue;
+    }
+    if (EncryptInfoOfDict(dict, id0, out)) return true;
+    scan = hit + 8;
+  }
+  if (unresolved_ref) {
+    EncryptScanInfo e;
+    e.filter = "Standard";
+    e.v = 0;
+    e.r = 2;
+    e.p = -1;
+    e.length_bytes = 5;
+    e.cfm = "";
+    e.id0 = id0;
+    e.scheme = 7;
+    e.dict_resolved = false;
+    *out = e;
+    return true;
+  }
+  return false;
+}
+
+/* The empty password check of the report ( the checkPasswordOf of the
+   domain ): the padded 32 bytes of the old revisions, the empty bytes
+   of R5+, through the proven core. */
+bool CryptCheckEmptyPassword(const EncryptScanInfo& e, int* user_ok,
+                             int* owner_ok, uint8_t* file_key,
+                             size_t* file_key_len) {
+  static const unsigned char kPdfPad[32] = {
+      0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41, 0x64, 0x00, 0x4E,
+      0x56, 0xFF, 0xFA, 0x01, 0x08, 0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68,
+      0x3E, 0x80, 0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A};
+  static const unsigned char kZero = 0;
+  unsigned char pw[32];
+  const unsigned char* pw_ptr = &kZero;
+  size_t pw_len = 0;
+  if (e.r < 5) {
+    std::memcpy(pw, kPdfPad, sizeof pw);
+    pw_ptr = pw;
+    pw_len = sizeof pw;
+  }
+  const unsigned char* u_ptr = e.u.empty() ? &kZero : e.u.data();
+  const unsigned char* o_ptr = e.o.empty() ? &kZero : e.o.data();
+  const unsigned char* ue_ptr = e.ue.empty() ? &kZero : e.ue.data();
+  const unsigned char* oe_ptr = e.oe.empty() ? &kZero : e.oe.data();
+  const unsigned char* id_ptr = e.id0.empty() ? &kZero : e.id0.data();
+  *user_ok = 0;
+  *owner_ok = 0;
+  *file_key_len = 0;
+  const int rc = pdfc_check_password(
+      e.scheme, static_cast<int>(e.r), e.length_bytes,
+      static_cast<int32_t>(e.p), e.encrypt_metadata ? 1 : 0, u_ptr,
+      e.u.size(), o_ptr, e.o.size(), ue_ptr, e.ue.size(), oe_ptr,
+      e.oe.size(), id_ptr, e.id0.size(), pw_ptr, pw_len, user_ok, owner_ok,
+      file_key, file_key_len, 32);
+  return rc == 0;
+}
+
+/* The crypt report of the domain ( the cryptReport of pdf_crypt.dart,
+   password empty, the same single check ): the exact key order rides
+   the answer, the pool shard and the native channel answer the same
+   map. */
+void CryptReportJson(const EncryptScanInfo& e, std::string* out) {
+  out->clear();
+  *out += "{\"scheme\":\"";
+  *out += SchemeNameOf(e.scheme);
+  *out += "\",\"labelKey\":\"";
+  *out += CryptLabelKeyOf(e.scheme);
+  *out += "\",\"v\":";
+  *out += std::to_string(e.v);
+  *out += ",\"r\":";
+  *out += std::to_string(e.r);
+  *out += ",\"p\":";
+  *out += std::to_string(e.p);
+  *out += ",\"lengthBits\":";
+  *out += std::to_string(static_cast<long long>(e.length_bytes) * 8);
+  *out += ",\"encryptMetadata\":";
+  *out += e.encrypt_metadata ? "true" : "false";
+  *out += ",\"cfm\":\"";
+  *out += JsonEscapeText(e.cfm);
+  *out += "\",\"filter\":\"";
+  *out += JsonEscapeText(e.filter);
+  *out += "\",\"certificateLocked\":";
+  *out += e.filter != "Standard" ? "true" : "false";
+  if (!e.dict_resolved) {
+    *out += ",\"dictResolved\":false,\"userEmpty\":false,"
+            "\"userValid\":false,\"ownerValid\":false,"
+            "\"permsGranted\":[],\"permsDenied\":[]";
+    return;
+  }
+  int user_ok = 0;
+  int owner_ok = 0;
+  uint8_t file_key[32];
+  size_t file_key_len = 0;
+  const bool checked =
+      CryptCheckEmptyPassword(e, &user_ok, &owner_ok, file_key,
+                              &file_key_len);
+  const bool user_valid = user_ok != 0;
+  const bool owner_valid = owner_ok != 0;
+  *out += ",\"userEmpty\":";
+  *out += user_valid ? "true" : "false";
+  *out += ",\"userValid\":";
+  *out += user_valid ? "true" : "false";
+  *out += ",\"ownerValid\":";
+  *out += owner_valid ? "true" : "false";
+  long long eff_p = e.p;
+  if (checked && file_key_len == 32 && e.perms.size() >= 16) {
+    int32_t perms_p = 0;
+    int perms_meta = 0;
+    if (pdfc_decrypt_perms(file_key, 32, e.perms.data(), e.perms.size(),
+                           &perms_p, &perms_meta) == 0) {
+      eff_p = perms_p;
+      *out += ",\"permsEffective\":";
+      *out += std::to_string(static_cast<long long>(perms_p));
+      *out += ",\"permsMetadata\":";
+      *out += perms_meta != 0 ? "true" : "false";
+    }
+  }
+  static const int kPermissionBits[8] = {3, 4, 5, 6, 9, 10, 11, 12};
+  static const char* const kPermissionKeys[8] = {
+      "pdf-crypt-p-print",   "pdf-crypt-p-modify", "pdf-crypt-p-copy",
+      "pdf-crypt-p-annot",   "pdf-crypt-p-fill",   "pdf-crypt-p-extract",
+      "pdf-crypt-p-assemble", "pdf-crypt-p-hqprint"};
+  *out += ",\"permsGranted\":[";
+  bool first = true;
+  for (int k = 0; k < 8; ++k) {
+    if ((eff_p & (1ll << (kPermissionBits[k] - 1))) != 0) {
+      if (!first) *out += ",";
+      first = false;
+      *out += "\"";
+      *out += kPermissionKeys[k];
+      *out += "\"";
+    }
+  }
+  *out += "],\"permsDenied\":[";
+  first = true;
+  for (int k = 0; k < 8; ++k) {
+    if ((eff_p & (1ll << (kPermissionBits[k] - 1))) == 0) {
+      if (!first) *out += ",";
+      first = false;
+      *out += "\"";
+      *out += kPermissionKeys[k];
+      *out += "\"";
+    }
+  }
+  *out += "]";
+}
+
+// The crypt report of one skeleton, 'signed' rides last ( the
+// cryptReportOf of the domain ).
+void CryptReportOfJson(const std::string& skeleton,
+                       const EncryptScanInfo& e, std::string* out) {
+  CryptReportJson(e, out);
+  *out += ",\"signed\":";
+  *out += skeleton.find("/ByteRange") != std::string::npos ? "true" : "false";
+  *out += "}";
+}
+
+/* The docinfo body ( the scanDocInfo of the domain ): the Info fields,
+   the markers of the dangerous entries, the crypt report, the exact
+   key order of the pool answer. */
+std::string DocInfoJsonBody(const std::string& raw, int page_count) {
+  const std::string title = InfoFieldText(raw, "Title");
+  const std::string author = InfoFieldText(raw, "Author");
+  const std::string subject = InfoFieldText(raw, "Subject");
+  const std::string keywords = InfoFieldText(raw, "Keywords");
+  const std::string creator = InfoFieldText(raw, "Creator");
+  const std::string producer = InfoFieldText(raw, "Producer");
+  const std::string creation_date = InfoFieldText(raw, "CreationDate");
+  const std::string mod_date = InfoFieldText(raw, "ModDate");
+  const bool navigation = OpenActionsAreDestinations(raw);
+  const bool encrypted = raw.find("/Encrypt") != std::string::npos;
+  const bool javascript =
+      raw.find("/JS") != std::string::npos ||
+      raw.find("/JavaScript") != std::string::npos;
+  const bool open_action =
+      (raw.find("/OpenAction") != std::string::npos && !navigation) ||
+      raw.find("/AA") != std::string::npos;
+  const bool signature =
+      raw.find("/ByteRange") != std::string::npos &&
+      raw.find("/Sig") != std::string::npos;
+  EncryptScanInfo crypt_scan;
+  const bool has_crypt = ParseEncryptOf(raw, std::vector<unsigned char>(),
+                                        &crypt_scan);
+  std::string body;
+  body += "{\"title\":\"";
+  body += JsonEscapeText(title);
+  body += "\",\"author\":\"";
+  body += JsonEscapeText(author);
+  body += "\",\"subject\":\"";
+  body += JsonEscapeText(subject);
+  body += "\",\"keywords\":\"";
+  body += JsonEscapeText(keywords);
+  body += "\",\"creator\":\"";
+  body += JsonEscapeText(creator);
+  body += "\",\"producer\":\"";
+  body += JsonEscapeText(producer);
+  body += "\",\"creationDate\":\"";
+  body += JsonEscapeText(creation_date);
+  body += "\",\"modDate\":\"";
+  body += JsonEscapeText(mod_date);
+  body += "\",\"encrypted\":";
+  body += encrypted ? "true" : "false";
+  body += ",\"javascript\":";
+  body += javascript ? "true" : "false";
+  body += ",\"openAction\":";
+  body += open_action ? "true" : "false";
+  body += ",\"openActionNavigation\":";
+  body += navigation ? "true" : "false";
+  body += ",\"signature\":";
+  body += signature ? "true" : "false";
+  body += ",\"pageCount\":";
+  body += std::to_string(page_count);
+  body += ",\"crypt\":";
+  if (has_crypt) {
+    CryptReportOfJson(raw, crypt_scan, &body);
+  } else {
+    body += "null";
+  }
+  body += "}";
+  return body;
+}
+
+/* The scan window of the trust panel ( the scanWindow of the domain,
+   lot 250 ): the whole file while it stays under head plus tail, else
+   its head plus its tail ( the trailer rides in the tail, the /Encrypt
+   detection of the giant files stays honest ). */
+bool ReadTrustScanWindow(const std::string& path, std::string* window) {
+  std::ifstream input(path, std::ios::binary);
+  if (!input) return false;
+  input.seekg(0, std::ios::end);
+  const std::streamoff size = input.tellg();
+  if (size < 0) return false;
+  window->clear();
+  if (static_cast<unsigned long long>(size) <=
+      static_cast<unsigned long long>(kScanHeadBytes) +
+          static_cast<unsigned long long>(kScanTailBytes)) {
+    window->resize(static_cast<size_t>(size));
+    input.seekg(0, std::ios::beg);
+    if (size > 0) {
+      input.read(&(*window)[0], size);
+    }
+    return input.good() || size == 0;
+  }
+  window->resize(kScanHeadBytes + kScanTailBytes);
+  input.seekg(0, std::ios::beg);
+  input.read(&(*window)[0], kScanHeadBytes);
+  if (!input.good()) return false;
+  input.seekg(size - static_cast<std::streamoff>(kScanTailBytes),
+              std::ios::beg);
+  input.read(&(*window)[kScanHeadBytes], kScanTailBytes);
+  return input.good();
+}
+
 
 #if defined(__APPLE__)
 // Diagnostic plumbing of the resource probe: the events ride a raw fd so
@@ -1874,7 +3304,7 @@ int ReadPdfStructure(const std::string& input_path,
   void* document = api.load_document(
       input_path.c_str(),
       open_params.password.empty() ? nullptr : open_params.password.c_str());
-  if (document == nullptr) {
+  if (document == nullptr && read_params.kind != "docinfo") {
     const unsigned long load_error = api.get_last_error();
     api.destroy_library();
     if (load_error == 4) {
@@ -1893,13 +3323,19 @@ int ReadPdfStructure(const std::string& input_path,
     }
     return 4;
   }
+  /* Lot 603: the docinfo scan answers the trust panel even when pdfium
+     cannot load the document ( a damaged file keeps its markers, the
+     pool answers the same scan with a page count of zero ), only the
+     missing pdfium library itself stays a refusal. */
+  const int page_count =
+      document != nullptr ? api.get_page_count(document) : 0;
   std::string json;
   bool ok = true;
   char count_line[192];
   int written = std::snprintf(
       count_line, sizeof(count_line),
       "{\"event\":\"pdfium_read\",\"ok\":true,\"kind\":\"%s\",\"pages\":%d}\n",
-      read_params.kind.c_str(), api.get_page_count(document));
+      read_params.kind.c_str(), page_count);
   if (written > 0) {
     WriteRenderEvent(std::string(
         count_line, static_cast<size_t>(written) < sizeof(count_line) - 1
@@ -2032,6 +3468,36 @@ int ReadPdfStructure(const std::string& input_path,
       }
     }
     json += "]}";
+  } else if (read_params.kind == "docinfo") {
+    // Lot 603: the trust scan of the document, the honest C++ twin of
+    // the Dart scan of pdf_docinfo: the bounded window of the file (
+    // its head plus its tail ), the skeleton of the window ( the
+    // structural text without the content of the streams, the object
+    // streams ride inflated ), the Info fields, the markers of the
+    // dangerous entries and the crypt report of an encrypted file (
+    // the empty password check and the effective /P through the proven
+    // primitives of pdf_crypt ). The scan reads the per-job copy of
+    // the ORIGINAL file: an encrypted document stays encrypted here,
+    // never the decrypted copy the pool may keep in its sandbox. An
+    // unreadable input answers the honest refusal, never a guessed
+    // trust panel.
+    std::string window;
+    if (!ReadTrustScanWindow(input_path, &window)) {
+      if (document != nullptr) {
+        api.close_document(document);
+      }
+      api.destroy_library();
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "read_failed",
+                             "the document cannot be read for the trust "
+                             "scan"};
+      }
+      return 4;
+    }
+    const std::string skeleton = PdfSkeletonOf(window);
+    json = "{\"kind\":\"docinfo\",\"info\":" +
+           DocInfoJsonBody(skeleton, page_count) + "}";
   } else {
     // Lot 601: the page text with the rect of every character. The
     // answer string carries one UTF-16 code unit per rect ( a
@@ -2111,7 +3577,9 @@ int ReadPdfStructure(const std::string& input_path,
            JsonEscapeText(Utf16LeToUtf8(text_le.data(), text_le.size())) +
            "\",\"rects\":[" + rects_json + "]}";
   }
-  api.close_document(document);
+  if (document != nullptr) {
+    api.close_document(document);
+  }
   api.destroy_library();
   if (!ok) {
     if (outcome != nullptr) {
@@ -2855,17 +4323,160 @@ int main(int argc, char** argv) {
                                 read_params_search_ok &&
                                 read_params_refused && read_params_isolated &&
                                 search_helpers_ok;
+    // Lot 603: the trust scan pins its parity on every platform: the
+    // Info fields ( the last dictionary wins, the octal and the hex
+    // escapes, the strict UTF-8 pass of the naive producers ), the
+    // shared decoder ( the byte order marks, the unmarked UTF-16, the
+    // latin1 floor and the WinAnsi glyphs of the C1 slot ), the
+    // navigation verdict of the open actions, the skeleton ( the
+    // content of a stream dies at its declared boundary, the markers
+    // inside never answer ), the inflate export ( a real zlib stream
+    // decodes, garbage refuses ), the /Encrypt parse and its report
+    // ( the short entries refuse the empty password, the declared /P
+    // answers the permissions, the exact key order rides ) and the
+    // exact body the channel answers.
+    const std::string docinfo_field_raw =
+        "1 0 obj << /Title (Old) >> endobj "
+        "10 0 obj << /Title (Lestang \\160\\162obe) "
+        "/Producer <4C657374616E6720776f726b6572> /Author (\xC3\xA9) >> "
+        "endobj";
+    const bool docinfo_field_ok =
+        InfoFieldText(docinfo_field_raw, "Title") == "Lestang probe" &&
+        InfoFieldText(docinfo_field_raw, "Producer") == "Lestang worker" &&
+        InfoFieldText(docinfo_field_raw, "Author") == "\xC3\xA9" &&
+        InfoFieldText(docinfo_field_raw, "Subject").empty();
+    const unsigned char docinfo_bom_be[4] = {0xFE, 0xFF, 0x00, 'L'};
+    const unsigned char docinfo_unmarked_le[4] = {'a', 0x00, 'b', 0x00};
+    const unsigned char docinfo_latin1_floor[1] = {0xE9};
+    const unsigned char docinfo_c1_glyph[1] = {0x80};
+    const unsigned char docinfo_utf8_pair[2] = {0xC3, 0xA9};
+    const std::vector<unsigned char> docinfo_bom_be_bytes(
+        docinfo_bom_be, docinfo_bom_be + 4);
+    const std::vector<unsigned char> docinfo_unmarked_le_bytes(
+        docinfo_unmarked_le, docinfo_unmarked_le + 4);
+    const std::vector<unsigned char> docinfo_latin1_floor_bytes(
+        docinfo_latin1_floor, docinfo_latin1_floor + 1);
+    const std::vector<unsigned char> docinfo_c1_glyph_bytes(
+        docinfo_c1_glyph, docinfo_c1_glyph + 1);
+    const std::vector<unsigned char> docinfo_utf8_pair_bytes(
+        docinfo_utf8_pair, docinfo_utf8_pair + 2);
+    const bool docinfo_decode_ok =
+        DecodePdfTextBytes(docinfo_bom_be_bytes) == "L" &&
+        DecodePdfTextBytes(docinfo_unmarked_le_bytes) == "ab" &&
+        DecodePdfTextBytes(docinfo_latin1_floor_bytes) == "\xC3\xA9" &&
+        DecodePdfTextBytes(docinfo_c1_glyph_bytes) == "\xE2\x82\xAC" &&
+        DecodePdfTextBytes(docinfo_utf8_pair_bytes) == "\xC3\xA9";
+    const std::string docinfo_nav_raw =
+        "3 0 obj << /OpenAction [5 0 R /Fit] >> endobj "
+        "5 0 obj [/Fit] endobj";
+    const std::string docinfo_nav_ref_raw =
+        "3 0 obj << /OpenAction 7 0 R >> endobj 7 0 obj [/Fit] endobj";
+    const std::string docinfo_nav_launch_raw =
+        "<< /OpenAction << /S /Launch >> >>";
+    const bool docinfo_nav_ok =
+        OpenActionsAreDestinations(docinfo_nav_raw) &&
+        OpenActionsAreDestinations(docinfo_nav_ref_raw) &&
+        !OpenActionsAreDestinations(docinfo_nav_launch_raw);
+    const std::string docinfo_skeleton_raw =
+        "1 0 obj << /Length 20 >> stream\n/JS /OpenAction\nendstream tail";
+    const bool docinfo_skeleton_ok =
+        PdfSkeletonOf(docinfo_skeleton_raw) ==
+        "1 0 obj << /Length 20 >> streamtream tail";
+    const unsigned char docinfo_zlib_vector[71] = {
+        120, 156, 51, 52, 80, 48, 80, 200, 79, 202, 82, 176, 177, 81, 208,
+        15, 201, 44, 201, 73, 85, 208, 240, 73, 45, 46, 73, 204, 75, 87,
+        40, 40, 202, 79, 74, 213, 84, 208, 15, 40, 202, 79, 41, 77, 78,
+        45, 66, 200, 148, 231, 23, 101, 167, 22, 105, 42, 216, 217, 41,
+        164, 230, 165, 228, 39, 101, 1, 0, 22, 42, 23, 39};
+    uint8_t* docinfo_inflated = nullptr;
+    size_t docinfo_inflated_len = 0;
+    const bool docinfo_inflate_ok =
+        pdfc_inflate(docinfo_zlib_vector, sizeof docinfo_zlib_vector,
+                     &docinfo_inflated, &docinfo_inflated_len, 1024) == 0 &&
+        docinfo_inflated != nullptr &&
+        docinfo_inflated_len == 71 &&
+        std::string(reinterpret_cast<const char*>(docinfo_inflated),
+                    docinfo_inflated_len) ==
+            "10 0 obj << /Title (Lestang probe) /Producer "
+            "(Lestang worker) >> endobj";
+    pdfc_free(docinfo_inflated);
+    uint8_t* docinfo_garbage = nullptr;
+    size_t docinfo_garbage_len = 0;
+    const unsigned char docinfo_refuse_vector[4] = {1, 2, 3, 4};
+    const bool docinfo_inflate_refused =
+        pdfc_inflate(docinfo_refuse_vector, sizeof docinfo_refuse_vector,
+                     &docinfo_garbage, &docinfo_garbage_len, 1024) == 1;
+    pdfc_free(docinfo_garbage);
+    const std::string docinfo_encrypt_raw =
+        "trailer << /Size 11 /Encrypt << /Filter /Standard /V 2 /R 3 "
+        "/Length 128 /P -44 /O <0102> /U <0304> >> /ID [<AABBCCDD>] >>";
+    EncryptScanInfo docinfo_encrypt;
+    const unsigned char docinfo_id0_want[4] = {0xAA, 0xBB, 0xCC, 0xDD};
+    const bool docinfo_encrypt_ok =
+        ParseEncryptOf(docinfo_encrypt_raw, std::vector<unsigned char>(),
+                       &docinfo_encrypt) &&
+        docinfo_encrypt.filter == "Standard" &&
+        docinfo_encrypt.v == 2 && docinfo_encrypt.r == 3 &&
+        docinfo_encrypt.p == -44 &&
+        docinfo_encrypt.length_bytes == 16 &&
+        docinfo_encrypt.scheme == 2 &&
+        docinfo_encrypt.u.size() == 2 && docinfo_encrypt.o.size() == 2 &&
+        docinfo_encrypt.id0.size() == 4 &&
+        std::equal(docinfo_encrypt.id0.begin(), docinfo_encrypt.id0.end(),
+                   docinfo_id0_want);
+    std::string docinfo_crypt_json;
+    CryptReportOfJson(docinfo_encrypt_raw, docinfo_encrypt,
+                     &docinfo_crypt_json);
+    const bool docinfo_report_ok =
+        docinfo_encrypt_ok &&
+        docinfo_crypt_json ==
+            "{\"scheme\":\"rc4_128\",\"labelKey\":\"pdf-crypt-rc4-128\","
+            "\"v\":2,\"r\":3,\"p\":-44,\"lengthBits\":128,"
+            "\"encryptMetadata\":true,\"cfm\":\"\","
+            "\"filter\":\"Standard\",\"certificateLocked\":false,"
+            "\"userEmpty\":false,\"userValid\":false,"
+            "\"ownerValid\":false,\"permsGranted\":["
+            "\"pdf-crypt-p-print\",\"pdf-crypt-p-copy\","
+            "\"pdf-crypt-p-fill\",\"pdf-crypt-p-extract\","
+            "\"pdf-crypt-p-assemble\",\"pdf-crypt-p-hqprint\"],"
+            "\"permsDenied\":[\"pdf-crypt-p-modify\","
+            "\"pdf-crypt-p-annot\"],\"signed\":false}";
+    const std::string docinfo_body_raw =
+        "1 0 obj << /Title (Lestang probe) /Producer (Lestang worker) >> "
+        "endobj trailer << /Size 11 /Root 1 0 R /Info 10 0 R >>";
+    const bool docinfo_body_ok =
+        DocInfoJsonBody(docinfo_body_raw, 1) ==
+            "{\"title\":\"Lestang probe\",\"author\":\"\","
+            "\"subject\":\"\",\"keywords\":\"\",\"creator\":\"\","
+            "\"producer\":\"Lestang worker\",\"creationDate\":\"\","
+            "\"modDate\":\"\",\"encrypted\":false,"
+            "\"javascript\":false,\"openAction\":false,"
+            "\"openActionNavigation\":false,\"signature\":false,"
+            "\"pageCount\":1,\"crypt\":null}" &&
+        DocInfoJsonBody(docinfo_nav_launch_raw, 0) ==
+            "{\"title\":\"\",\"author\":\"\",\"subject\":\"\","
+            "\"keywords\":\"\",\"creator\":\"\",\"producer\":\"\","
+            "\"creationDate\":\"\",\"modDate\":\"\","
+            "\"encrypted\":false,\"javascript\":false,"
+            "\"openAction\":true,\"openActionNavigation\":false,"
+            "\"signature\":false,\"pageCount\":0,\"crypt\":null}";
+    const bool docinfo_scan_ok =
+        docinfo_field_ok && docinfo_decode_ok && docinfo_nav_ok &&
+        docinfo_skeleton_ok && docinfo_inflate_ok &&
+        docinfo_inflate_refused && docinfo_encrypt_ok && docinfo_report_ok &&
+        docinfo_body_ok;
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
-        render_params_ok && read_params_ok;
+        render_params_ok && read_params_ok && docinfo_scan_ok;
     std::fprintf(stderr,
-                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"role_params":%s,"read_params":%s,"network_handler":%s,"ok":%s}
+                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"role_params":%s,"read_params":%s,"docinfo_scan":%s,"network_handler":%s,"ok":%s}
 )json",
                  cli_ok ? "true" : "false",
                  limits_ok ? "true" : "false",
                  callbacks_ok ? "true" : "false",
                  render_params_ok ? "true" : "false",
                  read_params_ok ? "true" : "false",
+                 docinfo_scan_ok ? "true" : "false",
                  network_ok ? "true" : "false",
                  ok ? "true" : "false");
     return ok ? 0 : 1;
