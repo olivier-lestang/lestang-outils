@@ -331,6 +331,23 @@ private final class XPCIntegrationProbe {
                   searchHitOk,
                   "channel-read-search", searchResponse as NSDictionary?)
       print("XPC_CHANNEL_SEARCH_OK")
+      // Lot 603: the trust scan read. The fixture carries its Info
+      // dictionary, the probe proves the title and the producer of
+      // the metadata and the honest flags of the scan through the
+      // supervised job, never an empty answer.
+      let docinfoResponse = XPCWorkerChannel.readDocument(
+        atPath: documentURL.path, kind: "docinfo", page: nil, query: nil,
+        password: nil, error: &readError)
+      print("XPC_CHANNEL_DOCINFO_DETAIL \(String(describing: docinfoResponse))")
+      let docinfoInfo = docinfoResponse?["info"] as? [String: Any]
+      try require(docinfoResponse?["ok"] as? Bool == true &&
+                  (docinfoResponse?["kind"] as? String) == "docinfo" &&
+                  (docinfoInfo?["title"] as? String)?.contains("Lestang") == true &&
+                  (docinfoInfo?["producer"] as? String) == "Lestang worker" &&
+                  (docinfoInfo?["encrypted"] as? Bool) == false &&
+                  (docinfoInfo?["pageCount"] as? Int) == 1,
+                  "channel-read-docinfo", docinfoResponse as NSDictionary?)
+      print("XPC_CHANNEL_DOCINFO_OK")
       print("XPC_CHANNEL_READ_OK")
       return 0
     } catch let error as XPCIntegrationProbeError {
