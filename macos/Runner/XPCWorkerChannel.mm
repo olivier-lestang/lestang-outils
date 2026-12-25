@@ -163,13 +163,15 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
   return answer;
 }
 
-// The read entry of the channel (lot 600): the document structure reads
-// answer the same supervised documents job, the outline or the links of
-// the named kind. The JSON of the worker output rides the reply as a
-// parsed dictionary, a refusal of the transport or of the job is always
-// an error, never a fallback to any in-process read.
+// The read entry of the channel (lot 600, the page text of lot 601): the
+// document reads answer the same supervised documents job, the outline,
+// the links or the page text of the named kind. The JSON of the worker
+// output rides the reply as a parsed dictionary, a refusal of the
+// transport or of the job is always an error, never a fallback to any
+// in-process read.
 static NSDictionary *XPCChannelReadDocument(NSString *path,
                                             NSString *kind,
+                                            NSNumber * _Nullable page,
                                             NSString * _Nullable password,
                                             NSString * _Nullable * _Nullable error) {
   if (error != NULL) *error = nil;
@@ -178,8 +180,23 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
     return nil;
   }
   if (kind == nil || (![kind isEqualToString:@"outline"] &&
-                      ![kind isEqualToString:@"links"])) {
-    if (error != NULL) *error = @"the read kind must be outline or links";
+                      ![kind isEqualToString:@"links"] &&
+                      ![kind isEqualToString:@"text"])) {
+    if (error != NULL) *error = @"the read kind must be outline, links or text";
+    return nil;
+  }
+  // Lot 601: the text kind names its page, the strict integer of the
+  // render parser; the structure kinds keep refusing it.
+  if ([kind isEqualToString:@"text"]) {
+    if (page == nil || page.integerValue < 1 || page.integerValue > 10000 ||
+        ![page isKindOfClass:[NSNumber class]]) {
+      if (error != NULL) {
+        *error = @"the text kind requires a page between 1 and 10000";
+      }
+      return nil;
+    }
+  } else if (page != nil) {
+    if (error != NULL) *error = @"the structure kinds refuse a page";
     return nil;
   }
   if (password != nil && password.length > 1024) {
@@ -209,11 +226,15 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
     }
     return nil;
   }
+  NSMutableDictionary *params = [@{@"kind" : kind} mutableCopy];
+  if (page != nil) {
+    params[@"page"] = page;
+  }
   NSDictionary *request = @{
     @"jobId" : kXPCChannelReadJobId,
     @"role" : @"read",
     @"bookmark" : bookmark,
-    @"params" : @{@"kind" : kind},
+    @"params" : params,
     @"limits" : @{
       @"maxInputBytes" : @(kXPCChannelMaxInputBytes),
       @"maxOutputBytes" : @(kXPCChannelMaxOutputBytes)
@@ -266,6 +287,10 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
   answer[@"kind"] = [structureMap objectForKey:@"kind"];
   answer[@"outline"] = [structureMap objectForKey:@"outline"];
   answer[@"links"] = [structureMap objectForKey:@"links"];
+  // Lot 601: the page text answers its string and its character rects,
+  // the facade shape check reads them beside the kind.
+  answer[@"text"] = [structureMap objectForKey:@"text"];
+  answer[@"rects"] = [structureMap objectForKey:@"rects"];
   return answer;
 }
 
@@ -408,13 +433,41 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
             return;
           }
           // Lot 600: the kind names the structure the read asks for, the
-          // strict outline and links strings alone pass.
+          // strict outline, links and text strings alone pass.
           NSString *kind = args[@"kind"];
           if (![kind isKindOfClass:[NSString class]] ||
               (![kind isEqualToString:@"outline"] &&
-               ![kind isEqualToString:@"links"])) {
+               ![kind isEqualToString:@"links"] &&
+               ![kind isEqualToString:@"text"])) {
             result([FlutterError errorWithCode:@"macos_worker_invalid_request"
-                                       message:@"kind must be outline or links"
+                                       message:@"kind must be outline, links or text"
+                                       details:nil]);
+            return;
+          }
+          // Lot 601: the text kind names its page, the strict integer
+          // of the render parser; the structure kinds keep refusing it.
+          NSNumber *page = nil;
+          id pageValue = args[@"page"];
+          if (pageValue != nil) {
+            if (![pageValue isKindOfClass:[NSNumber class]]) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"page must be an integer"
+                                         details:nil]);
+              return;
+            }
+            page = (NSNumber *)pageValue;
+          }
+          if ([kind isEqualToString:@"text"]) {
+            if (page == nil || page.integerValue < 1 ||
+                page.integerValue > 10000) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"the text kind requires a page between 1 and 10000"
+                                         details:nil]);
+              return;
+            }
+          } else if (page != nil) {
+            result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                       message:@"the structure kinds refuse a page"
                                        details:nil]);
             return;
           }
@@ -441,7 +494,7 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
           dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
             NSString * _Nullable callError = nil;
             NSDictionary *answer =
-                XPCChannelReadDocument(path, kind, password, &callError);
+                XPCChannelReadDocument(path, kind, page, password, &callError);
             dispatch_async(dispatch_get_main_queue(), ^{
               if (answer == nil) {
                 result([FlutterError
@@ -475,9 +528,10 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
 
 + (nullable NSDictionary *)readDocumentAtPath:(NSString *)path
                                           kind:(NSString *)kind
+                                          page:(NSNumber * _Nullable)page
                                       password:(NSString * _Nullable)password
                                          error:(NSString * _Nullable * _Nullable)error {
-  return XPCChannelReadDocument(path, kind, password, error);
+  return XPCChannelReadDocument(path, kind, page, password, error);
 }
 
 @end

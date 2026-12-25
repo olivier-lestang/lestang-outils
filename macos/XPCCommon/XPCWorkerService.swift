@@ -83,23 +83,41 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 return
             }
             if roleName == "read" {
-                // The read kind names one structure, the strict string
-                // alone rides the command line, anything else is a
-                // refusal.
+                // Lot 600: the read kind names one structure, the strict
+                // string alone rides the command line. Lot 601: the text
+                // kind names its page too, the strict integer of the
+                // render parser; a structure kind keeps refusing it.
                 for key in params.keys {
-                    if key != "kind" {
+                    if key != "kind" && key != "page" {
                         reply(XPCRequest.error("invalid_job",
-                            "params accept only kind.") as NSDictionary)
+                            "params accept only kind and page.") as NSDictionary)
                         return
                     }
                 }
                 guard let kind = params["kind"] as? String,
-                      kind == "outline" || kind == "links" else {
+                      kind == "outline" || kind == "links" || kind == "text" else {
                     reply(XPCRequest.error("invalid_job",
-                        "kind must be outline or links.") as NSDictionary)
+                        "kind must be outline, links or text.") as NSDictionary)
                     return
                 }
-                roleParamsJson = "{\"kind\":\"\(kind)\"}"
+                if kind == "text" {
+                    guard let pageValue = params["page"] as? NSNumber,
+                          pageValue.int64Value >= 1,
+                          pageValue.int64Value <= 10000,
+                          Double(pageValue.int64Value) == pageValue.doubleValue.rounded() else {
+                        reply(XPCRequest.error("invalid_job",
+                            "page must be an integer between 1 and 10000.") as NSDictionary)
+                        return
+                    }
+                    roleParamsJson = "{\"kind\":\"text\",\"page\":\(pageValue.intValue)}"
+                } else {
+                    if params["page"] != nil {
+                        reply(XPCRequest.error("invalid_job",
+                            "params accept only kind.") as NSDictionary)
+                        return
+                    }
+                    roleParamsJson = "{\"kind\":\"\(kind)\"}"
+                }
             } else {
                 for key in params.keys {
                     if key != "page" && key != "dpi" && key != "annotations" {
