@@ -78,6 +78,12 @@
    keeps the reads the channel does not serve yet ( docinfo,
    signatures ) on macOS, a refusal stays a refusal.
     */
+/* Lot 603: the trust scan rides the native channel too. The metadata,
+   the dangerous markers and the crypt report of the file walk the
+   same read door with the docinfo kind; the confined pool keeps the
+   reads the channel does not serve yet ( signatures ) on macOS, a
+   refusal stays a refusal.
+    */
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -263,6 +269,17 @@ List<SearchHit>? nativeSearchOf(Map<String, dynamic> raw) {
     }
   }
   return out;
+}
+
+/// Lot 603: the shape check of a native trust scan answer. The ok
+/// signal, the docinfo kind and the info map must all answer, every
+/// other shape is an honest refusal ( null ), never a guessed scan.
+Map<String, dynamic>? nativeDocInfoOf(Map<String, dynamic> raw) {
+  if (raw['ok'] is! bool || raw['ok'] != true) return null;
+  if (raw['kind'] != 'docinfo') return null;
+  final info = raw['info'];
+  if (info is! Map<String, dynamic>) return null;
+  return info;
 }
 
 class _PdfWorkerShard {
@@ -1173,8 +1190,9 @@ class _PdfWorkerShard {
     since lot 598, the structure reads since lot 600, the page text
     since lot 601 ) never reach the pool, the shards answer the
     reads the channel does not serve yet.
-    Lot 602: the search joins the served asks, the shards answer
-    docinfo and signatures alone on macOS. */
+    Lot 602: the search joins the served asks. Lot 603: the trust
+    scan joins them too, the shards answer signatures alone on
+    macOS. */
 class PdfRenderClient {
   PdfRenderClient._(this._shards);
 
@@ -1791,6 +1809,25 @@ class PdfRenderClient {
     return hits;
   }
 
+  /* Lot 603: the native channel trust scan of macOS. The ask walks
+     the same macos_worker door with the stored secret of the
+     document, the answer walks the shape check then the panel parses
+     the map. A refusal of the channel is a refusal: the honest
+     answer of the trust scan is the null the confined pool answers
+     when its own door refuses. */
+  Future<Map<String, dynamic>?> _docInfoNative(String path) async {
+    final r = await readPdfStructure(MacosWorkerReadRequest(
+        path: path, kind: 'docinfo',
+        password: _passwords[path]));
+    final info = nativeDocInfoOf(r.raw);
+    if (info == null) {
+      renderDebugLog('native docinfo refused ( ${r.errorCode} ): '
+          '${r.message}');
+      return null;
+    }
+    return info;
+  }
+
   /// Renders one page to RAW BGRA pixels, the routing of the pool
   /// answers the shard.
   Future<PdfRawTile?> renderRaw(String path, int page, double scale,
@@ -1887,8 +1924,14 @@ class PdfRenderClient {
   }
 
   /// The raw trust information of the document, the front shard
-  /// answers.
+  /// answers off macOS.
   Future<Map<String, dynamic>?> docInfoRaw(String path) {
+    /* Lot 603: on macOS the trust scan rides the native channel
+       door, the confined pool keeps the reads the channel does not
+       serve yet. */
+    if (Platform.isMacOS) {
+      return _docInfoNative(path);
+    }
     return _shards[_front].docInfoRaw(path);
   }
 
