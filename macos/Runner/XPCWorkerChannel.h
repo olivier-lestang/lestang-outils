@@ -13,8 +13,9 @@ NS_ASSUME_NONNULL_BEGIN
 @interface XPCWorkerChannel : NSObject
 
 /* Registers the macos_worker method channel on the binary messenger of the
-   Flutter engine. The handler answers ping with the backend capabilities
-   and render with the rendered page of a document. */
+   Flutter engine. The handler answers ping with the backend capabilities,
+   render with the rendered page of a document and read with the outline
+   or the links of a document (lot 600). */
 + (void)registerWithMessenger:(id<FlutterBinaryMessenger>)messenger;
 
 /* Renders one page of a document through the production XPC route and
@@ -32,6 +33,18 @@ NS_ASSUME_NONNULL_BEGIN
                                    annotations:(BOOL)annotations
                                        password:(nullable NSString *)password
                                           error:(NSString * _Nullable * _Nullable)error;
+
+/* Reads the outline or the links of a document through the production
+   XPC route (lot 600): the answer carries the parsed structure of the
+   supervised read job, the outline or the links array of the named
+   kind. The entry is the one the method channel handler uses, so the
+   application probe of the CI proves the exact route of the Flutter
+   door. The opening secret of a password-open document rides the ask
+   like the render route of lot 599. */
++ (nullable NSDictionary *)readDocumentAtPath:(NSString *)path
+                                          kind:(NSString *)kind
+                                      password:(nullable NSString *)password
+                                         error:(NSString * _Nullable * _Nullable)error;
 
 @end
 

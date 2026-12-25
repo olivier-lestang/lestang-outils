@@ -266,6 +266,33 @@ private final class XPCIntegrationProbe {
                   (channelResponse?["outputBytes"] as? Int ?? 0) == (channelBitmap?.count ?? -1),
                   "channel-render", channelResponse as NSDictionary?)
       print("XPC_CHANNEL_RENDER_OK")
+      // Lot 600: the native channel read route. The outline and the links
+      // of the same document walk the read entry the Flutter engine
+      // registers for the Dart door. The fixture carries a real outline
+      // and a real link annotation, so the probe proves the structure
+      // reads of the supervised job, not an empty answer.
+      var readError: NSString?
+      let outlineResponse = XPCWorkerChannel.readDocument(
+        atPath: documentURL.path, kind: "outline", password: nil, error: &readError)
+      print("XPC_CHANNEL_READ_DETAIL \(String(describing: outlineResponse))")
+      let outlineNodes = outlineResponse?["outline"] as? [[String: Any]]
+      let outlineTitle = outlineNodes?.first?["title"] as? String
+      try require(outlineResponse?["ok"] as? Bool == true &&
+                  (outlineResponse?["kind"] as? String) == "outline" &&
+                  (outlineNodes?.isEmpty ?? true) == false &&
+                  (outlineTitle?.contains("chapter") ?? false),
+                  "channel-read-outline", outlineResponse as NSDictionary?)
+      let linksResponse = XPCWorkerChannel.readDocument(
+        atPath: documentURL.path, kind: "links", password: nil, error: &readError)
+      print("XPC_CHANNEL_READ_LINKS_DETAIL \(String(describing: linksResponse))")
+      let linksList = linksResponse?["links"] as? [[String: Any]]
+      let firstLinkUrl = linksList?.first?["url"] as? String
+      try require(linksResponse?["ok"] as? Bool == true &&
+                  (linksResponse?["kind"] as? String) == "links" &&
+                  (linksList?.isEmpty ?? true) == false &&
+                  (firstLinkUrl?.contains("example.com") ?? false),
+                  "channel-read-links", linksResponse as NSDictionary?)
+      print("XPC_CHANNEL_READ_OK")
       return 0
     } catch let error as XPCIntegrationProbeError {
       print("XPC_PDF_RENDER_PROBE_FAILED: \(error)")

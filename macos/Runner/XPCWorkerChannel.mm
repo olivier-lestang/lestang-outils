@@ -22,6 +22,7 @@ static NSString *const kXPCDocumentsServiceName =
     @"com.example.lestangOutils.DocumentsXPC";
 static NSString *const kXPCChannelName = @"macos_worker";
 static NSString *const kXPCChannelJobId = @"channel-render";
+static NSString *const kXPCChannelReadJobId = @"channel-read";
 static const NSInteger kXPCChannelMaxInputBytes = 268435456;
 static const NSInteger kXPCChannelMaxOutputBytes = 16777216;
 static const NSTimeInterval kXPCChannelTimeout = 40.0;
@@ -162,6 +163,112 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
   return answer;
 }
 
+// The read entry of the channel (lot 600): the document structure reads
+// answer the same supervised documents job, the outline or the links of
+// the named kind. The JSON of the worker output rides the reply as a
+// parsed dictionary, a refusal of the transport or of the job is always
+// an error, never a fallback to any in-process read.
+static NSDictionary *XPCChannelReadDocument(NSString *path,
+                                            NSString *kind,
+                                            NSString * _Nullable password,
+                                            NSString * _Nullable * _Nullable error) {
+  if (error != NULL) *error = nil;
+  if (path == nil || path.length == 0) {
+    if (error != NULL) *error = @"the document path is empty";
+    return nil;
+  }
+  if (kind == nil || (![kind isEqualToString:@"outline"] &&
+                      ![kind isEqualToString:@"links"])) {
+    if (error != NULL) *error = @"the read kind must be outline or links";
+    return nil;
+  }
+  if (password != nil && password.length > 1024) {
+    if (error != NULL) {
+      *error = @"the password exceeds the accepted size";
+    }
+    return nil;
+  }
+  NSURL *documentURL = [NSURL fileURLWithPath:path];
+  // The document claim of the app: the sandboxed process holds the scope
+  // of the user grant, the transient bookmark hands it to the service.
+  if (![documentURL startAccessingSecurityScopedResource]) {
+    if (error != NULL) *error = @"the document security scope was denied";
+    return nil;
+  }
+  NSError *bookmarkError = nil;
+  NSData *bookmark = [documentURL
+      bookmarkDataWithOptions:0
+      includingResourceValuesForKeys:nil
+      relativeToURL:nil
+               error:&bookmarkError];
+  [documentURL stopAccessingSecurityScopedResource];
+  if (bookmark == nil) {
+    if (error != NULL) {
+      *error = [NSString stringWithFormat:@"the bookmark could not be created: %@",
+               bookmarkError.localizedDescription];
+    }
+    return nil;
+  }
+  NSDictionary *request = @{
+    @"jobId" : kXPCChannelReadJobId,
+    @"role" : @"read",
+    @"bookmark" : bookmark,
+    @"params" : @{@"kind" : kind},
+    @"limits" : @{
+      @"maxInputBytes" : @(kXPCChannelMaxInputBytes),
+      @"maxOutputBytes" : @(kXPCChannelMaxOutputBytes)
+    },
+    @"includeOutput" : @YES
+  };
+  // Lot 599: the opening secret rides the request only when the ask
+  // carries one, the service walks it into the per-job password file.
+  NSMutableDictionary *mutableRequest = [request mutableCopy];
+  if (password != nil && password.length > 0) {
+    mutableRequest[@"password"] = password;
+  }
+  NSString * _Nullable callError = nil;
+  NSDictionary *response = XPCChannelCallRunJob(mutableRequest, &callError);
+  if (response == nil) {
+    if (error != NULL) *error = callError;
+    return nil;
+  }
+  NSMutableDictionary *answer = [NSMutableDictionary dictionary];
+  answer[@"ok"] = [response objectForKey:@"ok"] != nil
+      ? [response objectForKey:@"ok"]
+      : @NO;
+  for (NSString *key in @[
+    @"backend", @"errorCode", @"message", @"outputBytes"
+  ]) {
+    id value = [response objectForKey:key];
+    if (value != nil) {
+      [answer setObject:value forKey:key];
+    }
+  }
+  if (![answer[@"ok"] boolValue]) {
+    return answer;
+  }
+  // The worker wrote the structure JSON into the plain output file, the
+  // service carries the bytes back: the answer walks the native parse
+  // and the shape check names the kind of the structure it read.
+  NSData *structureData = [response objectForKey:@"outputData"];
+  if (structureData == nil) {
+    if (error != NULL) *error = @"the read job answered no structure";
+    return nil;
+  }
+  id structure = [NSJSONSerialization JSONObjectWithData:structureData
+                                                  options:0
+                                                    error:nil];
+  if (structure == nil || ![structure isKindOfClass:[NSDictionary class]]) {
+    if (error != NULL) *error = @"the read job answered a malformed structure";
+    return nil;
+  }
+  NSDictionary *structureMap = (NSDictionary *)structure;
+  answer[@"kind"] = [structureMap objectForKey:@"kind"];
+  answer[@"outline"] = [structureMap objectForKey:@"outline"];
+  answer[@"links"] = [structureMap objectForKey:@"links"];
+  return answer;
+}
+
 // The registered channel of the engine. The static keeps the channel
 // alive beside the messenger of the Flutter view controller.
 static FlutterMethodChannel *gXPCWorkerChannel = nil;
@@ -285,6 +392,71 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
           });
           return;
         }
+        if ([call.method isEqualToString:@"read"]) {
+          NSDictionary *args = [call arguments];
+          if (![args isKindOfClass:[NSDictionary class]]) {
+            result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                       message:@"read expects a map of arguments"
+                                       details:nil]);
+            return;
+          }
+          NSString *path = args[@"path"];
+          if (![path isKindOfClass:[NSString class]] || path.length == 0) {
+            result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                       message:@"path is a required document string"
+                                       details:nil]);
+            return;
+          }
+          // Lot 600: the kind names the structure the read asks for, the
+          // strict outline and links strings alone pass.
+          NSString *kind = args[@"kind"];
+          if (![kind isKindOfClass:[NSString class]] ||
+              (![kind isEqualToString:@"outline"] &&
+               ![kind isEqualToString:@"links"])) {
+            result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                       message:@"kind must be outline or links"
+                                       details:nil]);
+            return;
+          }
+          // Lot 599: the opening secret of a password-open document rides
+          // the ask when the document asked for one, a strict string
+          // alone passes, anything else answers the invalid request.
+          NSString *password = nil;
+          id passwordValue = args[@"password"];
+          if (passwordValue != nil) {
+            if (![passwordValue isKindOfClass:[NSString class]]) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"password must be a string"
+                                         details:nil]);
+              return;
+            }
+            if ([passwordValue length] > 1024) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"the password exceeds the accepted size"
+                                         details:nil]);
+              return;
+            }
+            password = (NSString *)passwordValue;
+          }
+          dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+            NSString * _Nullable callError = nil;
+            NSDictionary *answer =
+                XPCChannelReadDocument(path, kind, password, &callError);
+            dispatch_async(dispatch_get_main_queue(), ^{
+              if (answer == nil) {
+                result([FlutterError
+                    errorWithCode:@"macos_worker_failed"
+                           message:callError != nil
+                                      ? callError
+                                      : @"the read channel refused the job"
+                           details:nil]);
+                return;
+              }
+              result(answer);
+            });
+          });
+          return;
+        }
         // An unknown method answers null: the thin Dart client reads the
         // missing answer as a channel failure, never as a success.
         result(nil);
@@ -299,6 +471,13 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
                                       password:(NSString * _Nullable)password
                                          error:(NSString * _Nullable * _Nullable)error {
   return XPCChannelRenderDocument(path, page, dpi, annotations, password, error);
+}
+
++ (nullable NSDictionary *)readDocumentAtPath:(NSString *)path
+                                          kind:(NSString *)kind
+                                      password:(NSString * _Nullable)password
+                                         error:(NSString * _Nullable * _Nullable)error {
+  return XPCChannelReadDocument(path, kind, password, error);
 }
 
 @end
