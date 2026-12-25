@@ -55,7 +55,7 @@ int CurrentPid() {
 void PrintUsage() {
   std::fprintf(stderr,
                "Usage: LestangPdfEditorHelper --job-id ID "
-               "--role render|ocr|image|network --input PATH --output PATH "
+               "--role render|read|ocr|image|network --input PATH --output PATH "
                "[--memory-mib N] [--cpu-seconds N] [--max-input-bytes N] "
                "[--max-output-bytes N] [--max-processes N] "
                "[--wall-clock-seconds N] "
@@ -236,6 +236,91 @@ bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
   }
   skip_spaces();
   if (i != text.size()) return false;
+  *params = parsed;
+  return true;
+}
+
+// Lot 600: the read parameters of the native channel route. A read job
+// names exactly one kind of document structure: the outline ( bookmarks )
+// or the links of every page. The same strictness as the render parser
+// rides here: a compact JSON object, one string key alone, a duplicate, a
+// number or an unknown name is a refusal. The portable self-test of
+// every platform pins the accepted and refused shapes.
+struct ReadJobParams {
+  std::string kind;
+};
+
+bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
+  if (params == nullptr) return false;
+  ReadJobParams parsed;
+  size_t i = 0;
+  const auto skip_spaces = [&]() {
+    while (i < text.size() && (text[i] == ' ' || text[i] == '\t' ||
+                               text[i] == '\n' || text[i] == '\r')) {
+      ++i;
+    }
+  };
+  skip_spaces();
+  if (i >= text.size() || text[i] != '{') return false;
+  ++i;
+  skip_spaces();
+  bool have_kind = false;
+  if (i < text.size() && text[i] == '}') {
+    ++i;
+  } else {
+    for (;;) {
+      skip_spaces();
+      if (i >= text.size() || text[i] != '"') return false;
+      ++i;
+      const size_t key_start = i;
+      while (i < text.size() && text[i] != '"') {
+        // Escapes are not part of the accepted key alphabet.
+        if (text[i] == '\\') return false;
+        ++i;
+      }
+      if (i >= text.size()) return false;
+      const std::string key = text.substr(key_start, i - key_start);
+      ++i;
+      skip_spaces();
+      if (i >= text.size() || text[i] != ':') return false;
+      ++i;
+      skip_spaces();
+      if (key == "kind") {
+        // One strict string literal alone, the two accepted kinds.
+        if (have_kind) return false;
+        if (i >= text.size() || text[i] != '"') return false;
+        ++i;
+        const size_t value_start = i;
+        while (i < text.size() && text[i] != '"') {
+          if (text[i] == '\\') return false;
+          ++i;
+        }
+        if (i >= text.size()) return false;
+        parsed.kind = text.substr(value_start, i - value_start);
+        ++i;
+        if (parsed.kind != "outline" && parsed.kind != "links") return false;
+        have_kind = true;
+      } else {
+        return false;
+      }
+      skip_spaces();
+      if (i >= text.size()) return false;
+      if (text[i] == ',') {
+        ++i;
+        continue;
+      }
+      if (text[i] == '}') {
+        ++i;
+        break;
+      }
+      return false;
+    }
+  }
+  skip_spaces();
+  if (i != text.size()) return false;
+  // The kind is required: a read job without a named structure is a
+  // refusal, never a silent default.
+  if (!have_kind) return false;
   *params = parsed;
   return true;
 }
@@ -710,6 +795,32 @@ std::string PdfiumLibraryPath() {
   return path.substr(0, slash) + "/../Frameworks/libpdfium.dylib";
 }
 
+// The rectangle of the pdfium public headers: left, top, right, bottom
+// in PDF page coordinates, y up.
+struct PdfiumRectF {
+  float left;
+  float top;
+  float right;
+  float bottom;
+};
+
+// The quadrilateral points of one link annotation: four corner points
+// in PDF page coordinates.
+struct PdfiumQuadPointsF {
+  float x1;
+  float y1;
+  float x2;
+  float y2;
+  float x3;
+  float y3;
+  float x4;
+  float y4;
+};
+
+// The action types of the pdfium public headers.
+constexpr unsigned long kPdfActionGoto = 1;
+constexpr unsigned long kPdfActionUri = 3;
+
 struct PdfiumApi {
   void (*init_library)();
   void* (*load_document)(const char*, const char*);
@@ -727,6 +838,25 @@ struct PdfiumApi {
   void (*close_document)(void*);
   void (*bitmap_destroy)(void*);
   void (*destroy_library)();
+  // Lot 600: the document structure reads walk the bookmark, link and
+  // destination surfaces of the same pinned library. The plain C types
+  // of the public pdfium headers ride here as pointers and local
+  // structs; no pdfium header is needed to build the worker.
+  void* (*bookmark_get_first_child)(void*, void*);
+  void* (*bookmark_get_next_sibling)(void*, void*);
+  unsigned long (*bookmark_get_title)(void*, void*, unsigned long);
+  void* (*bookmark_get_dest)(void*, void*);
+  void* (*bookmark_get_action)(void*);
+  unsigned long (*action_get_type)(void*);
+  void* (*action_get_dest)(void*, void*);
+  unsigned long (*action_get_uri_path)(void*, void*, void*, unsigned long);
+  int (*dest_get_page_index)(void*, void*);
+  int (*link_enumerate)(void*, int*, void**);
+  int (*link_get_annot_rect)(void*, PdfiumRectF*);
+  int (*link_count_quad_points)(void*);
+  int (*link_get_quad_points)(void*, int, PdfiumQuadPointsF*);
+  void* (*link_get_dest)(void*, void*);
+  void* (*link_get_action)(void*);
 };
 
 bool ResolvePdfium(void* handle, PdfiumApi* api, std::string* missing) {
@@ -751,6 +881,36 @@ bool ResolvePdfium(void* handle, PdfiumApi* api, std::string* missing) {
       {"FPDF_CloseDocument", reinterpret_cast<void**>(&api->close_document)},
       {"FPDFBitmap_Destroy", reinterpret_cast<void**>(&api->bitmap_destroy)},
       {"FPDF_DestroyLibrary", reinterpret_cast<void**>(&api->destroy_library)},
+      // Lot 600: the document structure reads resolve their symbols from
+      // the same pinned library, so one resolution pins the whole surface.
+      {"FPDFBookmark_GetFirstChild",
+       reinterpret_cast<void**>(&api->bookmark_get_first_child)},
+      {"FPDFBookmark_GetNextSibling",
+       reinterpret_cast<void**>(&api->bookmark_get_next_sibling)},
+      {"FPDFBookmark_GetTitle",
+       reinterpret_cast<void**>(&api->bookmark_get_title)},
+      {"FPDFBookmark_GetDest",
+       reinterpret_cast<void**>(&api->bookmark_get_dest)},
+      {"FPDFBookmark_GetAction",
+       reinterpret_cast<void**>(&api->bookmark_get_action)},
+      {"FPDFAction_GetType", reinterpret_cast<void**>(&api->action_get_type)},
+      {"FPDFAction_GetDest",
+       reinterpret_cast<void**>(&api->action_get_dest)},
+      {"FPDFAction_GetURIPath",
+       reinterpret_cast<void**>(&api->action_get_uri_path)},
+      {"FPDFDest_GetDestPageIndex",
+       reinterpret_cast<void**>(&api->dest_get_page_index)},
+      {"FPDFLink_Enumerate",
+       reinterpret_cast<void**>(&api->link_enumerate)},
+      {"FPDFLink_GetAnnotRect",
+       reinterpret_cast<void**>(&api->link_get_annot_rect)},
+      {"FPDFLink_CountQuadPoints",
+       reinterpret_cast<void**>(&api->link_count_quad_points)},
+      {"FPDFLink_GetQuadPoints",
+       reinterpret_cast<void**>(&api->link_get_quad_points)},
+      {"FPDFLink_GetDest", reinterpret_cast<void**>(&api->link_get_dest)},
+      {"FPDFLink_GetAction",
+       reinterpret_cast<void**>(&api->link_get_action)},
   };
   for (const Entry& entry : entries) {
     *entry.target = dlsym(handle, entry.name);
@@ -1089,6 +1249,369 @@ int RenderPdfPageToBitmap(const std::string& input_path,
   return 0;
 }
 
+// Lot 600: the document structure read core, the read sibling of the
+// render core above. The same pinned pdfium answers the outline ( the
+// bookmarks of the document ) or the links of every page, the JSON of
+// the answer rides the plain output file of the job, and every refusal
+// stays honest: a locked document answers password_refused, a broken
+// one read_failed, never a silent empty structure. The per-user
+// process rlimit of POSIX stays out of this path.
+std::string JsonEscapeTitle(const std::string& value) {
+  std::string escaped;
+  for (char c : value) {
+    if (c == '"' || c == '\\') {
+      escaped += '\\';
+      escaped += c;
+    } else if (static_cast<unsigned char>(c) < 0x20) {
+      escaped += ' ';
+    } else {
+      escaped += c;
+    }
+  }
+  return escaped;
+}
+
+// The titles of the bookmarks arrive as UTF-16LE, the answer JSON is
+// UTF-8: the conversion keeps the surrogate pairs, a truncated pair
+// answers the replacement character instead of running past the buffer.
+std::string Utf16LeToUtf8(const unsigned char* bytes, size_t byte_count) {
+  std::string out;
+  size_t i = 0;
+  while (i + 1 < byte_count) {
+    const unsigned int unit =
+        static_cast<unsigned int>(bytes[i]) |
+        (static_cast<unsigned int>(bytes[i + 1]) << 8);
+    i += 2;
+    unsigned int code = unit;
+    if (unit >= 0xD800 && unit <= 0xDBFF && i + 1 < byte_count) {
+      const unsigned int low =
+          static_cast<unsigned int>(bytes[i]) |
+          (static_cast<unsigned int>(bytes[i + 1]) << 8);
+      if (low >= 0xDC00 && low <= 0xDFFF) {
+        code = 0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00);
+        i += 2;
+      }
+    }
+    if (code < 0x80) {
+      out += static_cast<char>(code);
+    } else if (code < 0x800) {
+      out += static_cast<char>(0xC0 | (code >> 6));
+      out += static_cast<char>(0x80 | (code & 0x3F));
+    } else if (code < 0x10000) {
+      out += static_cast<char>(0xE0 | (code >> 12));
+      out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
+      out += static_cast<char>(0x80 | (code & 0x3F));
+    } else {
+      out += static_cast<char>(0xF0 | (code >> 18));
+      out += static_cast<char>(0x80 | ((code >> 12) & 0x3F));
+      out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
+      out += static_cast<char>(0x80 | (code & 0x3F));
+    }
+  }
+  return out;
+}
+
+// The page a bookmark or a link points at: the destination resolves
+// through the document, the GoTo action answers the same question, an
+// unresolvable destination keeps the page one of the domain contract
+// ( never a jump into the void ).
+int ReadDestPage(const PdfiumApi& api, void* document, void* dest,
+                void* action) {
+  void* resolved = dest;
+  if (resolved == nullptr && action != nullptr &&
+      api.action_get_type(action) == kPdfActionGoto) {
+    resolved = api.action_get_dest(document, action);
+  }
+  if (resolved == nullptr) return 1;
+  const int page_index = api.dest_get_page_index(document, resolved);
+  if (page_index < 0) return 1;
+  return page_index + 1;
+}
+
+// The URI of a link action, UTF-8 straight from the library. An empty
+// string answers an action without a readable URI.
+std::string ReadActionUri(const PdfiumApi& api, void* document, void* action) {
+  if (action == nullptr || api.action_get_type(action) != kPdfActionUri) {
+    return {};
+  }
+  const unsigned long needed =
+      api.action_get_uri_path(document, action, nullptr, 0);
+  if (needed == 0) return {};
+  std::vector<unsigned char> buffer(needed + 2, 0);
+  const unsigned long written_bytes =
+      api.action_get_uri_path(document, action, buffer.data(),
+                              static_cast<unsigned long>(buffer.size()));
+  if (written_bytes == 0) return {};
+  // The library answer keeps a trailing NUL, the JSON never carries it.
+  size_t length = written_bytes;
+  while (length > 0 && buffer[length - 1] == 0) --length;
+  return std::string(reinterpret_cast<const char*>(buffer.data()), length);
+}
+
+struct OutlineWalkBudget {
+  int nodes = 0;
+  int depth = 0;
+  static constexpr int kMaxNodes = 4096;
+  static constexpr int kMaxDepth = 64;
+};
+
+// One bookmark of the tree: the title, the destination page and the
+// children. A hostile tree ( circular references, a bomb of nodes )
+// answers the budget refusals instead of running forever.
+bool ReadOutlineNode(const PdfiumApi& api, void* document, void* bookmark,
+                     OutlineWalkBudget* budget, std::string* json) {
+  if (budget->nodes >= OutlineWalkBudget::kMaxNodes ||
+      budget->depth >= OutlineWalkBudget::kMaxDepth) {
+    return false;
+  }
+  ++budget->nodes;
+  const unsigned long needed =
+      api.bookmark_get_title(bookmark, nullptr, 0);
+  std::string title;
+  if (needed > 2) {
+    std::vector<unsigned char> buffer(needed + 2, 0);
+    const unsigned long written_bytes =
+        api.bookmark_get_title(bookmark, buffer.data(),
+                               static_cast<unsigned long>(buffer.size()));
+    if (written_bytes >= 2) {
+      title = Utf16LeToUtf8(buffer.data(),
+                           static_cast<size_t>(written_bytes - 2));
+    }
+  }
+  const int page = ReadDestPage(api, document,
+                                api.bookmark_get_dest(document, bookmark),
+                                api.bookmark_get_action(bookmark));
+  *json += "{\"title\":\"" + JsonEscapeTitle(title) + "\",\"page\":" +
+           std::to_string(page) + ",\"children\":[";
+  void* child = api.bookmark_get_first_child(document, bookmark);
+  bool budget_refused = false;
+  bool first = true;
+  while (child != nullptr) {
+    if (!first) *json += ",";
+    first = false;
+    std::string child_json;
+    ++budget->depth;
+    if (!ReadOutlineNode(api, document, child, budget, &child_json)) {
+      --budget->depth;
+      budget_refused = true;
+      break;
+    }
+    --budget->depth;
+    *json += child_json;
+    child = api.bookmark_get_next_sibling(document, child);
+  }
+  *json += "]}";
+  return !budget_refused;
+}
+
+// One enumerated link of a page: the rects ( the quad points when the
+// annotation carries them, its rectangle otherwise ), the URI of a
+// remote action, the destination page of an internal one. The rects
+// stay in PDF page coordinates ( y up ), the contract of the reader.
+void ReadOneLink(const PdfiumApi& api, void* document, void* link,
+                 int page_number, std::string* json) {
+  *json += "{\"page\":" + std::to_string(page_number) + ",\"rects\":[";
+  const int quads = api.link_count_quad_points(link);
+  bool first_rect = true;
+  const auto push_rect = [&](float left, float top, float right,
+                             float bottom) {
+    if (!first_rect) *json += ",";
+    first_rect = false;
+    char rect_line[128];
+    const int written = std::snprintf(
+        rect_line, sizeof(rect_line), "[%.2f,%.2f,%.2f,%.2f]",
+        static_cast<double>(left), static_cast<double>(top),
+        static_cast<double>(right), static_cast<double>(bottom));
+    // A refused formatting never reads past the line buffer.
+    size_t used = 0;
+    if (written > 0) {
+      used = static_cast<size_t>(written) < sizeof(rect_line) - 1
+                 ? static_cast<size_t>(written)
+                 : sizeof(rect_line) - 1;
+    }
+    *json += std::string(rect_line, used);
+  };
+  bool have_rect = false;
+  for (int q = 0; q < quads; ++q) {
+    PdfiumQuadPointsF points {};
+    if (api.link_get_quad_points(link, q, &points) == 0) {
+      continue;
+    }
+    const float left = std::min(std::min(std::min(points.x1, points.x2),
+                                         points.x3), points.x4);
+    const float right = std::max(std::max(std::max(points.x1, points.x2),
+                                          points.x3), points.x4);
+    const float top = std::max(std::max(std::max(points.y1, points.y2),
+                                        points.y3), points.y4);
+    const float bottom = std::min(std::min(std::min(points.y1, points.y2),
+                                           points.y3), points.y4);
+    push_rect(left, top, right, bottom);
+    have_rect = true;
+  }
+  if (!have_rect) {
+    PdfiumRectF rect {};
+    if (api.link_get_annot_rect(link, &rect) != 0) {
+      push_rect(rect.left, rect.top, rect.right, rect.bottom);
+    }
+  }
+  *json += "]";
+  void* action = api.link_get_action(link);
+  const std::string uri = ReadActionUri(api, document, action);
+  *json += ",\"url\":\"" + JsonEscapeTitle(uri) + "\"";
+  const int dest_page =
+      ReadDestPage(api, document, api.link_get_dest(document, link), action);
+  if (dest_page >= 1) {
+    *json += ",\"dest\":" + std::to_string(dest_page);
+  } else {
+    *json += ",\"dest\":null";
+  }
+  *json += "}";
+}
+
+int ReadPdfStructure(const std::string& input_path,
+                     const std::string& output_path,
+                     const RenderJobParams& open_params,
+                     const ReadJobParams& read_params,
+                     JobResult* outcome) {
+  const std::string library_path = PdfiumLibraryPath();
+  void* library = dlopen(library_path.c_str(), RTLD_NOW | RTLD_LOCAL);
+  if (library == nullptr) {
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "pdfium_unavailable",
+                           "the pinned pdfium library cannot be opened"};
+    }
+    return 3;
+  }
+  PdfiumApi api{};
+  std::string missing;
+  if (!ResolvePdfium(library, &api, &missing)) {
+    dlclose(library);
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "pdfium_unavailable",
+                           "the pdfium symbol " + missing + " is absent"};
+    }
+    return 3;
+  }
+  api.init_library();
+  void* document = api.load_document(
+      input_path.c_str(),
+      open_params.password.empty() ? nullptr : open_params.password.c_str());
+  if (document == nullptr) {
+    const unsigned long load_error = api.get_last_error();
+    api.destroy_library();
+    if (load_error == 4) {
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "password_refused",
+                             "the document refuses the supplied password "
+                             "or asks for one"};
+      }
+      return 4;
+    }
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "read_failed",
+                           "the document is not a loadable PDF"};
+    }
+    return 4;
+  }
+  std::string json;
+  bool ok = true;
+  char count_line[192];
+  int written = std::snprintf(
+      count_line, sizeof(count_line),
+      "{\"event\":\"pdfium_read\",\"ok\":true,\"kind\":\"%s\",\"pages\":%d}\n",
+      read_params.kind.c_str(), api.get_page_count(document));
+  if (written > 0) {
+    WriteRenderEvent(std::string(
+        count_line, static_cast<size_t>(written) < sizeof(count_line) - 1
+                        ? static_cast<size_t>(written)
+                        : sizeof(count_line) - 1));
+  }
+  if (read_params.kind == "outline") {
+    json = "{\"kind\":\"outline\",\"outline\":[";
+    OutlineWalkBudget budget;
+    void* bookmark = api.bookmark_get_first_child(document, nullptr);
+    bool first = true;
+    while (bookmark != nullptr) {
+      if (!first) json += ",";
+      first = false;
+      std::string node_json;
+      ++budget.depth;
+      if (!ReadOutlineNode(api, document, bookmark, &budget, &node_json)) {
+        --budget.depth;
+        ok = false;
+        break;
+      }
+      --budget.depth;
+      json += node_json;
+      bookmark = api.bookmark_get_next_sibling(document, bookmark);
+    }
+    json += "]}";
+  } else {
+    json = "{\"kind\":\"links\",\"links\":[";
+    const int pages = api.get_page_count(document);
+    bool first = true;
+    for (int page_index = 0; page_index < pages; ++page_index) {
+      void* page = api.load_page(document, page_index);
+      if (page == nullptr) {
+        continue;
+      }
+      int start_pos = 0;
+      void* link = nullptr;
+      while (api.link_enumerate(page, &start_pos, &link) != 0 &&
+             link != nullptr) {
+        if (!first) json += ",";
+        first = false;
+        ReadOneLink(api, document, link, page_index + 1, &json);
+      }
+      api.close_page(page);
+    }
+    json += "]}";
+  }
+  api.close_document(document);
+  api.destroy_library();
+  if (!ok) {
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "read_failed",
+                           "the document structure stays inside the "
+                           "accepted read budget"};
+    }
+    return 4;
+  }
+  FILE* output = std::fopen(output_path.c_str(), "wb");
+  if (output == nullptr) {
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "read_failed",
+                           "the output structure cannot be written"};
+    }
+    return 5;
+  }
+  json += "\n";
+  const bool write_ok =
+      std::fwrite(json.data(), 1, json.size(), output) == json.size();
+  std::fclose(output);
+  if (!write_ok) {
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "read_failed",
+                           "the output structure cannot be written"};
+    }
+    return 5;
+  }
+  if (outcome != nullptr) {
+    *outcome = JobResult{0, "",
+                         "read the " + read_params.kind +
+                             " structure of the document, " +
+                             std::to_string(json.size()) + " bytes"};
+  }
+  return 0;
+}
+
 
 int RunXPCProcessProbe() {
   if (setpgid(0, 0) != 0) {
@@ -1360,6 +1883,42 @@ JobResult RunRenderJobCallback(const JobRequest& request) {
 [[maybe_unused]] const bool g_render_handler_registered =
     lestang::worker::RegisterJobCallbackHandler(
         lestang::sandbox::WorkerRole::kRender, RunRenderJobCallback);
+
+// Lot 600: the read role handler activation, the structure sibling of
+// the render handler. The handler only runs beneath the supervised
+// backend adapter, reads the outline or the links of the document
+// through the same pinned pdfium, and never touches a page bitmap: the
+// render parser keeps refusing a kind key and the read parser keeps
+// refusing a page, so the two roles stay isolated. A locked document
+// answers the same honest password refusal as the render route.
+JobResult RunReadJobCallback(const JobRequest& request) {
+  ReadJobParams read_params;
+  // The kind is required: a read job without a named structure is a
+  // refusal, never a silent default.
+  if (!ParseReadJobParams(request.role_params, &read_params)) {
+    return JobResult{lestang::worker::kExitInvalidRequest, "invalid_params",
+                     "the role params are not an accepted read request"};
+  }
+  // The opening secret of the document walks the same per-job file of
+  // lot 599, the role params JSON never carries it.
+  RenderJobParams open_params;
+  open_params.password = request.password;
+  JobResult outcome;
+  const int read_exit = ReadPdfStructure(
+      request.input_path, request.output_path, open_params, read_params,
+      &outcome);
+  if (read_exit != 0 && outcome.error_code.empty()) {
+    return JobResult{lestang::worker::kExitJobCallbackFailed, "read_failed",
+                     "the read handler refused the job"};
+  }
+  return outcome;
+}
+
+// The read role handler registers beside the render handler during
+// static initialization; the other platforms keep the role refused.
+[[maybe_unused]] const bool g_read_handler_registered =
+    lestang::worker::RegisterJobCallbackHandler(
+        lestang::sandbox::WorkerRole::kRead, RunReadJobCallback);
 #endif
 
 }  // namespace
@@ -1538,9 +2097,26 @@ int main(int argc, char** argv) {
         callback_refusal.exit_code ==
             lestang::worker::kExitJobCallbackFailed &&
         callback_refusal.error_code == "role_handler_unavailable";
+    // Lot 600: the read handler is the second activated role handler
+    // of the macOS backend. The standalone self-test binary carries no
+    // embedded pdfium, so the handler answers the same honest library
+    // refusal as the render handler, through its own kind params.
+    const bool read_handler_registered =
+        lestang::worker::HasJobCallbackHandler(
+            lestang::sandbox::WorkerRole::kRead);
+    self_test_request.role = lestang::sandbox::WorkerRole::kRead;
+    self_test_request.role_params = "{\"kind\":\"outline\"}";
+    const JobResult read_refusal =
+        lestang::worker::RunJobCallback(self_test_request);
+    const bool read_fail_closed =
+        read_refusal.exit_code ==
+            lestang::worker::kExitJobCallbackFailed &&
+        read_refusal.error_code == "pdfium_unavailable";
+    self_test_request.role_params = "";
     const bool callbacks_ok = render_handler_registered &&
                               render_fail_closed &&
-                              hostile_handlers_absent && callback_fail_closed;
+                              hostile_handlers_absent && callback_fail_closed &&
+                              read_handler_registered && read_fail_closed;
 #else
     const bool hostile_handlers_absent =
         !lestang::worker::HasJobCallbackHandler(
@@ -1548,7 +2124,9 @@ int main(int argc, char** argv) {
         !lestang::worker::HasJobCallbackHandler(
             lestang::sandbox::WorkerRole::kOcr) &&
         !lestang::worker::HasJobCallbackHandler(
-            lestang::sandbox::WorkerRole::kImage);
+            lestang::sandbox::WorkerRole::kImage) &&
+        !lestang::worker::HasJobCallbackHandler(
+            lestang::sandbox::WorkerRole::kRead);
     self_test_request.role = lestang::sandbox::WorkerRole::kRender;
     const JobResult callback_refusal =
         lestang::worker::RunJobCallback(self_test_request);
@@ -1603,16 +2181,44 @@ int main(int argc, char** argv) {
         params_defaults_ok && params_full_ok && params_order_ok &&
         params_refused && params_annot_true_ok && params_annot_false_ok &&
         params_annot_refused && params_password_refused;
+    // Lot 600: the strict read params parser answers its accepted and
+    // refused shapes on every platform: one kind string alone, the two
+    // accepted structures, anything else is a refusal.
+    ReadJobParams accepted_read_params;
+    const bool read_params_outline_ok =
+        ParseReadJobParams("{\"kind\":\"outline\"}", &accepted_read_params) &&
+        accepted_read_params.kind == "outline";
+    const bool read_params_links_ok =
+        ParseReadJobParams("{\"kind\":\"links\"}", &accepted_read_params) &&
+        accepted_read_params.kind == "links";
+    const bool read_params_refused =
+        !ParseReadJobParams("{}", &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"text\"}", &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"outline\",\"kind\":\"links\"}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":1}", &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"outline\",\"page\":2}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams("not json", &accepted_read_params);
+    // The render parser never accepts a kind key and the read parser
+    // never accepts a page: the two roles stay isolated.
+    const bool read_params_isolated =
+        !ParseRenderJobParams("{\"kind\":\"outline\"}", &accepted_params) &&
+        !ParseReadJobParams("{\"page\":2}", &accepted_read_params);
+    const bool read_params_ok = read_params_outline_ok &&
+                                read_params_links_ok &&
+                                read_params_refused && read_params_isolated;
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
-        render_params_ok;
+        render_params_ok && read_params_ok;
     std::fprintf(stderr,
-                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"role_params":%s,"network_handler":%s,"ok":%s}
+                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"role_params":%s,"read_params":%s,"network_handler":%s,"ok":%s}
 )json",
                  cli_ok ? "true" : "false",
                  limits_ok ? "true" : "false",
                  callbacks_ok ? "true" : "false",
                  render_params_ok ? "true" : "false",
+                 read_params_ok ? "true" : "false",
                  network_ok ? "true" : "false",
                  ok ? "true" : "false");
     return ok ? 0 : 1;
@@ -1649,7 +2255,7 @@ int main(int argc, char** argv) {
         const JobResult result{
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
-            "role must be render, ocr, image or network"};
+            "role must be render, read, ocr, image or network"};
         return EmitRefusal(request, result);
       }
       have_role = true;
@@ -1761,15 +2367,30 @@ int main(int argc, char** argv) {
     } else if (argument == "--role-params") {
       // Lot 597: the validated role params of the channel route ride the
       // command line as a strict JSON object string; the handler refuses
-      // anything the portable parser does not accept.
-      RenderJobParams parsed_params;
-      if (value[0] != '\0' &&
-          !ParseRenderJobParams(value, &parsed_params)) {
-        const JobResult result{
-            lestang::worker::kExitInvalidRequest,
-            "invalid_request",
-            "role params must be a compact JSON object of page and dpi"};
-        return EmitRefusal(request, result);
+      // anything the portable parser does not accept. Lot 600: the read
+      // role carries its kind alone, the strict parser of the role walks
+      // here, so the render parser keeps refusing a kind key and the
+      // read parser keeps refusing a page.
+      if (request.role == lestang::sandbox::WorkerRole::kRead) {
+        ReadJobParams parsed_read_params;
+        if (value[0] != '\0' &&
+            !ParseReadJobParams(value, &parsed_read_params)) {
+          const JobResult result{
+              lestang::worker::kExitInvalidRequest,
+              "invalid_request",
+              "role params must be a compact JSON object of kind"};
+          return EmitRefusal(request, result);
+        }
+      } else {
+        RenderJobParams parsed_params;
+        if (value[0] != '\0' &&
+            !ParseRenderJobParams(value, &parsed_params)) {
+          const JobResult result{
+              lestang::worker::kExitInvalidRequest,
+              "invalid_request",
+              "role params must be a compact JSON object of page and dpi"};
+          return EmitRefusal(request, result);
+        }
       }
       request.role_params = value;
     } else {

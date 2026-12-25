@@ -52,11 +52,19 @@
    the ObjC++ channel owns the PowerBox bookmark and the supervised
    XPC job of the documents service, the answer is the bitmap of the
    pinned pdfium, with the validated page, dpi and annotations
-   params. The confined shard pool keeps the READS ( text, search,
-   outline, links, docinfo, signatures ) and the tiles of the
-   password-open documents until the native route carries their own
-   ports; it renders nothing else on macOS. A refusal of the channel
-   is a refusal: no shard and no in-process render walk behind it.
+   params. A refusal of the channel is a refusal: no shard and no
+   in-process render walk behind it.
+    */
+/* Lot 599: the opening secret of a password-open document rides the
+   tile ask, the supervised job opens the document itself, so the
+   confined pool renders no tile on macOS anymore.
+    */
+/* Lot 600: the structure reads ride the native channel. The outline
+   and the links of a document walk the same macos_worker door with
+   the kind of the read and the stored secret of the document; the
+   confined pool keeps the READS the channel does not serve yet (
+   text, search, docinfo, signatures ) on macOS, a refusal of the
+   channel stays a refusal: no shard read walks behind it.
     */
 import 'dart:async';
 import 'dart:convert';
@@ -202,6 +210,17 @@ bool nativeTileBitmapOk(Uint8List bytes, int widthPx, int heightPx) {
   if (w < 1 || h < 1 || w != widthPx || h != heightPx) return false;
   final rowBytes = ((w * 3 + 3) ~/ 4) * 4;
   return bytes.length == 54 + rowBytes * h;
+}
+
+/// Lot 600: the shape check of a native read answer. The ok signal, the
+/// kind the answer names and the structure list must all answer, a
+/// mismatch with the ask or any other shape is an honest refusal (null),
+/// never a guessed structure.
+List<dynamic>? nativeReadStructureOf(Map<String, dynamic> raw, String kind) {
+  if (raw['ok'] is! bool || raw['ok'] != true) return null;
+  if (raw['kind'] != kind) return null;
+  final structure = raw[kind];
+  return structure is List ? structure : null;
 }
 
 class _PdfWorkerShard {
@@ -1591,8 +1610,9 @@ class PdfRenderClient {
          behind the channel. Lot 599: the opening secret of a
          password-open document rides the ask with the tile, the
          supervised job opens the document itself, so the confined pool
-         renders no tile on macOS anymore; it keeps the reads until the
-         native read ports exist. */
+         renders no tile on macOS anymore; it keeps the reads the
+         channel does not serve yet ( lot 600 walks the outline and
+         the links to the native door ). */
       if (Platform.isMacOS) {
         if (!nativeTileRouteFits(
             rotation: rotation, invert: invert, crop: crop)) {
@@ -1664,6 +1684,25 @@ class PdfRenderClient {
     return bytes;
   }
 
+  /* Lot 600: the native channel structure read of macOS. The ask walks
+     the macos_worker door with the kind of the read and the stored
+     secret of the document, the answer walks the shape check then the
+     pure parser of the domain. A refusal of the channel is a refusal:
+     the honest answer of a read is the empty structure, exactly the
+     one the confined pool answers when its own door refuses. */
+  Future<List<T>> _readNative<T>(String path, String kind,
+      List<T> Function(dynamic) parse) async {
+    final r = await readPdfStructure(MacosWorkerReadRequest(
+        path: path, kind: kind, password: _passwords[path]));
+    final structure = nativeReadStructureOf(r.raw, kind);
+    if (structure == null) {
+      renderDebugLog('native read refused ( ${r.errorCode} ): '
+          '${r.message}');
+      return const [];
+    }
+    return parse(structure);
+  }
+
   /// Renders one page to RAW BGRA pixels, the routing of the pool
   /// answers the shard.
   Future<PdfRawTile?> renderRaw(String path, int page, double scale,
@@ -1727,14 +1766,23 @@ class PdfRenderClient {
     return _shards[_front].signatures(path, trusted: trusted);
   }
 
-
-  /// The outline of the document, the front shard answers.
+  /// The outline of the document, the front shard answers off macOS.
   Future<List<OutlineNode>> outline(String path) {
+    /* Lot 600: on macOS the outline rides the native channel door, the
+       confined pool keeps the reads the channel does not serve yet. */
+    if (Platform.isMacOS) {
+      return _readNative(path, 'outline', outlineFromWorker);
+    }
     return _shards[_front].outline(path);
   }
 
-  /// The links of the document, the front shard answers.
+  /// The links of the document, the front shard answers off macOS.
   Future<List<PageLink>> links(String path) {
+    /* Lot 600: on macOS the links ride the native channel door too,
+       the same supervised read job names its own kind. */
+    if (Platform.isMacOS) {
+      return _readNative(path, 'links', linksFromWorker);
+    }
     return _shards[_front].links(path);
   }
 

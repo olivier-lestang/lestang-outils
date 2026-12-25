@@ -43,6 +43,8 @@ int main() {
   Pin("parse OCR role", lestang::worker::ParseJobRole("ocr", &role) &&
                            role == lestang::sandbox::WorkerRole::kOcr);
   Pin("reject unknown role", !lestang::worker::ParseJobRole("unknown", &role));
+  Pin("parse read role", lestang::worker::ParseJobRole("read", &role) &&
+                             role == lestang::sandbox::WorkerRole::kRead);
 
   lestang::sandbox::BuildMode build_mode = lestang::sandbox::BuildMode::kDebug;
   Pin("parse release build mode",

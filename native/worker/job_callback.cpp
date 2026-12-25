@@ -16,6 +16,9 @@ CallbackRegistryEntry g_callback_registry[] = {
     {lestang::sandbox::WorkerRole::kOcr, nullptr},
     {lestang::sandbox::WorkerRole::kImage, nullptr},
     {lestang::sandbox::WorkerRole::kNetwork, nullptr},
+    // Lot 600: the document structure reads keep their own registry slot,
+    // the role stays refused until a platform registers its handler.
+    {lestang::sandbox::WorkerRole::kRead, nullptr},
 };
 
 bool IsKnownRole(lestang::sandbox::WorkerRole role) {

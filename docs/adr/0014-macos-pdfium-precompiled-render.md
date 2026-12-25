@@ -73,6 +73,11 @@ The decision was taken by the project owner on 25 December 2026.
   answers the pdfium password error as an honest refusal. The transport
   decision lives in ADR 0013, no new PDFium decision walks with it and
   the artifact stays pinned.
+- Lot 600 opens the structure reads on that channel (ADR 0013, Lot 600
+  revision): the outline and the links answer through the bookmark,
+  destination, action, link and quadpoint surfaces of the same pinned
+  library, resolved from the same single dlopen. The read changes no
+  PDFium decision and the artifact stays pinned.
 
 ## Measured lesson: App Sandbox implies library validation
 

@@ -16,7 +16,9 @@ enum XPCServiceRole: String {
     var allowedJobRoles: Set<String> {
         switch self {
         case .documents:
-            return ["render", "ocr", "image"]
+            // Lot 600: the read role joins the documents service, the
+            // structure reads answer the same supervised pdfium.
+            return ["render", "read", "ocr", "image"]
         case .network:
             return ["network"]
         }
@@ -38,8 +40,8 @@ enum XPCRequest {
             return error("invalid_job", "jobId must be a safe 1...128 character identifier.")
         }
         guard let role = request["role"] as? String,
-              ["render", "ocr", "image", "network"].contains(role) else {
-            return error("invalid_job", "role must be render, ocr, image or network.")
+              ["render", "read", "ocr", "image", "network"].contains(role) else {
+            return error("invalid_job", "role must be render, read, ocr, image or network.")
         }
         guard serviceRole.allowedJobRoles.contains(role) else {
             return error("invalid_role", "This XPC service cannot execute the requested role.")

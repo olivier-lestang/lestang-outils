@@ -72,45 +72,68 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
         // Lot 598: the annotations boolean joins the accepted keys, the
         // strict true and false literals alone ride the command line and
         // the worker parser pins the same shapes again.
+        // Lot 600: the read role joins the params protocol with its kind
+        // string alone, the worker parser pins the same two structures.
         var roleParamsJson: String? = nil
         if let rawParams = dictionary["params"] {
-            guard roleName == "render", let params = rawParams as? [String: Any] else {
+            guard roleName == "render" || roleName == "read",
+                  let params = rawParams as? [String: Any] else {
                 reply(XPCRequest.error("invalid_job",
-                    "params are accepted for render jobs only.") as NSDictionary)
+                    "params are accepted for render and read jobs only.") as NSDictionary)
                 return
             }
-            for key in params.keys {
-                if key != "page" && key != "dpi" && key != "annotations" {
-                    reply(XPCRequest.error("invalid_job",
-                        "params accept only page, dpi and annotations.") as NSDictionary)
-                    return
-                }
-            }
-            var parts: [String] = []
-            for (key, range) in [("page", 1...10000), ("dpi", 10...1200)] {
-                if let value = params[key] {
-                    guard let number = value as? NSNumber,
-                          number.int64Value >= Int64(range.lowerBound),
-                          number.int64Value <= Int64(range.upperBound),
-                          Double(number.int64Value) == number.doubleValue.rounded() else {
+            if roleName == "read" {
+                // The read kind names one structure, the strict string
+                // alone rides the command line, anything else is a
+                // refusal.
+                for key in params.keys {
+                    if key != "kind" {
                         reply(XPCRequest.error("invalid_job",
-                            "\(key) is outside the accepted range.") as NSDictionary)
+                            "params accept only kind.") as NSDictionary)
                         return
                     }
-                    parts.append("\"\(key)\":\(number.intValue)")
                 }
-            }
-            if let value = params["annotations"] {
-                guard let number = value as? NSNumber,
-                      CFGetTypeID(number) == CFBooleanGetTypeID() else {
+                guard let kind = params["kind"] as? String,
+                      kind == "outline" || kind == "links" else {
                     reply(XPCRequest.error("invalid_job",
-                        "annotations accepts only true or false.") as NSDictionary)
+                        "kind must be outline or links.") as NSDictionary)
                     return
                 }
-                parts.append("\"annotations\":\(number.boolValue ? "true" : "false")")
-            }
-            if !parts.isEmpty {
-                roleParamsJson = "{" + parts.joined(separator: ",") + "}"
+                roleParamsJson = "{\"kind\":\"\(kind)\"}"
+            } else {
+                for key in params.keys {
+                    if key != "page" && key != "dpi" && key != "annotations" {
+                        reply(XPCRequest.error("invalid_job",
+                            "params accept only page, dpi and annotations.") as NSDictionary)
+                        return
+                    }
+                }
+                var parts: [String] = []
+                for (key, range) in [("page", 1...10000), ("dpi", 10...1200)] {
+                    if let value = params[key] {
+                        guard let number = value as? NSNumber,
+                              number.int64Value >= Int64(range.lowerBound),
+                              number.int64Value <= Int64(range.upperBound),
+                              Double(number.int64Value) == number.doubleValue.rounded() else {
+                            reply(XPCRequest.error("invalid_job",
+                                "\(key) is outside the accepted range.") as NSDictionary)
+                            return
+                        }
+                        parts.append("\"\(key)\":\(number.intValue)")
+                    }
+                }
+                if let value = params["annotations"] {
+                    guard let number = value as? NSNumber,
+                          CFGetTypeID(number) == CFBooleanGetTypeID() else {
+                        reply(XPCRequest.error("invalid_job",
+                            "annotations accepts only true or false.") as NSDictionary)
+                        return
+                    }
+                    parts.append("\"annotations\":\(number.boolValue ? "true" : "false")")
+                }
+                if !parts.isEmpty {
+                    roleParamsJson = "{" + parts.joined(separator: ",") + "}"
+                }
             }
         }
         // Lot 599: the opening secret of the document rides the request

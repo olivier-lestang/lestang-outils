@@ -3,7 +3,9 @@
    the flag the same way it owns the bookmark, Dart only names the page it
    wants with or without the baked annotations of the file. Lot 599 adds
    the opening secret of a password-open document: the channel walks it
-   into the per-job password file of the supervised job. */
+   into the per-job password file of the supervised job. Lot 600 adds the
+   structure reads: the outline and the links of a document answer the
+   same supervised route, Dart only names the kind it asks for. */
 import 'package:flutter/services.dart';
 
 const MethodChannel macosWorkerChannel = MethodChannel('macos_worker');
@@ -116,6 +118,116 @@ Future<MacosWorkerRenderResult> renderPdfPage(
     );
   } catch (error) {
     return MacosWorkerRenderResult(
+      errorCode: 'macos_worker_channel_failed',
+      message: '$error',
+    );
+  }
+}
+
+/// One structure read request of the native channel ( lot 600 ). The
+/// kind names what the supervised job reads, the outline or the links of
+/// the document; the executable path, the bookmark and the job limits
+/// stay owned by the native channel exactly like the render asks.
+class MacosWorkerReadRequest {
+  const MacosWorkerReadRequest({
+    required this.path,
+    required this.kind,
+    this.password,
+  });
+
+  final String path;
+
+  /// The structure the read asks for: 'outline' or 'links', the two
+  /// accepted kinds of the channel contract.
+  final String kind;
+
+  /// Lot 599: the opening secret of a password-open document, null keeps
+  /// the passwordless ask. The channel walks it into the per-job password
+  /// file of the supervised job, it never rides the command line.
+  final String? password;
+
+  Map<String, dynamic> toMap() {
+    final map = <String, dynamic>{
+      'path': path,
+      'kind': kind,
+    };
+    if (password != null) map['password'] = password;
+    return map;
+  }
+}
+
+class MacosWorkerReadResult {
+  const MacosWorkerReadResult({
+    this.ok = false,
+    this.errorCode = '',
+    this.message = '',
+    this.kind = '',
+    this.structure,
+    this.raw = const <String, dynamic>{},
+  });
+
+  final bool ok;
+  final String errorCode;
+  final String message;
+
+  /// The kind the answer names, 'outline' or 'links'. A mismatch with
+  /// the ask is a refusal: the shape check of the facade reads it.
+  final String kind;
+
+  /// The structure the supervised job read, the outline nodes or the
+  /// links of the document. Hostile data never reads as success: [ok]
+  /// and [kind] are the single success signals.
+  final dynamic structure;
+
+  /// The raw answer of the channel, for diagnostics only.
+  final Map<String, dynamic> raw;
+
+  factory MacosWorkerReadResult.fromMap(Map<dynamic, dynamic> map) {
+    final dynamic ok = map['ok'];
+    final dynamic errorCode = map['errorCode'];
+    final dynamic message = map['message'];
+    final dynamic kind = map['kind'];
+    final dynamic structure = map['outline'] ?? map['links'];
+    return MacosWorkerReadResult(
+      ok: ok is bool && ok,
+      errorCode: errorCode is String ? errorCode : '',
+      message: message is String ? message : '',
+      kind: kind is String ? kind : '',
+      structure: structure,
+      raw: Map<String, dynamic>.from(map),
+    );
+  }
+}
+
+/// Reads the outline or the links of a document through the native macOS
+/// worker channel. The channel owns the PowerBox bookmark, the supervised
+/// XPC job and the JSON parse; every unavailable channel, refused job or
+/// malformed answer is an error result, never an in-process fallback.
+Future<MacosWorkerReadResult> readPdfStructure(
+    MacosWorkerReadRequest request) async {
+  try {
+    final Map<dynamic, dynamic>? answer =
+        await macosWorkerChannel.invokeMethod<Map<dynamic, dynamic>>(
+            'read', request.toMap());
+    if (answer == null) {
+      return const MacosWorkerReadResult(
+        errorCode: 'macos_worker_channel_failed',
+        message: 'the macOS worker channel answered null',
+      );
+    }
+    return MacosWorkerReadResult.fromMap(answer);
+  } on MissingPluginException {
+    return const MacosWorkerReadResult(
+      errorCode: 'macos_worker_unavailable',
+      message: 'the macOS worker channel is unavailable',
+    );
+  } on PlatformException catch (error) {
+    return MacosWorkerReadResult(
+      errorCode: error.code,
+      message: error.message ?? 'the macOS worker channel refused the job',
+    );
+  } catch (error) {
+    return MacosWorkerReadResult(
       errorCode: 'macos_worker_channel_failed',
       message: '$error',
     );

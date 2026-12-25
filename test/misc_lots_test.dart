@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-599).
+   the living comment walks here too (0 pins of 311-600).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
@@ -14,7 +14,8 @@ import 'package:lestang_outils/core/image_edge.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/os_sandbox/src/macos_worker_client.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
-    show nativeTileDpiOf, nativeTileRouteFits, nativeTileBitmapOk;
+    show nativeTileDpiOf, nativeTileRouteFits, nativeTileBitmapOk,
+        nativeReadStructureOf;
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart' show EditorPermissions;
@@ -1157,7 +1158,7 @@ void main() {
     });
 
     test('CI validates the XPC bundle on macOS', () {
-      expect(ci, contains('311-599'));
+      expect(ci, contains('311-600'));
       expect(ci, contains('tools/ci/test_macos_xpc.sh'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -1336,6 +1337,115 @@ void main() {
       expect(facade, contains('password: _passwords[path]'));
       expect(facade, contains('renderPdfPage(MacosWorkerRenderRequest('));
       expect(facade, isNot(contains('_passwords.containsKey(path)')));
+    });
+  });
+
+  group('Lot 600', () {
+    /* Lot 600: the structure reads (outline and links) leave the pool and
+       ride the macos_worker channel through the new read role. The facade
+       shape-checks the answer, a mismatch or a hostile shape is an honest
+       refusal, never a guessed structure. */
+
+    test('the shape check accepts only the exact answer of the ask', () {
+      const outline = <String, dynamic>{
+        'ok': true,
+        'kind': 'outline',
+        'outline': <dynamic>[<String, dynamic>{'title': 'First chapter'}],
+      };
+      expect(
+          nativeReadStructureOf(outline, 'outline'),
+          isA<List<dynamic>>()
+              .having((l) => l.length, 'length', 1)
+              .having((l) => (l[0] as Map)['title'], 'title', 'First chapter'));
+      /* a kind mismatch with the ask is a refusal */
+      expect(nativeReadStructureOf(outline, 'links'), isNull);
+      /* ok false, ok absent or a non-bool ok never reads as success */
+      expect(
+          nativeReadStructureOf(
+              <String, dynamic>{'ok': false, 'kind': 'outline', 'outline': <dynamic>[]},
+              'outline'),
+          isNull);
+      expect(
+          nativeReadStructureOf(<String, dynamic>{
+            'kind': 'outline',
+            'outline': <dynamic>[]
+          }, 'outline'),
+          isNull);
+      expect(
+          nativeReadStructureOf(<String, dynamic>{
+            'ok': 1,
+            'kind': 'outline',
+            'outline': <dynamic>[]
+          }, 'outline'),
+          isNull);
+      /* the structure itself must be a list, anything else is a refusal */
+      expect(
+          nativeReadStructureOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'outline',
+            'outline': <String, dynamic>{'title': 'hostile'}
+          }, 'outline'),
+          isNull);
+      expect(
+          nativeReadStructureOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'links',
+            'links': <String, dynamic>{'url': 'hostile'}
+          }, 'links'),
+          isNull);
+    });
+
+    test('the read request stays thin and carries the secret only on ask',
+        () {
+      const bare = MacosWorkerReadRequest(path: '/tmp/document.pdf', kind: 'outline');
+      expect(bare.password, isNull);
+      expect(bare.toMap().containsKey('password'), isFalse);
+      expect(bare.toMap()['kind'], 'outline');
+      const locked =
+          MacosWorkerReadRequest(path: '/tmp/document.pdf', kind: 'links', password: 'secret');
+      expect(locked.toMap()['password'], 'secret');
+      /* the thin contract keeps its shape */
+      expect(locked.toMap().containsKey('workerPath'), isFalse);
+      expect(locked.toMap().containsKey('bookmark'), isFalse);
+    });
+
+    test('the read result parses the answer and refuses hostile shapes', () {
+      final read = MacosWorkerReadResult.fromMap(<dynamic, String>{
+        'ok': 'true',
+        'kind': 'outline',
+        'outline': '[hostile]',
+      });
+      expect(read.ok, isFalse, reason: 'a string ok never reads as success');
+      expect(read.kind, 'outline');
+      expect(read.structure, '[hostile]');
+      final answered = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'kind': 'links',
+        'links': <dynamic>[
+          <String, dynamic>{'url': 'https://example.com/lestang'}
+        ],
+        'errorCode': 'none',
+        'message': 'the supervised job read the links',
+      });
+      expect(answered.ok, isTrue);
+      expect(answered.kind, 'links');
+      expect(answered.errorCode, 'none');
+      expect(answered.message, 'the supervised job read the links');
+      expect(answered.structure, isA<List<dynamic>>());
+      /* hostile field shapes fall back to the honest empty defaults */
+      final hostile = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': 'yes',
+        'errorCode': 4,
+        'message': <dynamic>['no'],
+        'kind': 12,
+      });
+      expect(hostile.ok, isFalse);
+      expect(hostile.errorCode, '');
+      expect(hostile.message, '');
+      expect(hostile.kind, '');
+      expect(hostile.structure, isNull);
+      /* the constant default result stays a refusal */
+      expect(const MacosWorkerReadResult().ok, isFalse);
     });
   });
 }

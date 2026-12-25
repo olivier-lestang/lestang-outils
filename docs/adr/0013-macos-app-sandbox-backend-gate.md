@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision, the native channel route in the Lot 597 revision, the tile route of the editor in the Lot 598 revision and the password route of the channel in the Lot 599 revision)
+Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision, the native channel route in the Lot 597 revision, the tile route of the editor in the Lot 598 revision, the password route of the channel in the Lot 599 revision and the structure reads of the channel in the Lot 600 revision)
 
 ## Context
 
@@ -326,6 +326,34 @@ of the parser on every platform, and the portable worker compiles prove
 the CLI again. The retirement of the pool itself stays a separate lot:
 the reading calls still need it on macOS, and the other platforms keep
 their own routes until their native doors exist.
+
+## Lot 600
+
+Lot 600 opens the native read ports of the channel with the two
+structure reads: the outline (bookmarks) and the links of the document
+answer the same supervised route as the tiles, so the confined Dart pool
+keeps only the reading calls the channel does not serve yet (text,
+search, docinfo, signatures). The read walks its own worker role, so the
+strict render parser never accepts a `kind` key and the strict read
+parser never accepts a `page`: the role params of a read name exactly
+one structure, `outline` or `links`, and anything else answers
+`invalid_params`. The documents service joins the role to its params
+protocol with the same honest refusal messages, the ObjC++ channel
+gains a `read` method beside `render`, and the thin Dart client names
+only the document and the kind it asks for. The opening secret of a
+password-open document rides the ask exactly like the tile route of lot
+599: the per-job password file, never the command line. The worker
+resolves the bookmark, destination, action, link and quadpoint surfaces
+of the same pinned pdfium and writes the structure JSON to the plain
+output file of the job; the budgets of the walk (4096 nodes, 64 levels)
+answer a hostile circular outline with the honest `read_failed` refusal
+instead of a truncated guess. The CI probe of the channel reads a real
+fixture with a real outline and a real link annotation, so the measured
+evidence proves the structure extraction, not an empty answer. A refusal
+of the channel is a refusal: the facade answers the empty structure
+exactly like the confined pool answers its own refusals, and no read
+walks an in-process path behind the door. The remaining reading calls
+(text, search) and the pool retirement stay separate lots.
 
 ## Consequences
 
