@@ -1,0 +1,74 @@
+[√] Flutter (Channel stable, 3.50.1, on Microsoft Windows [Version 10.0.26100.34034], locale en-US) [1,067ms]
+    • Flutter version 3.50.1 on channel stable at C:\hostedtoolcache\windows\flutter\stable-3.50.1-x64\flutter
+    • Upstream repository https://github.com/flutter/flutter.git
+    • Framework revision ae9b586f34 (5 weeks ago), 2026-11-18 17:01:07 -0800
+    • Engine revision 4d35714800
+    • Dart version 3.14.0
+    • DevTools version 2.61.0
+    • Feature flags: enable-web, enable-linux-desktop, enable-macos-desktop, enable-windows-desktop, enable-android, enable-ios, cli-animations, enable-native-assets, enable-record-use, enable-swift-package-manager, omit-legacy-version-file, enable-lldb-debugging, enable-uiscene-migration
+
+[√] Windows Version (Windows 11 or higher, 24H2, 2009) [2.7s]
+
+[!] Android toolchain - develop for Android devices (Android SDK version 37.0.0) [17.6s]
+    • Android SDK at C:\Android\android-sdk
+    • Emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
+    • Platform android-38.0-beta1, build-tools 37.0.0
+    • ANDROID_HOME = C:\Android\android-sdk
+    • ANDROID_SDK_ROOT = C:\Android\android-sdk
+    • Java binary at: C:\hostedtoolcache\windows\Java_Temurin-Hotspot_jdk\17.0.21-100000002\x64\bin\java
+      This JDK is specified by the JAVA_HOME environment variable.
+      To manually set the JDK path, use: `flutter config --jdk-dir="path/to/jdk"`.
+    • Java version OpenJDK Runtime Environment Temurin-17.0.21.1+2 (build 17.0.21.1+2)
+    ! Some Android licenses not accepted. To resolve this, run: flutter doctor --android-licenses
+
+[√] Chrome - develop for the web [445ms]
+    • Chrome at C:\Program Files\Google\Chrome\Application\chrome.exe
+
+[√] Visual Studio - develop Windows apps (Visual Studio Enterprise 2026 18.13.0) [444ms]
+    • Visual Studio at C:\Program Files\Microsoft Visual Studio\18\Enterprise
+    • Visual Studio Enterprise 2026 version 18.13.12503.80
+    • Windows 10 SDK version 10.0.26100.0
+
+[√] Connected device (2 available) [7.6s]
+    • Windows (desktop) • windows • windows-x64    • Microsoft Windows [Version 10.0.26100.34034]
+    • Chrome (web)      • chrome  • web-javascript • unknown
+
+[√] Network resources [694ms]
+    • All expected network resources are available.
+
+! Doctor found issues in 1 category.
+===== Windows worker build path =====
+cmake available: C:\Program Files\CMake\bin\cmake.exe
+===== Windows worker self-test ===== 
+-- Building for: Visual Studio 18 2026
+-- The CXX compiler identification is MSVC 19.52.37032.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files/Microsoft Visual Studio/18/Enterprise/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (13.9s)
+-- Generating done (0.0s)
+CMake Warning (unused-cli):
+  Manually-specified variables were not used by the project:
+
+    CMAKE_BUILD_TYPE
+
+
+-- Build files have been written to: D:/a/lestang-outils/lestang-outils/worker-build
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  1>Checking Build System
+  Building Custom Rule D:/a/lestang-outils/lestang-outils/windows/worker/CMakeLists.txt
+  main.cpp
+  job.cpp
+  job_callback.cpp
+  job_io.cpp
+  job_network_callback.cpp
+  pdf_crypt_native.cpp
+  Generating Code...
+     Creating library D:/a/lestang-outils/lestang-outils/worker-build/Debug/LestangPdfEditorWorker.lib and object D:/a/lestang-outils/lestang-outils/worker-build/Debug/LestangPdfEditorWorker.exp
+  LestangPdfEditorWorker.vcxproj -> D:\a\lestang-outils\lestang-outils\worker-build\worker\LestangPdfEditorWorker.exe
+{"event":"docinfo_probe","field":true,"decode":true,"nav":true,"skeleton":true,"inflate":true,"inflate_refused":true,"encrypt":true,"report":true,"password_report":false,"body":true}
+{"event":"docinfo_probe_json","empty":{"scheme":"rc4_128","labelKey":"pdf-crypt-rc4-128","v":2,"r":3,"p":-44,"lengthBits":128,"encryptMetadata":true,"cfm":"","filter":"Standard","certificateLocked":false,"userEmpty":false,"userValid":false,"ownerValid":false,"permsGranted":["pdf-crypt-p-print","pdf-crypt-p-copy","pdf-crypt-p-fill","pdf-crypt-p-extract","pdf-crypt-p-assemble","pdf-crypt-p-hqprint"],"permsDenied":["pdf-crypt-p-modify","pdf-crypt-p-annot"],"signed":false},"password":{"scheme":"rc4_128","labelKey":"pdf-crypt-rc4-128","v":2,"r":3,"p":-44,"lengthBits":128,"encryptMetadata":true,"cfm":"","filter":"Standard","certificateLocked":false,"userEmpty":false,"userValid":false,"ownerValid":false,"permsGranted":["pdf-crypt-p-print","pdf-crypt-p-copy","pdf-crypt-p-fill","pdf-crypt-p-extract","pdf-crypt-p-assemble","pdf-crypt-p-hqprint"],"permsDenied":["pdf-crypt-p-modify","pdf-crypt-p-annot"]}
+{"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":true,"resource_limits":true,"role_handlers":true,"role_params":true,"read_params":true,"image_params":true,"docinfo_scan":false,"signature_scan":true,"image_scan":true,"network_handler":true,"ok":false}
