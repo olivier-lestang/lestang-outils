@@ -638,6 +638,7 @@ int RunXPCSelfTest() {
 // POSIX stays out of this path.
 int RenderPdfPageToBitmap(const std::string& input_path,
                           const std::string& output_path,
+                          const RenderJobParams& render_params,
                           JobResult* outcome);
 
 std::string EscapeProbeJson(const std::string& value) {
