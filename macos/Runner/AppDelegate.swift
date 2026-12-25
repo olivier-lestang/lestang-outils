@@ -224,6 +224,22 @@ private final class XPCIntegrationProbe {
       print("XPC_PDF_RENDER_DETAIL \(String(describing: response))")
       try require(response["ok"] as? Bool == true, "pdf-render", response)
       print("XPC_PDF_RENDER_PROBE_OK")
+      // Lot 596: the render role handler is activated, so the production
+      // runJob protocol renders the same document for real. The response
+      // carries the measured output evidence of the supervised run.
+      let productionJob = try call(.documents) { client, completion in
+        client.runJob(["jobId": "lot-596-native-probe", "role": "render",
+                       "bookmark": bookmark], completion: completion)
+      }
+      print("XPC_PRODUCTION_RENDER_DETAIL \(String(describing: productionJob))")
+      try require(productionJob["ok"] as? Bool == true &&
+                  (productionJob["backend"] as? String) == "macos_app_sandbox" &&
+                  (productionJob["outputBytes"] as? Int ?? 0) > 0 &&
+                  (productionJob["outputBitmapHeader"] as? Bool == true) &&
+                  (productionJob["outputWidthPx"] as? Int ?? 0) > 0 &&
+                  (productionJob["outputHeightPx"] as? Int ?? 0) > 0,
+                  "production-render", productionJob)
+      print("XPC_PRODUCTION_RENDER_OK")
       return 0
     } catch let error as XPCIntegrationProbeError {
       print("XPC_PDF_RENDER_PROBE_FAILED: \(error)")
@@ -281,10 +297,12 @@ private final class XPCIntegrationProbe {
                     "ping-\(role.rawValue)", response)
       }
 
-      // The production backend is registered (lot 595): a valid documents
-      // job now reaches the supervised worker through the real runJob
-      // protocol and answers the measured refusal of the empty role handler
-      // registry. The network production route keeps its own gate.
+      // The production backend is registered (lot 595) and the render role
+      // handler is activated (lot 596). The text fixture of this probe is
+      // not a PDF, so the render job answers the honest render refusal of
+      // the activated handler, never the empty-registry refusal. OCR keeps
+      // the role_handler_unavailable refusal. The network production route
+      // keeps its own gate.
       guard let documentURL = documentURL else {
         throw XPCIntegrationProbeError.failed("job-fixture: no document supplied")
       }
@@ -300,14 +318,28 @@ private final class XPCIntegrationProbe {
       }
 
       let documentsJob = try call(.documents) { client, completion in
-        client.runJob(["jobId": "lot-595-native-probe", "role": "render",
+        client.runJob(["jobId": "lot-596-native-probe", "role": "render",
                        "bookmark": bookmark], completion: completion)
       }
       print("XPC_PRODUCTION_JOB_DETAIL \(String(describing: documentsJob))")
+      let documentsError = documentsJob["errorCode"] as? String
       try require(documentsJob["ok"] as? Bool == false &&
-                  documentsJob["errorCode"] as? String == "role_handler_unavailable" &&
-                  (documentsJob["backend"] as? String) == "macos_app_sandbox",
+                  (documentsJob["backend"] as? String) == "macos_app_sandbox" &&
+                  documentsError != "role_handler_unavailable" &&
+                  (documentsError == "render_failed" ||
+                   documentsError == "pdfium_unavailable"),
                   "production-documents-refusal", documentsJob)
+
+      // Lot 596: only the render handler is activated; OCR keeps the
+      // empty-registry refusal of the callback registry.
+      let ocrJob = try call(.documents) { client, completion in
+        client.runJob(["jobId": "lot-596-native-probe", "role": "ocr",
+                       "bookmark": bookmark], completion: completion)
+      }
+      print("XPC_PRODUCTION_OCR_DETAIL \(String(describing: ocrJob))")
+      try require(ocrJob["ok"] as? Bool == false &&
+                  (ocrJob["errorCode"] as? String) == "role_handler_unavailable",
+                  "production-ocr-refusal", ocrJob)
 
       let networkJob = try call(.network) { client, completion in
         client.runJob(["jobId": "lot-595-native-probe", "role": "network"], completion: completion)
