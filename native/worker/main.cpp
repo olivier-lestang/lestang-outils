@@ -1052,7 +1052,7 @@ bool SupervisedXPCContextPresent(std::string* detail) {
 JobResult RunMacOSJobBackend(const JobRequest& request) {
   std::string supervision_detail;
   if (!SupervisedXPCContextPresent(&supervision_detail)) {
-    return JobResult{kExitSandboxUnavailable, "sandbox_supervision_unverified",
+    return JobResult{lestang::worker::kExitSandboxUnavailable, "sandbox_supervision_unverified",
                      supervision_detail +
                          "; the macOS backend only runs jobs launched by a "
                          "supervised XPC service"};
@@ -1075,7 +1075,7 @@ JobResult RunMacOSJobBackend(const JobRequest& request) {
     return refusal;
   }
   if (!lestang::worker::HasJobCallbackHandler(request.role)) {
-    return JobResult{kExitSandboxUnavailable, "role_handler_unavailable",
+    return JobResult{lestang::worker::kExitSandboxUnavailable, "role_handler_unavailable",
                      "no native handler is registered for this role"};
   }
   return lestang::worker::RunJobCallback(request);
