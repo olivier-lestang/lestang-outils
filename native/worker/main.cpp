@@ -1648,7 +1648,7 @@ int main(int argc, char** argv) {
       // command line as a strict JSON object string; the handler refuses
       // anything the portable parser does not accept.
       RenderJobParams parsed_params;
-      if (!value.empty() &&
+      if (value[0] != '\0' &&
           !ParseRenderJobParams(value, &parsed_params)) {
         const JobResult result{
             lestang::worker::kExitInvalidRequest,
