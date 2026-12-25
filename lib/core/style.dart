@@ -9,6 +9,9 @@
     */
 import 'package:flutter/material.dart';
 
+import 'package:lestang_outils/core/pixel_snap.dart'
+    show snapPx, dprOf;
+
 /// The typographic scale of the whole application ( lot 145 ): one size per role, from the status bar to the display logo, so every screen reads the same.
 const double kFsMicro = 10.0; // status bar, micro labels
 const double kFsCaption = 11.0; // panel group headers, tooltips
@@ -32,6 +35,11 @@ const double kFsDisplay = 28.0; // big display ( logo text, glyphs )
 /// and badge of the app centres its INK, not only a box. Read it with
 /// the default TextHeightBehavior: the flags that drop the first
 /// ascent would undo the arithmetic.
+/// Lot 607: the constant stays here, the SNAP walks the shared module
+/// - the callers read snappedInkHeight( fontSize, dprOf( context ) )
+/// of core/pixel_snap.dart so the line box lands on the physical grid
+/// ( a bare 1.125 line of an 11 px field paints between two rows );
+/// this file and the module are the only two places the factor lives.
 const double kInkCenteredHeight = 1.125;
 
 /// The fallback families of the text that carries the content of
@@ -42,8 +50,8 @@ const double kInkCenteredHeight = 1.125;
 /// engine walks the list and picks the first family that owns the
 /// glyph, an absent family answers nothing and the walk goes on:
 /// the hanzi of Windows ( Microsoft YaHei ), of macOS ( PingFang
-/// SC ), of Linux ( Noto Sans CJK ), the korean, the japanese, the
-/// thai, the devanagari, the bengali and the arabic follow the same
+/// SC ), of Linux ( Noto Sans CJK ), the korean, the japanese,
+/// the thai, the devanagari, the bengali and the arabic follow the same
 /// road.
 const List<String> kUserTextFallbackFamilies = [
   'Microsoft YaHei', // windows, hanzi
@@ -83,13 +91,17 @@ const double kMaxTextScale = 1.4;
 /* Flutter paints text as vectors at the physical resolution of the
    screen ( devicePixelRatio ), so a logical pixel is always crisp,
    whatever the DPI; this helper only makes the SIZE follow the
-   accessibility zoom of the system, clamped to [ kMaxTextScale ]. */
+   accessibility zoom of the system, clamped to [ kMaxTextScale ].
+   Lot 607: the zoomed size is rounded to the nearest physical pixel
+   ( snapPx of core/pixel_snap.dart ), the days of a 12.1 px label
+   painted between two rows are over; the lines that centre their
+   ink read snappedInkHeight instead of the bare factor. */
 /// One text style in one call, scaled by the system text scale:
 /// `tsScaled(context, kFsBody, weight: FontWeight.w600)`.
 TextStyle tsScaled(BuildContext context, double size,
         {FontWeight? weight, Color? color, double? letterSpacing}) {
   final scale =
       MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, kMaxTextScale);
-  return ts(size * scale,
+  return ts(snapPx(size * scale, dprOf(context)),
       weight: weight, color: color, letterSpacing: letterSpacing);
 }
