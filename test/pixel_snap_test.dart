@@ -22,13 +22,18 @@ void main() {
     test('the fractional ratio walks the two thirds step', () {
       /* 12.375 x 1.5 = 18.5625 -> 19 -> 19 / 1.5 */
       expect(snapPx(12.375, 1.5), 19 / 1.5);
-      /* the product is always a whole physical row */
-      expect(snapPx(12.375, 1.5) * 1.5, 19.0);
-      expect(snapPx(11.0, 1.5) * 1.5, 17.0);
+      /* the product walks a whole physical row: the division and the
+         walk back leave the noise of a double, the row reads after
+         the round, never on the bare product */
+      expect((snapPx(12.375, 1.5) * 1.5).roundToDouble(), 19.0);
+      expect((snapPx(11.0, 1.5) * 1.5).roundToDouble(), 17.0);
     });
 
     test('the 1.25 ratio walks the four fifths step', () {
-      expect(snapPx(10.0, 1.25), 10.0);
+      /* 9.6 x 1.25 = 12: the value already on the grid stays */
+      expect(snapPx(9.6, 1.25), 9.6);
+      /* 10.0 x 1.25 = 12.5: the half row walks up, 13 rows read 10.4 */
+      expect(snapPx(10.0, 1.25), 10.4);
       expect(snapPx(10.1, 1.25) * 1.25, 13.0);
     });
 
@@ -36,7 +41,8 @@ void main() {
       for (final dpr in [1.0, 1.25, 1.5, 1.75, 2.0, 3.0]) {
         for (var v = 0.0; v < 40; v += 0.17) {
           final s = snapPx(v, dpr);
-          expect((s * dpr) % 1.0, 0.0);
+          final row = s * dpr;
+          expect((row - row.roundToDouble()).abs(), lessThan(1e-9));
           expect((s - v).abs(), lessThan(1.0 / dpr));
         }
       }
@@ -48,22 +54,24 @@ void main() {
       for (final dpr in [1.0, 1.25, 1.5, 1.75, 2.0, 3.0]) {
         for (final size in [10.0, 11.0, 12.0, 13.0, 15.0, 16.0]) {
           final factor = snappedInkHeight(size, dpr);
-          expect(size * factor * dpr, (size * factor * dpr).roundToDouble());
+          final row = size * factor * dpr;
+          expect((row - row.roundToDouble()).abs(), lessThan(1e-9));
         }
       }
     });
 
-    test('the ink stays centred within a tenth of a pixel', () {
+    test('the line box never walks more than half a physical row', () {
       /* 11 px: the bare line reads 12.375, the snapped one reads 12 */
       expect(snappedInkHeight(11.0, 1.0), 12.0 / 11.0);
       expect(11.0 * snappedInkHeight(11.0, 1.0), 12.0);
-      /* the factor never walks away from kInkCenteredHeight by more
-         than a tenth of a pixel of line */
+      /* the factor walks away from kInkCenteredHeight by at most
+         half a physical row of the running screen ( the round to
+         the nearest pixel moves the line by 0.5 / dpr at most ) */
       for (final dpr in [1.0, 1.25, 1.5, 2.0]) {
         for (final size in [10.0, 11.0, 12.0, 13.0]) {
           final factor = snappedInkHeight(size, dpr);
           expect((factor - kInkCenteredHeight).abs(),
-              lessThan(0.1 / size + 0.01));
+              lessThan(0.5 / (dpr * size) + 1e-9));
         }
       }
     });
