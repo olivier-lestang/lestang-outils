@@ -822,6 +822,7 @@ constexpr unsigned long kPdfActionGoto = 1;
 constexpr unsigned long kPdfActionUri = 3;
 
 struct PdfiumApi {
+  void (*init_library)();
   void* (*load_document)(const char*, const char*);
   int (*get_page_count)(void*);
   unsigned long (*get_last_error)();

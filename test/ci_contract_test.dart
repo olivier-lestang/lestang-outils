@@ -3618,6 +3618,37 @@ void main() {
     });
 
     group('Lot 600 CI pins the native structure reads', () {
+      final ci = File('.github/workflows/ci.yml').readAsStringSync();
+      final worker = File('native/worker/main.cpp').readAsStringSync();
+      final jobCpp = File('native/worker/job.cpp').readAsStringSync();
+      final jobCallbackCpp =
+          File('native/worker/job_callback.cpp').readAsStringSync();
+      final models =
+          File('macos/XPCCommon/XPCModels.swift').readAsStringSync();
+      final service =
+          File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
+      final channelImpl =
+          File('macos/Runner/XPCWorkerChannel.mm').readAsStringSync();
+      final channelHeader =
+          File('macos/Runner/XPCWorkerChannel.h').readAsStringSync();
+      final appDelegate =
+          File('macos/Runner/AppDelegate.swift').readAsStringSync();
+      final dartClient =
+          File('lib/core/os_sandbox/src/macos_worker_client.dart')
+              .readAsStringSync();
+      final facade =
+          File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+      final adr =
+          File('docs/adr/0013-macos-app-sandbox-backend-gate.md')
+              .readAsStringSync();
+      final adr14 =
+          File('docs/adr/0014-macos-pdfium-precompiled-render.md')
+              .readAsStringSync();
+      final readme = File('native/worker/README.md').readAsStringSync();
+      final script = File('tools/ci/test_macos_xpc.sh').readAsStringSync();
+      final fixture =
+          File('test/corpus/pdf-render-probe.pdf').readAsStringSync();
+
       test('the worker core owns the read role end to end', () {
         expect(worker, contains('struct ReadJobParams'));
         expect(worker, contains('ParseReadJobParams'));
@@ -3629,7 +3660,7 @@ void main() {
         expect(worker, contains('role must be render, read, ocr, image or network'));
         expect(worker, isNot(contains('RLIMIT_NPROC')));
         expect(jobCpp, contains('role must be render, read, ocr, image or network'));
-        expect(jobCpp, contains('role == lestang::sandbox::WorkerRole::kRead'));
+        expect(jobCpp, contains('*role = lestang::sandbox::WorkerRole::kRead;'));
         expect(jobCallbackCpp, contains('WorkerRole::kRead, nullptr'));
       });
 
