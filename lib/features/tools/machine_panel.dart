@@ -1,10 +1,9 @@
-/* The machine panel of the settings ( lot 248 ): the live profile
-   of the machine ( ram, cores, tier ), the power source and the
-   battery level, the energy saver switch, the counters of the
-   render pool ( pool size, tile cache, sandbox folders ), the free
-   disk space, and the viewer of the security log. The snapshot
-   loads once and on the refresh button, the render counters
-   listen to renderStats.
+/* The machine panel of the settings ( lot 248, lot 610 ): the live
+   profile of the machine ( ram, cores, tier ), the power source and
+   the battery level, the counters of the render pool ( pool size,
+   tile cache, sandbox folders ), the free disk space, and the
+   viewer of the security log. The snapshot loads once and on the
+   refresh button, the render counters listen to renderStats.
     */
 import 'dart:io';
 
@@ -38,7 +37,6 @@ class _MachinePanelState extends State<MachinePanel> {
   int? _ramMb;
   PowerSource _source = PowerSource.unknown;
   BatteryInfo? _battery;
-  bool _eco = false;
   int? _freeBytes;
 
   @override
@@ -51,14 +49,12 @@ class _MachinePanelState extends State<MachinePanel> {
     final ram = await machineRamMb();
     final source = await powerSource();
     final batt = await batteryInfo();
-    final eco = await energySaverOn();
     final free = await freeSpaceBytes(Directory.current.path);
     if (!mounted) return;
     setState(() {
       _ramMb = ram;
       _source = source;
       _battery = batt;
-      _eco = eco;
       _freeBytes = free;
     });
   }
@@ -140,8 +136,6 @@ class _MachinePanelState extends State<MachinePanel> {
               _ramMb == null ? '?' : '$_ramMb Mo'),
           _row(_t('machine-cores'), '$cores'),
           _row(_t('machine-power'), alim),
-          _row(_t('perf-eco'),
-              _t(_eco ? 'machine-eco-on' : 'machine-eco-off')),
           ListenableBuilder(
               listenable: renderStats,
               builder: (_, _) => Column(children: [
