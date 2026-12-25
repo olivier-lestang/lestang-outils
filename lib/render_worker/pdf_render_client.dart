@@ -1588,9 +1588,11 @@ class PdfRenderClient {
          The ObjC++ door owns the PowerBox bookmark and the supervised
          XPC job, the answer is the bitmap of the pinned pdfium itself.
          A refusal is a refusal: no shard and no in-process render walk
-         behind the channel. A password-open document keeps its confined
-         shard tile until the native route carries the password ( a
-         separate lot ), the pool renders nothing else on macOS. */
+         behind the channel. Lot 599: the opening secret of a
+         password-open document rides the ask with the tile, the
+         supervised job opens the document itself, so the confined pool
+         renders no tile on macOS anymore; it keeps the reads until the
+         native read ports exist. */
       if (Platform.isMacOS) {
         if (!nativeTileRouteFits(
             rotation: rotation, invert: invert, crop: crop)) {
@@ -1598,10 +1600,8 @@ class PdfRenderClient {
               'the channel route does not serve');
           return null;
         }
-        if (!_passwords.containsKey(path)) {
-          return _renderJpegNative(path, page, scale,
-              annotations: annotations);
-        }
+        return _renderJpegNative(path, page, scale,
+            annotations: annotations, password: _passwords[path]);
       }
       final s = await _shardReady(_shardFor(path, pri), path);
       return s.renderJpeg(path, page, scale * _budgets.dpiScale,
@@ -1642,12 +1642,14 @@ class PdfRenderClient {
      image conversion core knows its header, no encode ever rides the
      route. The integrity check pins the header against the measured
      answer of the job, a hostile or truncated bitmap never reaches the
-     tile cache. */
+     tile cache. Lot 599: the stored secret of a password-open document
+     rides the ask, the supervised job opens the document itself. */
   Future<Uint8List?> _renderJpegNative(String path, int page, double scale,
-      {required bool annotations}) async {
+      {required bool annotations, String? password}) async {
     final dpi = nativeTileDpiOf(scale, _budgets.dpiScale);
     final r = await renderPdfPage(MacosWorkerRenderRequest(
-        path: path, page: page, dpi: dpi, annotations: annotations));
+        path: path, page: page, dpi: dpi, annotations: annotations,
+        password: password));
     if (!r.ok || r.bytes == null || r.bytes!.isEmpty) {
       renderDebugLog('native tile refused ( ${r.errorCode} ): ${r.message}');
       return null;
