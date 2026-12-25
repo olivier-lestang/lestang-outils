@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-602).
+   the living comment walks here too (0 pins of 311-603).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
@@ -15,7 +15,8 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/os_sandbox/src/macos_worker_client.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show nativeTileDpiOf, nativeTileRouteFits, nativeTileBitmapOk,
-        nativeReadStructureOf, nativeReadTextOf, nativeSearchOf;
+        nativeReadStructureOf, nativeReadTextOf, nativeSearchOf,
+        nativeDocInfoOf;
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
     show PageTextRaw, SearchHit;
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
@@ -1160,7 +1161,7 @@ void main() {
     });
 
     test('CI validates the XPC bundle on macOS', () {
-      expect(ci, contains('311-602'));
+      expect(ci, contains('311-603'));
       expect(ci, contains('tools/ci/test_macos_xpc.sh'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -1675,6 +1676,117 @@ void main() {
       expect(read.message, 'the supervised job read the search hits');
       expect(read.structure, isA<List<dynamic>>());
       expect((read.structure as List<dynamic>).length, 1);
+    });
+  });
+
+  group('Lot 603', () {
+    /* Lot 603: the trust scan leaves the pool and rides the
+       macos_worker channel with the docinfo kind. The facade
+       shape-checks the scan answer, a mismatch or a hostile
+       shape is an honest refusal, never a guessed scan. */
+
+    test('the trust scan shape check accepts only the exact answer', () {
+      const answer = <String, dynamic>{
+        'ok': true,
+        'kind': 'docinfo',
+        'info': <String, dynamic>{
+          'title': 'Lestang probe',
+          'producer': 'Lestang worker',
+          'encrypted': false,
+          'pageCount': 1,
+        },
+      };
+      final info = nativeDocInfoOf(answer);
+      expect(info, isA<Map<String, dynamic>>());
+      expect(info!['title'], 'Lestang probe');
+      expect(info['producer'], 'Lestang worker');
+      expect(info['encrypted'], isFalse);
+      expect(info['pageCount'], 1);
+      /* a kind mismatch or a read kind is a refusal */
+      expect(
+          nativeDocInfoOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'text',
+            'info': <String, dynamic>{'title': 'Lestang probe'},
+          }),
+          isNull);
+      /* ok false, ok absent or a non-bool ok never reads as success */
+      expect(
+          nativeDocInfoOf(<String, dynamic>{
+            'ok': false,
+            'kind': 'docinfo',
+            'info': <String, dynamic>{},
+          }),
+          isNull);
+      expect(
+          nativeDocInfoOf(<String, dynamic>{
+            'kind': 'docinfo',
+            'info': <String, dynamic>{},
+          }),
+          isNull);
+      expect(
+          nativeDocInfoOf(<String, dynamic>{
+            'ok': 1,
+            'kind': 'docinfo',
+            'info': <String, dynamic>{},
+          }),
+          isNull);
+      /* the info must be a map, anything else is a refusal */
+      expect(
+          nativeDocInfoOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'docinfo',
+            'info': 'hostile',
+          }),
+          isNull);
+      expect(
+          nativeDocInfoOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'docinfo',
+          }),
+          isNull);
+    });
+
+    test('the read request stays thin and carries no page and no query '
+        'on the docinfo ask', () {
+      const bare =
+          MacosWorkerReadRequest(path: '/tmp/document.pdf', kind: 'docinfo');
+      expect(bare.page, isNull);
+      expect(bare.query, isNull);
+      expect(bare.toMap().containsKey('page'), isFalse);
+      expect(bare.toMap().containsKey('query'), isFalse);
+      /* the thin contract keeps its shape */
+      expect(bare.toMap().containsKey('workerPath'), isFalse);
+      expect(bare.toMap().containsKey('bookmark'), isFalse);
+      expect(bare.toMap()['kind'], 'docinfo');
+    });
+
+    test('the read result parses the info of the docinfo kind', () {
+      final read = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'kind': 'docinfo',
+        'info': <String, dynamic>{
+          'title': 'Lestang probe',
+          'producer': 'Lestang worker',
+          'encrypted': false,
+          'pageCount': 1,
+        },
+        'errorCode': 'none',
+        'message': 'the supervised job read the trust scan',
+      });
+      expect(read.ok, isTrue);
+      expect(read.kind, 'docinfo');
+      expect(read.errorCode, 'none');
+      expect(read.message, 'the supervised job read the trust scan');
+      expect(read.info, isA<Map<String, dynamic>>());
+      expect(read.info!['title'], 'Lestang probe');
+      /* a hostile info shape stays null */
+      final hostile = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'kind': 'docinfo',
+        'info': 'hostile',
+      });
+      expect(hostile.info, isNull);
     });
   });
 }
