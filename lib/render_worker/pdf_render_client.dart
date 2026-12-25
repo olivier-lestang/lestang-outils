@@ -47,6 +47,17 @@
    rect of every character rides the channel, the selection
    layer of the reader reads it.
     */
+/* Lot 598: the tiles of macOS ride the native channel. The render
+   asks of the facade walk the macos_worker door of lot 597 on macOS:
+   the ObjC++ channel owns the PowerBox bookmark and the supervised
+   XPC job of the documents service, the answer is the bitmap of the
+   pinned pdfium, with the validated page, dpi and annotations
+   params. The confined shard pool keeps the READS ( text, search,
+   outline, links, docinfo, signatures ) and the tiles of the
+   password-open documents until the native route carries their own
+   ports; it renders nothing else on macOS. A refusal of the channel
+   is a refusal: no shard and no in-process render walk behind it.
+    */
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -61,6 +72,7 @@ import 'package:lestang_outils/core/memory.dart'
     show systemMemory, memoryLabel;
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart';
 import 'package:lestang_outils/core/os_sandbox/sandbox_lifecycle.dart';
+import 'package:lestang_outils/core/os_sandbox/src/macos_worker_client.dart';
 import 'package:lestang_outils/core/power.dart';
 import 'package:lestang_outils/core/security_log.dart'
     show securityLog;
@@ -155,6 +167,41 @@ Future<bool> fileWritable(String path) async {
     }
   }
   return false;
+}
+
+/* Lot 598: the native tile route of macOS. The macos_worker channel of
+   lot 597 serves the full upright page at a given dpi, with or without
+   the baked annotations of the file: the helpers stay pure so the suite
+   walks them without a platform. */
+bool nativeTileRouteFits(
+    {required int rotation, required bool invert, List<double>? crop}) {
+  return rotation == 0 && !invert && crop == null;
+}
+
+/// The dpi of a native tile ask: the pool renders scale 1.0 at 72 dpi,
+/// the channel walks the same points per pixel, the budget factor of the
+/// machine rides the ask and the accepted range of the service clamps it.
+int nativeTileDpiOf(double scale, double dpiScale) {
+  final dpi = (scale * 72.0 * dpiScale).round();
+  if (dpi < 10) return 10;
+  if (dpi > 1200) return 1200;
+  return dpi;
+}
+
+/// The integrity of a channel bitmap: the header names the dimensions of
+/// the answer and the exact size of its payload, a truncated or hostile
+/// bitmap never reaches the tile cache.
+bool nativeTileBitmapOk(Uint8List bytes, int widthPx, int heightPx) {
+  if (bytes.length < 54 || bytes[0] != 0x42 || bytes[1] != 0x4D) return false;
+  int header32(int offset) => bytes[offset] |
+      (bytes[offset + 1] << 8) |
+      (bytes[offset + 2] << 16) |
+      (bytes[offset + 3] << 24);
+  final w = header32(18);
+  final h = header32(22);
+  if (w < 1 || h < 1 || w != widthPx || h != heightPx) return false;
+  final rowBytes = ((w * 3 + 3) ~/ 4) * 4;
+  return bytes.length == 54 + rowBytes * h;
 }
 
 class _PdfWorkerShard {
@@ -1537,6 +1584,25 @@ class PdfRenderClient {
       required String key}) async {
     /* lot 463: the ask takes its place in the queue of the tiles */
     final t = await _tileQueue.run<Uint8List?>(pri, () async {
+      /* Lot 598: on macOS the tiles ride the native channel of lot 597.
+         The ObjC++ door owns the PowerBox bookmark and the supervised
+         XPC job, the answer is the bitmap of the pinned pdfium itself.
+         A refusal is a refusal: no shard and no in-process render walk
+         behind the channel. A password-open document keeps its confined
+         shard tile until the native route carries the password ( a
+         separate lot ), the pool renders nothing else on macOS. */
+      if (Platform.isMacOS) {
+        if (!nativeTileRouteFits(
+            rotation: rotation, invert: invert, crop: crop)) {
+          renderDebugLog('native tile refused: the ask carries a shape '
+              'the channel route does not serve');
+          return null;
+        }
+        if (!_passwords.containsKey(path)) {
+          return _renderJpegNative(path, page, scale,
+              annotations: annotations);
+        }
+      }
       final s = await _shardReady(_shardFor(path, pri), path);
       return s.renderJpeg(path, page, scale * _budgets.dpiScale,
           rotation: rotation, invert: invert, crop: crop,
@@ -1565,6 +1631,35 @@ class PdfRenderClient {
       }
     }
     return t;
+  }
+
+  /* Lot 598: the native channel tile of macOS. The ask walks the
+     macos_worker door of lot 597 with the validated page, dpi and
+     annotations params, the channel answers the bitmap bytes of the
+     supervised render. The bytes are the plain 24-bit bitmap of the
+     render core: the image cache of the framework decodes it natively,
+     the OCR worker reads it through its auto-detect decoder and the
+     image conversion core knows its header, no encode ever rides the
+     route. The integrity check pins the header against the measured
+     answer of the job, a hostile or truncated bitmap never reaches the
+     tile cache. */
+  Future<Uint8List?> _renderJpegNative(String path, int page, double scale,
+      {required bool annotations}) async {
+    final dpi = nativeTileDpiOf(scale, _budgets.dpiScale);
+    final r = await renderPdfPage(MacosWorkerRenderRequest(
+        path: path, page: page, dpi: dpi, annotations: annotations));
+    if (!r.ok || r.bytes == null || r.bytes!.isEmpty) {
+      renderDebugLog('native tile refused ( ${r.errorCode} ): ${r.message}');
+      return null;
+    }
+    final bytes = Uint8List.fromList(r.bytes!);
+    if (!nativeTileBitmapOk(bytes, r.widthPx, r.heightPx)) {
+      renderDebugLog('native tile refused: the bitmap header does not '
+          'match the measured answer ( ${bytes.length} bytes for '
+          '${r.widthPx}x${r.heightPx} )');
+      return null;
+    }
+    return bytes;
   }
 
   /// Renders one page to RAW BGRA pixels, the routing of the pool

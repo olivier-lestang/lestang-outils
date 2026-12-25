@@ -23,7 +23,7 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
-import 'package:image/image.dart' show decodeJpg;
+import 'package:image/image.dart' show decodeImage;
 import 'package:lestang_outils/core/memory.dart'
     show processRssBytes, systemMemory;
 import 'package:lestang_outils/image_convert/image_convert_client.dart'
@@ -661,8 +661,10 @@ Future<void> runOcrWorker(List<String> args) async {
     if (cmd == 'recognize') {
       final boot = await buildEngine();
       if (boot['ok'] != true) return boot;
-      /* the JPEG of the page rides the sidecar of the request,
-         the bytes leave with the answer */
+      /* the raster of the page rides the sidecar of the request,
+         the bytes leave with the answer. Lot 598: the auto-detect
+         decoder reads the JPEG of the confined pool route and the
+         bitmap of the native macOS channel route the same way */
       final sidecar =
           File('${inDir.path}/${ocrRequestPayloadName(token, id)}');
       Uint8List? jpeg;
@@ -673,7 +675,7 @@ Future<void> runOcrWorker(List<String> args) async {
         /* a request without its image answers its error */
       }
       if (jpeg == null) return {'ok': false, 'error': 'no image'};
-      final page = decodeJpg(jpeg);
+      final page = decodeImage(jpeg);
       if (page == null) return {'ok': false, 'error': 'no image'};
       try {
         final res = await engine!.recognize(page);
