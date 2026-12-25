@@ -2115,13 +2115,12 @@ void main() {
         final screen = File('lib/pdf_editor/screen_ocr.dart').readAsStringSync();
         expect(screen, contains('final asked = ocrRasterScale(size[0], size[1]);'),
             reason: 'the walk still renders every page at one frozen scale');
-        expect(screen, contains('scales[p] = asked * lighten;'),
-            reason: 'the boxes of a page map back through the scale we ASKED, not '
-                'through the one the pool rendered, so a small machine lands every '
-                'word 15 % off');
-        expect(screen, contains('final lighten = client.renderScaleFactor;'),
-            reason: 'the dpi scale of the profile of the machine never enters the '
-                'mapping of the OCR words');
+        expect(screen, contains('scales[p] = asked;'),
+            reason: 'lot 610: the boxes of a page map back through the scale we '
+                'ASKED, the pool renders it as it is ( ADR 0018 )');
+        expect(screen.contains('lighten'), isFalse,
+            reason: 'lot 610: the dpiScale of the profile left with the energy '
+                'saver, no factor enters the mapping of the OCR words');
         expect(screen, contains('scales[answers[i].key]'),
             reason: 'the boxes of a page map back through the scale of ANOTHER '
                 'page, so every word of a mixed document lands in the wrong place');
@@ -2139,18 +2138,17 @@ void main() {
             reason: 'lot 609: the ceiling left the protocol ( ADR 0017 ), the '
                 'probe owns its fit scale now, so a measure of the policy '
                 'compares the geometries the pool really rendered');
-        expect(probe, contains('final scale = asked * client.renderScaleFactor;'),
-            reason: 'the measure maps its layer and its boxes through the asked '
-                'scale, so a lightened machine compares two geometries the pool '
-                'never rendered');
+        expect(probe, contains('final scale = asked;'),
+            reason: 'lot 610: the measure maps its layer and its boxes through '
+                'the asked scale, the pool renders it as it is ( ADR 0018 )');
         expect(probe, contains('client.renderJpeg(cfg.doc, page, asked);'),
-            reason: 'the probe asks the pool the scale it already lightened, so '
-                'the factor rides twice and the raster is not the one measured');
+            reason: 'lot 610: the probe asks the pool the scale it measures, '
+                'nothing lightens the ask on the road anymore');
         final pool =
             File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
-        expect(pool, contains('double get renderScaleFactor => _budgets.dpiScale;'),
-            reason: 'the pool hides the factor its renders apply, no caller can '
-                'map a pixel of an answer back to a point of the page');
+        expect(pool.contains('renderScaleFactor'), isFalse,
+            reason: 'lot 610: the pool renders the scale it is asked, no hidden '
+                'factor walks behind the ask anymore ( ADR 0018 )');
         expect(probe, contains('if (pinned != null) return pinned / 72.0;'),
             reason: 'a pinned dpi of the environment no longer wins over the '
                 'policy, so the four dpi of a measure are not comparable');

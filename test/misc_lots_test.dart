@@ -1230,20 +1230,19 @@ void main() {
   group('Lot 598', () {
     /* Lot 598: the tile route of the editor rides the native channel on
        macOS. The pure helpers of the facade stay testable without a
-       platform: the dpi of a tile ask walks the scale and the budget
-       factor, the route serves the full upright page alone, and the
-       bitmap of the channel answers its header before anything reads
-       it. */
+       platform: the dpi of a tile ask walks the scale ( lot 610
+       flattened the budget factor away, ADR 0018 ), the route serves
+       the full upright page alone, and the bitmap of the channel
+       answers its header before anything reads it. */
     final facade =
         File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
 
-    test('the dpi of a native tile ask walks the scale and the budget', () {
-      expect(nativeTileDpiOf(1.0, 1.0), 72);
-      expect(nativeTileDpiOf(2.0, 1.0), 144);
-      expect(nativeTileDpiOf(1.0, 0.85), 61);
+    test('the dpi of a native tile ask walks the scale alone', () {
+      expect(nativeTileDpiOf(1.0), 72);
+      expect(nativeTileDpiOf(2.0), 144);
       /* the accepted range of the service clamps the ask */
-      expect(nativeTileDpiOf(0.05, 1.0), 10);
-      expect(nativeTileDpiOf(40.0, 1.0), 1200);
+      expect(nativeTileDpiOf(0.05), 10);
+      expect(nativeTileDpiOf(40.0), 1200);
     });
 
     test('the native route serves the full upright page alone', () {
