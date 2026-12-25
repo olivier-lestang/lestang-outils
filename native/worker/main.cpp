@@ -364,7 +364,8 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
         ++i;
         if (parsed.kind != "outline" && parsed.kind != "links" &&
             parsed.kind != "text" && parsed.kind != "search" &&
-            parsed.kind != "docinfo" && parsed.kind != "signatures") {
+            parsed.kind != "docinfo" && parsed.kind != "signatures" &&
+            parsed.kind != "pages") {
           return false;
         }
         have_kind = true;
@@ -490,6 +491,9 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
   // Lot 605: the signatures kind names the signature read alone, the
   // trusted list rides it and nothing else; the other kinds keep
   // refusing the trusted key.
+  // Lot 611: the pages kind names the open ask alone, the page, the
+  // query and the trusted list keep refusing it below, so the kinds
+  // of the read stay isolated.
   if (parsed.kind == "signatures" && (have_page || have_query)) return false;
   if (parsed.kind != "signatures" && have_trusted) return false;
   *params = parsed;
@@ -1962,11 +1966,56 @@ bool CryptCheckEmptyPassword(const EncryptScanInfo& e, int* user_ok,
   return rc == 0;
 }
 
+/* Lot 611: the SUPPLIED password check of the report of an open ( the
+   passwordBytesFor of the domain ): R2-R4 answer the 32 padded bytes
+   of the password, R5/R6 its raw bytes truncated to 127, the same one
+   encoding the empty check and the Dart twin read, so the two can
+   never hash a different password. The password never rides the
+   answer, only its verdict. */
+bool CryptCheckPasswordOf(const EncryptScanInfo& e,
+                          const std::string& password, int* user_ok,
+                          int* owner_ok, uint8_t* file_key,
+                          size_t* file_key_len) {
+  static const unsigned char kPdfPad[32] = {
+      0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41, 0x64, 0x00, 0x4E,
+      0x56, 0xFF, 0xFA, 0x01, 0x08, 0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68,
+      0x3E, 0x80, 0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A};
+  static const unsigned char kZero = 0;
+  unsigned char pw[128];
+  size_t pw_len = 0;
+  if (e.r < 5) {
+    std::memcpy(pw, kPdfPad, sizeof kPdfPad);
+    const size_t len =
+        password.size() < 32 ? password.size() : 32;
+    std::memcpy(pw, password.data(), len);
+    pw_len = sizeof kPdfPad;
+  } else {
+    pw_len = password.size() < 127 ? password.size() : 127;
+    std::memcpy(pw, password.data(), pw_len);
+  }
+  const unsigned char* u_ptr = e.u.empty() ? &kZero : e.u.data();
+  const unsigned char* o_ptr = e.o.empty() ? &kZero : e.o.data();
+  const unsigned char* ue_ptr = e.ue.empty() ? &kZero : e.ue.data();
+  const unsigned char* oe_ptr = e.oe.empty() ? &kZero : e.oe.data();
+  const unsigned char* id_ptr = e.id0.empty() ? &kZero : e.id0.data();
+  *user_ok = 0;
+  *owner_ok = 0;
+  *file_key_len = 0;
+  const int rc = pdfc_check_password(
+      e.scheme, static_cast<int>(e.r), e.length_bytes,
+      static_cast<int32_t>(e.p), e.encrypt_metadata ? 1 : 0, u_ptr,
+      e.u.size(), o_ptr, e.o.size(), ue_ptr, e.ue.size(), oe_ptr,
+      e.oe.size(), id_ptr, e.id0.size(), pw, pw_len, user_ok, owner_ok,
+      file_key, file_key_len, 32);
+  return rc == 0;
+}
+
 /* The crypt report of the domain ( the cryptReport of pdf_crypt.dart,
    password empty, the same single check ): the exact key order rides
    the answer, the pool shard and the native channel answer the same
    map. */
-void CryptReportJson(const EncryptScanInfo& e, std::string* out) {
+void CryptReportJson(const EncryptScanInfo& e, std::string* out,
+                     const std::string* password = nullptr) {
   out->clear();
   *out += "{\"scheme\":\"";
   *out += SchemeNameOf(e.scheme);
@@ -1998,13 +2047,33 @@ void CryptReportJson(const EncryptScanInfo& e, std::string* out) {
   int owner_ok = 0;
   uint8_t file_key[32];
   size_t file_key_len = 0;
-  const bool checked =
-      CryptCheckEmptyPassword(e, &user_ok, &owner_ok, file_key,
-                              &file_key_len);
-  const bool user_valid = user_ok != 0;
+  /* Lot 611: the report of an open walks the SUPPLIED password ( the
+     cryptReport of the domain ): the user and the owner entries
+     validate against it, the empty password keeps its own check so
+     the free mode of the panel stays honest, and a report without a
+     password pays the empty check alone, exactly the one the trust
+     scan answered before. */
+  bool checked = false;
+  bool user_empty = false;
+  if (password != nullptr && !password->empty()) {
+    checked = CryptCheckPasswordOf(e, *password, &user_ok, &owner_ok,
+                                   file_key, &file_key_len);
+    int empty_user_ok = 0;
+    int empty_owner_ok = 0;
+    uint8_t empty_file_key[32];
+    size_t empty_file_key_len = 0;
+    CryptCheckEmptyPassword(e, &empty_user_ok, &empty_owner_ok,
+                           empty_file_key, &empty_file_key_len);
+    user_empty = empty_user_ok != 0;
+  } else {
+    checked = CryptCheckEmptyPassword(e, &user_ok, &owner_ok, file_key,
+                                      &file_key_len);
+    user_empty = user_ok != 0;
+  }
+  const bool user_valid = user_empty || user_ok != 0;
   const bool owner_valid = owner_ok != 0;
   *out += ",\"userEmpty\":";
-  *out += user_valid ? "true" : "false";
+  *out += user_empty ? "true" : "false";
   *out += ",\"userValid\":";
   *out += user_valid ? "true" : "false";
   *out += ",\"ownerValid\":";
@@ -2055,8 +2124,9 @@ void CryptReportJson(const EncryptScanInfo& e, std::string* out) {
 // The crypt report of one skeleton, 'signed' rides last ( the
 // cryptReportOf of the domain ).
 void CryptReportOfJson(const std::string& skeleton,
-                       const EncryptScanInfo& e, std::string* out) {
-  CryptReportJson(e, out);
+                       const EncryptScanInfo& e, std::string* out,
+                       const std::string* password = nullptr) {
+  CryptReportJson(e, out, password);
   *out += ",\"signed\":";
   *out += skeleton.find("/ByteRange") != std::string::npos ? "true" : "false";
   *out += "}";
@@ -4310,6 +4380,11 @@ constexpr int kMaxReadTextChars = 65536;
 // never a truncated guess.
 constexpr int kMaxSearchHits = 4096;
 
+// Lot 611: the open ask of the pages kind walks every page of the
+// document for its size; a hostile file with a page bomb answers the
+// honest read budget refusal, never a walk without end.
+constexpr int kMaxOpenPages = 10000;
+
 // One bookmark of the tree: the title, the destination page and the
 // children. A hostile tree ( circular references, a bomb of nodes )
 // answers the budget refusals instead of running forever.
@@ -4794,6 +4869,81 @@ int ReadPdfStructure(const std::string& input_path,
       json += "}";
     }
     json += "]}";
+  } else if (read_params.kind == "pages") {
+    // Lot 611: the pages kind answers the open of the facade, the
+    // honest native twin of the open answer of the confined pool
+    // shard: the page count, the size of every page and the crypt
+    // report of the /Encrypt with the SUPPLIED password ( the password
+    // itself never rides the answer ). A document over the page
+    // budget or a page that refuses its load answers the honest
+    // read_failed refusal, never a truncated guess.
+    if (page_count < 0 || page_count > kMaxOpenPages) {
+      api.close_document(document);
+      api.destroy_library();
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "read_failed",
+                             "the page sizes stay inside the accepted "
+                             "read budget"};
+      }
+      return 4;
+    }
+    json = "{\"kind\":\"pages\",\"pages\":" +
+           std::to_string(page_count) + ",\"sizes\":[";
+    bool first_size = true;
+    for (int page_index = 0; page_index < page_count; ++page_index) {
+      void* page = api.load_page(document, page_index);
+      if (page == nullptr) {
+        api.close_document(document);
+        api.destroy_library();
+        if (outcome != nullptr) {
+          *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                               "read_failed",
+                               "a page of the document cannot be "
+                               "loaded"};
+        }
+        return 4;
+      }
+      const double page_width =
+          static_cast<double>(api.get_page_width(page));
+      const double page_height =
+          static_cast<double>(api.get_page_height(page));
+      api.close_page(page);
+      if (!first_size) json += ",";
+      first_size = false;
+      char size_line[128];
+      const int size_written = std::snprintf(
+          size_line, sizeof(size_line), "[%.2f,%.2f]", page_width,
+          page_height);
+      if (size_written > 0) {
+        json.append(
+            size_line,
+            static_cast<size_t>(size_written) < sizeof(size_line) - 1
+                ? static_cast<size_t>(size_written)
+                : sizeof(size_line) - 1);
+      }
+    }
+    json += "],\"crypt\":";
+    std::string pages_window;
+    if (ReadTrustScanWindow(input_path, &pages_window)) {
+      const std::string pages_skeleton = PdfSkeletonOf(pages_window);
+      EncryptScanInfo pages_crypt_scan;
+      if (ParseEncryptOf(pages_skeleton, std::vector<unsigned char>(),
+                         &pages_crypt_scan)) {
+        std::string pages_crypt_json;
+        CryptReportOfJson(pages_skeleton, pages_crypt_scan,
+                          &pages_crypt_json,
+                          open_params.password.empty()
+                              ? nullptr
+                              : &open_params.password);
+        json += pages_crypt_json;
+      } else {
+        json += "null";
+      }
+    } else {
+      json += "null";
+    }
+    json += "}";
   } else {
     // Lot 601: the page text with the rect of every character. The
     // answer string carries one UTF-16 code unit per rect ( a
@@ -5783,6 +5933,11 @@ int main(int argc, char** argv) {
             &accepted_read_params) &&
         accepted_read_params.trusted.size() == 1 &&
         accepted_read_params.trusted[0] == "198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde";
+    // Lot 611: the pages kind names the open ask alone, the page,
+    // the query and the trusted list keep refusing it.
+    const bool read_params_pages_ok =
+        ParseReadJobParams("{\"kind\":\"pages\"}", &accepted_read_params) &&
+        accepted_read_params.kind == "pages";
     std::string trusted_65_json = "[";
     for (int ti = 0; ti < 65; ++ti) {
       if (ti > 0) trusted_65_json += ",";
@@ -5875,6 +6030,14 @@ int main(int argc, char** argv) {
                             &accepted_read_params) &&
         !ParseReadJobParams("{\"kind\":\"outline\",\"trusted\":[]}",
                             &accepted_read_params) &&
+        // Lot 611: the pages kind refuses the keys of the other
+        // reads, the open ask names its kind alone.
+        !ParseReadJobParams("{\"kind\":\"pages\",\"page\":2}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"pages\",\"query\":\"a\"}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"pages\",\"trusted\":[]}",
+                            &accepted_read_params) &&
         !ParseReadJobParams("not json", &accepted_read_params);
     // The render parser never accepts a kind key and the read parser
     // accepts a page for the text kind and a query for the search kind
@@ -5937,6 +6100,7 @@ int main(int argc, char** argv) {
                                 read_params_search_ok &&
                                 read_params_docinfo_ok &&
                                 read_params_signatures_ok &&
+                                read_params_pages_ok &&
                                 read_params_refused && read_params_isolated &&
                                 search_helpers_ok;
     // Lot 606: the strict image params parser answers its accepted and
@@ -6098,6 +6262,27 @@ int main(int argc, char** argv) {
             "\"pdf-crypt-p-assemble\",\"pdf-crypt-p-hqprint\"],"
             "\"permsDenied\":[\"pdf-crypt-p-modify\","
             "\"pdf-crypt-p-annot\"],\"signed\":false}";
+    // Lot 611: the report of an open walks the SUPPLIED password: the
+    // toy dictionary of the scan keeps its refusal verdicts ( a wrong
+    // password validates nothing ), the exact key order stays pinned
+    // and the empty check keeps its own answer for the free mode.
+    std::string docinfo_crypt_password_json;
+    const std::string docinfo_report_password("secret");
+    CryptReportJson(docinfo_encrypt, &docinfo_crypt_password_json,
+                    &docinfo_report_password);
+    const bool docinfo_password_report_ok =
+        docinfo_crypt_password_json ==
+            "{\"scheme\":\"rc4_128\",\"labelKey\":\"pdf-crypt-rc4-128\","
+            "\"v\":2,\"r\":3,\"p\":-44,\"lengthBits\":128,"
+            "\"encryptMetadata\":true,\"cfm\":\"\","
+            "\"filter\":\"Standard\",\"certificateLocked\":false,"
+            "\"userEmpty\":false,\"userValid\":false,"
+            "\"ownerValid\":false,\"permsGranted\":"
+            "[\"pdf-crypt-p-print\",\"pdf-crypt-p-copy\","
+            "\"pdf-crypt-p-fill\",\"pdf-crypt-p-extract\","
+            "\"pdf-crypt-p-assemble\",\"pdf-crypt-p-hqprint\"],"
+            "\"permsDenied\":[\"pdf-crypt-p-modify\","
+            "\"pdf-crypt-p-annot\"]}";
     const std::string docinfo_body_raw =
         "1 0 obj << /Title (Lestang probe) /Producer (Lestang worker) >> "
         "endobj trailer << /Size 11 /Root 1 0 R /Info 10 0 R >>";
@@ -6310,7 +6495,7 @@ int main(int argc, char** argv) {
         docinfo_field_ok && docinfo_decode_ok && docinfo_nav_ok &&
         docinfo_skeleton_ok && docinfo_inflate_ok &&
         docinfo_inflate_refused && docinfo_encrypt_ok && docinfo_report_ok &&
-        docinfo_body_ok;
+        docinfo_password_report_ok && docinfo_body_ok;
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
         render_params_ok && read_params_ok && image_params_ok &&

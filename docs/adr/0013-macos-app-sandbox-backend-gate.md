@@ -558,6 +558,42 @@ the OCR handler activation ( the onnxruntime and models decision ),
 the network route, then the pool retirement of the `--pdf-worker`
 flag.
 
+## Lot 611
+
+The open rides the channel and the Dart pool leaves macOS. The
+`pages` kind joins the `read` role: one strict kind string, the page,
+the query and the trusted list keep refusing it, and the worker
+answers the page count, the size of every page ( one `load_page` walk
+per page, closed per page, the `kMaxOpenPages` budget of 10000 pages
+answers the honest `read_failed` refusal on a page bomb ) and the
+crypt report of the `/Encrypt` window with the SUPPLIED password:
+`CryptCheckPasswordOf` pads the password the way `passwordBytesFor`
+does in the domain ( the 32 padded bytes of R2-R4, the raw bytes
+truncated to 127 of R5/R6 ), `CryptReportJson` mirrors the exact key
+order of `cryptReport` and the empty password keeps its own check so
+the free mode of the panel stays honest, while the password itself
+never rides the answer. A locked document keeps the honest
+`password_refused` of the load and the facade maps it to the password
+word of the screen dialog exactly as the confined pool did. The
+service, the class selector and the method handler of the channel
+accept the new kind with the same strict isolation, the answer keys
+carry `pages`, `sizes` and `crypt`, the AppDelegate probe requires the
+one page of the fixture ( 612 by 792 ) and its null crypt, and the CI
+script gates on `XPC_CHANNEL_PAGES_OK`.
+
+The Dart facade retires the pool on macOS: `PdfRenderClient.start`
+spawns no shard, copies no document into a sandbox folder and starts
+no `sandbox-exec` profile, `open` walks the `pages` kind of the native
+read door ( the shape check `nativeOpenDocOf` refuses a hostile
+answer ), the tile queue keeps its priority order with the lanes of a
+small pool, the sweep of the folders of the dead runs keeps walking
+beside the container folder, and the process getter refuses honestly
+instead of crashing on an empty pool. Windows and Linux keep their
+confined pool unchanged. The `--pdf-worker` retirement on macOS is
+complete: no PDF ask of the editor spawns a Dart worker on the
+platform anymore. The next lots: the OCR handler activation ( the
+onnxruntime and models decision ) and the network route.
+
 ## Consequences
 
 - No Dart twin is removed before the corresponding macOS native path is
