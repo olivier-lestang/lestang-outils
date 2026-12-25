@@ -57,7 +57,11 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
     // document: a strict string rides the request beside the params, the
     // service writes it into the per-job password file and the worker
     // reads it with --password-file; the secret never walks the command
-    // line, the role params or any log.
+    // line, the role params or any log. Lot 609 adds the crop of the
+    // visible area: four display-point numbers ride the render params (
+    // ADR 0017 ), the supervised job clips the raster to the window of
+    // the stage, the strict parser of the worker accepts the decimals
+    // for the crop alone.
     private func runProductionJob(_ dictionary: [String: Any], bookmark: Data,
                                   reply: @escaping (NSDictionary) -> Void) {
         let jobId = dictionary["jobId"] as? String ?? ""
@@ -254,9 +258,10 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 }
             } else {
                 for key in params.keys {
-                    if key != "page" && key != "dpi" && key != "annotations" {
+                    if key != "page" && key != "dpi" && key != "annotations" &&
+                        key != "crop" {
                         reply(XPCRequest.error("invalid_job",
-                            "params accept only page, dpi and annotations.") as NSDictionary)
+                            "params accept only page, dpi, annotations and crop.") as NSDictionary)
                         return
                     }
                 }
@@ -282,6 +287,31 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                         return
                     }
                     parts.append("\"annotations\":\(number.boolValue ? "true" : "false")")
+                }
+                // Lot 609: the crop of the visible area rides the render
+                // params ( ADR 0017 ): four display-point numbers that clip
+                // the raster to the window of the stage, decimals ride the
+                // role params JSON in full, the strict parser of the
+                // worker accepts them for the crop alone.
+                if let value = params["crop"] {
+                    guard let crop = value as? [Any],
+                          crop.count == 4 else {
+                        reply(XPCRequest.error("invalid_job",
+                            "crop must be four numbers.") as NSDictionary)
+                        return
+                    }
+                    var cropParts: [String] = []
+                    for item in crop {
+                        guard let number = item as? NSNumber,
+                              number.doubleValue >= 0,
+                              number.doubleValue <= 10000000 else {
+                            reply(XPCRequest.error("invalid_job",
+                                "crop must be four numbers.") as NSDictionary)
+                            return
+                        }
+                        cropParts.append("\(number.doubleValue)")
+                    }
+                    parts.append("\"crop\":[" + cropParts.joined(separator: ",") + "]")
                 }
                 if !parts.isEmpty {
                     roleParamsJson = "{" + parts.joined(separator: ",") + "}"

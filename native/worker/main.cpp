@@ -144,14 +144,21 @@ struct RenderJobParams {
   // line: the CLI fills it from the per-job password file of the
   // service. Empty keeps the passwordless open of the earlier lots.
   std::string password;
+  // Lot 609: the crop of the visible area ( ADR 0017 ): x, y, width
+  // and height in display points, the rect the stage shows clipped to
+  // the page. The decimals the scalar keys still refuse ride the crop
+  // alone, the strict parser below pins the shape.
+  double crop[4] = {0.0, 0.0, 0.0, 0.0};
+  bool has_crop = false;
 };
 
 // Strict parser of the validated role params: a compact JSON object with
-// optional "page" (1...10000) and "dpi" (10...1200) integers and an
-// "annotations" boolean, in any order. Anything else, a duplicate key, a
-// decimal, a string or an unknown name is a refusal. The parser is
-// portable: the standalone self-test of every platform pins its accepted
-// and refused shapes.
+// optional "page" (1...10000) and "dpi" (10...1200) integers, an
+// "annotations" boolean and a "crop" array of exactly four display-point
+// numbers ( lot 609, the decimals ride the crop alone ), in any order.
+// Anything else, a duplicate key, a decimal on a scalar key, a string or
+// an unknown name is a refusal. The parser is portable: the standalone
+// self-test of every platform pins its accepted and refused shapes.
 bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
   if (params == nullptr) return false;
   RenderJobParams parsed;
@@ -169,6 +176,7 @@ bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
   bool have_page = false;
   bool have_dpi = false;
   bool have_annotations = false;
+  bool have_crop = false;
   if (i < text.size() && text[i] == '}') {
     ++i;
   } else {
@@ -189,7 +197,45 @@ bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
       if (i >= text.size() || text[i] != ':') return false;
       ++i;
       skip_spaces();
-      if (key == "annotations") {
+      if (key == "crop") {
+        // Lot 609: the crop of the visible area ( ADR 0017 ): a strict
+        // array of exactly four numbers, each zero or more and at most
+        // ten million, the point and its decimals ride this key alone.
+        // A duplicate, a missing bracket, a fifth number or an unknown
+        // spelling is a refusal.
+        if (have_crop) return false;
+        if (i >= text.size() || text[i] != '[') return false;
+        ++i;
+        for (int n = 0; n < 4; ++n) {
+          skip_spaces();
+          const size_t number_start = i;
+          if (i < text.size() && text[i] == '-') ++i;
+          const size_t int_digits_start = i;
+          while (i < text.size() && text[i] >= '0' && text[i] <= '9') ++i;
+          if (i == int_digits_start) return false;
+          if (i < text.size() && text[i] == '.') {
+            ++i;
+            const size_t frac_digits_start = i;
+            while (i < text.size() && text[i] >= '0' && text[i] <= '9') ++i;
+            if (i == frac_digits_start) return false;
+          }
+          if (i - number_start > 24) return false;
+          const double value = std::strtod(
+              text.substr(number_start, i - number_start).c_str(), nullptr);
+          if (!(value >= 0 && value <= 10000000)) return false;
+          parsed.crop[n] = value;
+          skip_spaces();
+          if (i >= text.size()) return false;
+          if (n < 3) {
+            if (text[i] != ',') return false;
+          } else {
+            if (text[i] != ']') return false;
+          }
+          ++i;
+        }
+        parsed.has_crop = true;
+        have_crop = true;
+      } else if (key == "annotations") {
         // Lot 598: the annotations flag accepts the strict true and
         // false literals alone, a duplicate, a number or any other
         // spelling is a refusal.
@@ -3955,8 +4001,64 @@ int RenderPdfPageToBitmap(const std::string& input_path,
   int height_px = static_cast<int>(height_pt * scale + 0.5);
   if (width_px < 1) width_px = 1;
   if (height_px < 1) height_px = 1;
-  if (width_px > 1600) width_px = 1600;
-  if (height_px > 1600) height_px = 1600;
+  // Lot 609: the crop of the visible area ( ADR 0017 ). The rect is
+  // display points, the pixels read the same scale as the page, the
+  // crop clamps to the page box and the caps keep the raster inside
+  // the byte bound of the channel: 4096 pixels a side and five
+  // million pixels a raster ( the 24-bit bitmap of five million
+  // pixels rides under the 16 MiB output bound of the door ). A crop
+  // smaller than one pixel answers the honest refusal: a clamp that
+  // shrinks the raster would stretch it on the stage, the exact blur
+  // this lot kills. The whole-page road keeps the 1600 pixel cap of
+  // the lots 596 to 598 untouched.
+  int start_x = 0;
+  int start_y = 0;
+  if (render_params.has_crop) {
+    double crop_x = render_params.crop[0];
+    double crop_y = render_params.crop[1];
+    double crop_w = render_params.crop[2];
+    double crop_h = render_params.crop[3];
+    if (crop_x > width_pt) crop_x = width_pt;
+    if (crop_y > height_pt) crop_y = height_pt;
+    if (crop_x + crop_w > width_pt) crop_w = width_pt - crop_x;
+    if (crop_y + crop_h > height_pt) crop_h = height_pt - crop_y;
+    const int crop_w_px = static_cast<int>(crop_w * scale + 0.5);
+    const int crop_h_px = static_cast<int>(crop_h * scale + 0.5);
+    if (crop_w_px < 1 || crop_h_px < 1) {
+      WriteRenderEvent("{\"event\":\"pdfium_render\",\"ok\":false,"
+                       "\"error\":\"crop_absent\"}\n");
+      api.close_page(page);
+      api.close_document(document);
+      api.destroy_library();
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "render_failed",
+                             "the crop is smaller than one pixel"};
+      }
+      return 4;
+    }
+    if (crop_w_px > 4096 || crop_h_px > 4096 ||
+        static_cast<long long>(crop_w_px) * crop_h_px > 5000000) {
+      WriteRenderEvent("{\"event\":\"pdfium_render\",\"ok\":false,"
+                       "\"error\":\"crop_budget\"}\n");
+      api.close_page(page);
+      api.close_document(document);
+      api.destroy_library();
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "render_failed",
+                             "the crop exceeds the bitmap budget"};
+      }
+      return 4;
+    }
+    width_px = crop_w_px;
+    height_px = crop_h_px;
+    start_x = static_cast<int>(crop_x * scale);
+    start_y = static_cast<int>(crop_y * scale);
+  } else {
+    if (width_px > 1600) width_px = 1600;
+    if (height_px > 1600) height_px = 1600;
+  }
   void* bitmap = api.bitmap_create(width_px, height_px, 0);
   if (bitmap == nullptr) {
     WriteRenderEvent("{\"event\":\"pdfium_render\",\"ok\":false,"
@@ -3975,8 +4077,10 @@ int RenderPdfPageToBitmap(const std::string& input_path,
   // Lot 598: the last argument of FPDF_RenderPageBitmap is the flag set,
   // FPDF_ANNOT ( 0x01 ) draws the baked annotations of the page. The bare
   // page of the lots 594 to 597 stays the default of the params.
-  api.render_page_bitmap(bitmap, page, 0, 0, width_px, height_px, 0,
-                         render_params.annotations ? 1 : 0);
+  // Lot 609: the start coordinates answer the crop of the visible area (
+  // ADR 0017 ), the whole-page road keeps its 0, 0 origin.
+  api.render_page_bitmap(bitmap, page, start_x, start_y, width_px,
+                         height_px, 0, render_params.annotations ? 1 : 0);
   api.close_page(page);
   api.close_document(document);
   unsigned char* buffer = api.bitmap_buffer(bitmap);
@@ -5603,10 +5707,38 @@ int main(int argc, char** argv) {
     // strict parser keeps refusing a password key.
     const bool params_password_refused =
         !ParseRenderJobParams("{\"password\":\"secret\"}", &accepted_params);
+    // Lot 609: the crop of the visible area rides the same strict parser
+    // ( ADR 0017 ): four display-point numbers, the decimals the scalar
+    // keys still refuse ride the crop alone, a duplicate, a negative, an
+    // oversized number, a fifth number or a missing bracket is a refusal.
+    const bool params_crop_ok =
+        ParseRenderJobParams(
+            "{\"page\":2,\"crop\":[10.5,20.25,300.0,144.75]}",
+            &accepted_params) &&
+        accepted_params.page == 2 && accepted_params.has_crop &&
+        accepted_params.crop[0] == 10.5 &&
+        accepted_params.crop[1] == 20.25 &&
+        accepted_params.crop[2] == 300.0 &&
+        accepted_params.crop[3] == 144.75;
+    const bool params_crop_plain_ok =
+        ParseRenderJobParams("{\"crop\":[0,0,595,842]}", &accepted_params) &&
+        accepted_params.has_crop && accepted_params.crop[0] == 0 &&
+        accepted_params.crop[2] == 595;
+    const bool params_crop_refused =
+        !ParseRenderJobParams("{\"crop\":[10.5,20,300]}", &accepted_params) &&
+        !ParseRenderJobParams("{\"crop\":[1,2,3,4,5]}", &accepted_params) &&
+        !ParseRenderJobParams("{\"crop\":[-1,2,3,4]}", &accepted_params) &&
+        !ParseRenderJobParams("{\"crop\":[1,2,3,10000001]}",
+                              &accepted_params) &&
+        !ParseRenderJobParams(
+            "{\"crop\":[1,2,3,4],\"crop\":[5,6,7,8]}", &accepted_params) &&
+        !ParseRenderJobParams("{\"crop\":[1,2,3.]}", &accepted_params) &&
+        !ParseRenderJobParams("{\"crop\":\"1,2,3,4\"}", &accepted_params);
     const bool render_params_ok =
         params_defaults_ok && params_full_ok && params_order_ok &&
         params_refused && params_annot_true_ok && params_annot_false_ok &&
-        params_annot_refused && params_password_refused;
+        params_annot_refused && params_password_refused && params_crop_ok &&
+        params_crop_plain_ok && params_crop_refused;
     // Lot 600: the strict read params parser answers its accepted and
     // refused shapes on every platform: one kind string alone, the
     // accepted kinds ( the text kind names its page since lot 601 ),
@@ -6385,7 +6517,8 @@ int main(int argc, char** argv) {
           const JobResult result{
               lestang::worker::kExitInvalidRequest,
               "invalid_request",
-              "role params must be a compact JSON object of page and dpi"};
+              "role params must be a compact JSON object of page, dpi "
+              "and crop"};
           return EmitRefusal(request, result, result_json_path);
         }
       }

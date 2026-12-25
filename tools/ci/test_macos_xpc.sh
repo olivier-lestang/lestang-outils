@@ -439,6 +439,11 @@ if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
   # Lot 602: the search of the fixture walks the same door with its
   # query, the hits with their code unit ranges and merged rects answer
   # the probe.
+  # Lot 609: the crop of the visible area walks the same render door (
+  # ADR 0017 ), the probe asks a 72 by 72 point rect of the letter
+  # fixture at 150 dpi and the measured answer must name the 150 by
+  # 150 pixel raster of the crop alone, the supervised job clips the
+  # render the way the raw road of the stage asks it.
   # Lot 606: the image role handler rides the same gate. The fixture
   # PNG is generated here deterministically ( the pure stdlib walk of
   # python3, no network, no fixture binary in the corpus ), the stb
@@ -486,6 +491,7 @@ if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
      [[ -z "$render_log" ]] || ! grep -qF 'XPC_PDF_RENDER_PROBE_OK' "$render_log" || \
      ! grep -qF 'XPC_PRODUCTION_RENDER_OK' "$render_log" || \
      ! grep -qF 'XPC_CHANNEL_RENDER_OK' "$render_log" || \
+     ! grep -qF 'XPC_CHANNEL_CROP_RENDER_OK' "$render_log" || \
      ! grep -qF 'XPC_CHANNEL_TEXT_OK' "$render_log" || \
      ! grep -qF 'XPC_CHANNEL_SEARCH_OK' "$render_log" || \
      ! grep -qF 'XPC_CHANNEL_DOCINFO_OK' "$render_log" || \
