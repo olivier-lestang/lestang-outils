@@ -55,7 +55,7 @@ OCR and image handlers remain unregistered.
 ## Command line
 
 ```text
-LestangPdfEditorHelper --job-id ID --role render|ocr|image|network \
+LestangPdfEditorHelper --job-id ID --role render|read|ocr|image|network \
   --input PATH --output PATH [--memory-mib N] [--cpu-seconds N] \
   [--max-input-bytes N] [--max-output-bytes N] [--max-processes N] \
   [--wall-clock-seconds N] [--build-mode debug|profile|release] \
@@ -78,6 +78,19 @@ file and the worker reads it back before the run (at most 1024 bytes, a
 missing or oversized file answers `invalid_request`). The worker hands the
 secret to the pdfium load call alone and a document that refuses it answers
 the honest `password_refused` refusal.
+
+Lot 600 adds the `read` role: `--role read --role-params
+{"kind":"outline"}` answers the bookmarks of the document and
+`{"kind":"links"}` answers the link annotations of every page, both as a
+JSON structure in the plain output file. The read parser is strict like
+the render parser: one `kind` string alone, `outline` or `links`, a
+duplicate, a number, a `page` or any other key is a refusal, and the
+render parser keeps refusing a `kind` key so the two roles stay
+isolated. A read opens the document through the same pdfium load call
+(with the same password file), a hostile circular outline answers the
+honest `read_failed` refusal of the walk budget instead of a truncated
+guess, and the rects of the links keep the PDF page coordinates (y up)
+of the reader contract.
 
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
 policy then uses the Windows fallback reference.
@@ -162,7 +175,10 @@ the `annotations` flag. Since lot 599 the opening secret of a password-open
 document rides the same ask: the service walks it into the per-job
 `--password-file` of the worker, and the confined Dart pool renders no
 tile on macOS anymore; it keeps only the reading calls until their native
-ports exist.
+ports exist. Since lot 600 the `read` method of the channel answers the
+outline and the links of a document with the same supervised route and the
+stored secret of the ask, so the confined pool keeps only the reads the
+channel does not serve yet (text, search, docinfo, signatures).
 
 The standalone self-test also exercises the native network SHA-256 handler
 with synthetic bounded input and output files. It also covers CLI overflow and
