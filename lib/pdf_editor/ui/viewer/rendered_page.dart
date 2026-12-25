@@ -199,10 +199,10 @@ class _VisiblePageState extends State<VisiblePage> {
      the grid at the new density at once. */
   double? _askedDpr;
 
-  /* the honest empty state: the spinner until the first cell of
-     the page lands, the broken icon when every ask of the window
-     died ( a dead pool, a refused channel ) */
-  bool _landedOnce = false;
+  /* the honest empty state: the spinner while no cell of the
+     page landed yet, the broken icon when every ask of the window
+     died ( a dead pool, a refused channel ): the build reads the
+     cells themselves, no shadow flag */
 
   Size get _box => Size(widget.pageSize[0] * widget.scale,
       widget.pageSize[1] * widget.scale);
@@ -256,7 +256,6 @@ class _VisiblePageState extends State<VisiblePage> {
       c.image?.dispose();
     }
     _cells.clear();
-    _landedOnce = false;
   }
 
   /* lot 609: the reconcile of the window. The cells outside the
@@ -356,7 +355,6 @@ class _VisiblePageState extends State<VisiblePage> {
     }
     live.image = image;
     live.bytes = t.pixels.length;
-    _landedOnce = true;
     pdfViewLog('visible done $_name page=${widget.page} '
         'cell=${k.$1},${k.$2} bytes=${t.pixels.length} '
         'px=${t.width}x${t.height}');
@@ -369,8 +367,9 @@ class _VisiblePageState extends State<VisiblePage> {
      one to one. */
   Future<ui.Image> _decode(PdfRawTile t) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(t.pixels);
-    final descriptor = await ui.ImageDescriptor.raw(
-        buffer, t.width, t.height, ui.PixelFormat.bgra8888);
+    final descriptor = ui.ImageDescriptor.raw(buffer,
+        width: t.width, height: t.height,
+        pixelFormat: ui.PixelFormat.bgra8888);
     final codec = await descriptor.instantiateCodec();
     final frame = await codec.getNextFrame();
     codec.dispose();
@@ -398,10 +397,10 @@ class _VisiblePageState extends State<VisiblePage> {
         top: r.top,
         width: r.width,
         height: r.height,
-        /* lot 451 road: the bitmap fills its box, the crop of the
-           cell owns the size of its rect and the pixels land one
-           to one on the physical grid */
-        child: RawImage(image: image, fit: BoxFit.fill),
+        /* lot 451 road: the bitmap fills its box, the tight
+           constraints of the seat stretch the pixels of the crop
+           one to one on the physical grid */
+        child: RawImage(image: image),
       ));
     }
     return Stack(children: [

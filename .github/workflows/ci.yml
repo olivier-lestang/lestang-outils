@@ -468,7 +468,7 @@ jobs:
         run: |
           {
             echo "===== analyze.txt ( tail )"
-            cat analyze.txt 2>/dev/null || true
+            tail -40 analyze.txt 2>/dev/null || true
             echo "===== pub.txt ( tail )"
             tail -80 pub.txt 2>/dev/null || true
             echo "===== test.txt ( les suites en echec )"
