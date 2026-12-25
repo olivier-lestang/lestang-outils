@@ -546,6 +546,10 @@ int RunXPCSelfTest() {
 // 24-bit bitmap: the probe checks real rendered pixels, and the production
 // packaging decides the final image format. The per-user process rlimit of
 // POSIX stays out of this path.
+int RenderPdfPageToBitmap(const std::string& input_path,
+                          const std::string& output_path,
+                          JobResult* outcome);
+
 std::string EscapeProbeJson(const std::string& value) {
   std::string escaped;
   for (char c : value) {
@@ -683,6 +687,18 @@ int RunXPCPdfRender(int argc, char** argv) {
                  "\"error\":\"probe_open_failed\"}\n");
     return 2;
   }
+  JobResult render_outcome;
+  return RenderPdfPageToBitmap(input_path, output_path, &render_outcome);
+}
+
+// Lot 596: the render core shared by the lot 594 CLI probe and the
+// activated production role handler. The probe exit codes stay the ones
+// the lot 594 script already pins; the outcome carries the honest error
+// codes of each refusal for the production job result. The per-user
+// process rlimit of POSIX stays out of this path.
+int RenderPdfPageToBitmap(const std::string& input_path,
+                          const std::string& output_path,
+                          JobResult* outcome) {
   const std::string library_path = PdfiumLibraryPath();
   void* library = dlopen(library_path.c_str(), RTLD_NOW | RTLD_LOCAL);
   if (library == nullptr) {
@@ -691,6 +707,11 @@ int RunXPCPdfRender(int argc, char** argv) {
                      "\"error\":\"dlopen_failed\",\"detail\":\"" +
                      EscapeProbeJson(detail == nullptr ? "" : detail) +
                      "\"}\n");
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "pdfium_unavailable",
+                           "the pinned pdfium library cannot be opened"};
+    }
     return 3;
   }
   PdfiumApi api{};
@@ -700,6 +721,11 @@ int RunXPCPdfRender(int argc, char** argv) {
                      "\"error\":\"symbol_missing\",\"name\":\"" + missing +
                      "\"}\n");
     dlclose(library);
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "pdfium_unavailable",
+                           "the pdfium symbol " + missing + " is absent"};
+    }
     return 3;
   }
   WriteRenderEvent("{\"event\":\"pdfium_dlopen\",\"ok\":true,\"library\":\"" +
@@ -715,6 +741,11 @@ int RunXPCPdfRender(int argc, char** argv) {
         api.get_last_error());
     WriteRenderEvent(std::string(line, static_cast<size_t>(written)));
     api.destroy_library();
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "render_failed",
+                           "the document is not a loadable PDF"};
+    }
     return 4;
   }
   const int pages = api.get_page_count(document);
@@ -728,6 +759,10 @@ int RunXPCPdfRender(int argc, char** argv) {
     WriteRenderEvent(std::string(page_line, static_cast<size_t>(page_written)));
     api.close_document(document);
     api.destroy_library();
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "render_failed", "the PDF has no pages"};
+    }
     return 4;
   }
   char load_line[256];
@@ -742,6 +777,11 @@ int RunXPCPdfRender(int argc, char** argv) {
                      "\"error\":\"page_failed\"}\n");
     api.close_document(document);
     api.destroy_library();
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "render_failed",
+                           "the first page cannot be loaded"};
+    }
     return 4;
   }
   const float width_pt = api.get_page_width(page);
@@ -760,6 +800,11 @@ int RunXPCPdfRender(int argc, char** argv) {
     api.close_page(page);
     api.close_document(document);
     api.destroy_library();
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "render_failed",
+                           "the render bitmap cannot be created"};
+    }
     return 5;
   }
   api.bitmap_fill_rect(bitmap, 0, 0, width_px, height_px, 0xFFFFFFFFu);
@@ -779,6 +824,11 @@ int RunXPCPdfRender(int argc, char** argv) {
     WriteRenderEvent(std::string(layout_line, static_cast<size_t>(layout_written)));
     api.bitmap_destroy(bitmap);
     api.destroy_library();
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "render_failed",
+                           "the render bitmap layout is not readable"};
+    }
     return 5;
   }
   // Write a plain 24-bit bottom-up bitmap and count the rendered pixels.
@@ -792,6 +842,11 @@ int RunXPCPdfRender(int argc, char** argv) {
                      "\"error\":\"output_open_failed\"}\n");
     api.bitmap_destroy(bitmap);
     api.destroy_library();
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "render_failed",
+                           "the output bitmap cannot be opened"};
+    }
     return 5;
   }
   unsigned char header[54] = {0};
@@ -834,6 +889,11 @@ int RunXPCPdfRender(int argc, char** argv) {
   if (!write_ok) {
     WriteRenderEvent("{\"event\":\"pdfium_output_written\",\"ok\":false,"
                      "\"error\":\"output_write_failed\"}\n");
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "render_failed",
+                           "the output bitmap cannot be written"};
+    }
     return 5;
   }
   written = std::snprintf(
@@ -848,6 +908,17 @@ int RunXPCPdfRender(int argc, char** argv) {
       "\"path\":\"%s\"}\n",
       file_size, EscapeProbeJson(output_path).c_str());
   WriteRenderEvent(std::string(load_line, static_cast<size_t>(written)));
+  if (outcome != nullptr) {
+    char message_line[160];
+    const int message_written = std::snprintf(
+        message_line, sizeof(message_line),
+        "rendered page 1 at %dx%d pixels, %lld non-white pixels, %lld bytes",
+        width_px, height_px, non_white, file_size);
+    *outcome =
+        JobResult{0, "",
+                  std::string(message_line,
+                              static_cast<size_t>(message_written))};
+  }
   return 0;
 }
 
@@ -1017,9 +1088,9 @@ int RunXPCExternalNetworkProbe() {
 // owns the process tree, the resident footprint ceiling and the wall clock.
 // The adapter refuses unless that supervised context is physically present,
 // then runs the capability audit backed by the measured gates of ADR 0013
-// (lots 589 to 594) and hands the job to the role handler registry. The
-// registry stays empty in this lot, so a valid production job answers
-// role_handler_unavailable: the backend is registered, the handlers are not.
+// (lots 589 to 594) and hands the job to the role handler registry. Since
+// lot 596 the render role handler is registered behind the adapter; the
+// other roles still answer role_handler_unavailable.
 bool SupervisedXPCContextPresent(std::string* detail) {
   const char* service = std::getenv("XPC_SERVICE_NAME");
   if (service == nullptr || service[0] == '\0') {
@@ -1086,6 +1157,29 @@ JobResult RunMacOSJobBackend(const JobRequest& request) {
 [[maybe_unused]] const bool g_macos_backend_registered =
     lestang::worker::RegisterJobBackend(
         lestang::worker::SandboxBackend::kMacOSAppSandbox, RunMacOSJobBackend);
+
+// Lot 596: the render role handler activation, citing the physical render
+// evidence of lot 594. The handler only runs beneath the supervised backend
+// adapter: an unsupervised binary answers sandbox_supervision_unverified
+// before any handler is consulted, and the pinned pdfium keeps running only
+// inside the sandboxed helper. OCR, image and the network production route
+// stay refused until their own validation lots.
+JobResult RunRenderJobCallback(const JobRequest& request) {
+  JobResult outcome;
+  const int render_exit =
+      RenderPdfPageToBitmap(request.input_path, request.output_path, &outcome);
+  if (render_exit != 0 && outcome.error_code.empty()) {
+    return JobResult{lestang::worker::kExitJobCallbackFailed, "render_failed",
+                     "the render handler refused the job"};
+  }
+  return outcome;
+}
+
+// The one activated role handler of the macOS backend registers during
+// static initialization, like the backend adapter itself.
+[[maybe_unused]] const bool g_render_handler_registered =
+    lestang::worker::RegisterJobCallbackHandler(
+        lestang::sandbox::WorkerRole::kRender, RunRenderJobCallback);
 #endif
 
 }  // namespace
@@ -1237,6 +1331,37 @@ int main(int argc, char** argv) {
         network_digest ==
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
+#if defined(__APPLE__)
+    // Lot 596: the render handler is the one activated role handler of the
+    // macOS backend. The standalone self-test binary carries no embedded
+    // pdfium, so the activated handler answers its honest library refusal
+    // instead of rendering; OCR and image stay absent.
+    const bool render_handler_registered =
+        lestang::worker::HasJobCallbackHandler(
+            lestang::sandbox::WorkerRole::kRender);
+    self_test_request.role = lestang::sandbox::WorkerRole::kRender;
+    const JobResult render_refusal =
+        lestang::worker::RunJobCallback(self_test_request);
+    const bool render_fail_closed =
+        render_refusal.exit_code ==
+            lestang::worker::kExitJobCallbackFailed &&
+        render_refusal.error_code == "pdfium_unavailable";
+    const bool hostile_handlers_absent =
+        !lestang::worker::HasJobCallbackHandler(
+            lestang::sandbox::WorkerRole::kOcr) &&
+        !lestang::worker::HasJobCallbackHandler(
+            lestang::sandbox::WorkerRole::kImage);
+    self_test_request.role = lestang::sandbox::WorkerRole::kOcr;
+    const JobResult callback_refusal =
+        lestang::worker::RunJobCallback(self_test_request);
+    const bool callback_fail_closed =
+        callback_refusal.exit_code ==
+            lestang::worker::kExitJobCallbackFailed &&
+        callback_refusal.error_code == "role_handler_unavailable";
+    const bool callbacks_ok = render_handler_registered &&
+                              render_fail_closed &&
+                              hostile_handlers_absent && callback_fail_closed;
+#else
     const bool hostile_handlers_absent =
         !lestang::worker::HasJobCallbackHandler(
             lestang::sandbox::WorkerRole::kRender) &&
@@ -1252,6 +1377,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitJobCallbackFailed &&
         callback_refusal.error_code == "role_handler_unavailable";
     const bool callbacks_ok = hostile_handlers_absent && callback_fail_closed;
+#endif
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok;
     std::fprintf(stderr,
