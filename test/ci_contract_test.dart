@@ -4037,6 +4037,10 @@ void main() {
         expect(worker, contains('ReadRawSignatures'));
         expect(worker, contains('kMaxSigDicts'));
         expect(worker, contains('read_params_signatures_ok'));
+        // Lot 605: the scan keeps the document open until the walk
+        // answers, the tail of the read closes the library exactly
+        // once, a double close killed the probe of the first run.
+        expect(worker, contains('closes the library exactly once'));
         expect(worker, isNot(contains('RLIMIT_NPROC')));
       });
 

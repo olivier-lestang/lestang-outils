@@ -4486,13 +4486,16 @@ int ReadPdfStructure(const std::string& input_path,
     // of the ask ). An encrypted document answers the honest refusal:
     // its /Contents strings are ciphertext and a verdict walked over
     // them would lie; a file over the scan budget or a walk over its
-    // budgets answers the same refusal, never a truncated guess.
-    if (document != nullptr) {
-      api.close_document(document);
-    }
-    api.destroy_library();
+    // budgets answers the same refusal, never a truncated guess. The
+    // document stays open until the walk answers: the tail below
+    // closes the library exactly once, a branch that closes it early
+    // and falls through answers the same close twice and dies.
     std::string raw;
     if (!ReadWholeFile(input_path, kSigScanBytes, &raw)) {
+      if (document != nullptr) {
+        api.close_document(document);
+      }
+      api.destroy_library();
       if (outcome != nullptr) {
         *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
                              "read_failed",
@@ -4505,6 +4508,10 @@ int ReadPdfStructure(const std::string& input_path,
     EncryptScanInfo sig_crypt_scan;
     if (ParseEncryptOf(sig_skeleton, std::vector<unsigned char>(),
                        &sig_crypt_scan)) {
+      if (document != nullptr) {
+        api.close_document(document);
+      }
+      api.destroy_library();
       if (outcome != nullptr) {
         *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
                              "read_failed",
@@ -4515,6 +4522,10 @@ int ReadPdfStructure(const std::string& input_path,
     }
     std::vector<RawSigDict> sig_dicts;
     if (ReadRawSignatures(raw, &sig_dicts) == RawSigWalk::kOverBudget) {
+      if (document != nullptr) {
+        api.close_document(document);
+      }
+      api.destroy_library();
       if (outcome != nullptr) {
         *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
                              "read_failed",
