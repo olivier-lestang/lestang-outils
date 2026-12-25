@@ -52,6 +52,21 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
             }
             return
         }
+        if command == "pdf-render" {
+            guard role == .documents else {
+                reply(XPCRequest.error("invalid_role", "PDF rendering is only available on DocumentsXPC.") as NSDictionary)
+                return
+            }
+            guard let bookmark = dictionary["bookmark"] as? Data else {
+                reply(XPCRequest.error("invalid_request", "bookmark data is required.") as NSDictionary)
+                return
+            }
+            queue.async { [weak self] in
+                guard let self = self else { return }
+                self.runPdfRenderProbe(bookmark, reply: reply)
+            }
+            return
+        }
         queue.async { [weak self] in
             guard let self = self else { return }
             self.handleHelperProbe(command, reply: reply)
@@ -101,6 +116,88 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
         default:
             reply(XPCRequest.error("invalid_request", "Unknown probe command.") as NSDictionary)
         }
+    }
+
+    // ADR 0013 remaining gate: a real PDF through the production render
+    // path. The pinned precompiled pdfium rides in Contents/Frameworks of
+    // this service bundle, the supervised helper loads it at run time and
+    // renders page one beneath the per-job limits of lot 593.
+    private func runPdfRenderProbe(_ bookmark: Data, reply: @escaping (NSDictionary) -> Void) {
+        let command = "pdf-render"
+        let jobDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("xpc-pdf-render-\(UUID().uuidString)")
+        do {
+            let document = try PowerBoxBookmark.withResolvedURL(bookmark) { url in
+                try Data(contentsOf: url)
+            }
+            try FileManager.default.createDirectory(at: jobDirectory,
+                                                    withIntermediateDirectories: true)
+            let inputURL = jobDirectory.appendingPathComponent("input.pdf")
+            let outputURL = jobDirectory.appendingPathComponent("page-0.bmp")
+            let probeLogURL = jobDirectory.appendingPathComponent("render-probe.json")
+            try document.write(to: inputURL, options: .atomic)
+            let arguments = ["--apply-limits", "--cpu-seconds", "120",
+                             "--memory-mib", "1024", "--fsize-mib", "128", "--",
+                             "--xpc-pdf-render",
+                             "--input", inputURL.path,
+                             "--output", outputURL.path,
+                             "--probe-json", probeLogURL.path]
+            runHelper(arguments: arguments, maxProcesses: 1, timeout: 90,
+                      memoryMiB: 1024) { result, _ in
+                let events = self.readProbeEvents(at: probeLogURL)
+                var response: [String: Any] = ["probe": command,
+                                              "result": result.dictionary,
+                                              "events": events,
+                                              "inputBytes": document.count]
+                var ok = result.errorCode == nil && result.exitCode == 0
+                var bitmap: [String: Any] = [:]
+                if let output = try? Data(contentsOf: outputURL), output.count >= 54 {
+                    let header = [UInt8](output.prefix(54))
+                    let width = Int(header[18]) | Int(header[19]) << 8
+                        | Int(header[20]) << 16 | Int(header[21]) << 24
+                    let height = Int(header[22]) | Int(header[23]) << 8
+                        | Int(header[24]) << 16 | Int(header[25]) << 24
+                    let declared = Int(header[2]) | Int(header[3]) << 8
+                        | Int(header[4]) << 16 | Int(header[5]) << 24
+                    bitmap = ["magic": String(bytes: output.prefix(2), encoding: .ascii) ?? "",
+                              "width": width, "height": height,
+                              "bytes": output.count,
+                              "matchesHeader": declared == output.count]
+                    ok = ok && output.prefix(2) == Data("BM".utf8) && width > 0
+                        && height > 0 && declared == output.count
+                } else {
+                    ok = false
+                }
+                let nonWhite = self.probeEventInteger(events, "pdfium_render",
+                                                       "non_white_pixels")
+                response["bitmap"] = bitmap
+                response["nonWhitePixels"] = nonWhite
+                // The committed fixture draws a filled rectangle, so a real
+                // render must produce real non-white pixels.
+                ok = ok && nonWhite > 0
+                response["ok"] = ok
+                if !ok {
+                    response["errorCode"] = "pdf_render_failed"
+                    response["message"] = "The supervised pdfium render did not produce a valid page bitmap."
+                }
+                try? FileManager.default.removeItem(at: jobDirectory)
+                reply(response as NSDictionary)
+            }
+        } catch {
+            reply(XPCRequest.error("pdf_render_failed",
+                "render: \(String(describing: error))") as NSDictionary)
+        }
+    }
+
+    private func probeEventInteger(_ events: [String], _ name: String, _ key: String) -> Int {
+        for line in events.reversed() {
+            guard let data = line.data(using: .utf8),
+                  let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  object["event"] as? String == name,
+                  let value = object[key] as? Int else { continue }
+            return value
+        }
+        return -1
     }
 
     // ADR 0013 item 4: the supervisor applies and measures the per-job

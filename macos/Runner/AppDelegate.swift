@@ -4,6 +4,7 @@ import Darwin
 
 private enum XPCProbeMode {
   case integration
+  case pdfRender
   case powerBoxPersist
   case powerBoxPersistent
 }
@@ -69,6 +70,9 @@ class AppDelegate: FlutterAppDelegate {
     let arguments = CommandLine.arguments
     if arguments.contains("--xpc-integration-probe") {
       return .integration
+    }
+    if arguments.contains("--xpc-pdf-render") {
+      return .pdfRender
     }
     if arguments.contains("--xpc-powerbox-persist") {
       return .powerBoxPersist
@@ -137,6 +141,8 @@ class AppDelegate: FlutterAppDelegate {
         result = XPCIntegrationProbe.runPowerBoxPersist(documentURL: documentURL)
       case .powerBoxPersistent:
         result = XPCIntegrationProbe.runPowerBoxPersistent()
+      case .pdfRender:
+        result = XPCIntegrationProbe.runPdfRender(documentURL: documentURL)
       case .integration:
         result = XPCIntegrationProbe.run(documentURL: documentURL)
       }
@@ -194,6 +200,38 @@ private final class XPCIntegrationProbe {
 
   static func runPowerBoxPersistent() -> Int32 {
     return XPCIntegrationProbe(documentURL: nil).executePersistent()
+  }
+
+  static func runPdfRender(documentURL: URL?) -> Int32 {
+    return XPCIntegrationProbe(documentURL: documentURL).executePdfRender()
+  }
+
+  private func executePdfRender() -> Int32 {
+    do {
+      guard let documentURL = documentURL else {
+        throw XPCIntegrationProbeError.failed("pdf-render: no document supplied")
+      }
+      guard documentURL.startAccessingSecurityScopedResource() else {
+        throw XPCIntegrationProbeError.failed("pdf-render: security scope denied")
+      }
+      defer { documentURL.stopAccessingSecurityScopedResource() }
+      let bookmark = try PowerBoxBookmark.createBookmarkData(for: documentURL, readOnly: true)
+      let response = try call(.documents) { client, completion in
+        client.probe(["command": "pdf-render", "bookmark": bookmark], completion: completion)
+      }
+      // The full response rides the probe log so the measured evidence
+      // (page count, pixels, bitmap header) lands in the ci-log tail.
+      print("XPC_PDF_RENDER_DETAIL \(String(describing: response))")
+      try require(response["ok"] as? Bool == true, "pdf-render", response)
+      print("XPC_PDF_RENDER_PROBE_OK")
+      return 0
+    } catch let error as XPCIntegrationProbeError {
+      print("XPC_PDF_RENDER_PROBE_FAILED: \(error)")
+      return 1
+    } catch {
+      print("XPC_PDF_RENDER_PROBE_FAILED: \(String(describing: error))")
+      return 1
+    }
   }
 
   private func executePersistent() -> Int32 {
