@@ -2045,6 +2045,709 @@ bool ReadTrustScanWindow(const std::string& path, std::string* window) {
   return input.good();
 }
 
+/* the bytes of a lowercase hex string, the vectors of the self-test */
+std::vector<uint8_t> BytesOfHex(const char *hex) {
+  std::vector<uint8_t> out;
+  const size_t n = std::strlen(hex);
+  out.reserve(n / 2);
+  for (size_t i = 0; i + 1 < n; i += 2) {
+    uint8_t value = 0;
+    for (size_t j = 0; j < 2; ++j) {
+      const char c = hex[i + j];
+      const uint8_t nibble = c <= '9' ? (uint8_t)(c - '0')
+                                      : (uint8_t)((c | 32) - 'a' + 10);
+      value = (uint8_t)(value << 4) | nibble;
+    }
+    out.push_back(value);
+  }
+  return out;
+}
+
+/* Lot 604: the native signature core, the walk of the /Sig dictionary
+   the Dart verifier ran until this lot. Everything here is portable:
+   the DER reader bounds-checks every length before it walks, the X.509
+   and CMS walks refuse what they cannot read instead of throwing, and
+   the public operation of the key rides pdfc_rsa_verify. The route
+   ( the signatures kind, the trusted params, the channel probe )
+   stays a matter of the lot 605; the core self-tests on every platform
+   with the fixed parity vectors of tools/ci/sig_vector_gen.py, the
+   same bytes the Dart twin pins. Fail closed: a length that lies, a
+   node that rides past its end, a time the walk cannot read, all
+   answer a refusal, never a crash. */
+struct DerNode {
+  uint8_t tag;
+  const uint8_t *content;
+  size_t content_len;
+  const uint8_t *full;
+  size_t full_len;
+};
+
+/* the bounds-checked DER reader: the tag rides one byte, the length
+   walks at most eight of its own, and a length past the end of the
+   buffer answers false before anything reads it */
+bool DerReadAt(const uint8_t *b, size_t size, size_t at, DerNode *out) {
+  if (at >= size) return false;
+  const uint8_t tag = b[at];
+  size_t o = at + 1;
+  if (o >= size) return false;
+  uint8_t l = b[o];
+  o += 1;
+  size_t len = l;
+  if (l & 0x80) {
+    const size_t count = l & 0x7f;
+    if (count == 0 || count > 8) return false;
+    if (count > size - o) return false;
+    len = 0;
+    for (size_t i = 0; i < count; ++i) {
+      len = (len << 8) | b[o + i];
+    }
+    o += count;
+    if (len > size - o) return false;
+  }
+  out->tag = tag;
+  out->content = b + o;
+  out->content_len = len;
+  out->full = b + at;
+  out->full_len = (o + len) - at;
+  return true;
+}
+
+/* the children of a node, in order; a malformed child answers false */
+bool DerKids(const DerNode &n, std::vector<DerNode> *out) {
+  out->clear();
+  size_t i = 0;
+  while (i < n.content_len) {
+    DerNode c;
+    if (!DerReadAt(n.content, n.content_len, i, &c)) return false;
+    out->push_back(c);
+    i += c.full_len;
+  }
+  return true;
+}
+
+/* the top-level nodes of a buffer */
+bool DerAll(const uint8_t *b, size_t size, std::vector<DerNode> *out) {
+  out->clear();
+  size_t i = 0;
+  while (i < size) {
+    DerNode n;
+    if (!DerReadAt(b, size, i, &n)) return false;
+    out->push_back(n);
+    i += n.full_len;
+  }
+  return true;
+}
+
+/* the dotted text of an OID node */
+std::string DerOidText(const DerNode &n) {
+  if (n.content_len == 0) return std::string();
+  std::vector<int> parts;
+  parts.push_back(n.content[0] / 40);
+  parts.push_back(n.content[0] % 40);
+  uint64_t v = 0;
+  for (size_t i = 1; i < n.content_len; ++i) {
+    v = (v << 7) | (n.content[i] & 0x7f);
+    if ((n.content[i] & 0x80) == 0) {
+      parts.push_back(static_cast<int>(v));
+      v = 0;
+    }
+  }
+  std::string out;
+  for (size_t i = 0; i < parts.size(); ++i) {
+    if (i != 0) out += ".";
+    char buf[24];
+    std::snprintf(buf, sizeof buf, "%d", parts[i]);
+    out += buf;
+  }
+  return out;
+}
+
+/* the bytes of a positive INTEGER, its zero padding stripped; a
+   negative integer answers false, the walk refuses to compare what it
+   cannot name */
+bool DerIntBytes(const DerNode &n, std::vector<uint8_t> *out) {
+  out->clear();
+  if (n.content_len == 0) {
+    out->push_back(0);
+    return true;
+  }
+  if ((n.content[0] & 0x80) != 0) return false;
+  size_t i = 0;
+  while (i + 1 < n.content_len && n.content[i] == 0) ++i;
+  out->assign(n.content + i, n.content + n.content_len);
+  return true;
+}
+
+/* a tag change without a re-walk: the signed attributes verify under
+   the SET tag the CMS walk re-tagged them with */
+bool DerRetag(uint8_t tag, const uint8_t *content, size_t len,
+              std::vector<uint8_t> *out) {
+  out->clear();
+  out->push_back(tag);
+  if (len < 128) {
+    out->push_back(static_cast<uint8_t>(len));
+  } else {
+    size_t v = len;
+    uint8_t bytes[8];
+    size_t count = 0;
+    while (v > 0) {
+      bytes[count++] = static_cast<uint8_t>(v & 0xff);
+      v >>= 8;
+    }
+    out->push_back(static_cast<uint8_t>(0x80 | count));
+    while (count > 0) out->push_back(bytes[--count]);
+  }
+  out->insert(out->end(), content, content + len);
+  return true;
+}
+
+/* UTF-8 with every invalid sequence replaced by U+FFFD, the honesty
+   of the Dart decoder kept */
+std::string Utf8OrFffd(const uint8_t *b, size_t n) {
+  static const char kFffd[] = "\xef\xbf\xbd";
+  std::string out;
+  size_t i = 0;
+  while (i < n) {
+    const uint8_t c = b[i];
+    if (c < 0x80) {
+      out.push_back(static_cast<char>(c));
+      i += 1;
+      continue;
+    }
+    size_t want = 0;
+    uint32_t cp = 0;
+    if ((c & 0xe0) == 0xc0) { want = 2; cp = c & 0x1f; }
+    else if ((c & 0xf0) == 0xe0) { want = 3; cp = c & 0x0f; }
+    else if ((c & 0xf8) == 0xf0) { want = 4; cp = c & 0x07; }
+    if (want == 0 || i + want > n) {
+      out += kFffd;
+      i += 1;
+      continue;
+    }
+    bool ok = true;
+    for (size_t j = 1; j < want; ++j) {
+      if ((b[i + j] & 0xc0) != 0x80) { ok = false; break; }
+      cp = (cp << 6) | (b[i + j] & 0x3f);
+    }
+    if (!ok || (want == 2 && cp < 0x80) || (want == 3 && cp < 0x800) ||
+        (want == 4 && cp < 0x10000) || cp > 0x10ffff ||
+        (cp >= 0xd800 && cp <= 0xdfff)) {
+      out += kFffd;
+      i += 1;
+      continue;
+    }
+    for (size_t j = 0; j < want; ++j) {
+      out.push_back(static_cast<char>(b[i + j]));
+    }
+    i += want;
+  }
+  return out;
+}
+
+/* the text of an X.509 name: the labels of the walk, every other OID
+   walks as its dotted text, the value UTF-8 when it says so and
+   latin-1 otherwise */
+std::string X509NameText(const DerNode &n) {
+  static const struct { const char *oid; const char *label; } kLabels[] = {
+      {"2.5.4.3", "CN"},   {"2.5.4.6", "C"},    {"2.5.4.7", "L"},
+      {"2.5.4.8", "ST"},   {"2.5.4.10", "O"},   {"2.5.4.11", "OU"},
+      {"1.2.840.113549.1.9.1", "email"},
+  };
+  std::vector<DerNode> sets;
+  if (!DerKids(n, &sets)) return std::string();
+  std::string out;
+  for (size_t si = 0; si < sets.size(); ++si) {
+    std::vector<DerNode> atvs;
+    if (!DerKids(sets[si], &atvs)) continue;
+    for (size_t ai = 0; ai < atvs.size(); ++ai) {
+      std::vector<DerNode> cs;
+      if (!DerKids(atvs[ai], &cs) || cs.size() < 2) continue;
+      const std::string oid = DerOidText(cs[0]);
+      const char *label = NULL;
+      for (size_t k = 0; k < sizeof kLabels / sizeof kLabels[0]; ++k) {
+        if (oid == kLabels[k].oid) { label = kLabels[k].label; break; }
+      }
+      if (!out.empty()) out += ", ";
+      out += label != NULL ? label : oid;
+      out += "=";
+      if (cs[1].tag == 0x0c) {
+        out += Utf8OrFffd(cs[1].content, cs[1].content_len);
+      } else {
+        for (size_t i = 0; i < cs[1].content_len; ++i) {
+          const uint8_t c = cs[1].content[i];
+          if (c < 0x80) {
+            out.push_back(static_cast<char>(c));
+          } else {
+            out.push_back(static_cast<char>(0xc0 | (c >> 6)));
+            out.push_back(static_cast<char>(0x80 | (c & 0x3f)));
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/* the days of a civil date, the unsigned walk of the calendar */
+int64_t DaysOfCivil(int y, int m, int d) {
+  if (m <= 2) y -= 1;
+  const int64_t era = (y >= 0 ? y : y - 399) / 400;
+  const int64_t yoe = y - era * 400;
+  const int64_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  const int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + doe - 719468;
+}
+
+/* the ISO text of an epoch: 1970-01-01T00:00:00.000Z */
+std::string IsoOfEpoch(int64_t t) {
+  int64_t days = t / 86400;
+  int64_t rem = t % 86400;
+  if (rem < 0) { rem += 86400; days -= 1; }
+  int64_t z = days + 719468;
+  const int64_t era = (z >= 0 ? z : z - 146096) / 146097;
+  const int64_t doe = z - era * 146097;
+  const int64_t yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+  const int64_t yy = yoe + era * 400;
+  const int64_t doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+  const int64_t mp = (5 * doy + 2) / 153;
+  const int64_t dd = doy - (153 * mp + 2) / 5 + 1;
+  const int64_t mm = mp + (mp < 10 ? 3 : -9);
+  const int64_t year = yy + (mm <= 2);
+  char buf[32];
+  std::snprintf(buf, sizeof buf, "%04lld-%02lld-%02lldT%02lld:%02lld:%02lld.000Z",
+                static_cast<long long>(year), static_cast<long long>(mm),
+                static_cast<long long>(dd), static_cast<long long>(rem / 3600),
+                static_cast<long long>((rem % 3600) / 60),
+                static_cast<long long>(rem % 60));
+  return std::string(buf);
+}
+
+/* an X.509 time: UTCTime walks yy >= 50 into 19xx else 20xx,
+   GeneralizedTime walks its four digits; a time the walk cannot read
+   answers the epoch, the refusal the route reports */
+bool X509TimeOf(const DerNode &n, int64_t *epoch, std::string *iso) {
+  const uint8_t *s = n.content;
+  const size_t len = n.content_len;
+  int y = 0, mo = 1, d = 1, h = 0, mi = 0, sec = 0;
+  if (n.tag == 0x18) {
+    if (len < 14) goto refuse;
+    y = (s[0] - '0') * 1000 + (s[1] - '0') * 100 + (s[2] - '0') * 10 + (s[3] - '0');
+    mo = (s[4] - '0') * 10 + (s[5] - '0');
+    d = (s[6] - '0') * 10 + (s[7] - '0');
+    h = (s[8] - '0') * 10 + (s[9] - '0');
+    mi = (s[10] - '0') * 10 + (s[11] - '0');
+    sec = (s[12] - '0') * 10 + (s[13] - '0');
+  } else if (n.tag == 0x17) {
+    if (len < 12) goto refuse;
+    const int yy = (s[0] - '0') * 10 + (s[1] - '0');
+    y = yy >= 50 ? yy + 1900 : yy + 2000;
+    mo = (s[2] - '0') * 10 + (s[3] - '0');
+    d = (s[4] - '0') * 10 + (s[5] - '0');
+    h = (s[6] - '0') * 10 + (s[7] - '0');
+    mi = (s[8] - '0') * 10 + (s[9] - '0');
+    sec = (s[10] - '0') * 10 + (s[11] - '0');
+  } else {
+    goto refuse;
+  }
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h < 0 || h > 23 || mi < 0 ||
+      mi > 59 || sec < 0 || sec > 60) {
+    goto refuse;
+  }
+  *epoch = DaysOfCivil(y, mo, d) * 86400 + h * 3600 + mi * 60 + sec;
+  *iso = IsoOfEpoch(*epoch);
+  return true;
+refuse:
+  *epoch = 0;
+  *iso = "1970-01-01T00:00:00.000Z";
+  return false;
+}
+
+/* the certificate of the walk: what the chain needs, nothing more */
+struct X509Cert {
+  const uint8_t *der;
+  size_t der_len;
+  const uint8_t *tbs;
+  size_t tbs_len;
+  std::vector<uint8_t> serial;
+  std::string sig_alg;
+  std::string issuer;
+  std::string subject;
+  int64_t not_before;
+  int64_t not_after;
+  std::string not_before_iso;
+  std::string not_after_iso;
+  DerNode spki;
+  const uint8_t *sig;
+  size_t sig_len;
+};
+
+bool X509Parse(const uint8_t *der, size_t der_len, X509Cert *out) {
+  std::vector<DerNode> top;
+  if (!DerAll(der, der_len, &top) || top.size() != 1 || top[0].tag != 0x30) {
+    return false;
+  }
+  std::vector<DerNode> cs;
+  if (!DerKids(top[0], &cs) || cs.size() != 3) return false;
+  std::vector<DerNode> tbs;
+  if (!DerKids(cs[0], &tbs)) return false;
+  size_t i = 0;
+  if (!tbs.empty() && tbs[0].tag == 0xa0) i = 1;
+  if (tbs.size() < i + 6) return false;
+  std::vector<DerNode> val;
+  if (!DerKids(tbs[i + 3], &val) || val.size() < 2) return false;
+  if (!DerIntBytes(tbs[i], &out->serial)) return false;
+  std::vector<DerNode> alg;
+  if (!DerKids(cs[1], &alg) || alg.empty()) return false;
+  out->sig_alg = DerOidText(alg[0]);
+  out->issuer = X509NameText(tbs[i + 2]);
+  out->subject = X509NameText(tbs[i + 4]);
+  if (!X509TimeOf(val[0], &out->not_before, &out->not_before_iso)) return false;
+  if (!X509TimeOf(val[1], &out->not_after, &out->not_after_iso)) return false;
+  out->spki = tbs[i + 5];
+  if (cs[2].tag != 0x03 || cs[2].content_len < 1) return false;
+  out->sig = cs[2].content + 1;
+  out->sig_len = cs[2].content_len - 1;
+  out->der = der;
+  out->der_len = der_len;
+  out->tbs = cs[0].full;
+  out->tbs_len = cs[0].full_len;
+  return true;
+}
+
+/* the RSA public key of a SubjectPublicKeyInfo: the modulus and the
+   exponent as big-endian bytes, their padding stripped */
+bool RsaKeyOf(const DerNode &spki, std::vector<uint8_t> *n,
+              std::vector<uint8_t> *e) {
+  n->clear();
+  e->clear();
+  std::vector<DerNode> s;
+  if (!DerAll(spki.full, spki.full_len, &s) || s.size() != 1) return false;
+  std::vector<DerNode> cs;
+  if (!DerKids(s[0], &cs) || cs.size() < 2 || cs[1].tag != 0x03 ||
+      cs[1].content_len < 1) {
+    return false;
+  }
+  const uint8_t *bits = cs[1].content + 1;
+  const size_t bits_len = cs[1].content_len - 1;
+  std::vector<DerNode> k;
+  if (!DerAll(bits, bits_len, &k) || k.size() != 1) return false;
+  std::vector<DerNode> ks;
+  if (!DerKids(k[0], &ks) || ks.size() < 2) return false;
+  if (!DerIntBytes(ks[0], n) || !DerIntBytes(ks[1], e)) return false;
+  if (n->size() > 1024) return false;
+  return true;
+}
+
+/* the signer of a CMS: the serial it signs under, the digest it names,
+   the attributes it signed, the signature it left */
+struct CmsSigner {
+  DerNode sid_issuer;
+  std::vector<uint8_t> serial;
+  std::string digest_oid;
+  bool has_attrs;
+  DerNode attrs;
+  bool has_md;
+  uint8_t md[64];
+  size_t md_len;
+  std::string sig_alg;
+  std::vector<uint8_t> sig;
+  bool has_when;
+  int64_t when_epoch;
+  std::string when_iso;
+};
+
+struct CmsBundle {
+  std::vector<X509Cert> certs;
+  std::vector<CmsSigner> signers;
+};
+
+/* the CMS walk: one SignedData under its [0] wrapper, the certificates
+   of its bundle, the signers of its last SET. Everything the walk
+   cannot read answers false: the Dart exception of a malformed node
+   walks here as a refusal */
+bool CmsParse(const uint8_t *cms, size_t cms_len, CmsBundle *out) {
+  out->certs.clear();
+  out->signers.clear();
+  std::vector<DerNode> top;
+  if (!DerAll(cms, cms_len, &top) || top.size() != 1 || top[0].tag != 0x30) {
+    return false;
+  }
+  std::vector<DerNode> ci;
+  if (!DerKids(top[0], &ci) || ci.size() < 2) return false;
+  if (DerOidText(ci[0]) != "1.2.840.113549.1.7.2") return false;
+  std::vector<DerNode> wrap;
+  if (!DerKids(ci[1], &wrap) || wrap.size() != 1) return false;
+  std::vector<DerNode> sd;
+  if (!DerKids(wrap[0], &sd)) return false;
+  const DerNode *si_node = NULL;
+  for (size_t i = 0; i < sd.size(); ++i) {
+    if (sd[i].tag == 0xa0) {
+      size_t at = 0;
+      while (at < sd[i].content_len) {
+        DerNode c;
+        if (!DerReadAt(sd[i].content, sd[i].content_len, at, &c)) {
+          return false;
+        }
+        X509Cert cert;
+        if (!X509Parse(c.full, c.full_len, &cert)) return false;
+        out->certs.push_back(cert);
+        at += c.full_len;
+      }
+    } else if (sd[i].tag == 0x31) {
+      si_node = &sd[i];
+    }
+  }
+  if (si_node == NULL) return false;
+  std::vector<DerNode> sis;
+  if (!DerKids(*si_node, &sis)) return false;
+  for (size_t si = 0; si < sis.size(); ++si) {
+    std::vector<DerNode> cs;
+    if (!DerKids(sis[si], &cs) || cs.size() < 5) return false;
+    std::vector<DerNode> sid;
+    if (!DerKids(cs[1], &sid) || sid.size() < 2) return false;
+    CmsSigner s;
+    s.sid_issuer = sid[0];
+    if (!DerIntBytes(sid[1], &s.serial)) return false;
+    std::vector<DerNode> dig;
+    s.digest_oid = std::string();
+    if (DerKids(cs[2], &dig) && !dig.empty()) {
+      s.digest_oid = DerOidText(dig[0]);
+    }
+    s.has_attrs = false;
+    s.has_md = false;
+    s.md_len = 0;
+    s.sig_alg = "1.2.840.113549.1.1.1";
+    s.has_when = false;
+    s.when_epoch = 0;
+    s.when_iso = std::string();
+    for (size_t k = 3; k < cs.size(); ++k) {
+      if (cs[k].tag == 0xa0) {
+        s.has_attrs = true;
+        s.attrs = cs[k];
+        std::vector<DerNode> attrs;
+        if (!DerKids(cs[k], &attrs)) return false;
+        for (size_t a = 0; a < attrs.size(); ++a) {
+          std::vector<DerNode> ac;
+          if (!DerKids(attrs[a], &ac) || ac.size() < 2) continue;
+          const std::string oid = DerOidText(ac[0]);
+          std::vector<DerNode> vs;
+          if (!DerKids(ac[1], &vs) || vs.empty()) continue;
+          if (oid == "1.2.840.113549.1.9.4") {
+            if (vs[0].content_len <= sizeof s.md) {
+              std::memcpy(s.md, vs[0].content, vs[0].content_len);
+              s.md_len = vs[0].content_len;
+              s.has_md = true;
+            }
+          } else if (oid == "1.2.840.113549.1.9.5") {
+            X509TimeOf(vs[0], &s.when_epoch, &s.when_iso);
+            s.has_when = true;
+          }
+        }
+      } else if (cs[k].tag == 0x30) {
+        std::vector<DerNode> alg;
+        if (DerKids(cs[k], &alg) && !alg.empty()) {
+          s.sig_alg = DerOidText(alg[0]);
+        }
+      } else if (cs[k].tag == 0x04) {
+        s.sig.assign(cs[k].content, cs[k].content + cs[k].content_len);
+      }
+    }
+    out->signers.push_back(s);
+  }
+  return !out->signers.empty();
+}
+
+/* the digest of the walk: sha256 unless the OID names another */
+void DigestOfOid(const std::string &oid, const uint8_t *data, size_t len,
+                 uint8_t out[64]) {
+  if (oid == "2.16.840.1.101.3.4.2.2") {
+    pdfc_sha384(data, len, out);
+  } else if (oid == "2.16.840.1.101.3.4.2.3") {
+    pdfc_sha512(data, len, out);
+  } else {
+    pdfc_sha256(data, len, out);
+  }
+}
+
+/* the digest the RSA signature names: sha384 or sha512 when the
+   algorithm says so, sha256 otherwise */
+int DigestCodeOfRsa(const std::string &alg) {
+  if (alg == "1.2.840.113549.1.1.12") return 1;
+  if (alg == "1.2.840.113549.1.1.13") return 2;
+  return 0;
+}
+
+const char *kDigestOidOfCode[3] = {
+    "2.16.840.1.101.3.4.2.1",
+    "2.16.840.1.101.3.4.2.2",
+    "2.16.840.1.101.3.4.2.3",
+};
+
+/* the lowercase hex of bytes */
+std::string HexOf(const uint8_t *b, size_t n) {
+  static const char *d = "0123456789abcdef";
+  std::string out;
+  out.reserve(n * 2);
+  for (size_t i = 0; i < n; ++i) {
+    out.push_back(d[b[i] >> 4]);
+    out.push_back(d[b[i] & 15]);
+  }
+  return out;
+}
+
+/* the RSA door of the core: -1 walks as a refusal, the caller bug the
+   comment names, never as a verification */
+bool RsaVerifyOf(const std::vector<uint8_t> &n, const std::vector<uint8_t> &e,
+                 const std::vector<uint8_t> &sig, int digest_code,
+                 const uint8_t *digest, size_t digest_len) {
+  return pdfc_rsa_verify(n.empty() ? NULL : &n[0], n.size(),
+                         e.empty() ? NULL : &e[0], e.size(),
+                         sig.empty() ? NULL : &sig[0], sig.size(), digest_code,
+                         digest, digest_len) == 1;
+}
+
+/* the verdict of one /Sig dictionary: what the Dart verifier reported
+   and the native route of the lot 605 will carry to the panel */
+struct SignatureVerdict {
+  bool valid;
+  std::string reason;
+  std::string signer;
+  std::string issuer;
+  std::string not_before_iso;
+  std::string not_after_iso;
+  std::string signed_at_iso;
+  std::string fingerprint;
+  bool trusted;
+};
+
+SignatureVerdict SignatureVerifyOf(const uint8_t *pdf, size_t pdf_len,
+                                   const std::vector<int64_t> &byte_range,
+                                   const uint8_t *cms, size_t cms_len,
+                                   const std::vector<std::string> &trusted,
+                                   int64_t now_epoch) {
+  SignatureVerdict v;
+  v.valid = false;
+  v.trusted = false;
+  if (byte_range.size() != 4) {
+    v.reason = "bad-sig-dict";
+    return v;
+  }
+  const int64_t br0 = byte_range[0], br1 = byte_range[1];
+  const int64_t br2 = byte_range[2], br3 = byte_range[3];
+  if (br0 < 0 || br1 < 0 || br2 < 0 || br3 < 0 ||
+      br0 > static_cast<int64_t>(pdf_len) || br1 > static_cast<int64_t>(pdf_len) - br0 ||
+      br2 > static_cast<int64_t>(pdf_len) || br3 > static_cast<int64_t>(pdf_len) - br2) {
+    v.reason = "error";
+    return v;
+  }
+  CmsBundle bundle;
+  if (!CmsParse(cms, cms_len, &bundle)) {
+    v.reason = "bad-cms";
+    return v;
+  }
+  const CmsSigner &s = bundle.signers[0];
+  /* the certificate the signer names: its serial and its issuer walk
+     together, the first certificate answers when none matches */
+  const X509Cert *cert = NULL;
+  const std::string sid_issuer = X509NameText(s.sid_issuer);
+  for (size_t i = 0; i < bundle.certs.size(); ++i) {
+    if (bundle.certs[i].serial == s.serial &&
+        bundle.certs[i].subject == sid_issuer) {
+      cert = &bundle.certs[i];
+      break;
+    }
+  }
+  if (cert == NULL && !bundle.certs.empty()) cert = &bundle.certs[0];
+  if (cert == NULL) {
+    v.reason = "no-cert";
+    return v;
+  }
+  /* the covered content: the two segments of the ByteRange, digested
+     in one walk */
+  std::vector<uint8_t> content;
+  content.resize(static_cast<size_t>(br1) + static_cast<size_t>(br3));
+  if (br1 > 0) std::memcpy(&content[0], pdf + br0, static_cast<size_t>(br1));
+  if (br3 > 0) {
+    std::memcpy(&content[static_cast<size_t>(br1)], pdf + br2,
+                static_cast<size_t>(br3));
+  }
+  uint8_t content_digest[64];
+  DigestOfOid(s.digest_oid, content.empty() ? NULL : &content[0],
+              content.size(), content_digest);
+  std::vector<uint8_t> n, e;
+  if (!RsaKeyOf(cert->spki, &n, &e)) {
+    v.reason = "no-rsa-key";
+    return v;
+  }
+  const int doid = DigestCodeOfRsa(s.sig_alg);
+  bool sig_ok = false;
+  bool md_ok = true;
+  if (s.has_attrs) {
+    std::vector<uint8_t> attrs_der;
+    DerRetag(0x31, s.attrs.content, s.attrs.content_len, &attrs_der);
+    uint8_t attrs_digest[64];
+    DigestOfOid(kDigestOidOfCode[doid], attrs_der.empty() ? NULL : &attrs_der[0],
+                attrs_der.size(), attrs_digest);
+    sig_ok = RsaVerifyOf(n, e, s.sig, doid, attrs_digest,
+                         doid == 0 ? 32 : doid == 1 ? 48 : 64);
+    if (s.has_md) {
+      const size_t want = doid == 0 ? 32 : doid == 1 ? 48 : 64;
+      md_ok = s.md_len == want &&
+              std::memcmp(s.md, content_digest, want) == 0;
+    }
+  } else {
+    sig_ok = RsaVerifyOf(n, e, s.sig, doid, content_digest,
+                         doid == 0 ? 32 : doid == 1 ? 48 : 64);
+  }
+  /* the chain: every certificate answers the key of the certificate
+     that issued it, itself when no issuer walks in the bundle */
+  bool chain_ok = true;
+  for (size_t i = 0; i < bundle.certs.size(); ++i) {
+    const X509Cert &c = bundle.certs[i];
+    const X509Cert *issuer = &c;
+    for (size_t j = 0; j < bundle.certs.size(); ++j) {
+      if (bundle.certs[j].subject == c.issuer) {
+        issuer = &bundle.certs[j];
+        break;
+      }
+    }
+    std::vector<uint8_t> in, ie;
+    if (!RsaKeyOf(issuer->spki, &in, &ie)) {
+      chain_ok = false;
+      break;
+    }
+    const int cdoid = DigestCodeOfRsa(c.sig_alg);
+    uint8_t tbs_digest[64];
+    DigestOfOid(kDigestOidOfCode[cdoid], c.tbs, c.tbs_len, tbs_digest);
+    std::vector<uint8_t> csig(c.sig, c.sig + c.sig_len);
+    if (!RsaVerifyOf(in, ie, csig, cdoid, tbs_digest,
+                     cdoid == 0 ? 32 : cdoid == 1 ? 48 : 64)) {
+      chain_ok = false;
+      break;
+    }
+  }
+  const bool dates_ok = now_epoch >= cert->not_before &&
+                        now_epoch <= cert->not_after;
+  uint8_t fp[32];
+  pdfc_sha256(cert->der, cert->der_len, fp);
+  v.fingerprint = HexOf(fp, sizeof fp);
+  for (size_t i = 0; i < trusted.size(); ++i) {
+    if (trusted[i] == v.fingerprint) v.trusted = true;
+  }
+  v.signer = cert->subject;
+  v.issuer = cert->issuer;
+  v.not_before_iso = cert->not_before_iso;
+  v.not_after_iso = cert->not_after_iso;
+  v.signed_at_iso = s.has_when ? s.when_iso : std::string();
+  v.reason = !sig_ok  ? "signature"
+             : !md_ok ? "digest"
+             : !chain_ok ? "chain"
+             : !dates_ok ? "expired"
+                         : "ok";
+  v.valid = sig_ok && md_ok && chain_ok && dates_ok;
+  return v;
+}
+
 
 #if defined(__APPLE__)
 // Diagnostic plumbing of the resource probe: the events ride a raw fd so
@@ -4467,6 +5170,157 @@ int main(int argc, char** argv) {
             "\"encrypted\":false,\"javascript\":false,"
             "\"openAction\":true,\"openActionNavigation\":false,"
             "\"signature\":false,\"pageCount\":0,\"crypt\":null}";
+    // Lot 604: the signature core walks the fixed parity vectors of
+    // tools/ci/sig_vector_gen.py, the same bytes the Dart twin test
+    // pins: the positive verdict ( the signer, the issuer, the dates,
+    // the fingerprint the trust list carries ), and the refusals of a
+    // tampered document, a corrupted signature, a broken chain, an
+    // expired window, a bundle without certificates, a dictionary that
+    // lies about its range, a CMS that lies about its bytes.
+    const std::vector<uint8_t> sig_doc = BytesOfHex(
+        "4c657374616e67207369676e61747572652070617269747920766563746f7220"
+        "3630343a200000000000746865206e61746976652077616c6b20747275737473"
+        "206e6f206f6e652e747261696c696e67206279746573206f7574736964652074"
+        "68652072616e6765");
+    const std::vector<uint8_t> sig_cms = BytesOfHex(
+        "3082036d06092a864886f70d010702a082035e3082035a3021020101310f300d"
+        "06096086480165030402010500300b06092a864886f70d010701a082023f3082"
+        "011c3081c7a003020102020102300d06092a864886f70d01010b050030173115"
+        "301306035504030c0c4c657374616e6720526f6f74301e170d32363031303130"
+        "30303030305a170d3237303130313030303030305a3017311530130603550403"
+        "0c0c4c657374616e67204c656166305c300d06092a864886f70d010101050003"
+        "4b0030480241009286155f940e07528f19144800238f81eed0a1bffc2d3695d6"
+        "753b1a320cdc5ce880093a7d7547c7d644fb73db25d117e7cc6fa9f4b795c0bd"
+        "00e4c3cdc764290203010001300d06092a864886f70d01010b050003410010e3"
+        "90f5859487efc090909bff4cd872c4d9cb867a3854d7fd031e33c0eea3f58245"
+        "0257de02a0ba78512536ad7da8966677a527736830453beed6e1be40bcda3082"
+        "011b3081c6a003020102020101300d06092a864886f70d01010b050030173115"
+        "301306035504030c0c4c657374616e6720526f6f74301e170d32363031303130"
+        "30303030305a170d3237303130313030303030305a3017311530130603550403"
+        "0c0c4c657374616e6720526f6f74305b300d06092a864886f70d010101050003"
+        "4a003047024075e2c9ef633279b5daa3039f66488e97aa66ffe23a90187305b8"
+        "283f59a0633c9c7a813dab3ab431ca6b9e277cabb2e0c2831e973671fe9bea3b"
+        "d87e075bd8db0203010001300d06092a864886f70d01010b05000341001b7b7c"
+        "61a6e6c2f9df9b303ab58c327f4ddb749a5c7c4b6216b61c37436d04cffe093d"
+        "05d79c1793507645d12c384749351b57e3890540ec717f7457adf0c6a73181f1"
+        "3081ee020101301c30173115301306035504030c0c4c657374616e6720526f6f"
+        "74020102300d06096086480165030402010500a06b301a06092a864886f70d01"
+        "0903310d300b06092a864886f70d010701301c06092a864886f70d010905310f"
+        "170d3236303631353132303030305a302f06092a864886f70d01090431220420"
+        "843a4123a3bfd2c00d9a79839adbdc7a2c425d817f83086540deac75db5a3f71"
+        "300d06092a864886f70d01010b050004401758d678f80168d39e7aea54ef4f9d"
+        "29c3d41d7fd611d3238c7f86ebd3260fcba927400f40ce7e88077c76068ebd21"
+        "e07abef8b10d1120798dacdc1f6f80fa7a");
+    const std::vector<uint8_t> sig_cms_nocerts = BytesOfHex(
+        "3082012a06092a864886f70d010702a082011b308201173021020101310f300d"
+        "06096086480165030402010500300b06092a864886f70d0107013181f13081ee"
+        "020101301c30173115301306035504030c0c4c657374616e6720526f6f740201"
+        "02300d06096086480165030402010500a06b301a06092a864886f70d01090331"
+        "0d300b06092a864886f70d010701301c06092a864886f70d010905310f170d32"
+        "36303631353132303030305a302f06092a864886f70d01090431220420843a41"
+        "23a3bfd2c00d9a79839adbdc7a2c425d817f83086540deac75db5a3f71300d06"
+        "092a864886f70d01010b050004401758d678f80168d39e7aea54ef4f9d29c3d4"
+        "1d7fd611d3238c7f86ebd3260fcba927400f40ce7e88077c76068ebd21e07abe"
+        "f8b10d1120798dacdc1f6f80fa7a");
+    const std::vector<uint8_t> sig_cms_garbage = BytesOfHex("3082000100");
+    const std::vector<int64_t> sig_br(4);
+    sig_br[0] = 0; sig_br[1] = 37; sig_br[2] = 42; sig_br[3] = 30;
+    const std::vector<int64_t> sig_br_short(3);
+    sig_br_short[0] = 0; sig_br_short[1] = 37; sig_br_short[2] = 42;
+    const std::vector<int64_t> sig_br_lying(4);
+    sig_br_lying[0] = 0; sig_br_lying[1] = 37; sig_br_lying[2] = 42;
+    sig_br_lying[3] = 900;
+    const std::vector<std::string> sig_trusted(1);
+    sig_trusted[0] = "198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde";
+    const std::vector<std::string> sig_untrusted;
+    const SignatureVerdict sig_positive = SignatureVerifyOf(
+        sig_doc.empty() ? NULL : &sig_doc[0], sig_doc.size(), sig_br,
+        sig_cms.empty() ? NULL : &sig_cms[0], sig_cms.size(), sig_trusted,
+        1782864000);
+    const bool sig_positive_ok =
+        sig_positive.valid && sig_positive.reason == "ok" &&
+        sig_positive.trusted &&
+        sig_positive.signer == "CN=Lestang Leaf" &&
+        sig_positive.issuer == "CN=Lestang Root" &&
+        sig_positive.not_before_iso == "2026-01-01T00:00:00.000Z" &&
+        sig_positive.not_after_iso == "2027-01-01T00:00:00.000Z" &&
+        sig_positive.signed_at_iso == "2026-06-15T12:00:00.000Z" &&
+        sig_positive.fingerprint == "198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde";
+    const SignatureVerdict sig_untrusted_verdict = SignatureVerifyOf(
+        sig_doc.empty() ? NULL : &sig_doc[0], sig_doc.size(), sig_br,
+        sig_cms.empty() ? NULL : &sig_cms[0], sig_cms.size(), sig_untrusted,
+        1782864000);
+    const bool sig_untrusted_ok = sig_untrusted_verdict.valid &&
+                                  !sig_untrusted_verdict.trusted;
+    std::vector<uint8_t> sig_doc_tampered = sig_doc;
+    sig_doc_tampered[0] ^= 1;
+    const SignatureVerdict sig_digest = SignatureVerifyOf(
+        sig_doc_tampered.empty() ? NULL : &sig_doc_tampered[0],
+        sig_doc_tampered.size(), sig_br,
+        sig_cms.empty() ? NULL : &sig_cms[0], sig_cms.size(), sig_untrusted,
+        1782864000);
+    const bool sig_tampered_ok = !sig_digest.valid &&
+                                 sig_digest.reason == "digest";
+    std::vector<uint8_t> sig_cms_broken = sig_cms;
+    sig_cms_broken[sig_cms_broken.size() - 1] ^= 0xff;
+    const SignatureVerdict sig_broken = SignatureVerifyOf(
+        sig_doc.empty() ? NULL : &sig_doc[0], sig_doc.size(), sig_br,
+        sig_cms_broken.empty() ? NULL : &sig_cms_broken[0],
+        sig_cms_broken.size(), sig_untrusted, 1782864000);
+    const bool sig_broken_ok = !sig_broken.valid &&
+                               sig_broken.reason == "signature";
+    /* the chain: the root certificate rides second in the bundle, the
+       last byte of its DER walks the signature it left */
+    CmsBundle sig_bundle;
+    const bool sig_bundle_ok =
+        CmsParse(sig_cms.empty() ? NULL : &sig_cms[0], sig_cms.size(),
+                 &sig_bundle) &&
+        sig_bundle.certs.size() == 2;
+    std::vector<uint8_t> sig_cms_chain = sig_cms;
+    if (sig_bundle_ok) {
+      const size_t root_at = (size_t)(sig_bundle.certs[1].der -
+                                      (sig_cms.empty() ? NULL : &sig_cms[0]));
+      sig_cms_chain[root_at + sig_bundle.certs[1].der_len - 1] ^= 0xff;
+    }
+    const SignatureVerdict sig_chain = SignatureVerifyOf(
+        sig_doc.empty() ? NULL : &sig_doc[0], sig_doc.size(), sig_br,
+        sig_cms_chain.empty() ? NULL : &sig_cms_chain[0],
+        sig_cms_chain.size(), sig_untrusted, 1782864000);
+    const bool sig_chain_ok = sig_bundle_ok && !sig_chain.valid &&
+                              sig_chain.reason == "chain";
+    const SignatureVerdict sig_expired = SignatureVerifyOf(
+        sig_doc.empty() ? NULL : &sig_doc[0], sig_doc.size(), sig_br,
+        sig_cms.empty() ? NULL : &sig_cms[0], sig_cms.size(), sig_untrusted,
+        1798761601);
+    const bool sig_expired_ok = !sig_expired.valid &&
+                               sig_expired.reason == "expired";
+    const SignatureVerdict sig_nocert = SignatureVerifyOf(
+        sig_doc.empty() ? NULL : &sig_doc[0], sig_doc.size(), sig_br,
+        sig_cms_nocerts.empty() ? NULL : &sig_cms_nocerts[0],
+        sig_cms_nocerts.size(), sig_untrusted, 1782864000);
+    const bool sig_nocert_ok = !sig_nocert.valid &&
+                               sig_nocert.reason == "no-cert";
+    const SignatureVerdict sig_badsig = SignatureVerifyOf(
+        sig_doc.empty() ? NULL : &sig_doc[0], sig_doc.size(), sig_br_short,
+        sig_cms.empty() ? NULL : &sig_cms[0], sig_cms.size(), sig_untrusted,
+        1782864000);
+    const bool sig_badsig_ok = !sig_badsig.valid &&
+                               sig_badsig.reason == "bad-sig-dict";
+    const SignatureVerdict sig_badcms = SignatureVerifyOf(
+        sig_doc.empty() ? NULL : &sig_doc[0], sig_doc.size(), sig_br,
+        sig_cms_garbage.empty() ? NULL : &sig_cms_garbage[0],
+        sig_cms_garbage.size(), sig_untrusted, 1782864000);
+    const bool sig_badcms_ok = !sig_badcms.valid &&
+                               sig_badcms.reason == "bad-cms";
+    const SignatureVerdict sig_lying = SignatureVerifyOf(
+        sig_doc.empty() ? NULL : &sig_doc[0], sig_doc.size(), sig_br_lying,
+        sig_cms.empty() ? NULL : &sig_cms[0], sig_cms.size(), sig_untrusted,
+        1782864000);
+    const bool sig_lying_ok = !sig_lying.valid && sig_lying.reason == "error";
+    const bool signature_scan_ok =
+        sig_positive_ok && sig_untrusted_ok && sig_tampered_ok &&
+        sig_broken_ok && sig_chain_ok && sig_expired_ok && sig_nocert_ok &&
+        sig_badsig_ok && sig_badcms_ok && sig_lying_ok;
     const bool docinfo_scan_ok =
         docinfo_field_ok && docinfo_decode_ok && docinfo_nav_ok &&
         docinfo_skeleton_ok && docinfo_inflate_ok &&
@@ -4474,9 +5328,10 @@ int main(int argc, char** argv) {
         docinfo_body_ok;
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
-        render_params_ok && read_params_ok && docinfo_scan_ok;
+        render_params_ok && read_params_ok && docinfo_scan_ok &&
+        signature_scan_ok;
     std::fprintf(stderr,
-                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"role_params":%s,"read_params":%s,"docinfo_scan":%s,"network_handler":%s,"ok":%s}
+                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"role_params":%s,"read_params":%s,"docinfo_scan":%s,"signature_scan":%s,"network_handler":%s,"ok":%s}
 )json",
                  cli_ok ? "true" : "false",
                  limits_ok ? "true" : "false",
@@ -4484,6 +5339,7 @@ int main(int argc, char** argv) {
                  render_params_ok ? "true" : "false",
                  read_params_ok ? "true" : "false",
                  docinfo_scan_ok ? "true" : "false",
+                 signature_scan_ok ? "true" : "false",
                  network_ok ? "true" : "false",
                  ok ? "true" : "false");
     return ok ? 0 : 1;
