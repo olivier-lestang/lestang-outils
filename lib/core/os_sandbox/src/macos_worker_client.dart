@@ -166,8 +166,8 @@ class MacosWorkerReadRequest {
   final String path;
 
   /// The structure the read asks for: 'outline', 'links', 'text',
-  /// 'search', 'docinfo' or 'signatures', the accepted kinds of the
-  /// channel contract.
+  /// 'search', 'docinfo', 'signatures' or 'pages' ( the open ask of
+  /// lot 611 ), the accepted kinds of the channel contract.
   final String kind;
 
   /// Lot 601: the page of the text kind ( 1...10000 ), null keeps the
@@ -275,10 +275,10 @@ class MacosWorkerReadResult {
 }
 
 /// Reads the outline, the links, the page text, the search hits, the
-/// trust scan or the signatures of a document through the native
-/// macOS worker channel ( the text since lot 601, the search since
-/// lot 602, the trust scan since lot 603, the signatures since lot
-/// 605 ). The
+/// trust scan, the signatures or the open ask of a document through
+/// the native macOS worker channel ( the text since lot 601, the
+/// search since lot 602, the trust scan since lot 603, the
+/// signatures since lot 605, the open ask since lot 611 ). The
 /// channel owns the PowerBox bookmark, the supervised XPC job and the
 /// JSON parse; every unavailable channel, refused job or malformed
 /// answer is an error result, never an in-process fallback.

@@ -107,6 +107,9 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 // fingerprints ride it alone: a strict list of at most
                 // 64 lowercase hex strings of 64 characters, the other
                 // kinds keep refusing the trusted key.
+                // Lot 611: the pages kind names the open ask alone, the
+                // page, the query and the trusted list keep refusing it,
+                // so the kinds of the read stay isolated.
                 for key in params.keys {
                     if key != "kind" && key != "page" && key != "query" &&
                         key != "trusted" {
@@ -118,9 +121,9 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 guard let kind = params["kind"] as? String,
                       kind == "outline" || kind == "links" || kind == "text" ||
                       kind == "search" || kind == "docinfo" ||
-                      kind == "signatures" else {
+                      kind == "signatures" || kind == "pages" else {
                     reply(XPCRequest.error("invalid_job",
-                        "kind must be outline, links, text, search, docinfo or signatures.") as NSDictionary)
+                        "kind must be outline, links, text, search, docinfo, signatures or pages.") as NSDictionary)
                     return
                 }
                 if kind == "text" {

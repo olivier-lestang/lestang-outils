@@ -435,6 +435,27 @@ private final class XPCIntegrationProbe {
                   ((firstSignature?["signer"] as? String)?.contains("Lestang") ?? false),
                   "channel-read-signatures", signaturesResponse as NSDictionary?)
       print("XPC_CHANNEL_SIGNATURES_OK")
+      // Lot 611: the pages read. The fixture is the one page of the
+      // MediaBox [0 0 612 792], the probe proves the open ask of the
+      // facade through the supervised job: the page count, the size
+      // of the page and the honest null crypt of the clear file,
+      // never an empty answer.
+      let pagesResponse = XPCWorkerChannel.readDocument(
+        atPath: documentURL.path, kind: "pages", page: nil, query: nil,
+        trusted: nil, password: nil, error: &readError)
+      print("XPC_CHANNEL_PAGES_DETAIL \(String(describing: pagesResponse))")
+      let pagesSizes = pagesResponse?["sizes"] as? [[Any]]
+      let firstPageSize = pagesSizes?.first
+      try require(pagesResponse?["ok"] as? Bool == true &&
+                  (pagesResponse?["kind"] as? String) == "pages" &&
+                  (pagesResponse?["pages"] as? Int) == 1 &&
+                  pagesSizes?.count == 1 &&
+                  firstPageSize?.count == 2 &&
+                  (firstPageSize?[0] as? Double) == 612.0 &&
+                  (firstPageSize?[1] as? Double) == 792.0 &&
+                  (pagesResponse?["crypt"] as? [String: Any]) == nil,
+                  "channel-read-pages", pagesResponse as NSDictionary?)
+      print("XPC_CHANNEL_PAGES_OK")
       print("XPC_CHANNEL_READ_OK")
       return 0
     } catch let error as XPCIntegrationProbeError {
