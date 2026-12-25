@@ -1010,6 +1010,82 @@ int RunXPCExternalNetworkProbe() {
                last_error);
   return 4;
 }
+
+// Production backend of the macOS worker ( lot 595 ). The helper process is
+// the sandbox: it inherits the App Sandbox of its XPC service, the trampoline
+// lowered the CPU and file bounds before exec, and the service supervisor
+// owns the process tree, the resident footprint ceiling and the wall clock.
+// The adapter refuses unless that supervised context is physically present,
+// then runs the capability audit backed by the measured gates of ADR 0013
+// (lots 589 to 594) and hands the job to the role handler registry. The
+// registry stays empty in this lot, so a valid production job answers
+// role_handler_unavailable: the backend is registered, the handlers are not.
+bool SupervisedXPCContextPresent(std::string* detail) {
+  const char* service = std::getenv("XPC_SERVICE_NAME");
+  if (service == nullptr || service[0] == '\0') {
+    if (detail != nullptr) *detail = "the XPC service context marker is absent";
+    return false;
+  }
+  struct rlimit cpu_bounds {};
+  if (getrlimit(RLIMIT_CPU, &cpu_bounds) != 0) {
+    if (detail != nullptr) *detail = "the CPU bound cannot be read";
+    return false;
+  }
+  if (cpu_bounds.rlim_cur == RLIM_INFINITY ||
+      cpu_bounds.rlim_max == RLIM_INFINITY) {
+    if (detail != nullptr) *detail = "the supervised CPU bound is missing";
+    return false;
+  }
+  struct rlimit file_bounds {};
+  if (getrlimit(RLIMIT_FSIZE, &file_bounds) != 0) {
+    if (detail != nullptr) *detail = "the file bound cannot be read";
+    return false;
+  }
+  if (file_bounds.rlim_cur == RLIM_INFINITY ||
+      file_bounds.rlim_max == RLIM_INFINITY) {
+    if (detail != nullptr) *detail = "the supervised file bound is missing";
+    return false;
+  }
+  return true;
+}
+
+JobResult RunMacOSJobBackend(const JobRequest& request) {
+  std::string supervision_detail;
+  if (!SupervisedXPCContextPresent(&supervision_detail)) {
+    return JobResult{lestang::worker::kExitSandboxUnavailable, "sandbox_supervision_unverified",
+                     supervision_detail +
+                         "; the macOS backend only runs jobs launched by a "
+                         "supervised XPC service"};
+  }
+  // The measured capability gates of ADR 0013: the App Sandbox container and
+  // the PowerBox document scope for the filesystem, the absent network
+  // entitlement of the documents service for the network, the trampoline
+  // bounds for the CPU, the supervisor footprint ceiling for the memory and
+  // the supervised process tree for the per-job process limit.
+  lestang::worker::SandboxBackendCapabilities capabilities;
+  capabilities.filesystem_isolation = true;
+  capabilities.network_isolation = true;
+  capabilities.cpu_limit = true;
+  capabilities.memory_limit = true;
+  capabilities.process_limit = true;
+  JobResult refusal;
+  if (!lestang::worker::AuthorizeJobBackend(
+          request, lestang::worker::SandboxBackend::kMacOSAppSandbox,
+          capabilities, &refusal)) {
+    return refusal;
+  }
+  if (!lestang::worker::HasJobCallbackHandler(request.role)) {
+    return JobResult{lestang::worker::kExitSandboxUnavailable, "role_handler_unavailable",
+                     "no native handler is registered for this role"};
+  }
+  return lestang::worker::RunJobCallback(request);
+}
+
+// Registration happens during static initialization, like the Linux backend.
+// Without a registered adapter RunJob stays fail-closed.
+[[maybe_unused]] const bool g_macos_backend_registered =
+    lestang::worker::RegisterJobBackend(
+        lestang::worker::SandboxBackend::kMacOSAppSandbox, RunMacOSJobBackend);
 #endif
 
 }  // namespace

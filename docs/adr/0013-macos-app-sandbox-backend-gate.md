@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision)
 
 ## Context
 
@@ -196,6 +196,31 @@ render command line refuses with pdfium_backend_unavailable, and the
 production runJob adapter stays unregistered: with this evidence the
 registration becomes a separate explicit decision, not an automatic
 consequence of the green probe.
+
+## Lot 595
+
+Lot 595 records that separate explicit decision: the macOS production backend
+is registered. The project owner gave the go after the Lot 594 evidence, so
+the worker binary now registers the macos_app_sandbox adapter during static
+initialization, exactly like the Linux backend registers its own. The adapter
+refuses a job unless the supervised XPC context is physically present: the
+XPC_SERVICE_NAME environment marker of the service and finite CPU and file
+bounds applied by the lot 593 trampoline. A helper started outside that
+context answers sandbox_supervision_unverified and never executes the job.
+The capability audit cites the measured gates of lots 589 to 594: the App
+Sandbox container with the PowerBox document scope, the absent network
+entitlement of the documents service, the trampoline CPU bound, the
+supervisor resident footprint ceiling and the supervised process tree. The
+documents service implements the production runJob protocol: the transient
+PowerBox bookmark supplies the document, the copy into a per-job directory
+happens before any supervised run, the trampoline lowers the bounds, the
+supervisor owns the process ceiling, the footprint ceiling and the wall
+clock, and the structured worker result rides the result JSON. The network
+service keeps refusing sandbox_backend_unavailable: its production route is
+a separate lot with its own evidence. No role handler is registered in this
+lot, so every valid production job answers role_handler_unavailable: the
+backend gate is closed, the handler gate stays closed. The render handler
+activation cites the physical render evidence of the Lot 594 revision.
 
 ## Consequences
 
