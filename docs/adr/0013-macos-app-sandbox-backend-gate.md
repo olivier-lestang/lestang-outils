@@ -524,6 +524,40 @@ the same raw read on the same fixture. The next lots: the OCR and
 image handler activation, the network route, then the pool
 retirement of the `--pdf-worker` flag.
 
+## Lot 606
+
+Lot 606 activates the image role handler of the macOS backend, the
+third native handler behind the supervised adapter ( after the render
+of lot 596 and the reads of lots 600 to 605 ). The smoke-proven
+vendored core of the image_convert module rides the helper: the build
+gains the capability macros of imgc_codec.cpp, the macOS helper and
+its standalone self-test pin the webp, avif and jxl tables to zero, so
+the helper owns the built-in stb subset alone ( JPEG, PNG, BMP, GIF,
+ICO and TGA decode, JPEG and PNG encode ) and a WebP, AVIF or JPEG XL
+input answers the honest image_no_codec refusal until its own codec
+lot, the same refusal shape the TIFF read already answers. The HEIC
+family keeps its royalty refusal. The vendored codec sources ( 1105
+files ) stay out of the helper build: the subset decision is recorded
+here, the macros default to one so every other platform keeps its
+codecs unchanged. The worker gains the portable strict image params
+parser ( the jpeg or png format, the quality of 1 to 100, the maxSide
+ceiling of 0 to 10000, the defaults keep the jpeg of the import ask ),
+the CLI validates it after the role ( the lot 600 lesson ), the
+service accepts the params of the image role with the same ranges, the
+response carries the measured output evidence ( the JPEG SOI marker )
+of the supervised run, and the AppDelegate probe walks the production
+runJob protocol with a generated PNG fixture ( the pure stdlib
+generator of the CI script, no binary fixture in the corpus ) and
+requires the real JPEG answer beneath the job limits. The standalone
+self-test also pins the core parity of the subset: the synthetic
+pixels walk the encode, the probe and the convert of the real core,
+and a WebP header answers the no_codec refusal of the macros. The
+channel route for the image asks and the Dart facade walk their own
+later lot, the pool keeps its image road until then. The next lots:
+the OCR handler activation ( the onnxruntime and models decision ),
+the network route, then the pool retirement of the `--pdf-worker`
+flag.
+
 ## Consequences
 
 - No Dart twin is removed before the corresponding macOS native path is
