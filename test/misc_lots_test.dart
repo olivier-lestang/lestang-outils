@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-596).
+   the living comment walks here too (0 pins of 311-597).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 import 'package:flutter/gestures.dart';
@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/image_edge.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/os_sandbox/src/macos_worker_client.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart' show EditorPermissions;
@@ -1153,9 +1154,67 @@ void main() {
     });
 
     test('CI validates the XPC bundle on macOS', () {
-      expect(ci, contains('311-596'));
+      expect(ci, contains('311-597'));
       expect(ci, contains('tools/ci/test_macos_xpc.sh'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
+    });
+  });
+
+  group('Lot 597', () {
+    /* Lot 597: the native macOS worker channel keeps Dart thin and
+       fail-closed. The request never carries an executable path or a
+       bookmark, the success reads only through the structured channel
+       answer of the supervised job, and every refusal or malformed
+       answer stays a refusal. */
+    final channel = File(
+            'lib/core/os_sandbox/src/macos_worker_client.dart')
+        .readAsStringSync();
+
+    test('the request carries the thin channel contract', () {
+      const request =
+          MacosWorkerRenderRequest(path: '/tmp/document.pdf', page: 2, dpi: 200);
+      final map = request.toMap();
+      expect(map['path'], '/tmp/document.pdf');
+      expect(map['page'], 2);
+      expect(map['dpi'], 200);
+      expect(map.containsKey('workerPath'), isFalse);
+      expect(map.containsKey('bookmark'), isFalse);
+    });
+
+    test('a structured channel success decodes without a Dart fallback', () {
+      final result = MacosWorkerRenderResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'backend': 'macos_app_sandbox',
+        'outputWidthPx': 1240,
+        'outputHeightPx': 1754,
+        'bitmapBytes': <int>[66, 77],
+      });
+      expect(result.ok, isTrue);
+      expect(result.widthPx, 1240);
+      expect(result.heightPx, 1754);
+      expect(result.bytes, isNotNull);
+    });
+
+    test('refusals and malformed answers never read as success', () {
+      final refusal = MacosWorkerRenderResult.fromMap(<dynamic, dynamic>{
+        'ok': false,
+        'errorCode': 'render_failed',
+        'message': 'the document is not a loadable PDF',
+      });
+      expect(refusal.ok, isFalse);
+      expect(refusal.errorCode, 'render_failed');
+
+      final malformed =
+          MacosWorkerRenderResult.fromMap(<dynamic, dynamic>{});
+      expect(malformed.ok, isFalse);
+      expect(malformed.bytes, isNull);
+    });
+
+    test('the Dart client stays the thin fail-closed door', () {
+      expect(channel, contains("MethodChannel('macos_worker')"));
+      expect(channel, contains('macos_worker_unavailable'));
+      expect(channel, contains('MissingPluginException'));
+      expect(channel, isNot(contains('Process.start')));
     });
   });
 }

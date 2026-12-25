@@ -429,6 +429,9 @@ if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
   # helper renders page one with the pinned pdfium beneath the job limits.
   # Lot 596: the same probe also proves the production runJob protocol
   # renders the document through the activated render role handler.
+  # Lot 597: the same probe also walks the native macos_worker channel
+  # entry, so the bookmark, the job and the bitmap bytes answer the exact
+  # route the Flutter door of the application registers.
   fixture_pdf="$tmp/pdf-render-fixture.pdf"
   cp test/corpus/pdf-render-probe.pdf "$fixture_pdf"
   bundle_id="$(plutil -extract CFBundleIdentifier raw "$fresh_app/Contents/Info.plist")"
@@ -469,8 +472,9 @@ if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
   fi
   if [[ -z "$render_result" ]] || [[ "$(cat "$render_result")" != '0' ]] || \
      [[ -z "$render_log" ]] || ! grep -qF 'XPC_PDF_RENDER_PROBE_OK' "$render_log" || \
-     ! grep -qF 'XPC_PRODUCTION_RENDER_OK' "$render_log"; then
-    echo "::error::the supervised pdfium render probe did not prove the real PDF and the production render job" >&2
+     ! grep -qF 'XPC_PRODUCTION_RENDER_OK' "$render_log" || \
+     ! grep -qF 'XPC_CHANNEL_RENDER_OK' "$render_log"; then
+    echo "::error::the supervised pdfium render probe did not prove the real PDF, the production render job and the native channel route" >&2
     exit 1
   fi
 fi

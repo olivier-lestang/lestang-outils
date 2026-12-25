@@ -1,0 +1,32 @@
+/* The native macOS worker channel (lot 597).
+    */
+#import <Foundation/Foundation.h>
+#import <FlutterMacOS/FlutterMacOS.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/* The fail-closed native route of the macOS app: the Dart side keeps a
+   thin client, the channel itself owns the transient PowerBox bookmark,
+   the production runJob call on the documents XPC service and the reply.
+   There is no Dart or in-process render fallback: a missing channel, a
+   refused job or a malformed answer is always an error result. */
+@interface XPCWorkerChannel : NSObject
+
+/* Registers the macos_worker method channel on the binary messenger of the
+   Flutter engine. The handler answers ping with the backend capabilities
+   and render with the rendered page of a document. */
++ (void)registerWithMessenger:(id<FlutterBinaryMessenger>)messenger;
+
+/* Renders one page of a document through the production XPC route and
+   answers the measured response of the supervised job: the bitmap bytes
+   ride the response when the job succeeds. The entry is the one the
+   method channel handler uses, so the application probe of the CI proves
+   the exact route of the Flutter door. */
++ (nullable NSDictionary *)renderDocumentAtPath:(NSString *)path
+                                           page:(NSInteger)page
+                                            dpi:(NSInteger)dpi
+                                          error:(NSString * _Nullable * _Nullable)error;
+
+@end
+
+NS_ASSUME_NONNULL_END

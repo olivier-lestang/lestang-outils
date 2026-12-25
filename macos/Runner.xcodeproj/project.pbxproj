@@ -50,6 +50,7 @@
 		5B5420000000000000000006 /* pdf_ocr_deskew_ex.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000000F /* pdf_ocr_deskew_ex.cpp */; };
 		5B5420000000000000000007 /* pdf_policy.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000011 /* pdf_policy.cpp */; };
 		5B5420000000000000000008 /* pdf_xmp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000013 /* pdf_xmp.cpp */; };
+		5B5420000000000000000009 /* XPCWorkerChannel.mm in Sources */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000049 /* XPCWorkerChannel.mm */; };
 		59A000000000000000000025 /* DocumentsXPC.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000003 /* DocumentsXPC.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		59A000000000000000000026 /* NetworkXPC.xpc in Embed XPC Services */ = {isa = PBXBuildFile; fileRef = 59A000000000000000000004 /* NetworkXPC.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		59A00000000000000000002C /* XPCWorkerProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59A00000000000000000001C /* XPCWorkerProtocol.swift */; };
@@ -252,6 +253,9 @@
 		59A000000000000000000022 /* XPCWorkerClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPCWorkerClient.swift; sourceTree = "<group>"; };
 		59A000000000000000000023 /* XPCCommon-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = XPCCommon-Bridging-Header.h; sourceTree = "<group>"; };
 		59A000000000000000000024 /* XPCWorkerIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XPCWorkerIntegrationTests.swift; sourceTree = "<group>"; };
+		59A000000000000000000049 /* XPCWorkerChannel.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = XPCWorkerChannel.mm; sourceTree = "<group>"; };
+		59A00000000000000000004A /* XPCWorkerChannel.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = XPCWorkerChannel.h; sourceTree = "<group>"; };
+		59A00000000000000000004B /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Runner-Bridging-Header.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -371,6 +375,9 @@
 			children = (
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
+				59A000000000000000000049 /* XPCWorkerChannel.mm */,
+				59A00000000000000000004A /* XPCWorkerChannel.h */,
+				59A00000000000000000004B /* Runner-Bridging-Header.h */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
 				33CC11242044D66E0003C045 /* Resources */,
@@ -750,6 +757,7 @@
 				59A00000000000000000002D /* XPCModels.swift in Sources */,
 				59A00000000000000000002E /* PowerBoxBookmark.swift in Sources */,
 				59A00000000000000000002F /* XPCWorkerClient.swift in Sources */,
+				5B5420000000000000000009 /* XPCWorkerChannel.mm in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				5B5420000000000000000001 /* pdf_crypt_native.cpp in Sources */,
 				5B5420000000000000000002 /* pdf_ocr_native.cpp in Sources */,
@@ -986,6 +994,7 @@
 				);
 				OTHER_LDFLAGS = ("$(inherited)", "-Wl,-export_dynamic");
 				PROVISIONING_PROFILE_SPECIFIER = "";
+				SWIFT_OBJC_BRIDGING_HEADER = Runner/Runner-Bridging-Header.h;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Profile;
@@ -1120,6 +1129,7 @@
 				OTHER_LDFLAGS = ("$(inherited)", "-Wl,-export_dynamic");
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_OBJC_BRIDGING_HEADER = Runner/Runner-Bridging-Header.h;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
@@ -1140,6 +1150,7 @@
 				);
 				OTHER_LDFLAGS = ("$(inherited)", "-Wl,-export_dynamic");
 				PROVISIONING_PROFILE_SPECIFIER = "";
+				SWIFT_OBJC_BRIDGING_HEADER = Runner/Runner-Bridging-Header.h;
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;

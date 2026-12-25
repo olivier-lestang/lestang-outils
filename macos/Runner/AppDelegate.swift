@@ -240,6 +240,27 @@ private final class XPCIntegrationProbe {
                   (productionJob["outputHeightPx"] as? Int ?? 0) > 0,
                   "production-render", productionJob)
       print("XPC_PRODUCTION_RENDER_OK")
+      // Lot 597: the native channel route. The same document walks the
+      // XPCWorkerChannel entry the Flutter engine registers for the Dart
+      // door: the transient bookmark, the production runJob and the bitmap
+      // bytes of the supervised render all answer through the channel
+      // path, so the probe proves the exact route of the application.
+      var channelError: NSString?
+      let channelResponse = XPCWorkerChannel.renderDocument(
+        atPath: documentURL.path, page: 1, dpi: 150, error: &channelError)
+      print("XPC_CHANNEL_RENDER_DETAIL \(String(describing: channelResponse))")
+      if channelResponse == nil {
+        print("XPC_CHANNEL_RENDER_FAILED: \(channelError ?? "unknown error" as NSString)")
+      }
+      let channelBitmap = channelResponse?["bitmapBytes"] as? Data
+      try require(channelResponse?["ok"] as? Bool == true &&
+                  (channelResponse?["backend"] as? String) == "macos_app_sandbox" &&
+                  (channelResponse?["outputWidthPx"] as? Int ?? 0) > 0 &&
+                  (channelResponse?["outputHeightPx"] as? Int ?? 0) > 0 &&
+                  (channelBitmap?.count ?? 0) > 0 &&
+                  (channelResponse?["outputBytes"] as? Int ?? 0) == (channelBitmap?.count ?? -1),
+                  "channel-render", channelResponse as NSDictionary?)
+      print("XPC_CHANNEL_RENDER_OK")
       return 0
     } catch let error as XPCIntegrationProbeError {
       print("XPC_PDF_RENDER_PROBE_FAILED: \(error)")

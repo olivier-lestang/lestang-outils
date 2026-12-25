@@ -58,6 +58,10 @@ The decision was taken by the project owner on 25 December 2026.
 - Lot 596 activates the render role handler behind the registered backend
   (ADR 0013, Lot 596 revision): the handler reuses this pinned artifact and
   the same render core, so the activation adds no new PDFium decision.
+- Lot 597 opens the native application channel to this artifact (ADR 0013,
+  Lot 597 revision): the channel carries the validated page and dpi params
+  through to the same render core, and the bitmap bytes ride the response
+  back to the thin Dart client. No new PDFium decision walks with it.
 
 ## Measured lesson: App Sandbox implies library validation
 

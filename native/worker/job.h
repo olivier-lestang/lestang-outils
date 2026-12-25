@@ -40,6 +40,11 @@ struct JobRequest {
   lestang::sandbox::BuildMode build_mode = lestang::sandbox::BuildMode::kRelease;
   // Zero means that the machine RAM probe failed or is unavailable.
   std::int64_t total_ram_mib = 0;
+  // Lot 597: the validated role parameters of the job, a compact JSON
+  // object string such as {"page":2,"dpi":200}. Empty keeps the handler
+  // defaults of lot 596. The worker parses the string strictly; anything
+  // beyond the accepted page and dpi integers is an invalid_params refusal.
+  std::string role_params;
 };
 
 struct JobResult {

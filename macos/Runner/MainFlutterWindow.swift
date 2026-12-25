@@ -18,6 +18,11 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    /* the channel of the lot 597: the native XPC render route. The
+       registration walks the same messenger as the pdf door; the Dart
+       side keeps only a thin fail-closed client and the bookmark, the
+       supervised job and the bitmap bytes stay native */
+    XPCWorkerChannel.register(with: flutterViewController.engine.binaryMessenger)
     /* the channel of the lot 179: the Apple events walk the PDF
        paths to the Dart door, the files that land before the
        engine answers wait in the list */
