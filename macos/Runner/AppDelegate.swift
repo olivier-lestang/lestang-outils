@@ -5,6 +5,7 @@ import Darwin
 private enum XPCProbeMode {
   case integration
   case pdfRender
+  case imageConvert
   case powerBoxPersist
   case powerBoxPersistent
 }
@@ -73,6 +74,9 @@ class AppDelegate: FlutterAppDelegate {
     }
     if arguments.contains("--xpc-pdf-render") {
       return .pdfRender
+    }
+    if arguments.contains("--xpc-image-convert") {
+      return .imageConvert
     }
     if arguments.contains("--xpc-powerbox-persist") {
       return .powerBoxPersist
@@ -143,6 +147,8 @@ class AppDelegate: FlutterAppDelegate {
         result = XPCIntegrationProbe.runPowerBoxPersistent()
       case .pdfRender:
         result = XPCIntegrationProbe.runPdfRender(documentURL: documentURL)
+      case .imageConvert:
+        result = XPCIntegrationProbe.runImageConvert(documentURL: documentURL)
       case .integration:
         result = XPCIntegrationProbe.run(documentURL: documentURL)
       }
@@ -204,6 +210,47 @@ private final class XPCIntegrationProbe {
 
   static func runPdfRender(documentURL: URL?) -> Int32 {
     return XPCIntegrationProbe(documentURL: documentURL).executePdfRender()
+  }
+
+  static func runImageConvert(documentURL: URL?) -> Int32 {
+    return XPCIntegrationProbe(documentURL: documentURL).executeImageConvert()
+  }
+
+  private func executeImageConvert() -> Int32 {
+    do {
+      guard let documentURL = documentURL else {
+        throw XPCIntegrationProbeError.failed("image-convert: no document supplied")
+      }
+      guard documentURL.startAccessingSecurityScopedResource() else {
+        throw XPCIntegrationProbeError.failed("image-convert: security scope denied")
+      }
+      defer { documentURL.stopAccessingSecurityScopedResource() }
+      let bookmark = try PowerBoxBookmark.createBookmarkData(for: documentURL, readOnly: true)
+      // Lot 606: the image role handler is activated, so the production
+      // runJob protocol converts the fixture image for real: the
+      // supervised helper decodes the PNG and answers the JPEG of the
+      // ask beneath the job limits, the response carries the measured
+      // output evidence of the run.
+      let productionJob = try call(.documents) { client, completion in
+        client.runJob(["jobId": "lot-606-native-probe", "role": "image",
+                       "params": ["format": "jpeg"],
+                       "bookmark": bookmark], completion: completion)
+      }
+      print("XPC_IMAGE_CONVERT_DETAIL \(String(describing: productionJob))")
+      try require(productionJob["ok"] as? Bool == true &&
+                  (productionJob["backend"] as? String) == "macos_app_sandbox" &&
+                  (productionJob["outputBytes"] as? Int ?? 0) > 0 &&
+                  (productionJob["outputImageHeader"] as? Bool == true),
+                  "production-image", productionJob)
+      print("XPC_IMAGE_CONVERT_OK")
+      return 0
+    } catch let error as XPCIntegrationProbeError {
+      print("XPC_IMAGE_CONVERT_FAILED: \(error)")
+      return 1
+    } catch {
+      print("XPC_IMAGE_CONVERT_FAILED: \(String(describing: error))")
+      return 1
+    }
   }
 
   private func executePdfRender() -> Int32 {

@@ -439,6 +439,11 @@ if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
   # Lot 602: the search of the fixture walks the same door with its
   # query, the hits with their code unit ranges and merged rects answer
   # the probe.
+  # Lot 606: the image role handler rides the same gate. The fixture
+  # PNG is generated here deterministically ( the pure stdlib walk of
+  # python3, no network, no fixture binary in the corpus ), the stb
+  # subset of the helper build decodes it, and the supervised job
+  # answers the JPEG of the ask.
   fixture_pdf="$tmp/pdf-render-fixture.pdf"
   cp test/corpus/pdf-render-probe.pdf "$fixture_pdf"
   bundle_id="$(plutil -extract CFBundleIdentifier raw "$fresh_app/Contents/Info.plist")"
@@ -489,6 +494,74 @@ if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
     echo "::error::the supervised pdfium render probe did not prove the real PDF, the production render job, the native channel route and the native channel reads ( structure, text, search, trust scan and signatures )" >&2
     exit 1
   fi
+
+  # Lot 606: the image convert probe. The same LaunchServices PowerBox
+  # claim walks a generated PNG fixture, the app hands a transient
+  # bookmark to DocumentsXPC and the supervised helper converts the
+  # image to the JPEG of the ask beneath the same job limits.
+  fixture_png="$tmp/image-convert-fixture.png"
+  python3 - "$fixture_png" <<'PYIMG'
+import struct, sys, zlib
+def chunk(tag, data):
+    return (struct.pack('>I', len(data)) + tag + data +
+            struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff))
+w, h = 16, 12
+rows = bytearray()
+for y in range(h):
+    rows.append(0)
+    for x in range(w):
+        rows.append((x * 16) % 256)
+        rows.append((y * 21) % 256)
+        rows.append(0x80)
+ihdr = struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)
+png = (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) +
+       chunk(b'IDAT', zlib.compress(bytes(rows), 9)) +
+       chunk(b'IEND', b''))
+open(sys.argv[1], 'wb').write(png)
+PYIMG
+  if [[ ! -s "$fixture_png" ]]; then
+    echo "::error::the image convert fixture could not be generated" >&2
+    exit 1
+  fi
+  if [[ -d "$container" ]]; then
+    find "$container" \( -name 'lestang-xpc-probe.log' -o -name 'lestang-xpc-probe.result' \) -delete 2>/dev/null || true
+  fi
+  image_open_log="$tmp/xpc-image-convert-open.log"
+  set +e
+  open -n -a "$fresh_app" "$fixture_png" --args --xpc-image-convert --xpc-document "$fixture_png" > "$image_open_log" 2>&1
+  image_open_rc=$?
+  set -e
+  if [[ "$image_open_rc" -ne 0 ]]; then
+    cat "$image_open_log" >&2
+    echo "::error::LaunchServices could not open the image convert probe" >&2
+    exit "$image_open_rc"
+  fi
+  cp "$image_open_log" tools/ci/.xpc-image-convert-open.log 2>/dev/null || true
+  image_result=
+  for _ in {1..180}; do
+    if [[ -d "$container" ]]; then
+      image_result="$(find "$container" -name 'lestang-xpc-probe.result' -print -quit 2>/dev/null)"
+    fi
+    if [[ -n "$image_result" ]]; then
+      break
+    fi
+    sleep 1
+  done
+  image_log=
+  if [[ -d "$container" ]]; then
+    image_log="$(find "$container" -name 'lestang-xpc-probe.log' -print -quit 2>/dev/null)"
+  fi
+  if [[ -n "$image_log" ]]; then
+    cp "$image_log" tools/ci/.xpc-image-convert.log
+    cat "$image_log"
+  else
+    cat "$image_open_log"
+  fi
+  if [[ -z "$image_result" ]] || [[ "$(cat "$image_result")" != '0' ]] || \
+     [[ -z "$image_log" ]] || ! grep -qF 'XPC_IMAGE_CONVERT_OK' "$image_log"; then
+    echo "::error::the supervised image convert probe did not prove the real PNG to JPEG job" >&2
+    exit 1
+  fi
 fi
 
 echo 'macOS XPC package validation passed'
@@ -508,7 +581,7 @@ else
   echo 'Persistent PowerBox relaunch proof was not run; set RUN_XPC_POWERBOX_PERSISTENT=1 to prove it'
 fi
 if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
-  echo 'Real PDF render probe passed, including the production render job'
+  echo 'Real PDF render probe passed, including the production render job and the image convert job'
 else
   echo 'Real PDF render proof was not run; set RUN_XPC_PDF_RENDER=1 to prove it'
 fi

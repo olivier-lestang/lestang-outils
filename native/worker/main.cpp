@@ -38,6 +38,10 @@
 #include <sys/time.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+// Lot 606: the image role handler rides the same vendored core as the
+// smoke of the image_convert module; the capability macros of
+// imgc_codec.cpp decide which codec tables the build owns.
+#include "../image_convert/image_convert.h"
 #endif
 
 namespace {
@@ -3025,6 +3029,121 @@ RawSigWalk ReadRawSignatures(const std::string& raw,
   return RawSigWalk::kOk;
 }
 
+// Lot 606: the image parameters of the native image route. The image
+// role names its target format ( jpeg or png ) and, optionally, the
+// encode quality of 1 to 100 ( the import default of the cahier des
+// charges is 90 ) and the maxSide ceiling of the shrink ( 0 keeps the
+// native size, the core never upscales ). The same strictness rides
+// here as the render parser: a compact JSON object, a duplicate key, a
+// decimal, a wrong type or an unknown name is a refusal. The parser is
+// portable: the standalone self-test of every platform pins its
+// accepted and refused shapes.
+struct ImageJobParams {
+  int target_format = 1;  // ImgcFormat: 1 jpeg, 2 png
+  int quality = 90;
+  int max_side = 0;
+};
+
+bool ParseImageJobParams(const std::string& text, ImageJobParams* params) {
+  if (params == nullptr) return false;
+  ImageJobParams parsed;
+  size_t i = 0;
+  const auto skip_spaces = [&]() {
+    while (i < text.size() && (text[i] == ' ' || text[i] == '\t' ||
+                               text[i] == '\n' || text[i] == '\r')) {
+      ++i;
+    }
+  };
+  skip_spaces();
+  if (i >= text.size() || text[i] != '{') return false;
+  ++i;
+  skip_spaces();
+  bool have_format = false;
+  bool have_quality = false;
+  bool have_max_side = false;
+  if (i < text.size() && text[i] == '}') {
+    ++i;
+  } else {
+    for (;;) {
+      skip_spaces();
+      if (i >= text.size() || text[i] != '"') return false;
+      ++i;
+      const size_t key_start = i;
+      while (i < text.size() && text[i] != '"') {
+        // Escapes are not part of the accepted key alphabet.
+        if (text[i] == '\\') return false;
+        ++i;
+      }
+      if (i >= text.size()) return false;
+      const std::string key = text.substr(key_start, i - key_start);
+      ++i;
+      skip_spaces();
+      if (i >= text.size() || text[i] != ':') return false;
+      ++i;
+      skip_spaces();
+      if (key == "format") {
+        // Lot 606: the two first-party targets of the tool ride the
+        // format key, a strict string without an escape, any other
+        // spelling is a refusal.
+        if (have_format || i >= text.size() || text[i] != '"') return false;
+        ++i;
+        const size_t value_start = i;
+        while (i < text.size() && text[i] != '"') {
+          if (text[i] == '\\') return false;
+          ++i;
+        }
+        if (i >= text.size()) return false;
+        const std::string format =
+            text.substr(value_start, i - value_start);
+        ++i;
+        if (format == "jpeg") {
+          parsed.target_format = 1;
+        } else if (format == "png") {
+          parsed.target_format = 2;
+        } else {
+          return false;
+        }
+        have_format = true;
+      } else if (key == "quality" || key == "maxSide") {
+        const size_t digits_start = i;
+        if (i < text.size() && text[i] == '-') ++i;
+        const size_t number_end = i;
+        while (i < text.size() && text[i] >= '0' && text[i] <= '9') ++i;
+        if (i == number_end || i - digits_start > 6) return false;
+        const long value =
+            std::strtol(text.substr(digits_start, i - digits_start).c_str(),
+                        nullptr, 10);
+        if (key == "quality") {
+          if (have_quality || value < 1 || value > 100) return false;
+          parsed.quality = static_cast<int>(value);
+          have_quality = true;
+        } else {
+          if (have_max_side || value < 0 || value > 10000) return false;
+          parsed.max_side = static_cast<int>(value);
+          have_max_side = true;
+        }
+      } else {
+        return false;
+      }
+      skip_spaces();
+      if (i >= text.size()) return false;
+      if (text[i] == ',') {
+        ++i;
+        continue;
+      }
+      if (text[i] == '}') {
+        ++i;
+        break;
+      }
+      return false;
+    }
+  }
+  skip_spaces();
+  if (i != text.size()) return false;
+  *params = parsed;
+  return true;
+}
+
 
 #if defined(__APPLE__)
 // Diagnostic plumbing of the resource probe: the events ride a raw fd so
@@ -5001,6 +5120,143 @@ JobResult RunReadJobCallback(const JobRequest& request) {
 [[maybe_unused]] const bool g_read_handler_registered =
     lestang::worker::RegisterJobCallbackHandler(
         lestang::sandbox::WorkerRole::kRead, RunReadJobCallback);
+
+// Lot 606: the image role handler activation, the third native handler
+// of the macOS backend. The handler only runs beneath the supervised
+// backend adapter, exactly like the render and the read handlers: an
+// unsupervised binary answers sandbox_supervision_unverified before any
+// handler is consulted. The helper build of this lot owns the stb
+// subset of the vendored core ( the capability macros of imgc_codec.cpp
+// decide ), so it decodes JPEG, PNG, BMP, GIF, ICO and TGA and encodes
+// JPEG and PNG; a WebP, AVIF or JPEG XL input answers the honest
+// image_no_codec refusal of the core, the same shape the TIFF read
+// already answers, and the HEIC family keeps its royalty refusal. The
+// sanitisation rides the pipeline of the core by construction:
+// everything the decoder ignores never reaches the answer.
+const size_t kImageScanBytes = 64u * 1024u * 1024u;
+
+int ConvertImageFile(const std::string& input_path,
+                     const std::string& output_path,
+                     const ImageJobParams& image_params,
+                     JobResult* outcome) {
+  std::string raw;
+  if (!ReadWholeFile(input_path, kImageScanBytes, &raw)) {
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "image_failed",
+                           "the input image cannot be read inside the "
+                           "64 MiB bound"};
+    }
+    return 4;
+  }
+  ImgcProbeResult probe{};
+  const int probe_rc = imgc_probe(
+      reinterpret_cast<const unsigned char*>(raw.data()),
+      static_cast<int>(raw.size()), &probe);
+  if (probe_rc == IMGC_ERR_UNSUPPORTED) {
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "image_unsupported",
+                           "the HEIC family rides the HEVC royalty, the "
+                           "core never decodes it"};
+    }
+    return 4;
+  }
+  if (probe_rc != IMGC_OK) {
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "image_failed",
+                           "the input is not a probeable image"};
+    }
+    return 4;
+  }
+  ImgcConvertParams convert{};
+  convert.targetFormat = image_params.target_format;
+  convert.quality = image_params.quality;
+  convert.maxSide = image_params.max_side;
+  convert.keepIcc = 1;
+  int encoded_len = 0;
+  const int plan_rc = imgc_convert(
+      reinterpret_cast<const unsigned char*>(raw.data()),
+      static_cast<int>(raw.size()), &convert, nullptr, 0, &encoded_len);
+  if (plan_rc < 0 || encoded_len <= 0) {
+    const char* detail = imgc_last_error();
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           plan_rc == IMGC_ERR_NO_CODEC
+                               ? "image_no_codec"
+                               : "image_failed",
+                           std::string("the image core refused the job: ") +
+                               (detail == nullptr ? "" : detail)};
+    }
+    return 4;
+  }
+  std::vector<unsigned char> encoded(static_cast<size_t>(encoded_len));
+  const int convert_rc = imgc_convert(
+      reinterpret_cast<const unsigned char*>(raw.data()),
+      static_cast<int>(raw.size()), &convert, encoded.data(),
+      static_cast<int>(encoded.size()), &encoded_len);
+  if (convert_rc != IMGC_OK) {
+    const char* detail = imgc_last_error();
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "image_failed",
+                           std::string("the image core refused the encode: ") +
+                               (detail == nullptr ? "" : detail)};
+    }
+    return 4;
+  }
+  std::ofstream output(output_path, std::ios::binary);
+  output.write(reinterpret_cast<const char*>(encoded.data()),
+               static_cast<std::streamsize>(encoded.size()));
+  if (!output.good()) {
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "image_failed",
+                           "the converted image cannot be written"};
+    }
+    return 4;
+  }
+  if (outcome != nullptr) {
+    char message_line[160];
+    const int message_written = std::snprintf(
+        message_line, sizeof(message_line),
+        "converted the image to %s, %dx%d pixels, %d bytes",
+        image_params.target_format == 2 ? "png" : "jpeg", probe.width,
+        probe.height, encoded_len);
+    *outcome = JobResult{0, "",
+                         std::string(message_line,
+                                     static_cast<size_t>(message_written))};
+  }
+  return 0;
+}
+
+JobResult RunImageJobCallback(const JobRequest& request) {
+  ImageJobParams image_params;
+  // Empty params keep the jpeg defaults of the import ask; only a
+  // present string that the strict parser refuses answers
+  // invalid_params.
+  if (!request.role_params.empty() &&
+      !ParseImageJobParams(request.role_params, &image_params)) {
+    return JobResult{lestang::worker::kExitInvalidRequest, "invalid_params",
+                     "the role params are not an accepted image request"};
+  }
+  JobResult outcome;
+  const int image_exit = ConvertImageFile(
+      request.input_path, request.output_path, image_params, &outcome);
+  if (image_exit != 0 && outcome.error_code.empty()) {
+    return JobResult{lestang::worker::kExitJobCallbackFailed, "image_failed",
+                     "the image handler refused the job"};
+  }
+  return outcome;
+}
+
+// The image role handler registers beside the render and the read
+// handlers during static initialization; the other platforms keep the
+// role refused.
+[[maybe_unused]] const bool g_image_handler_registered =
+    lestang::worker::RegisterJobCallbackHandler(
+        lestang::sandbox::WorkerRole::kImage, RunImageJobCallback);
 #endif
 
 }  // namespace
@@ -5156,7 +5412,8 @@ int main(int argc, char** argv) {
     // Lot 596: the render handler is the one activated role handler of the
     // macOS backend. The standalone self-test binary carries no embedded
     // pdfium, so the activated handler answers its honest library refusal
-    // instead of rendering; OCR and image stay absent.
+    // instead of rendering; OCR stays absent, the image
+    // handler of lot 606 walks its own pin below.
     const bool render_handler_registered =
         lestang::worker::HasJobCallbackHandler(
             lestang::sandbox::WorkerRole::kRender);
@@ -5169,9 +5426,7 @@ int main(int argc, char** argv) {
         render_refusal.error_code == "pdfium_unavailable";
     const bool hostile_handlers_absent =
         !lestang::worker::HasJobCallbackHandler(
-            lestang::sandbox::WorkerRole::kOcr) &&
-        !lestang::worker::HasJobCallbackHandler(
-            lestang::sandbox::WorkerRole::kImage);
+            lestang::sandbox::WorkerRole::kOcr);
     self_test_request.role = lestang::sandbox::WorkerRole::kOcr;
     const JobResult callback_refusal =
         lestang::worker::RunJobCallback(self_test_request);
@@ -5195,10 +5450,98 @@ int main(int argc, char** argv) {
             lestang::worker::kExitJobCallbackFailed &&
         read_refusal.error_code == "pdfium_unavailable";
     self_test_request.role_params = "";
+    // Lot 606: the image handler is the third activated role handler of
+    // the macOS backend. The standalone self-test binary links the
+    // vendored image core, but the handler still refuses honestly
+    // here: the self-test job names no readable input image, so the
+    // read of the input answers the honest image refusal.
+    const bool image_handler_registered =
+        lestang::worker::HasJobCallbackHandler(
+            lestang::sandbox::WorkerRole::kImage);
+    JobRequest image_self_test_request = self_test_request;
+    image_self_test_request.role = lestang::sandbox::WorkerRole::kImage;
+    image_self_test_request.role_params = "{\"format\":\"jpeg\"}";
+    image_self_test_request.input_path =
+        "/tmp/lestang-self-test-image-absent";
+    const JobResult image_refusal =
+        lestang::worker::RunJobCallback(image_self_test_request);
+    const bool image_fail_closed =
+        image_refusal.exit_code ==
+            lestang::worker::kExitJobCallbackFailed &&
+        image_refusal.error_code == "image_failed";
     const bool callbacks_ok = render_handler_registered &&
                               render_fail_closed &&
                               hostile_handlers_absent && callback_fail_closed &&
-                              read_handler_registered && read_fail_closed;
+                              read_handler_registered && read_fail_closed &&
+                              image_handler_registered && image_fail_closed;
+    // Lot 606: the vendored image core rides the standalone binary of
+    // the macOS self-test with the stb subset of the helper build: the
+    // synthetic pixels walk the encode, the probe and the convert of
+    // the real core, and a WebP header answers the honest no_codec
+    // refusal of the capability macros, so the parity with the smoke
+    // of the image_convert module stays pinned.
+    ImgcConvertParams encode_params{};
+    encode_params.targetFormat = 2;  // png
+    encode_params.quality = 90;
+    int png_len = 0;
+    std::vector<unsigned char> rgb(static_cast<size_t>(16 * 12 * 3), 0);
+    for (int y = 0; y < 12; ++y) {
+      for (int x = 0; x < 16; ++x) {
+        const size_t at = (static_cast<size_t>(y) * 16 + x) * 3;
+        rgb[at] = static_cast<unsigned char>(x * 16);
+        rgb[at + 1] = static_cast<unsigned char>(y * 21);
+        rgb[at + 2] = 0x80;
+      }
+    }
+    int encode_rc = imgc_encode_rgb(rgb.data(), 16, 12, 16 * 3,
+                                   &encode_params, nullptr, 0, &png_len);
+    if (encode_rc > 0) png_len = encode_rc;
+    std::vector<unsigned char> png_bytes;
+    if (png_len > 0) {
+      png_bytes.resize(static_cast<size_t>(png_len));
+      encode_rc = imgc_encode_rgb(rgb.data(), 16, 12, 16 * 3,
+                                  &encode_params, png_bytes.data(),
+                                  static_cast<int>(png_bytes.size()),
+                                  &png_len);
+    }
+    ImgcProbeResult png_probe{};
+    const bool png_probe_ok =
+        encode_rc == IMGC_OK && !png_bytes.empty() &&
+        imgc_probe(png_bytes.data(), static_cast<int>(png_bytes.size()),
+                   &png_probe) == IMGC_OK &&
+        png_probe.format == 2 && png_probe.width == 16 &&
+        png_probe.height == 12;
+    ImgcConvertParams jpeg_params{};
+    jpeg_params.targetFormat = 1;  // jpeg
+    jpeg_params.quality = 90;
+    int jpeg_len = 0;
+    int jpeg_rc = imgc_convert(png_bytes.data(),
+                               static_cast<int>(png_bytes.size()),
+                               &jpeg_params, nullptr, 0, &jpeg_len);
+    if (jpeg_rc > 0) jpeg_len = jpeg_rc;
+    std::vector<unsigned char> jpeg_bytes;
+    if (jpeg_len > 0) {
+      jpeg_bytes.resize(static_cast<size_t>(jpeg_len));
+      jpeg_rc = imgc_convert(png_bytes.data(),
+                             static_cast<int>(png_bytes.size()),
+                             &jpeg_params, jpeg_bytes.data(),
+                             static_cast<int>(jpeg_bytes.size()),
+                             &jpeg_len);
+    }
+    const bool jpeg_convert_ok =
+        jpeg_rc == IMGC_OK && jpeg_bytes.size() >= 3 &&
+        jpeg_bytes[0] == 0xFF && jpeg_bytes[1] == 0xD8 &&
+        jpeg_bytes[2] == 0xFF;
+    const unsigned char webp_header[] = {
+        'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'E', 'B', 'P',
+        'V', 'P', '8', ' '};
+    int webp_len = 0;
+    const bool webp_no_codec_ok =
+        imgc_convert(webp_header,
+                     static_cast<int>(sizeof(webp_header)), &jpeg_params,
+                     nullptr, 0, &webp_len) == IMGC_ERR_NO_CODEC;
+    const bool image_scan_ok =
+        png_probe_ok && jpeg_convert_ok && webp_no_codec_ok;
 #else
     const bool hostile_handlers_absent =
         !lestang::worker::HasJobCallbackHandler(
@@ -5217,6 +5560,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitJobCallbackFailed &&
         callback_refusal.error_code == "role_handler_unavailable";
     const bool callbacks_ok = hostile_handlers_absent && callback_fail_closed;
+    const bool image_scan_ok = true;
 #endif
     // Lot 597: the strict role params parser answers its accepted and
     // refused shapes on every platform; the empty defaults keep the lot
@@ -5463,6 +5807,47 @@ int main(int argc, char** argv) {
                                 read_params_signatures_ok &&
                                 read_params_refused && read_params_isolated &&
                                 search_helpers_ok;
+    // Lot 606: the strict image params parser answers its accepted and
+    // refused shapes on every platform: the defaults keep the jpeg of
+    // the import ask, the quality and the maxSide ride their pinned
+    // ranges, and the service validates the same shapes before the job
+    // is scheduled.
+    ImageJobParams accepted_image_params;
+    const bool image_params_defaults_ok =
+        ParseImageJobParams("{}", &accepted_image_params) &&
+        accepted_image_params.target_format == 1 &&
+        accepted_image_params.quality == 90 &&
+        accepted_image_params.max_side == 0;
+    const bool image_params_full_ok =
+        ParseImageJobParams(
+            "{\"format\":\"png\",\"quality\":75,\"maxSide\":1024}",
+            &accepted_image_params) &&
+        accepted_image_params.target_format == 2 &&
+        accepted_image_params.quality == 75 &&
+        accepted_image_params.max_side == 1024;
+    const bool image_params_order_ok =
+        ParseImageJobParams("{\"maxSide\":512,\"format\":\"jpeg\"}",
+                            &accepted_image_params) &&
+        accepted_image_params.target_format == 1 &&
+        accepted_image_params.max_side == 512;
+    const bool image_params_refused =
+        !ParseImageJobParams("{\"format\":\"webp\"}",
+                             &accepted_image_params) &&
+        !ParseImageJobParams("{\"quality\":0}", &accepted_image_params) &&
+        !ParseImageJobParams("{\"quality\":101}",
+                             &accepted_image_params) &&
+        !ParseImageJobParams("{\"maxSide\":10001}",
+                             &accepted_image_params) &&
+        !ParseImageJobParams("{\"format\":\"jpeg\",\"extra\":1}",
+                             &accepted_image_params) &&
+        !ParseImageJobParams("not json", &accepted_image_params) &&
+        !ParseImageJobParams("{\"format\":\"jpeg\",\"format\":\"png\"}",
+                             &accepted_image_params) &&
+        !ParseImageJobParams("{\"quality\":1.5}",
+                             &accepted_image_params);
+    const bool image_params_ok =
+        image_params_defaults_ok && image_params_full_ok &&
+        image_params_order_ok && image_params_refused;
     // Lot 603: the trust scan pins its parity on every platform: the
     // Info fields ( the last dictionary wins, the octal and the hex
     // escapes, the strict UTF-8 pass of the naive producers ), the
@@ -5796,18 +6181,20 @@ int main(int argc, char** argv) {
         docinfo_body_ok;
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
-        render_params_ok && read_params_ok && docinfo_scan_ok &&
-        signature_scan_ok;
+        render_params_ok && read_params_ok && image_params_ok &&
+        docinfo_scan_ok && signature_scan_ok && image_scan_ok;
     std::fprintf(stderr,
-                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"role_params":%s,"read_params":%s,"docinfo_scan":%s,"signature_scan":%s,"network_handler":%s,"ok":%s}
+                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"role_params":%s,"read_params":%s,"image_params":%s,"docinfo_scan":%s,"signature_scan":%s,"image_scan":%s,"network_handler":%s,"ok":%s}
 )json",
                  cli_ok ? "true" : "false",
                  limits_ok ? "true" : "false",
                  callbacks_ok ? "true" : "false",
                  render_params_ok ? "true" : "false",
                  read_params_ok ? "true" : "false",
+                 image_params_ok ? "true" : "false",
                  docinfo_scan_ok ? "true" : "false",
                  signature_scan_ok ? "true" : "false",
+                 image_scan_ok ? "true" : "false",
                  network_ok ? "true" : "false",
                  ok ? "true" : "false");
     return ok ? 0 : 1;
@@ -5975,6 +6362,20 @@ int main(int argc, char** argv) {
               lestang::worker::kExitInvalidRequest,
               "invalid_request",
               "role params must be a compact JSON object of kind"};
+          return EmitRefusal(request, result, result_json_path);
+        }
+      } else if (request.role == lestang::sandbox::WorkerRole::kImage) {
+        // Lot 606: the image role names its format, its quality and
+        // its maxSide, the strict parser of the image role walks here,
+        // so the render parser keeps refusing a format key.
+        ImageJobParams parsed_image_params;
+        if (value[0] != '\0' &&
+            !ParseImageJobParams(value, &parsed_image_params)) {
+          const JobResult result{
+              lestang::worker::kExitInvalidRequest,
+              "invalid_request",
+              "role params must be a compact JSON object of format, "
+              "quality and maxSide"};
           return EmitRefusal(request, result, result_json_path);
         }
       } else {

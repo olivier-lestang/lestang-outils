@@ -74,12 +74,18 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
         // the worker parser pins the same shapes again.
         // Lot 600: the read role joins the params protocol with its kind
         // string alone, the worker parser pins the same two structures.
+        // Lot 606: the image role joins the params protocol with its
+        // format, its quality and its maxSide ceiling, the comma rides
+        // the joined parts alone ( the doubled comma of lot 605
+        // taught the lesson ) and the worker parser pins the same
+        // shapes again.
         var roleParamsJson: String? = nil
         if let rawParams = dictionary["params"] {
-            guard roleName == "render" || roleName == "read",
+            guard roleName == "render" || roleName == "read" ||
+                  roleName == "image",
                   let params = rawParams as? [String: Any] else {
                 reply(XPCRequest.error("invalid_job",
-                    "params are accepted for render and read jobs only.") as NSDictionary)
+                    "params are accepted for render, read and image jobs only.") as NSDictionary)
                 return
             }
             if roleName == "read" {
@@ -211,6 +217,40 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                         return
                     }
                     roleParamsJson = "{\"kind\":\"\(kind)\"}"
+                }
+            } else if roleName == "image" {
+                for key in params.keys {
+                    if key != "format" && key != "quality" && key != "maxSide" {
+                        reply(XPCRequest.error("invalid_job",
+                            "params accept only format, quality and maxSide.") as NSDictionary)
+                        return
+                    }
+                }
+                var parts: [String] = []
+                if let value = params["format"] {
+                    guard let format = value as? String,
+                          format == "jpeg" || format == "png" else {
+                        reply(XPCRequest.error("invalid_job",
+                            "the image role accepts only the jpeg or png format.") as NSDictionary)
+                        return
+                    }
+                    parts.append("\"format\":\"\(format)\"")
+                }
+                for (key, range) in [("quality", 1...100), ("maxSide", 0...10000)] {
+                    if let value = params[key] {
+                        guard let number = value as? NSNumber,
+                              number.int64Value >= Int64(range.lowerBound),
+                              number.int64Value <= Int64(range.upperBound),
+                              Double(number.int64Value) == number.doubleValue.rounded() else {
+                            reply(XPCRequest.error("invalid_job",
+                                "\(key) is outside the accepted range.") as NSDictionary)
+                            return
+                        }
+                        parts.append("\"\(key)\":\(number.intValue)")
+                    }
+                }
+                if !parts.isEmpty {
+                    roleParamsJson = "{" + parts.joined(separator: ",") + "}"
                 }
             } else {
                 for key in params.keys {
@@ -371,7 +411,17 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 // bytes themselves, capped at the same bound.
                 if ok, let outputData = try? Data(contentsOf: outputURL) {
                     response["outputBytes"] = outputData.count
-                    if outputData.count >= 54,
+                    // Lot 606: a successful image job answers the bytes of
+                    // the re-encoded picture. The JPEG SOI marker is the
+                    // measured evidence of the format, the bitmap header
+                    // walk of the render role stays untouched.
+                    if roleName == "image" {
+                        response["outputImageHeader"] =
+                            outputData.count >= 3 &&
+                            outputData[0] == 0xFF &&
+                            outputData[1] == 0xD8 &&
+                            outputData[2] == 0xFF
+                    } else if outputData.count >= 54,
                        outputData[0] == 0x42, outputData[1] == 0x4D {
                         let headerWord = { (offset: Int) -> Int in
                             Int(outputData[offset])

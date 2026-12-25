@@ -167,6 +167,18 @@ over any of them answers the refusal of the whole read, never a
 truncated guess. A document the pinned pdfium cannot even load still
 answers its signature scan: the raw walk needs no page.
 
+Lot 606 lands the image role handler: the macOS helper owns the stb
+subset of the vendored image core behind the capability macros of
+`imgc_codec.cpp` ( JPEG, PNG, BMP, GIF, ICO and TGA decode, JPEG and
+PNG encode ), a WebP, AVIF or JPEG XL input answers the honest
+`image_no_codec` refusal until its codec lot and the HEIC family keeps
+its royalty refusal. The portable parser accepts the `jpeg` or `png`
+format, the `quality` of 1 to 100 and the `maxSide` ceiling of 0 to
+10000, the macOS service validates the same shapes, and the
+supervised job answers the converted bytes with the measured header
+evidence. The channel route and the Dart facade of the image asks
+walk their own later lot.
+
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
 policy then uses the Windows fallback reference.
 
@@ -235,8 +247,11 @@ the native network SHA-256 handler. Since lot 595 the macOS App Sandbox
 production backend is registered during static initialization and refuses any
 job outside the supervised XPC context with `sandbox_supervision_unverified`.
 Since lot 596 the render role handler is activated behind that backend and
-renders through the pinned pdfium of the documents service bundle; OCR and
-image handlers remain refused with `role_handler_unavailable`.
+renders through the pinned pdfium of the documents service bundle, the
+read handlers of lots 600 to 605 answer the structure and trust reads, and
+the image handler of lot 606 converts images through the stb subset of the
+vendored core; the OCR handler remains refused with
+`role_handler_unavailable`.
 
 Since lot 597 the application owns a native `macos_worker` method channel:
 `macos/Runner/XPCWorkerChannel.mm` creates the transient PowerBox bookmark
@@ -270,7 +285,12 @@ the remaining resource limit validation pins for
 input size, process count, memory range and total RAM.
 
 The standalone self-test also pins that render, OCR and image handlers stay
-refused outside the activated macOS render handler of lot 596: an unregistered
-role answers `role_handler_unavailable` on every platform, and the activated
-macOS render handler answers its honest `pdfium_unavailable` refusal in the
-standalone binary, which carries no embedded pdfium.
+refused outside the supervised macOS context: an unregistered
+role answers `role_handler_unavailable` on every platform, the activated
+macOS render and read handlers answer their honest `pdfium_unavailable`
+refusal in the standalone binary, which carries no embedded pdfium, and the
+image handler of lot 606 answers its honest `image_failed` refusal there
+(the self-test job names no readable input image). The macOS self-test also
+pins the core parity of the stb subset: the synthetic pixels walk the
+encode, the probe and the convert of the real image core, and a WebP
+header answers the `no_codec` refusal of the capability macros.
