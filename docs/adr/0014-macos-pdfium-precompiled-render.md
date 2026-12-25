@@ -97,6 +97,11 @@ The decision was taken by the project owner on 25 December 2026.
   Dart domain beside the inflate export of the native crypt core, no
   new PDFium symbol joins the resolver. The read changes no PDFium
   decision and the artifact stays pinned.
+- Lot 604 asks no new pdfium symbol: the signature core walks no
+  PDFium surface at all, the RSA door rides the crypt core and the
+  DER/X.509/CMS walk rides the worker's portable region, so the
+  resolver keeps the symbols of the render and the read routes and
+  the artifact stays pinned.
 
 ## Measured lesson: App Sandbox implies library validation
 

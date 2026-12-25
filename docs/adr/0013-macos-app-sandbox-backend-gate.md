@@ -460,6 +460,41 @@ like the confined pool answers its own refusals, and no scan walks
 an in-process path behind the door. The signatures read and the pool
 retirement stay separate lots.
 
+## Lot 604
+
+Lot 604 ports the signature verification to the native core with its
+own scope decision, cut in two honest steps: this lot lands the core
+only, the route (the `signatures` kind, the trusted params, the
+service and channel doors, the pool retirement) walks its own lot
+605. The Dart verifier of lot 241 already walks the full crypto
+(DER, X.509, CMS, RSA), so the port moves the truth it reports, not
+the route that asks for it: the worker gains a portable
+`SignatureVerifyOf` walk in its anonymous namespace, the crypt core
+gains the `pdfc_rsa_verify` export (the public operation `sig^e
+mod n` on a Montgomery multiplication of 32-bit limbs, the EMSA
+PKCS#1 v1.5 compare over every byte of the block, keys under 1024
+bytes, an odd modulus, a fail-closed `-1` for the nonsense of a
+caller), and the hashes stay the doors the core already owns
+(`pdfc_sha256/384/512`). Every Dart quirk of the walk is kept on
+purpose: the certificate selection answers the serial and the issuer
+of the signer and falls back on the first certificate of the bundle,
+the reason precedence stays `signature`, `digest`, `chain`, `expired`
+under `ok`, the refusals stay `bad-sig-dict`, `bad-cms`, `no-cert`,
+`no-rsa-key` and `error` (a ByteRange outside the file), and every
+Dart exception answers a refusal, never a crash: the bounds-checked
+DER reader refuses a length that lies before anything reads it. The
+self-test of the worker walks the fixed parity vectors of
+`tools/ci/sig_vector_gen.py` (constant primes, a leaf certificate
+signed by its root, a CMS with signed attributes, a tampered
+document, a corrupted signature, a broken chain, an expired window,
+a bundle without certificates, a lying range, a garbage CMS) and
+reports a `signature_scan` flag beside the `docinfo_scan` of lot
+603; the Dart twin test of `pdf_signature_test.dart` pins the same
+vectors and the same verdicts, so the lot 605 can swap the engine
+without moving the truth. This lot changes no role, no protocol and
+no pool: the confined Dart pool still answers the signatures read
+until the route of the next lot retires it.
+
 ## Consequences
 
 - No Dart twin is removed before the corresponding macOS native path is

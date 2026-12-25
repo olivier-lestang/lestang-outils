@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Lot 604: the fixed RSA/CMS/X.509 parity vectors of the native
-signature core. Every prime is a constant, so the output is
-deterministic: the C++ self-test of the worker and the Dart twin test
-verify the very same bytes. SPDX-License-Identifier: MIT."""
+signature core ( tools/ci/sig_vector_gen.py ). Every prime is a
+constant, so the output is deterministic: the C++ self-test of the
+worker and the Dart twin test verify the very same bytes.
+SPDX-License-Identifier: MIT."""
 import hashlib, json, sys
 
 # --- DER writer ( mirror of the Dart test writer ) ---
