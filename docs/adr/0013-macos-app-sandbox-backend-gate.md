@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision)
+Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision and the render role handler activation in the Lot 596 revision)
 
 ## Context
 
@@ -221,6 +221,33 @@ a separate lot with its own evidence. No role handler is registered in this
 lot, so every valid production job answers role_handler_unavailable: the
 backend gate is closed, the handler gate stays closed. The render handler
 activation cites the physical render evidence of the Lot 594 revision.
+
+## Lot 596
+
+Lot 596 activates the render role handler behind the registered backend, the
+step the Lot 595 revision announced: the activation cites the physical render
+evidence of Lot 594, where the pinned pdfium rendered a real PDF inside the
+supervised helper of the documents service. The handler registers during
+static initialization like the backend adapter itself and only runs beneath
+RunMacOSJobBackend: an unsupervised binary still answers
+sandbox_supervision_unverified before any handler is consulted, so a bare
+launch of the worker can never render hostile input. The handler reuses the
+lot 594 render core (the shared RenderPdfPageToBitmap path): dlopen of the
+pinned pdfium inside Contents/Frameworks of the service bundle, page one
+rendered at the capped resolution, a plain 24-bit bitmap written to the
+per-job output of the service, and honest refusals for every failure
+(pdfium_unavailable when the library cannot be opened, render_failed when the
+document is not a loadable PDF or the bitmap cannot be produced). The
+documents service answers a successful render job with the measured output
+evidence: the output byte count and the parsed bitmap header with its
+dimensions ride the response before the per-job directory is deleted. The CI
+probe of the real PDF proves both the lot 594 render probe and the production
+runJob protocol with the same fixture. The standalone self-test binary of the
+macOS job carries no embedded pdfium, so the activated handler answers its
+honest pdfium_unavailable refusal there instead of rendering: the activation
+is real but the unsandboxed binary still cannot render. OCR and image keep
+the role_handler_unavailable refusal of the empty registry slots, and the
+network production route keeps its own gate with its own future evidence.
 
 ## Consequences
 
