@@ -224,7 +224,7 @@ class _StripTabState extends State<_StripTab> {
                 const BorderRadius.vertical(top: Radius.circular(6)),
             /* lot 425: no frame at all, the border stays transparent
                so a tab never changes size when it becomes active */
-            border: Border.all(color: Colors.transparent, width: 1.5),
+            border: Border.all(color: Colors.transparent, width: 1),
           ),
           alignment: Alignment.center,
           child: Text(

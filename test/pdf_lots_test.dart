@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (1 pins of 311-606).
+   the living comment walks here too (1 pins of 311-607).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/pixel_snap.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart';
 import 'package:lestang_outils/pdf_editor/model/editor_shortcuts.dart';
@@ -1263,7 +1264,11 @@ void main() {
            pastille */
         expect(text.style?.fontSize, kFsMicro);
         expect(text.style?.fontWeight, FontWeight.w600);
-        expect(text.style?.height, kInkCenteredHeight);
+        /* Lot 607: the ink-centred line lands on the physical grid
+           of the running window ( snappedInkHeight of
+           core/pixel_snap.dart ), the bare factor walked before. */
+        expect(text.style?.height,
+            snappedInkHeight(kFsMicro, tester.view.devicePixelRatio));
         final box = tester
             .widgetList<Container>(find.descendant(
                 of: find.byType(DocNameBadge), matching: find.byType(Container)))
@@ -1372,7 +1377,11 @@ void main() {
         )));
         final text = tester.widget<Text>(find.text('Protégé'));
         expect(text.style?.fontWeight, FontWeight.w600);
-        expect(text.style?.height, kInkCenteredHeight);
+        /* Lot 607: the ink-centred line lands on the physical grid
+           of the running window ( snappedInkHeight of
+           core/pixel_snap.dart ), the bare factor walked before. */
+        expect(text.style?.height,
+            snappedInkHeight(kFsMicro, tester.view.devicePixelRatio));
         final box = tester
             .widgetList<Container>(find.descendant(
                 of: find.byType(StatusBadge), matching: find.byType(Container)))
@@ -1431,7 +1440,11 @@ void main() {
         final text = tester.widget<Text>(find.text('M'));
         expect(text.style?.fontWeight, FontWeight.w600);
         expect(text.style?.fontWeight, kBadgeWeight);
-        expect(text.style?.height, kInkCenteredHeight);
+        /* Lot 607: the ink-centred line lands on the physical grid
+           of the running window ( snappedInkHeight of
+           core/pixel_snap.dart ), the bare factor walked before. */
+        expect(text.style?.height,
+            snappedInkHeight(kFsMicro, tester.view.devicePixelRatio));
         expect(text.style?.fontSize, kFsMicro);
         final box = tester
             .widgetList<Container>(find.descendant(
@@ -3987,7 +4000,7 @@ void main() {
         expect(ci, contains(r'"PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"'));
         expect(ci, contains('native/pdf_xmp/pdf_xmp_smoke.cpp'));
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-606'));
+        expect(ci, contains('311-607'));
         final win = File('windows/runner/CMakeLists.txt').readAsStringSync();
         expect(win,
             contains(r'"${CMAKE_SOURCE_DIR}/../native/pdf_xmp/pdf_xmp.cpp"'));

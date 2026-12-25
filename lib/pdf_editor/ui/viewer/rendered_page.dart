@@ -14,6 +14,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:lestang_outils/core/pixel_snap.dart';
 import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'package:lestang_outils/shared/mock_spinner.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
@@ -96,9 +97,13 @@ class _RenderedPageState extends State<RenderedPage> {
   Future<Uint8List?> _load() {
     final hit = widget.cache.get(_key);
     if (hit != null) return Future.value(hit);
-    /* lot 452: the design log walks the render asks and their bytes */
+    /* lot 452: the design log walks the render asks and their bytes.
+       Lot 607: the DPR of the window rides the ask line, the regime
+       of the window reads at once when a bug report walks ( the ask
+       scale itself stays zoom-true; the physical-resolution ask and
+       its byte budgets walk their own lot, ADR 0015 ). */
     pdfViewLog('render ask $_name page=${widget.page} scale=${widget.scale} '
-        'pri=${widget.pri}');
+        'pri=${widget.pri} dpr=${dprOf(context)}');
     return widget.client
         .renderJpeg(widget.path, widget.page, widget.scale,
             annotations: false, pri: widget.pri)

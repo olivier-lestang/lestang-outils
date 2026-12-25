@@ -18,7 +18,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/core/style.dart';
+import 'package:lestang_outils/core/pixel_snap.dart';
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
@@ -277,7 +277,9 @@ class _CommentThreadsPanelState extends State<CommentThreadsPanel> {
             style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
-                height: kInkCenteredHeight,
+                /* lot 607: the line of the filter label lands on the
+                   physical grid ( core/pixel_snap.dart ) */
+                height: snappedInkHeight(10, dprOf(context)),
                 color: on ? p.accent : threadInk(widget.dark, p))),
         const SizedBox(width: 4),
         Icon(Icons.keyboard_arrow_down_outlined,
@@ -524,7 +526,7 @@ class _CommentsPanelState extends State<CommentsPanel> {
                         const EdgeInsets.only(left: 8, right: 8),
                     leading: Icon(
                       Icons.mode_comment_outlined,
-                      size: 14,
+                      size: 16,
                       color: Color(0xff000000 | r.color),
                     ),
                     title: Text(

@@ -510,7 +510,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
         child: Padding(
           padding: const EdgeInsets.all(4),
           child: Icon(icon,
-              size: 15,
+              size: 16,
               color: on ? p.accent : p.text2),
         ),
       ),
@@ -546,7 +546,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
   Widget _colorMenu(Palette p) {
     return PopupMenuButton<int>(
       tooltip: widget.translator('pdf-v2-style-color'),
-      icon: Icon(Icons.palette_outlined, size: 15, color: p.text2),
+      icon: Icon(Icons.palette_outlined, size: 16, color: p.text2),
       onSelected: (c) => _askStyle(PdfRunStyleDelta(color: c)),
       itemBuilder: (_) => [
         for (final c in kTextStyleColors)

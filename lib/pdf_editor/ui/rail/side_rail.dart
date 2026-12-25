@@ -176,7 +176,7 @@ class SideRail extends StatelessWidget {
                     color: on ? p.accent : Colors.transparent, width: 2)),
           ),
           child: Column(children: [
-            Icon(rp.icon, size: 15, color: on ? p.accent : p.muted),
+            Icon(rp.icon, size: 16, color: on ? p.accent : p.muted),
             const SizedBox(height: 2),
             Text(t(rp.labelKey(t)),
                 maxLines: 1,
@@ -224,7 +224,7 @@ class RailShowButton extends StatelessWidget {
             width: 26,
             alignment: Alignment.topCenter,
             padding: const EdgeInsets.only(top: 8),
-            child: Icon(Icons.chevron_right, size: 15, color: p.muted),
+            child: Icon(Icons.chevron_right, size: 16, color: p.muted),
           ),
         ),
       ),
@@ -251,7 +251,7 @@ class EmptyPanel extends StatelessWidget {
     final p = editorPalette(dark);
     return Center(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(panel.icon, size: 28, color: p.muted),
+        Icon(panel.icon, size: 24, color: p.muted),
         const SizedBox(height: 8),
         Text(translator(panel.labelKey(translator)),
             style: TextStyle(fontSize: 11, color: p.muted)),

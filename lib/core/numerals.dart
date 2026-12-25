@@ -10,13 +10,20 @@
    YaHei covers both scripts, PingFang SC and Noto Sans SC answer
    the simplified, PingFang TC / Noto Sans TC the traditional ).
    The fallback walks the list and the first family carrying the
-   glyph answers it: a Latin letter reads Segoe UI first, a hanzi
-   skips it and wakes YaHei, PingFang or Noto. On Apple Segoe UI
-   does not exist and Flutter falls back on the system font, SF Pro:
-   the site asks the same thing with -apple-system and the app
-   needs no special case. SF Pro would also embed with a licence to
-   check, the system font of Apple answers for free and it is what
-   the terminals show anyway.
+   glyph answers it: a Latin letter reads the named family first,
+   a hanzi skips it and wakes YaHei, PingFang or Noto. Lot 607
+   walks the family per platform the way the site asks it with
+   system-ui: Segoe UI on Windows where the family exists, the
+   null family everywhere else so the ENGINE falls back on the
+   system font ( SF Pro on Apple, the font of the distribution on
+   Linux ). The old comment believed a missing Segoe UI fell
+   back on SF Pro by itself: wrong, the CJK-first fallback list
+   answered the LATIN glyphs of PingFang ( macOS ) and Noto
+   Sans CJK ( Linux ) before the system default ever had its
+   turn; a null family is the only request that reaches it.
+   SF Pro would also embed with a licence to check, the system
+   font of Apple answers for free and it is what the terminals
+   show anyway.
    The digits themselves: the seventeen interface languages all read
    the Arabic numerals 0-9, the western shapes of the site. No
    language of the app writes its numbers in another script today;
@@ -27,16 +34,24 @@
    every screen follows, the module stays the only place that
    knows how a number is written.
     */
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 
 import 'package:lestang_outils/core/l10n.dart' show groupedNumber;
 
-/// The font of the digits and of the Latin text, the site stack.
-const String kLatinFont = 'Segoe UI';
+/* Lot 607: the Latin family walks the platform. Segoe UI where the
+   family exists ( Windows ), the null family everywhere else so the
+   engine reaches its own system default ( SF Pro on macOS, the
+   font of the distribution on Linux ); a fixed name on those
+   platforms would let the CJK-first fallback list answer the LATIN
+   glyphs of PingFang or Noto before the system font. The site asks
+   the same thing with font-family: "Segoe UI", system-ui. */
+String? get kLatinFont => Platform.isWindows ? 'Segoe UI' : null;
 
 /// The families the fallback walks, the CJK companions first: a
-/// hanzi skips Segoe UI and answers YaHei, PingFang or Noto, the
-/// traditional like the simplified.
+/// hanzi skips the Latin family and answers YaHei, PingFang or Noto,
+/// the traditional like the simplified.
 const List<String> kFontFallback = <String>[
   'Microsoft YaHei', 'Microsoft YaHei UI',
   'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Noto Sans CJK SC',

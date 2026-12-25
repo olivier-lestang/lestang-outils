@@ -46,7 +46,7 @@ class BookmarksPanel extends StatelessWidget {
           contentPadding:
               EdgeInsets.only(left: 8.0 + depth * 14, right: 8),
           leading:
-              Icon(Icons.bookmark_outline, size: 14, color: p.accent),
+              Icon(Icons.bookmark_outline, size: 16, color: p.accent),
           title: Text(title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

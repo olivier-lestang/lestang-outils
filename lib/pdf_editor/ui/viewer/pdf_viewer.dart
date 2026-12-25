@@ -103,6 +103,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/pixel_snap.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
@@ -263,6 +264,32 @@ class PdfViewer extends StatefulWidget {
 }
 
 class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
+
+  /* lot 607: the seat of a page on the stage walks the physical
+     grid ( core/pixel_snap.dart ), the ZOOM never does ( ADR 0015 ):
+     the centre the aligner leaves is rounded to the nearest physical
+     pixel, the left edge of the page frame stops straddling two pixel
+     columns and the frame paints its four sides the same thickness.
+     The vertical axis stays in the hands of the scroll: in motion
+     the anti-aliasing of the engine owns the road ( the snap of a
+     moving origin would read as a shiver ), at rest the top padding
+     of the list is already whole. Flutter paints the Border of the
+     page frame INSIDE its rectangle by construction, so a snapped
+     origin never leaves a blurred frame on the white of the stage:
+     the worst case of a misalignment falls on the coloured content
+     of the page, never on the background. */
+  Widget _hSeat(BuildContext context,
+      {required double width, required Widget child}) {
+    return LayoutBuilder(builder: (context, c) {
+      final left = snapPx((c.maxWidth - width) / 2, dprOf(context));
+      return Padding(
+        padding: EdgeInsets.only(left: left < 0 ? 0 : left),
+        child: Align(
+            alignment: AlignmentDirectional.topStart, child: child),
+      );
+    });
+  }
+
   /* lot 296: the vertical controller serves the continuous list and
      the single page column ( they never live together ), the
      horizontal one serves the side travel of the single mode */
@@ -978,8 +1005,11 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
                           top: i == 0 ? 16 : 0,
                           bottom: i == widget.pageCount - 1 ? 16 : 0,
                         ),
-                        child: Center(
-                          child: GestureDetector(
+                        /* lot 607: the snapped seat replaces the
+                           bare Centre of the lot 454 */
+                        child: _hSeat(context,
+                            width: box[0] * 1.2 * scale,
+                            child: GestureDetector(
                             onTap: () => widget.onPage(page),
                             child: Container(
                               width: box[0] * 1.2 * scale,
@@ -1051,12 +1081,15 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
                   onPointerSignal: _onWheelSignal,
                   child: Padding(
                     padding: const EdgeInsets.all(16),
-                    /* lot 454: the Center sits the spread at the
-                       middle of the window whenever it asks less
-                       than it ( the old road pinned the pages to
-                       the left edge of the scroll ) */
-                    child: Center(
-                      child: Row(
+                    /* lot 454: the spread sits at the middle of the
+                       window whenever it asks less than it ( the old
+                       road pinned the pages to the left edge of the
+                       scroll ). Lot 607: the seat walks the physical
+                       grid ( _hSeat, core/pixel_snap.dart ), the
+                       pages keep their exact zoomed size */
+                    child: _hSeat(context,
+                        width: spreadW - 32,
+                        child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         /* lot 454: the row asks its own width: the
                            row fills its seat by default and the

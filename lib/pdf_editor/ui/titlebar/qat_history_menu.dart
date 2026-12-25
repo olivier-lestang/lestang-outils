@@ -87,7 +87,7 @@ class _QatChevronState extends State<QatChevron> {
               ),
               child: Center(
                 child: Icon(Icons.arrow_drop_down,
-                    size: 17, color: on ? p.text2 : p.muted),
+                    size: 16, color: on ? p.text2 : p.muted),
               ),
             ),
           ),
