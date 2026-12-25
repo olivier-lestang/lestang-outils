@@ -620,7 +620,27 @@ std::vector<unsigned int> Utf8ToUnits(const std::string& value) {
    the standalone self-test pins their parity on every platform, and the
    answer keeps the exact key order of the pool shard so the domain
    parse of the facade never sees a moved key. */
-std::string JsonEscapeText(const std::string& value);
+// Lot 601: the page text escapes for the JSON answer. The control
+// characters walk as their JSON escapes so the selection layer reads
+// the character it walks, the quotes and backslashes ride escaped,
+// every other byte keeps its UTF-8 shape.
+std::string JsonEscapeText(const std::string& value) {
+  std::string escaped;
+  char unit[8];
+  for (char c : value) {
+    if (c == '"' || c == '\\') {
+      escaped += '\\';
+      escaped += c;
+    } else if (static_cast<unsigned char>(c) < 0x20) {
+      std::snprintf(unit, sizeof(unit), "\\u%04x",
+                    static_cast<unsigned>(static_cast<unsigned char>(c)));
+      escaped += unit;
+    } else {
+      escaped += c;
+    }
+  }
+  return escaped;
+}
 
 const size_t kScanHeadBytes = 8u * 1024u * 1024u;
 const size_t kScanTailBytes = 64u * 1024u;
@@ -2993,28 +3013,6 @@ std::string JsonEscapeTitle(const std::string& value) {
   return escaped;
 }
 
-// Lot 601: the page text escapes for the JSON answer. The control
-// characters walk as their JSON escapes so the selection layer reads
-// the character it walks, the quotes and backslashes ride escaped,
-// every other byte keeps its UTF-8 shape.
-std::string JsonEscapeText(const std::string& value) {
-  std::string escaped;
-  char unit[8];
-  for (char c : value) {
-    if (c == '"' || c == '\\') {
-      escaped += '\\';
-      escaped += c;
-    } else if (static_cast<unsigned char>(c) < 0x20) {
-      std::snprintf(unit, sizeof(unit), "\\u%04x",
-                    static_cast<unsigned>(static_cast<unsigned char>(c)));
-      escaped += unit;
-    } else {
-      escaped += c;
-    }
-  }
-  return escaped;
-}
-
 // The titles of the bookmarks arrive as UTF-16LE, the answer JSON is
 // UTF-8: the conversion keeps the surrogate pairs, a truncated pair
 // answers the replacement character instead of running past the buffer.
@@ -4215,6 +4213,11 @@ int main(int argc, char** argv) {
                            &accepted_read_params) &&
         accepted_read_params.kind == "search" &&
         accepted_read_params.query == "abc";
+    // Lot 603: the docinfo kind names the trust scan, no page and no
+    // query rides it.
+    const bool read_params_docinfo_ok =
+        ParseReadJobParams("{\"kind\":\"docinfo\"}", &accepted_read_params) &&
+        accepted_read_params.kind == "docinfo";
     const bool read_params_refused =
         !ParseReadJobParams("{}", &accepted_read_params) &&
         !ParseReadJobParams("{\"kind\":\"text\"}", &accepted_read_params) &&
@@ -4230,7 +4233,10 @@ int main(int argc, char** argv) {
         !ParseReadJobParams(
             "{\"kind\":\"text\",\"page\":5,\"dpi\":150}",
             &accepted_read_params) &&
-        !ParseReadJobParams("{\"kind\":\"docinfo\"}", &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"docinfo\",\"page\":2}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"docinfo\",\"query\":\"a\"}",
+                            &accepted_read_params) &&
         !ParseReadJobParams("{\"kind\":\"outline\",\"kind\":\"links\"}",
                             &accepted_read_params) &&
         !ParseReadJobParams("{\"kind\":1}", &accepted_read_params) &&
@@ -4321,6 +4327,7 @@ int main(int argc, char** argv) {
                                 read_params_links_ok &&
                                 read_params_text_ok &&
                                 read_params_search_ok &&
+                                read_params_docinfo_ok &&
                                 read_params_refused && read_params_isolated &&
                                 search_helpers_ok;
     // Lot 603: the trust scan pins its parity on every platform: the
