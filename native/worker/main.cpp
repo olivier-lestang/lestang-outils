@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -25,7 +26,9 @@
 
 #if defined(__APPLE__)
 #include <arpa/inet.h>
+#include <dlfcn.h>
 #include <fcntl.h>
+#include <mach-o/dyld.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <signal.h>
@@ -536,6 +539,319 @@ int RunXPCSelfTest() {
   return 0;
 }
 
+// Lot 594: the documents role gains its real render handler. The pinned
+// precompiled pdfium rides beside the helper in Contents/Frameworks of the
+// XPC service bundle and is resolved at run time with dlopen, so the worker
+// binary carries no pdfium build. The handler renders page one into a plain
+// 24-bit bitmap: the probe checks real rendered pixels, and the production
+// packaging decides the final image format. The per-user process rlimit of
+// POSIX stays out of this path.
+std::string EscapeProbeJson(const std::string& value) {
+  std::string escaped;
+  for (char c : value) {
+    if (c == '"' || c == '\\') {
+      escaped += '\\';
+      escaped += c;
+    } else if (static_cast<unsigned char>(c) < 0x20) {
+      escaped += ' ';
+    } else {
+      escaped += c;
+    }
+  }
+  return escaped;
+}
+
+void WriteRenderEvent(const std::string& line) {
+  // The supervised run swallows stderr, so every event also rides the
+  // probe JSON file the service reads back.
+  WriteProbeFd(line.data(), line.size());
+  std::fprintf(stderr, "%s", line.c_str());
+}
+
+std::string PdfiumLibraryPath() {
+  char executable[4096] = {0};
+  uint32_t size = sizeof(executable) - 1;
+  if (_NSGetExecutablePath(executable, &size) != 0) {
+    return {};
+  }
+  const std::string path(executable);
+  const std::string::size_type slash = path.find_last_of('/');
+  if (slash == std::string::npos) {
+    return {};
+  }
+  // The helper lives in Contents/MacOS of its XPC service bundle; the
+  // pinned library lives in Contents/Frameworks of the same bundle.
+  return path.substr(0, slash) + "/../Frameworks/libpdfium.dylib";
+}
+
+struct PdfiumApi {
+  void (*init_library)();
+  void* (*load_document)(const char*, const char*);
+  int (*get_page_count)(void*);
+  unsigned long (*get_last_error)();
+  void* (*load_page)(void*, int);
+  float (*get_page_width)(void*);
+  float (*get_page_height)(void*);
+  void* (*bitmap_create)(int, int, int);
+  void (*bitmap_fill_rect)(void*, int, int, int, int, unsigned int);
+  unsigned char* (*bitmap_buffer)(void*);
+  int (*bitmap_stride)(void*);
+  void (*render_page_bitmap)(void*, void*, int, int, int, int, int, int);
+  void (*close_page)(void*);
+  void (*close_document)(void*);
+  void (*bitmap_destroy)(void*);
+  void (*destroy_library)();
+};
+
+bool ResolvePdfium(void* handle, PdfiumApi* api, std::string* missing) {
+  struct Entry {
+    const char* name;
+    void** target;
+  };
+  Entry entries[] = {
+      {"FPDF_InitLibrary", reinterpret_cast<void**>(&api->init_library)},
+      {"FPDF_LoadDocument", reinterpret_cast<void**>(&api->load_document)},
+      {"FPDF_GetPageCount", reinterpret_cast<void**>(&api->get_page_count)},
+      {"FPDF_GetLastError", reinterpret_cast<void**>(&api->get_last_error)},
+      {"FPDF_LoadPage", reinterpret_cast<void**>(&api->load_page)},
+      {"FPDF_GetPageWidthF", reinterpret_cast<void**>(&api->get_page_width)},
+      {"FPDF_GetPageHeightF", reinterpret_cast<void**>(&api->get_page_height)},
+      {"FPDFBitmap_Create", reinterpret_cast<void**>(&api->bitmap_create)},
+      {"FPDFBitmap_FillRect", reinterpret_cast<void**>(&api->bitmap_fill_rect)},
+      {"FPDFBitmap_GetBuffer", reinterpret_cast<void**>(&api->bitmap_buffer)},
+      {"FPDFBitmap_GetStride", reinterpret_cast<void**>(&api->bitmap_stride)},
+      {"FPDF_RenderPageBitmap", reinterpret_cast<void**>(&api->render_page_bitmap)},
+      {"FPDF_ClosePage", reinterpret_cast<void**>(&api->close_page)},
+      {"FPDF_CloseDocument", reinterpret_cast<void**>(&api->close_document)},
+      {"FPDFBitmap_Destroy", reinterpret_cast<void**>(&api->bitmap_destroy)},
+      {"FPDF_DestroyLibrary", reinterpret_cast<void**>(&api->destroy_library)},
+  };
+  for (const Entry& entry : entries) {
+    *entry.target = dlsym(handle, entry.name);
+    if (*entry.target == nullptr) {
+      *missing = entry.name;
+      return false;
+    }
+  }
+  return true;
+}
+
+void PutBmp16(unsigned char* target, unsigned int value) {
+  target[0] = static_cast<unsigned char>(value & 0xFF);
+  target[1] = static_cast<unsigned char>((value >> 8) & 0xFF);
+}
+
+void PutBmp32(unsigned char* target, unsigned int value) {
+  target[0] = static_cast<unsigned char>(value & 0xFF);
+  target[1] = static_cast<unsigned char>((value >> 8) & 0xFF);
+  target[2] = static_cast<unsigned char>((value >> 16) & 0xFF);
+  target[3] = static_cast<unsigned char>((value >> 24) & 0xFF);
+}
+
+int RunXPCPdfRender(int argc, char** argv) {
+  std::string input_path;
+  std::string output_path;
+  std::string probe_json;
+  for (int i = 2; i + 1 < argc; i += 2) {
+    const std::string argument = argv[i];
+    const std::string value = argv[i + 1];
+    if (argument == "--input") {
+      input_path = value;
+    } else if (argument == "--output") {
+      output_path = value;
+    } else if (argument == "--probe-json") {
+      probe_json = value;
+    } else {
+      std::fprintf(stderr,
+                   "{\"event\":\"xpc_pdf_render\",\"ok\":false,"
+                   "\"error\":\"unknown_argument\"}\n");
+      return 2;
+    }
+  }
+  if (input_path.empty() || output_path.empty() || probe_json.empty()) {
+    std::fprintf(stderr,
+                 "{\"event\":\"xpc_pdf_render\",\"ok\":false,"
+                 "\"error\":\"missing_argument\"}\n");
+    return 2;
+  }
+  // The trampoline opened the probe file before exec; the append re-open
+  // keeps the trampoline events and adds the render events to the file.
+  g_probe_fd = open(probe_json.c_str(), O_CREAT | O_APPEND | O_WRONLY, 0644);
+  if (g_probe_fd < 0) {
+    std::fprintf(stderr,
+                 "{\"event\":\"xpc_pdf_render\",\"ok\":false,"
+                 "\"error\":\"probe_open_failed\"}\n");
+    return 2;
+  }
+  const std::string library_path = PdfiumLibraryPath();
+  void* library = dlopen(library_path.c_str(), RTLD_NOW | RTLD_LOCAL);
+  if (library == nullptr) {
+    const char* detail = dlerror();
+    WriteRenderEvent("{\"event\":\"pdfium_dlopen\",\"ok\":false,"
+                     "\"error\":\"dlopen_failed\",\"detail\":\"" +
+                     EscapeProbeJson(detail == nullptr ? "" : detail) +
+                     "\"}\n");
+    return 3;
+  }
+  PdfiumApi api{};
+  std::string missing;
+  if (!ResolvePdfium(library, &api, &missing)) {
+    WriteRenderEvent("{\"event\":\"pdfium_dlopen\",\"ok\":false,"
+                     "\"error\":\"symbol_missing\",\"name\":\"" + missing +
+                     "\"}\n");
+    dlclose(library);
+    return 3;
+  }
+  WriteRenderEvent("{\"event\":\"pdfium_dlopen\",\"ok\":true,\"library\":\"" +
+                   EscapeProbeJson(library_path) + "\"}\n");
+  api.init_library();
+  void* document = api.load_document(input_path.c_str(), nullptr);
+  if (document == nullptr) {
+    char line[256];
+    const int written = std::snprintf(
+        line, sizeof(line),
+        "{\"event\":\"pdfium_load\",\"ok\":false,"
+        "\"error\":\"load_failed\",\"pdfium_error\":%lu}\n",
+        api.get_last_error());
+    WriteRenderEvent(std::string(line, static_cast<size_t>(written)));
+    api.destroy_library();
+    return 4;
+  }
+  const int pages = api.get_page_count(document);
+  if (pages < 1) {
+    char page_line[128];
+    const int page_written = std::snprintf(
+        page_line, sizeof(page_line),
+        "{\"event\":\"pdfium_load\",\"ok\":false,"
+        "\"error\":\"no_pages\",\"pages\":%d}\n",
+        pages);
+    WriteRenderEvent(std::string(page_line, static_cast<size_t>(page_written)));
+    api.close_document(document);
+    api.destroy_library();
+    return 4;
+  }
+  char load_line[256];
+  int written = std::snprintf(load_line, sizeof(load_line),
+                              "{\"event\":\"pdfium_load\",\"ok\":true,"
+                              "\"pages\":%d}\n",
+                              pages);
+  WriteRenderEvent(std::string(load_line, static_cast<size_t>(written)));
+  void* page = api.load_page(document, 0);
+  if (page == nullptr) {
+    WriteRenderEvent("{\"event\":\"pdfium_load\",\"ok\":false,"
+                     "\"error\":\"page_failed\"}\n");
+    api.close_document(document);
+    api.destroy_library();
+    return 4;
+  }
+  const float width_pt = api.get_page_width(page);
+  const float height_pt = api.get_page_height(page);
+  const double scale = 150.0 / 72.0;
+  int width_px = static_cast<int>(width_pt * scale + 0.5);
+  int height_px = static_cast<int>(height_pt * scale + 0.5);
+  if (width_px < 1) width_px = 1;
+  if (height_px < 1) height_px = 1;
+  if (width_px > 1600) width_px = 1600;
+  if (height_px > 1600) height_px = 1600;
+  void* bitmap = api.bitmap_create(width_px, height_px, 0);
+  if (bitmap == nullptr) {
+    WriteRenderEvent("{\"event\":\"pdfium_render\",\"ok\":false,"
+                     "\"error\":\"bitmap_failed\"}\n");
+    api.close_page(page);
+    api.close_document(document);
+    api.destroy_library();
+    return 5;
+  }
+  api.bitmap_fill_rect(bitmap, 0, 0, width_px, height_px, 0xFFFFFFFFu);
+  api.render_page_bitmap(bitmap, page, 0, 0, width_px, height_px, 0, 0);
+  api.close_page(page);
+  api.close_document(document);
+  unsigned char* buffer = api.bitmap_buffer(bitmap);
+  const int stride = api.bitmap_stride(bitmap);
+  const int bytes_per_pixel = width_px > 0 ? stride / width_px : 0;
+  if (buffer == nullptr || bytes_per_pixel < 3) {
+    char layout_line[128];
+    const int layout_written = std::snprintf(
+        layout_line, sizeof(layout_line),
+        "{\"event\":\"pdfium_render\",\"ok\":false,"
+        "\"error\":\"bitmap_layout\",\"stride\":%d}\n",
+        stride);
+    WriteRenderEvent(std::string(layout_line, static_cast<size_t>(layout_written)));
+    api.bitmap_destroy(bitmap);
+    api.destroy_library();
+    return 5;
+  }
+  // Write a plain 24-bit bottom-up bitmap and count the rendered pixels.
+  const int row_bytes = ((width_px * 3 + 3) / 4) * 4;
+  const long long data_size =
+      static_cast<long long>(row_bytes) * height_px;
+  const long long file_size = 54 + data_size;
+  FILE* output = std::fopen(output_path.c_str(), "wb");
+  if (output == nullptr) {
+    WriteRenderEvent("{\"event\":\"pdfium_output_written\",\"ok\":false,"
+                     "\"error\":\"output_open_failed\"}\n");
+    api.bitmap_destroy(bitmap);
+    api.destroy_library();
+    return 5;
+  }
+  unsigned char header[54] = {0};
+  header[0] = 'B';
+  header[1] = 'M';
+  PutBmp32(header + 2, static_cast<unsigned int>(file_size));
+  PutBmp32(header + 10, 54);
+  PutBmp32(header + 14, 40);
+  PutBmp32(header + 18, static_cast<unsigned int>(width_px));
+  PutBmp32(header + 22, static_cast<unsigned int>(height_px));
+  PutBmp16(header + 26, 1);
+  PutBmp16(header + 28, 24);
+  PutBmp32(header + 34, static_cast<unsigned int>(data_size));
+  long long non_white = 0;
+  bool write_ok = std::fwrite(header, 1, 54, output) == 54;
+  std::vector<unsigned char> row(static_cast<size_t>(row_bytes));
+  for (int y = height_px - 1; write_ok && y >= 0; --y) {
+    std::fill(row.begin(), row.end(), 0);
+    const unsigned char* source =
+        buffer + static_cast<size_t>(y) * stride;
+    for (int x = 0; x < width_px; ++x) {
+      const unsigned char blue = source[static_cast<size_t>(x) * bytes_per_pixel];
+      const unsigned char green =
+          source[static_cast<size_t>(x) * bytes_per_pixel + 1];
+      const unsigned char red =
+          source[static_cast<size_t>(x) * bytes_per_pixel + 2];
+      row[static_cast<size_t>(x) * 3] = blue;
+      row[static_cast<size_t>(x) * 3 + 1] = green;
+      row[static_cast<size_t>(x) * 3 + 2] = red;
+      if (blue < 250 || green < 250 || red < 250) {
+        ++non_white;
+      }
+    }
+    write_ok = std::fwrite(row.data(), 1, static_cast<size_t>(row_bytes),
+                           output) == static_cast<size_t>(row_bytes);
+  }
+  std::fclose(output);
+  api.bitmap_destroy(bitmap);
+  api.destroy_library();
+  if (!write_ok) {
+    WriteRenderEvent("{\"event\":\"pdfium_output_written\",\"ok\":false,"
+                     "\"error\":\"output_write_failed\"}\n");
+    return 5;
+  }
+  written = std::snprintf(
+      load_line, sizeof(load_line),
+      "{\"event\":\"pdfium_render\",\"ok\":true,\"width_px\":%d,"
+      "\"height_px\":%d,\"non_white_pixels\":%lld}\n",
+      width_px, height_px, non_white);
+  WriteRenderEvent(std::string(load_line, static_cast<size_t>(written)));
+  written = std::snprintf(
+      load_line, sizeof(load_line),
+      "{\"event\":\"pdfium_output_written\",\"ok\":true,\"bytes\":%lld,"
+      "\"path\":\"%s\"}\n",
+      file_size, EscapeProbeJson(output_path).c_str());
+  WriteRenderEvent(std::string(load_line, static_cast<size_t>(written)));
+  return 0;
+}
+
+
 int RunXPCProcessProbe() {
   if (setpgid(0, 0) != 0) {
     std::fprintf(stderr, "{\"event\":\"xpc_process_probe\",\"ok\":false,\"error\":\"setpgid_failed\"}\n");
@@ -717,6 +1033,20 @@ int main(int argc, char** argv) {
   }
   if (argc >= 4 && std::string(argv[1]) == "--xpc-resource-probe") {
     return RunXPCResourceProbe(argc, argv);
+  }
+  if (argc >= 8 && std::string(argv[1]) == "--xpc-pdf-render") {
+    return RunXPCPdfRender(argc, argv);
+  }
+#endif
+#if !defined(__APPLE__)
+  // Fail closed on the other platforms: the pinned pdfium of the macOS
+  // documents service has no sibling here yet, so the render command line
+  // refuses instead of falling back to any in-process implementation.
+  if (argc >= 2 && std::string(argv[1]) == "--xpc-pdf-render") {
+    std::fprintf(stderr,
+                 "{\"event\":\"xpc_pdf_render\",\"ok\":false,"
+                 "\"error\":\"pdfium_backend_unavailable\"}\n");
+    return 2;
   }
 #endif
 

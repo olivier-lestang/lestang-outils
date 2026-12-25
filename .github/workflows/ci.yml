@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-593.
+    # The ceiling of the living comment is 311-594.
     branches:
       - main
       - pdf-162
@@ -3033,7 +3033,10 @@ jobs:
           MACOS_RUNNER_ENV: ${{ runner.environment }}
         run: |
           if [ "$MACOS_RUNNER_ENV" = 'self-hosted' ]; then
-            RUN_XPC_INTEGRATION=1 RUN_XPC_POWERBOX_PERSISTENT=1 RUN_XPC_EXTERNAL_NETWORK=1 bash tools/ci/test_macos_xpc.sh
+            # lot 594: RUN_XPC_PDF_RENDER=1 embeds the pinned precompiled
+            # pdfium in the documents service and proves a real PDF render
+            # beneath the per-job limits, closing the last ADR 0013 gate.
+            RUN_XPC_INTEGRATION=1 RUN_XPC_POWERBOX_PERSISTENT=1 RUN_XPC_EXTERNAL_NETWORK=1 RUN_XPC_PDF_RENDER=1 bash tools/ci/test_macos_xpc.sh
           else
             bash tools/ci/test_macos_xpc.sh
           fi
@@ -3061,6 +3064,12 @@ jobs:
             tail -80 tools/ci/.xpc-powerbox-persistent.log 2>/dev/null || true
             echo "===== XPC PowerBox persistent open (tail)"
             tail -40 tools/ci/.xpc-powerbox-persistent-open.log 2>/dev/null || true
+            echo "===== pdfium install (tail)"
+            tail -60 tools/ci/.xpc-pdfium-install.log 2>/dev/null || true
+            echo "===== XPC pdfium render probe (tail)"
+            tail -120 tools/ci/.xpc-pdf-render.log 2>/dev/null || true
+            echo "===== XPC pdfium render open (tail)"
+            tail -40 tools/ci/.xpc-pdf-render-open.log 2>/dev/null || true
             echo "===== Xcode build (tail)"
             tail -80 tools/ci/.xcodebuild.log 2>/dev/null || true
           } > ci-tail-macos.txt || true
