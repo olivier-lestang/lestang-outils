@@ -748,10 +748,9 @@ Future<void> runPdfWorker(List<String> args) async {
                 }
               }
               /* lot 411: a session that could not write the copy leaves at
-                 once, its key with it. The Dart twin below derives the key
-                 it needs, so a refusal is the only path that ever builds a
-                 Dart key now, and the next open of that document walks the
-                 core again. */
+                 once, its key with it. The bytes pass below walks the C++
+                 core again ( lot 612: no key is ever derived in Dart ),
+                 so the next open of that document walks the core again. */
               if (!done) core?.close();
               /* lot 412: the file pass that WROTE the clear copy answers
                  HERE. The block of the lot 405 only logged its success and
@@ -818,10 +817,11 @@ Future<void> runPdfWorker(List<String> args) async {
                   return answerOpen(
                       doc, tCore, 'bytes pass, the copy is clear');
                 } else if (res.engine != 'native') {
-                  /* lot 391: 'native+dart' is a file that really resists ( the
-                     core refused AND the twin refused ), 'dart' a core that
-                     threw or answered nothing: the trace the old path lost,
-                     where a native bug and a hostile file read the same. */
+                  /* lot 391: the engines of the lots before ( 'dart',
+                     'native+dart', 'dart-after-native-veto' ) traced a
+                     Dart pass here. Lot 612 left 'native' the only answer
+                     of decryptPdfBytes, so this trace is the guard of a
+                     pass that never walks, not the road. */
                   wlog('lot 391: the pass refused $path ( ${res.engine} )');
                 }
               }

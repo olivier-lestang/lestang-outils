@@ -310,7 +310,7 @@ EncryptInfo? _encryptInfoOf(Map<String, dynamic> d, Uint8List id0) {
   }
   if (cfm.isEmpty) cfm = asName('CFM');
   final lengthBits = asInt('Length', v <= 2 ? 40 : 128);
-  /* lot 376: a malformed /Length ( negative or huge ) is clamped here, exactly like the C++ core ( pdfc_check_password bounds n to 5..16 ) : without it the Dart twin threw a RangeError on sublist while the native side refused cleanly */
+  /* lot 376: a malformed /Length ( negative or huge ) is clamped here, exactly like the C++ core ( pdfc_check_password bounds n to 5..16 ) : without it the retired Dart pass threw a RangeError on sublist while the C++ side refuses cleanly */
   final lengthBytes = clampLengthBytes(
       v, cfLength > 0 ? cfLength : (v >= 5 ? 32 : lengthBits ~/ 8));
   Uint8List bytes(String k) =>
@@ -533,12 +533,12 @@ Uint8List _rawPw(String pw) {
 }
 
 /// The password bytes of [e] ( lot 380 ): the ONE encoding of the
-/// revision, read by the C++ core and by the pure Dart twin alike, so
-/// the two can never hash a different password. R2-R4 answer the 32
-/// padded bytes of [_padPw], R5/R6 the SASLprep UTF-8 of [_rawPw].
-/// Before this the FFI call handed `utf8.encode(pw)` while
-/// the twin read PDFDocEncoding: an accented password validated on the
-/// Dart side only, the desktop answered 'invalid' on a file it opens.
+/// revision, the C++ core reads the same bytes on every call. R2-R4
+/// answer the 32 padded bytes of [_padPw], R5/R6 the SASLprep UTF-8 of
+/// [_rawPw]. Before this the FFI call handed `utf8.encode(pw)` while
+/// the Dart pass of the lots before read PDFDocEncoding: an accented
+/// password validated on one side only, the desktop answered 'invalid'
+/// on a file it opens.
 Uint8List passwordBytesFor(EncryptInfo e, String pw) {
   final b = e.r >= 5 ? _rawPw(pw) : _padPw(pw);
   /* lot 390: a buffer asked for INSIDE a check is kept until that check

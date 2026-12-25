@@ -4,7 +4,7 @@
    resolved on DynamicLibrary.process() like the libc calls of
    pdf_editor/io/file_lock.dart. nativeCryptPrimitives() answers
    null when a symbol is absent ( the CI runner, the web target ): the
-   caller then falls back on the pure Dart twins. No allocation crosses
+   caller then refuses ( lot 612: the Dart twins left ). No allocation crosses
    the boundary: every call hands its input and output buffers, the
    malloc of package:ffi carries them ( lot 379: malloc answers a
    non-null pointer or throws OutOfMemoryError, so a failed allocation
@@ -129,7 +129,7 @@ class _FfiBuffers {
 }
 
 /// Resolves the C++ core on the process library. Null when the
-/// symbols are absent: the pure Dart twins then answer.
+/// symbols are absent: the caller then refuses ( lot 612 ).
 /* Lot 410: the shared library the CI hands, when it hands one. The
    runner links the core into its own executable: no test of the Dart
    suite can reach those symbols, so the CI compiles the same
@@ -180,7 +180,7 @@ CryptPrimitives? nativeCryptPrimitives() {
         lib.lookupFunction<_AesC, _AesD>('pdfc_aes_cbc_decrypt');
     return _NativeCryptPrimitives(md5, sha256, sha384, sha512, rc4, enc, dec);
   } catch (_) {
-    /* the CI runner carries no native crypt: the Dart twins walk */
+    /* the CI runner carries no native crypt: the caller refuses */
     return null;
   }
 }
@@ -226,7 +226,7 @@ class _NativeCryptPrimitives implements CryptPrimitives {
 
   @override
   Uint8List rc4(List<int> key, List<int> data) {
-    /* lot 375: an empty key refuses like the pure twin ( the C++ export answers -1 on keylen 0, a SIGFPE otherwise ) */
+    /* lot 375: an empty key refuses ( the C++ export answers -1 on keylen 0, a SIGFPE otherwise ) */
     if (key.isEmpty) return Uint8List(data.length);
     final n = data.length;
     final bufs = _FfiBuffers();
@@ -276,7 +276,7 @@ class _NativeCryptPrimitives implements CryptPrimitives {
       _aes(_dec, key, iv, data);
 }
 
-/* lot 496: the _ex twin adds the real allocation capacity. Keeping a new
+/* lot 496: the _ex variant adds the real allocation capacity. Keeping a new
    export preserves the old ABI for older Dart callers. */
 typedef _DecryptPdfExC = ffi.Int32 Function(
     ffi.Int32,
@@ -424,7 +424,7 @@ typedef PdfcDecryptResult = ({Uint8List bytes, bool allClear});
 /// The whole-file pass of the C++ core, as a closure over the resolved
 /// symbols ( the desktop path Olivier mandates: all the cryptography in
 /// C++ ). Null when the symbols are absent ( the CI runner, the web
-/// target ): the Dart twin of stream_crypt.dart then walks.
+/// target ): the caller then refuses the copy ( lot 612 ).
 typedef PdfcDecryptFn = PdfcDecryptResult? Function(int scheme,
     int lengthBytes, bool encryptMetadata, Uint8List fileKey, Uint8List bytes);
 
@@ -452,7 +452,7 @@ PdfcDecryptFn? _lookupDecryptPdf() {
        the clear text stayed readable in the block until the next
        allocation took it. pdfc_free_secure zeroes, then releases; a
        binary that predates the symbol still walks with the plain free
-       rather than turning every pass into the Dart twin. */
+       rather than failing the pass. */
     _FreeSecureD? freeSecure;
     try {
       freeSecure =
@@ -504,7 +504,7 @@ PdfcDecryptFn? _lookupDecryptPdf() {
       }
     };
   } catch (_) {
-    /* the CI runner carries no native crypt: the Dart twin walks */
+    /* the CI runner carries no native crypt: the caller refuses */
     return null;
   }
 }
@@ -604,20 +604,20 @@ PdfcDecryptFileFn? _lookupDecryptPdfFile() {
 
 /* ---------------------------------------------------------------- */
 /*  Lot 369: the standard security handler of the C++ core ( the
-    desktop path Olivier mandates ): algorithm 2.B, 2.A, the /UE /OE
-    /Perms unwraps, the object key and the stream decryption as
-    closures over the resolved symbols. Each answers null when its
-    symbol is absent ( the CI runner, the web target ): the pure Dart
-    twins of the domain then walk. No allocation crosses the boundary
-    except the malloc'd stream buffers, released inside with
+    desktop path Olivier mandates ): algorithm 2.A, the /UE /OE /Perms
+    unwraps and the password check as closures over the resolved
+    symbols. Each answers null when its symbol is absent ( the CI
+    runner, the web target ): the caller then refuses ( lot 612: the
+    Dart twins of the domain left ). No allocation crosses the
+    boundary except the malloc'd stream buffers, released inside with
     pdfc_free. */
 
 /* lot 390: the binding of pdfc_hash_2b is gone. Nothing ever resolved
-   it: the R6/R7 hash walks through cryptPrimitives.sha256 behind the
-   CryptPrimitives interface, and a resolver no caller asks for is a
-   second path that can drift from the one the tests pin. When the core
-   does need the native 2.B, the closure comes back with its first
-   caller, not before. */
+   it ( lot 612: the Dart walk of the R6/R7 hash left with the twins,
+   the C++ core computes algorithm 2.B inside pdfc_check_password ),
+   and a resolver no caller asks for is a second path that can drift
+   from the one the tests pin. When the core does need the native 2.B,
+   the closure comes back with its first caller, not before. */
 
 /* int pdfc_check_password( scheme, r, lengthBytes, p, encryptMetadata,
    u, uLen, o, oLen, ue, ueLen, oe, oeLen, id0, id0Len, pw, pwLen,
@@ -663,8 +663,8 @@ typedef CheckPasswordFn = CheckPasswordResult? Function(
 
 /// The whole password check of the C++ core ( algorithms 2.A/2.B, the
 /// /UE /OE unwrap ), as a closure over the resolved symbol. Null when
-/// the symbol is absent ( the CI runner, the web target ): the Dart
-/// twin then walks.
+/// the symbol is absent ( the CI runner, the web target ): the
+/// caller refuses the check ( lot 612 ).
 CheckPasswordFn? _checkPasswordCache;
 bool _checkPasswordDone = false;
 
@@ -943,8 +943,8 @@ bool nativeCryptSessionAvailable() {
 /// check of the lots 369-382 runs in the core, and the file key it derives
 /// stays there. Null when a symbol is absent ( the CI runner, the web
 /// target, a runner built by the lots before ), when the password opens
-/// nothing, or when the core refused the arguments: the caller then keeps
-/// its Dart twin, exactly like the other closures of this file.
+/// nothing, or when the core refused the arguments: the caller then
+/// refuses the copy ( lot 612: the Dart twin left ).
 ///
 /// [pw] is the bytes of the revision ( passwordBytesFor ), never the raw
 /// UTF-8 of a String: the core pads and truncates, it never re-encodes.
@@ -998,7 +998,7 @@ CryptNativeSession? nativeCryptSessionOpen(
       bufs.free();
     }
   } catch (_) {
-    /* a missing symbol, a refused argument: the Dart twin answers */
+    /* a missing symbol, a refused argument: the caller refuses */
     return null;
   }
 }
@@ -1119,7 +1119,7 @@ CryptNativeSession? nativeCryptSessionAdopt(
   }
 }
 
-/* lot 496: the session _ex twin adds the real allocation capacity. */
+/* lot 496: the session _ex variant adds the real allocation capacity. */
 typedef _SessPdfExC = ffi.Int32 Function(
     ffi.Uint64,
     ffi.Pointer<ffi.Uint8>,

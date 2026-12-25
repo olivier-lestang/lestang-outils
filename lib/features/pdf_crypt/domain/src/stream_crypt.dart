@@ -20,13 +20,13 @@ class DecryptedPdf {
   final Uint8List bytes;
   final bool allStreamsClear;
 
-  /// lot 391: which pass wrote [bytes]. 'native' ( the C++ core answered a
-  /// clear copy ), 'dart' ( the twin alone: the CI runner, the web target,
-  /// or a core that threw ), 'native+dart' ( the core refused AND the twin
-  /// refused too: the two agree, the file really resists ) and
-  /// 'dart-after-native-veto' ( the core refused, the twin cleared: a
-  /// NATIVE bug, which the old path could not see at all, the refusal left
-  /// no trace and the reader simply retried with the password ).
+  /// lot 391: which pass wrote [bytes]. Lot 612 left one answer:
+  /// 'native' ( the C++ core answered a clear copy ); a refusal hands
+  /// the caller its own bytes back with [allStreamsClear] false, so
+  /// the reader never mistakes a hostile file for a clear one. The
+  /// 'dart', 'native+dart' and 'dart-after-native-veto' readings of
+  /// the lots before left with the Dart twin: a native refusal and a
+  /// hostile file never read the same again.
   final String engine;
 
   @override
@@ -58,10 +58,11 @@ DecryptedPdf decryptPdfBytes(
   return DecryptedPdf(r.bytes, allStreamsClear: r.allClear, engine: 'native');
 }
 
-/// lot 406: is the C++ core of the runner resolved in THIS process? The
-/// whole crypt panel answers `native ?? Dart`, so a symbol that never
-/// resolved ( the core not linked, an export renamed ) costs the pass its
-/// whole speed budget and nothing says so: the app looks slow, not broken.
+/// lot 406: is the C++ core of the runner resolved in THIS process?
+/// The whole crypt panel refuses without it ( lot 612: the Dart twin
+/// left ), so a symbol that never resolved ( the core not linked, an
+/// export renamed ) costs the pass its whole speed budget and nothing
+/// says so: the app looks slow, not broken.
 /// The render worker logs this once at start, next to `pdfium ready`.
 bool nativeCryptResolved() => nativeDecryptPdf() != null;
 
@@ -91,7 +92,7 @@ bool nativeCryptResolved() => nativeDecryptPdf() != null;
 /// signature of the lot 372 ) walk through it.
 /// Null when the exports are absent ( the CI runner, the web target, a
 /// runner built by the lots before ), when the password opens nothing, or
-/// when the core refused the arguments: the caller keeps the Dart twin.
+/// when the core refused the arguments: the caller then refuses the copy ( lot 612 ).
 CryptNativeSession? openCryptSession(EncryptInfo e, String pw) {
   try {
     /* lot 390: the bytes of the password are a scratch of THIS entry
@@ -100,7 +101,7 @@ CryptNativeSession? openCryptSession(EncryptInfo e, String pw) {
         e.scheme.code, e.r, e.lengthBytes, e.p, e.encryptMetadata, e.u, e.o,
         e.ue, e.oe, e.id0, passwordBytesFor(e, pw)));
   } catch (_) {
-    /* a binding that throws never masks the twin */
+    /* a binding that throws reads as an absent symbol: the caller refuses */
     return null;
   }
 }
