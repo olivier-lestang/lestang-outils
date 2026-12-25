@@ -5223,15 +5223,10 @@ int main(int argc, char** argv) {
         "1d7fd611d3238c7f86ebd3260fcba927400f40ce7e88077c76068ebd21e07abe"
         "f8b10d1120798dacdc1f6f80fa7a");
     const std::vector<uint8_t> sig_cms_garbage = BytesOfHex("3082000100");
-    const std::vector<int64_t> sig_br(4);
-    sig_br[0] = 0; sig_br[1] = 37; sig_br[2] = 42; sig_br[3] = 30;
-    const std::vector<int64_t> sig_br_short(3);
-    sig_br_short[0] = 0; sig_br_short[1] = 37; sig_br_short[2] = 42;
-    const std::vector<int64_t> sig_br_lying(4);
-    sig_br_lying[0] = 0; sig_br_lying[1] = 37; sig_br_lying[2] = 42;
-    sig_br_lying[3] = 900;
-    const std::vector<std::string> sig_trusted(1);
-    sig_trusted[0] = "198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde";
+    const std::vector<int64_t> sig_br = {0, 37, 42, 30};
+    const std::vector<int64_t> sig_br_short = {0, 37, 42};
+    const std::vector<int64_t> sig_br_lying = {0, 37, 42, 900};
+    const std::vector<std::string> sig_trusted = {"198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde"};
     const std::vector<std::string> sig_untrusted;
     const SignatureVerdict sig_positive = SignatureVerifyOf(
         sig_doc.empty() ? NULL : &sig_doc[0], sig_doc.size(), sig_br,
