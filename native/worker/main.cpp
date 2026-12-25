@@ -5292,14 +5292,14 @@ int main(int argc, char** argv) {
         accepted_read_params.kind == "signatures" &&
         accepted_read_params.trusted.empty() &&
         ParseReadJobParams(
-            "{\"kind\":\"signatures\",\"trusted\":[\"" + std::string(198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde) + "\"]}",
+            "{\"kind\":\"signatures\",\"trusted\":[\"198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde\"]}",
             &accepted_read_params) &&
         accepted_read_params.trusted.size() == 1 &&
-        accepted_read_params.trusted[0] == std::string(198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde);
+        accepted_read_params.trusted[0] == "198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde";
     std::string trusted_65_json = "[";
     for (int ti = 0; ti < 65; ++ti) {
       if (ti > 0) trusted_65_json += ",";
-      trusted_65_json += "\"" + std::string(198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde) + "\"";
+      trusted_65_json += "\"198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde\"";
     }
     trusted_65_json += "]";
     const bool read_params_refused =
