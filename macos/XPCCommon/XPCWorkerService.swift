@@ -87,17 +87,22 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 // string alone rides the command line. Lot 601: the text
                 // kind names its page too, the strict integer of the
                 // render parser; a structure kind keeps refusing it.
+                // Lot 602: the search kind names its query, one strict
+                // string of the password bound without a quote, a
+                // backslash or a control character; the page kinds keep
+                // refusing it.
                 for key in params.keys {
-                    if key != "kind" && key != "page" {
+                    if key != "kind" && key != "page" && key != "query" {
                         reply(XPCRequest.error("invalid_job",
-                            "params accept only kind and page.") as NSDictionary)
+                            "params accept only kind, page and query.") as NSDictionary)
                         return
                     }
                 }
                 guard let kind = params["kind"] as? String,
-                      kind == "outline" || kind == "links" || kind == "text" else {
+                      kind == "outline" || kind == "links" || kind == "text" ||
+                      kind == "search" else {
                     reply(XPCRequest.error("invalid_job",
-                        "kind must be outline, links or text.") as NSDictionary)
+                        "kind must be outline, links, text or search.") as NSDictionary)
                     return
                 }
                 if kind == "text" {
@@ -109,9 +114,31 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                             "page must be an integer between 1 and 10000.") as NSDictionary)
                         return
                     }
+                    if params["query"] != nil {
+                        reply(XPCRequest.error("invalid_job",
+                            "the text kind refuses a query.") as NSDictionary)
+                        return
+                    }
                     roleParamsJson = "{\"kind\":\"text\",\"page\":\(pageValue.intValue)}"
-                } else {
+                } else if kind == "search" {
+                    guard let query = params["query"] as? String,
+                          query.count >= 1,
+                          query.count <= 1024,
+                          !query.contains("\""),
+                          !query.contains("\\"),
+                          query.unicodeScalars.allSatisfy({ $0.value >= 0x20 }) else {
+                        reply(XPCRequest.error("invalid_job",
+                            "the search kind requires a query between 1 and 1024.") as NSDictionary)
+                        return
+                    }
                     if params["page"] != nil {
+                        reply(XPCRequest.error("invalid_job",
+                            "the search kind refuses a page.") as NSDictionary)
+                        return
+                    }
+                    roleParamsJson = "{\"kind\":\"search\",\"query\":\"\(query)\"}"
+                } else {
+                    if params["page"] != nil || params["query"] != nil {
                         reply(XPCRequest.error("invalid_job",
                             "params accept only kind.") as NSDictionary)
                         return
