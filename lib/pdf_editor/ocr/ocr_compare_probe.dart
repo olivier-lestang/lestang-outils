@@ -173,10 +173,12 @@ Future<int> runOcrCompareOnce() async {
       final height = sizes.length > 1 ? sizes[1] : 842.0;
       /* lot 609: the ceiling of the protocol left with the JPEG
          road it guarded ( ADR 0017 ); the probe owns its fit scale
-         now, the same pixel budget of the raster of the OCR probe */
+         now, the same pixel budget of the raster of the OCR probe.
+         Lot 610: the profile lightens nothing anymore, the ask and
+         the raster walk the same scale. */
       final asked = overviewScaleOf(
           width, height, cfg.rasterScale(width, height), kOcrRasterPixels);
-      final scale = asked * render.renderScaleFactor;
+      final scale = asked;
       final notes = <String>[];
       Uint8List? jpeg;
       try {

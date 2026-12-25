@@ -1,6 +1,7 @@
-/* The battery probes of the lot 246: the pure parsers of the
-   native map, the sysfs, pmset and the WMI outputs, and the auto
-   energy saver floor. No process, everything runs on the VM.
+/* The battery probes of the lots 246 and 610: the pure parsers of
+   the native map, the sysfs, pmset and the WMI outputs, kept for
+   the display of the machine panel. No process, everything runs
+   on the VM.
     */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/power.dart';
@@ -43,15 +44,6 @@ void main() {
       expect(parseWinChargeRemaining('92\nOffline\n'), 92);
       expect(parseWinChargeRemaining('Offline\n'), isNull);
       expect(parseWinChargeRemaining('300'), isNull);
-    });
-  });
-
-  group('the auto energy saver floor', () {
-    test('on battery under twenty percent the eco walks', () {
-      expect(lowBattery(const BatteryInfo(19, false)), isTrue);
-      expect(lowBattery(const BatteryInfo(20, false)), isFalse);
-      expect(lowBattery(const BatteryInfo(10, true)), isFalse);
-      expect(lowBattery(null), isFalse);
     });
   });
 }

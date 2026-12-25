@@ -1,7 +1,7 @@
-/* The power of the machine ( lot 242 ): the source ( battery or
-   mains ) and the energy saver switch of the settings. The probes
-   ask the operating system through Process on the desktop, the
-   parsers stay pure and the test suite walks them without a
+/* The power of the machine ( lot 242, lot 610 ): the source
+   ( battery or mains ) and the battery level, for display. The
+   probes ask the operating system through Process on the desktop,
+   the parsers stay pure and the test suite walks them without a
    process. Android and iOS answer unknown: no plugin, the app
    sandbox already throttles the child.
     */
@@ -9,20 +9,9 @@ import 'dart:io';
 
 import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
     show osSandboxChannel;
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Where the machine takes its power.
 enum PowerSource { battery, mains, unknown }
-
-/// The preference key of the energy saver switch of the settings.
-const String kEnergySaverPref = 'mode-eco';
-
-/// The energy saver switch of the settings ( lot 242 ): true when
-/// the user asked for the small budgets of the render pool.
-Future<bool> energySaverOn() async {
-  final p = await SharedPreferences.getInstance();
-  return p.getBool(kEnergySaverPref) ?? false;
-}
 
 /// The power source of the machine: the sysfs of Linux, pmset on
 /// macOS, the PowerStatus of Windows, unknown anywhere else. Every
@@ -106,22 +95,6 @@ class BatteryInfo {
 
   /// True when the machine charges ( on mains ).
   final bool charging;
-}
-
-/// The auto energy saver floor ( lot 246 ): a machine on battery
-/// under this level walks the energy saver budgets whatever the
-/// switch of the settings says.
-const int kLowBatteryEcoPercent = 20;
-
-/// True when [b] walks the auto energy saver ( lot 246 ).
-bool lowBattery(BatteryInfo? b) =>
-    b != null && !b.charging && b.level < kLowBatteryEcoPercent;
-
-/// True when the machine runs on battery under the floor: the
-/// render pool walks its small budgets then ( lot 246 ).
-Future<bool> lowBatteryEco() async {
-  final b = await batteryInfo();
-  return lowBattery(b);
 }
 
 /// The battery of the machine ( lot 246 ): the native channel on

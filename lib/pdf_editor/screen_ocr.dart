@@ -56,11 +56,9 @@ extension _ScreenOcr on _PdfEditorScreenState {
          points, not a resolution. The boxes of the words come back in
          the pixels of THAT page, so every page keeps its own scale. */
       final scales = <int, double>{};
-      /* lot 479: the pool multiplies every scale it asks of its shards
-         by the profile of the machine ( 0,85 on a small one, 0,75 in
-         the energy saver, the lot 242 ): the boxes map back through the
-         scale the raster REALLY has, not through the one we asked */
-      final lighten = client.renderScaleFactor;
+      /* lot 610: the pool asks its shards the scale we give it ( the
+         energy saver and its dpiScale left, ADR 0018 ): the boxes map
+         back through the scale we asked */
       /* lot 400: every answer keeps its page, the words ride the
          document at their boxes once the walk ends */
       final answers =
@@ -73,7 +71,7 @@ extension _ScreenOcr on _PdfEditorScreenState {
            so the boxes map back through the raster they were read in */
         final size = _pageSizeOf(p);
         final asked = ocrRasterScale(size[0], size[1]);
-        scales[p] = asked * lighten;
+        scales[p] = asked;
         final jpeg = await client.renderJpeg(d.path, p, asked);
         if (jpeg == null) {
           /* lot 392: a page the render never answered means the
@@ -320,7 +318,7 @@ extension _ScreenOcr on _PdfEditorScreenState {
       final walk = OcrRealignWalk(
         pages: pages,
         pageSizeOf: _pageSizeOf,
-        renderScaleFactor: client.renderScaleFactor,
+        renderScaleFactor: 1.0,
         render: (page, asked) async {
           final slice = direct[page];
           if (slice != null) {

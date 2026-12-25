@@ -213,10 +213,10 @@ bool nativeTileRouteFits(
 }
 
 /// The dpi of a native tile ask: the pool renders scale 1.0 at 72 dpi,
-/// the channel walks the same points per pixel, the budget factor of the
-/// machine rides the ask and the accepted range of the service clamps it.
-int nativeTileDpiOf(double scale, double dpiScale) {
-  final dpi = (scale * 72.0 * dpiScale).round();
+/// the channel walks the same points per pixel and the accepted
+/// range of the service clamps it.
+int nativeTileDpiOf(double scale) {
+  final dpi = (scale * 72.0).round();
   if (dpi < 10) return 10;
   if (dpi > 1200) return 1200;
   return dpi;
@@ -1300,19 +1300,9 @@ class PdfRenderClient {
   /// prefetch of the neighbours reads them.
   final Map<String, int> _pageCounts = {};
 
-  /* lot 242: the power budgets of the session ( the profile of
-     the machine and the energy saver mode ): the prefetch and
-     the dpi scale of the renders read them */
+  /* lot 242, lot 610: the power budgets of the session ( the
+     profile of the machine alone ): the prefetch reads them */
   PowerBudgets _budgets = budgetsFor(MachineTier.standard, null, 2);
-
-  /// Lot 479: the factor the pool multiplies into every scale it asks
-  /// of its shards ( 1,0 on a standard machine, 0,85 on a small one,
-  /// 0,75 in the energy saver, the lot 242 ). A caller that maps the
-  /// PIXELS of an answer back to the points of the page ( the OCR walk
-  /// of screen_ocr.dart, the measure of ocr_probe.dart ) multiplies its
-  /// own scale by it, otherwise its boxes land 15 % off on a machine
-  /// the profile lightens.
-  double get renderScaleFactor => _budgets.dpiScale;
 
   /* lot 244: the memory watch of the pool: a timer reads the free
      ram of the machine every five seconds, a machine under
@@ -1381,22 +1371,17 @@ class PdfRenderClient {
   /// nothing it cannot hold and the front carries the tiles alone.
   static Future<PdfRenderClient> start() async {
     final front = await _PdfWorkerShard.start();
-    /* lot 242: the profile of the machine decides the pool, the
-       cache and the prefetch, the energy saver mode of the
-       settings caps them further and a laptop on battery skips
-       the prefetch whatever the profile says */
+    /* lot 242, lot 610: the profile of the machine decides the pool,
+       the cache and the prefetch, a laptop on battery skips the
+       prefetch whatever the profile says */
     final ram = await machineRamMb();
     final tier = machineTierOf(ram, Platform.numberOfProcessors);
     final batt = await batteryInfo();
     final onBattery = batt != null
         ? !batt.charging
         : await powerSource() == PowerSource.battery;
-    /* lot 246: a machine on battery under the floor walks the
-       energy saver budgets whatever the switch says */
-    final eco = await energySaverOn() || await lowBatteryEco();
     var budgets = budgetsFor(tier, ram,
-        poolSizeFor(Platform.numberOfProcessors),
-        energySaver: eco);
+        poolSizeFor(Platform.numberOfProcessors));
     if (onBattery && budgets.prefetch) {
       budgets = budgets.copyWith(prefetch: false);
     }
@@ -1440,7 +1425,7 @@ class PdfRenderClient {
         'document opens on demand');
     renderDebugLog('machine profile: tier=$tier '
         'ram=${ram ?? 'null'}MB batt=${batt?.level} '
-        'battery=$onBattery eco=$eco '
+        'battery=$onBattery '
         'pool=$size tile=${budgets.tileBudgetBytes} '
         'prefetch=${budgets.prefetch}');
     client._startMemoryWatch();
@@ -1745,7 +1730,7 @@ class PdfRenderClient {
             annotations: annotations, password: _passwords[path]);
       }
       final s = await _shardReady(_shardFor(path, pri), path);
-      return s.renderJpeg(path, page, scale * _budgets.dpiScale,
+      return s.renderJpeg(path, page, scale,
           rotation: rotation, invert: invert, crop: crop,
           annotations: annotations, pri: pri);
     });
@@ -1787,7 +1772,7 @@ class PdfRenderClient {
      rides the ask, the supervised job opens the document itself. */
   Future<Uint8List?> _renderJpegNative(String path, int page, double scale,
       {required bool annotations, String? password}) async {
-    final dpi = nativeTileDpiOf(scale, _budgets.dpiScale);
+    final dpi = nativeTileDpiOf(scale);
     final r = await renderPdfPage(MacosWorkerRenderRequest(
         path: path, page: page, dpi: dpi, annotations: annotations,
         password: password));
@@ -1819,7 +1804,7 @@ class PdfRenderClient {
       double scale,
       {required List<double>? crop, required bool annotations,
       String? password}) async {
-    final dpi = nativeTileDpiOf(scale, _budgets.dpiScale);
+    final dpi = nativeTileDpiOf(scale);
     final r = await renderPdfPage(MacosWorkerRenderRequest(
         path: path, page: page, dpi: dpi, annotations: annotations,
         crop: crop, password: password));

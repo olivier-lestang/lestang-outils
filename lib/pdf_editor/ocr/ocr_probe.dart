@@ -258,19 +258,20 @@ Future<void> ocrProbeCap(
     final width = sizes.isNotEmpty ? sizes[0] : 595.0;
     final height = sizes.length > 1 ? sizes[1] : 842.0;
     /* the scale we ASK of the pool and the scale the raster really
-       has: the profile of the machine ( lot 242 ) and the raster
-       budget of the probe sit between the two. The words of the
-       layer and the boxes of the models map through the SECOND,
-       otherwise the measure of a lightened machine, or of a pinned
-       600 dpi, compares two geometries the pool never rendered.
+       has: the raster budget of the probe sits between the two. The
+       words of the layer and the boxes of the models map through the
+       SECOND, otherwise the measure of a pinned 600 dpi compares two
+       geometries the pool never rendered.
        Lot 609: the ceiling of the protocol left with the JPEG road
        it guarded ( ADR 0017 ); the probe owns its fit now: an
        adjustment CHOSEN by this caller ( the pixel budget of the
        raster of the OCR, the same air the lot 232 gave ), never a
-       ceiling IMPOSED by the worker. */
+       ceiling IMPOSED by the worker.
+       Lot 610: the profile of the machine lightens nothing anymore,
+       the ask and the raster walk the same scale. */
     final asked = overviewScaleOf(
         width, height, cfg.rasterScale(width, height), kOcrRasterPixels);
-    final scale = asked * client.renderScaleFactor;
+    final scale = asked;
     final clock = Stopwatch()..start();
     Uint8List? jpeg;
     List<OcrWorkerWord>? words;

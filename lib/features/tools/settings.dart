@@ -16,7 +16,6 @@ import 'package:lestang_outils/core/card_registry.dart'
 import 'package:lestang_outils/core/frame_time.dart' show BlurMode, frameTimes;
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/pdf_default.dart' show registerPdfReader;
-import 'package:lestang_outils/core/power.dart' show kEnergySaverPref;
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/shared/dialogs/dialogs.dart' show showSharedMessage;
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
@@ -74,8 +73,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _perTile = true;
   /* the boot check of the default PDF viewer ( lot 185 ) */
   bool _bootCheck = false;
-  /* the energy saver mode of the render pool ( lot 242 ) */
-  bool _eco = false;
   List<BrowserChoice> _browsers = const [browserDefault];
 
   @override
@@ -89,7 +86,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _priv = p.getBool('navigateur-prive') ?? false;
           _perTile = p.getBool('navigateur-par-tuile') ?? true;
           _bootCheck = p.getBool('pdf-check-boot') ?? false;
-          _eco = p.getBool(kEnergySaverPref) ?? false;
         });
       }
     });
@@ -164,15 +160,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } else {
       sched.disable();
     }
-  }
-
-  /* lot 242: the energy saver mode caps the render pool, the
-     tile cache and the prefetch for the small machines and the
-     laptops on battery */
-  void _setEco(bool v) {
-    setState(() => _eco = v);
-    SharedPreferences.getInstance()
-        .then((p) => p.setBool(kEnergySaverPref, v));
   }
 
   /* export: every preference into a JSON file */
@@ -346,18 +333,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               fontSize: kFsLabel, color: Colors.grey)),
                     ),
                   ])),
-      const SizedBox(height: 16),
-      /* lot 242: the energy saver mode ( the profile of the
-         machine caps the pool, the cache and the prefetch ) */
-      Text(t('perf'), style: const TextStyle(fontWeight: FontWeight.w600)),
-      SwitchListTile(
-        dense: true,
-        value: _eco,
-        onChanged: _setEco,
-        title: Text(t('perf-eco')),
-        subtitle: Text(t('perf-eco-help'),
-            style: const TextStyle(fontSize: kFsLabel)),
-      ),
       const SizedBox(height: 16),
       /* lot 248: the machine panel ( profile, power, render
          counters, security log ) */
