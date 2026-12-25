@@ -1,0 +1,248 @@
+/* The native macOS worker channel (lot 597). The Dart side of the app
+   keeps a thin fail-closed client; this translation unit owns the real
+   route: the transient PowerBox bookmark of the document, the production
+   runJob call on the documents XPC service, and the bitmap bytes of the
+   supervised render job riding the reply. There is no in-process or Dart
+   fallback anywhere on the route. */
+#import "XPCWorkerChannel.h"
+#import <Cocoa/Cocoa.h>
+
+// The remote protocol mirrors the @objc selectors of the
+// XPCWorkerServiceProtocol of the documents service: ping, probe and
+// runJob with a reply block. NSXPCInterface walks the selectors and the
+// reply signatures, so the channel keeps its own declaration and never
+// reaches into the Swift declarations of the service target.
+@protocol XPCWorkerChannelRemote <NSObject>
+- (void)pingWithReply:(void (^)(NSDictionary *))reply;
+- (void)probe:(NSDictionary *)request reply:(void (^)(NSDictionary *))reply;
+- (void)runJob:(NSDictionary *)request reply:(void (^)(NSDictionary *))reply;
+@end
+
+static NSString *const kXPCDocumentsServiceName =
+    @"com.example.lestangOutils.DocumentsXPC";
+static NSString *const kXPCChannelName = @"macos_worker";
+static NSString *const kXPCChannelJobId = @"channel-render";
+static const NSInteger kXPCChannelMaxInputBytes = 268435456;
+static const NSInteger kXPCChannelMaxOutputBytes = 16777216;
+static const NSTimeInterval kXPCChannelTimeout = 40.0;
+
+// The synchronous documents job call of the channel. The connection is
+// created per call, invalidated when the answer or the timeout arrives,
+// and a missing answer is always an error, never a fallback.
+static NSDictionary *XPCChannelCallRunJob(NSDictionary *request,
+                                         NSString * _Nullable * _Nullable error) {
+  NSXPCConnection *connection =
+      [[NSXPCConnection alloc] initWithServiceName:kXPCDocumentsServiceName];
+  NSXPCInterface *interface =
+      [NSXPCInterface interfaceWithProtocol:@protocol(XPCWorkerChannelRemote)];
+  connection.remoteObjectInterface = interface;
+  [connection resume];
+  dispatch_semaphore_t done = dispatch_semaphore_create(0);
+  __block NSDictionary *answer = nil;
+  __block NSString *transportError = nil;
+  id proxy = [connection
+      remoteObjectProxyWithErrorHandler:^(NSError *xpcError) {
+        transportError = xpcError.localizedDescription;
+        dispatch_semaphore_signal(done);
+      }];
+  [(id<XPCWorkerChannelRemote>)proxy runJob:request
+                                       reply:^(NSDictionary *response) {
+                                         answer = response;
+                                         dispatch_semaphore_signal(done);
+                                       }];
+  const long timedOut =
+      dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW,
+                                                   (int64_t)(kXPCChannelTimeout *
+                                                             NSEC_PER_SEC)));
+  [connection invalidate];
+  if (answer == nil) {
+    if (error != NULL) {
+      *error = timedOut != 0
+          ? @"the documents XPC service did not answer in time"
+          : [NSString stringWithFormat:@"the XPC transport failed: %@",
+             transportError != nil ? transportError : @"unknown error"];
+    }
+    return nil;
+  }
+  return answer;
+}
+
+// The render entry shared by the method channel handler and the CI probe:
+// the exact route of the Flutter door answers the measured response of the
+// supervised job, with the bitmap bytes when the render succeeds.
+static NSDictionary *XPCChannelRenderDocument(NSString *path,
+                                              NSInteger page,
+                                              NSInteger dpi,
+                                              NSString * _Nullable * _Nullable error) {
+  if (error != NULL) *error = nil;
+  if (path == nil || path.length == 0) {
+    if (error != NULL) *error = @"the document path is empty";
+    return nil;
+  }
+  if (page < 1 || page > 10000 || dpi < 10 || dpi > 1200) {
+    if (error != NULL) {
+      *error = @"the render params are outside the accepted ranges";
+    }
+    return nil;
+  }
+  NSURL *documentURL = [NSURL fileURLWithPath:path];
+  // The document claim of the app: the sandboxed process holds the scope
+  // of the user grant, the transient bookmark hands it to the service.
+  if (![documentURL startAccessingSecurityScopedResource]) {
+    if (error != NULL) *error = @"the document security scope was denied";
+    return nil;
+  }
+  NSError *bookmarkError = nil;
+  NSData *bookmark = [documentURL
+      bookmarkDataWithOptions:0
+      includingResourceValuesForKeys:nil
+      relativeToURL:nil
+               error:&bookmarkError];
+  [documentURL stopAccessingSecurityScopedResource];
+  if (bookmark == nil) {
+    if (error != NULL) {
+      *error = [NSString stringWithFormat:@"the bookmark could not be created: %@",
+               bookmarkError.localizedDescription];
+    }
+    return nil;
+  }
+  NSDictionary *request = @{
+    @"jobId" : kXPCChannelJobId,
+    @"role" : @"render",
+    @"bookmark" : bookmark,
+    @"params" : @{@"page" : @(page), @"dpi" : @(dpi)},
+    @"limits" : @{
+      @"maxInputBytes" : @(kXPCChannelMaxInputBytes),
+      @"maxOutputBytes" : @(kXPCChannelMaxOutputBytes)
+    },
+    @"includeOutput" : @YES
+  };
+  NSString * _Nullable callError = nil;
+  NSDictionary *response = XPCChannelCallRunJob(request, &callError);
+  if (response == nil) {
+    if (error != NULL) *error = callError;
+    return nil;
+  }
+  NSMutableDictionary *answer = [NSMutableDictionary dictionary];
+  answer[@"ok"] = [response objectForKey:@"ok"] != nil
+      ? [response objectForKey:@"ok"]
+      : @NO;
+  for (NSString *key in @[
+    @"backend", @"errorCode", @"message", @"outputBytes", @"outputWidthPx",
+    @"outputHeightPx", @"outputBitmapHeader"
+  ]) {
+    id value = [response objectForKey:key];
+    if (value != nil) {
+      [answer setObject:value forKey:key];
+    }
+  }
+  NSData *bitmap = [response objectForKey:@"outputData"];
+  if ([answer[@"ok"] boolValue] && bitmap != nil) {
+    answer[@"bitmapBytes"] = bitmap;
+  }
+  return answer;
+}
+
+// The registered channel of the engine. The static keeps the channel
+// alive beside the messenger of the Flutter view controller.
+static FlutterMethodChannel *gXPCWorkerChannel = nil;
+
+@implementation XPCWorkerChannel
+
++ (void)registerWithMessenger:(id<FlutterBinaryMessenger>)messenger {
+  if (messenger == nil) {
+    return;
+  }
+  FlutterMethodChannel *channel =
+      [FlutterMethodChannel methodChannelWithName:kXPCChannelName
+                                    binaryMessenger:messenger];
+  [channel
+      setMethodCallHandler:^(FlutterMethodCall *call, FlutterResult result) {
+        if ([call.method isEqualToString:@"ping"]) {
+          result(@{
+            @"ok" : @YES,
+            @"backend" : @"macos_app_sandbox",
+            @"channel" : kXPCChannelName
+          });
+          return;
+        }
+        if ([call.method isEqualToString:@"render"]) {
+          NSDictionary *args = [call arguments];
+          if (![args isKindOfClass:[NSDictionary class]]) {
+            result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                       message:@"render expects a map of arguments"
+                                       details:nil]);
+            return;
+          }
+          NSString *path = args[@"path"];
+          if (![path isKindOfClass:[NSString class]] || path.length == 0) {
+            result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                       message:@"path is a required document string"
+                                       details:nil]);
+            return;
+          }
+          NSInteger page = 1;
+          NSInteger dpi = 150;
+          for (NSArray *spec in
+               @[ @[ @"page", @1, @10000 ], @[ @"dpi", @10, @1200 ] ]) {
+            NSString *key = spec[0];
+            id value = args[key];
+            if (value == nil) {
+              continue;
+            }
+            if (![value isKindOfClass:[NSNumber class]]) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"the render params must be integers"
+                                         details:nil]);
+              return;
+            }
+            const NSInteger parsed = [(NSNumber *)value integerValue];
+            const NSInteger lower = [spec[1] integerValue];
+            const NSInteger upper = [spec[2] integerValue];
+            if (parsed < lower || parsed > upper) {
+              result([FlutterError
+                  errorWithCode:@"macos_worker_invalid_request"
+                         message:@"a render param is outside the accepted range"
+                         details:nil]);
+              return;
+            }
+            if ([key isEqualToString:@"page"]) {
+              page = parsed;
+            } else {
+              dpi = parsed;
+            }
+          }
+          dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+            NSString * _Nullable callError = nil;
+            NSDictionary *answer =
+                XPCChannelRenderDocument(path, page, dpi, &callError);
+            dispatch_async(dispatch_get_main_queue(), ^{
+              if (answer == nil) {
+                result([FlutterError
+                    errorWithCode:@"macos_worker_failed"
+                           message:callError != nil
+                                      ? callError
+                                      : @"the render channel refused the job"
+                           details:nil]);
+                return;
+              }
+              result(answer);
+            });
+          });
+          return;
+        }
+        // An unknown method answers null: the thin Dart client reads the
+        // missing answer as a channel failure, never as a success.
+        result(nil);
+      }];
+  gXPCWorkerChannel = channel;
+}
+
++ (nullable NSDictionary *)renderDocumentAtPath:(NSString *)path
+                                          page:(NSInteger)page
+                                           dpi:(NSInteger)dpi
+                                         error:(NSString * _Nullable * _Nullable)error {
+  return XPCChannelRenderDocument(path, page, dpi, error);
+}
+
+@end

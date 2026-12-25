@@ -48,6 +48,10 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
     // the document with the pinned pdfium and the response carries the
     // measured output evidence; the other roles still answer
     // role_handler_unavailable and the network route keeps its own gate.
+    // Lot 597 adds the channel route inputs: the validated render params
+    // (page and dpi) ride the command line, and a request that asks for
+    // the output receives the rendered bitmap bytes themselves, capped by
+    // the output bound of the job.
     private func runProductionJob(_ dictionary: [String: Any], bookmark: Data,
                                   reply: @escaping (NSDictionary) -> Void) {
         let jobId = dictionary["jobId"] as? String ?? ""
@@ -56,6 +60,45 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
         func limit(_ key: String) -> Int? {
             (limits[key] as? NSNumber)?.intValue
         }
+        // Lot 597: the render params of the channel. Only page and dpi are
+        // accepted, both as integers inside the ranges the worker parser
+        // pins again; any other key or role is an invalid_job refusal.
+        var roleParamsJson: String? = nil
+        if let rawParams = dictionary["params"] {
+            guard roleName == "render", let params = rawParams as? [String: Any] else {
+                reply(XPCRequest.error("invalid_job",
+                    "params are accepted for render jobs only.") as NSDictionary)
+                return
+            }
+            for key in params.keys {
+                if key != "page" && key != "dpi" {
+                    reply(XPCRequest.error("invalid_job",
+                        "params accept only page and dpi.") as NSDictionary)
+                    return
+                }
+            }
+            var parts: [String] = []
+            for (key, range) in [("page", 1...10000), ("dpi", 10...1200)] {
+                if let value = params[key] {
+                    guard let number = value as? NSNumber,
+                          number.int64Value >= Int64(range.lowerBound),
+                          number.int64Value <= Int64(range.upperBound),
+                          Double(number.int64Value) == number.doubleValue.rounded() else {
+                        reply(XPCRequest.error("invalid_job",
+                            "\(key) is outside the accepted range.") as NSDictionary)
+                        return
+                    }
+                    parts.append("\"\(key)\":\(number.intValue)")
+                }
+            }
+            if !parts.isEmpty {
+                roleParamsJson = "{" + parts.joined(separator: ",") + "}"
+            }
+        }
+        // Lot 597: the channel asks for the rendered bitmap bytes. The
+        // worker output bound already caps the file, the response carries
+        // at most the same bytes.
+        let includeOutput = dictionary["includeOutput"] as? Bool ?? false
         let memoryMiB = limit("memoryMiB") ?? 1024
         let cpuSeconds = limit("cpuSeconds") ?? 120
         let wallClockSeconds = limit("wallClockSeconds") ?? 90
@@ -106,6 +149,9 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
             if maxOutputBytes > 0 {
                 arguments += ["--max-output-bytes", String(maxOutputBytes)]
             }
+            if let roleParamsJson = roleParamsJson {
+                arguments += ["--role-params", roleParamsJson]
+            }
             arguments += ["--max-processes", String(maxProcesses),
                           "--wall-clock-seconds", String(wallClockSeconds)]
             runHelper(arguments: arguments, maxProcesses: maxProcesses,
@@ -133,7 +179,9 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 }
                 // Lot 596: a successful render job produces a real bitmap;
                 // the measured output evidence rides the response before
-                // the per-job directory is deleted.
+                // the per-job directory is deleted. Lot 597: a channel
+                // request that asks for the output receives the bitmap
+                // bytes themselves, capped at the same bound.
                 if ok, let outputData = try? Data(contentsOf: outputURL) {
                     response["outputBytes"] = outputData.count
                     if outputData.count >= 54,
@@ -149,6 +197,9 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                         response["outputHeightPx"] = headerWord(22)
                     } else {
                         response["outputBitmapHeader"] = false
+                    }
+                    if includeOutput && outputData.count <= 64 * 1024 * 1024 {
+                        response["outputData"] = outputData
                     }
                 }
                 response["ok"] = ok
