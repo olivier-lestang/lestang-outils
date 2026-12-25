@@ -6512,7 +6512,7 @@ int main(int argc, char** argv) {
                  docinfo_password_report_ok ? "true" : "false",
                  docinfo_body_ok ? "true" : "false");
     std::fprintf(stderr,
-                 "{\"event\":\"docinfo_probe_json\",\"empty\":%s,\"\"
+                 "{\"event\":\"docinfo_probe_json\",\"empty\":%s,"
                  "\"password\":%s}\n",
                  docinfo_crypt_json.c_str(),
                  docinfo_crypt_password_json.c_str());
