@@ -78,6 +78,12 @@ The decision was taken by the project owner on 25 December 2026.
   destination, action, link and quadpoint surfaces of the same pinned
   library, resolved from the same single dlopen. The read changes no
   PDFium decision and the artifact stays pinned.
+- Lot 601 opens the page text on that channel (ADR 0013, Lot 601
+  revision): the text of one page and the rect of every character
+  answer through the text-page surfaces of the same pinned library
+  (`FPDFText_LoadPage`, `FPDFText_CountChars`, `FPDFText_GetUnicode`,
+  `FPDFText_GetCharBox`), resolved from the same single dlopen. The
+  read changes no PDFium decision and the artifact stays pinned.
 
 ## Measured lesson: App Sandbox implies library validation
 

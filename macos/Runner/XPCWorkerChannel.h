@@ -34,15 +34,19 @@ NS_ASSUME_NONNULL_BEGIN
                                        password:(nullable NSString *)password
                                           error:(NSString * _Nullable * _Nullable)error;
 
-/* Reads the outline or the links of a document through the production
-   XPC route (lot 600): the answer carries the parsed structure of the
-   supervised read job, the outline or the links array of the named
-   kind. The entry is the one the method channel handler uses, so the
-   application probe of the CI proves the exact route of the Flutter
-   door. The opening secret of a password-open document rides the ask
-   like the render route of lot 599. */
+/* Reads the outline, the links or the page text of a document through
+   the production XPC route (lot 600, the page text of lot 601): the
+   answer carries the parsed structure of the supervised read job, the
+   outline or links array of the named kind, the text string with its
+   character rects for the text kind. The text kind names its page,
+   the structure kinds keep refusing it. The entry is the one the
+   method channel handler uses, so the application probe of the CI
+   proves the exact route of the Flutter door. The opening secret of a
+   password-open document rides the ask like the render route of lot
+   599. */
 + (nullable NSDictionary *)readDocumentAtPath:(NSString *)path
                                           kind:(NSString *)kind
+                                          page:(nullable NSNumber *)page
                                       password:(nullable NSString *)password
                                          error:(NSString * _Nullable * _Nullable)error;
 

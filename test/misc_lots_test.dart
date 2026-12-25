@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-600).
+   the living comment walks here too (0 pins of 311-601).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
@@ -15,7 +15,9 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/os_sandbox/src/macos_worker_client.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show nativeTileDpiOf, nativeTileRouteFits, nativeTileBitmapOk,
-        nativeReadStructureOf;
+        nativeReadStructureOf, nativeReadTextOf;
+import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
+    show PageTextRaw;
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart' show EditorPermissions;
@@ -1158,7 +1160,7 @@ void main() {
     });
 
     test('CI validates the XPC bundle on macOS', () {
-      expect(ci, contains('311-600'));
+      expect(ci, contains('311-601'));
       expect(ci, contains('tools/ci/test_macos_xpc.sh'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -1446,6 +1448,106 @@ void main() {
       expect(hostile.structure, isNull);
       /* the constant default result stays a refusal */
       expect(const MacosWorkerReadResult().ok, isFalse);
+    });
+  });
+
+  group('Lot 601', () {
+    /* Lot 601: the page text leaves the pool and rides the macos_worker
+       channel with the page of the ask. The facade shape-checks the
+       text answer, a mismatch or a hostile shape is an honest refusal,
+       never a guessed text. */
+
+    test('the text shape check accepts only the exact answer', () {
+      const text = <String, dynamic>{
+        'ok': true,
+        'kind': 'text',
+        'text': 'Lestang probe text',
+        'rects': <dynamic>[
+          <dynamic>[100.0, 700.0, 112.0, 724.0],
+          <dynamic>[112.0, 700.0, 124.0, 724.0],
+        ],
+      };
+      final read = nativeReadTextOf(text);
+      expect(read, isA<PageTextRaw>());
+      expect(read!.text, 'Lestang probe text');
+      expect(
+          read.rects,
+          isA<List<List<double>>>()
+              .having((r) => r.length, 'length', 2)
+              .having((r) => r[0], 'first rect',
+                  [100.0, 700.0, 112.0, 724.0]));
+      /* a kind mismatch, a structure kind or a wrong kind is a refusal */
+      expect(nativeReadTextOf(<String, dynamic>{
+        'ok': true,
+        'kind': 'outline',
+        'text': 'Lestang probe text',
+        'rects': <dynamic>[],
+      }), isNull);
+      /* ok false, ok absent or a non-bool ok never reads as success */
+      expect(nativeReadTextOf(<String, dynamic>{
+        'ok': false,
+        'kind': 'text',
+        'text': '',
+        'rects': <dynamic>[],
+      }), isNull);
+      expect(nativeReadTextOf(<String, dynamic>{
+        'kind': 'text',
+        'text': '',
+        'rects': <dynamic>[],
+      }), isNull);
+      expect(nativeReadTextOf(<String, dynamic>{
+        'ok': 1,
+        'kind': 'text',
+        'text': '',
+        'rects': <dynamic>[],
+      }), isNull);
+      /* the text must be a string and the rects a list, anything else
+         is a refusal */
+      expect(nativeReadTextOf(<String, dynamic>{
+        'ok': true,
+        'kind': 'text',
+        'text': <dynamic>['hostile'],
+        'rects': <dynamic>[],
+      }), isNull);
+      expect(nativeReadTextOf(<String, dynamic>{
+        'ok': true,
+        'kind': 'text',
+        'text': 'Lestang probe text',
+        'rects': <String, dynamic>{'hostile': 1},
+      }), isNull);
+    });
+
+    test('the read request stays thin and carries the page only on ask',
+        () {
+      const bare =
+          MacosWorkerReadRequest(path: '/tmp/document.pdf', kind: 'outline');
+      expect(bare.page, isNull);
+      expect(bare.toMap().containsKey('page'), isFalse);
+      const paged = MacosWorkerReadRequest(
+          path: '/tmp/document.pdf', kind: 'text', page: 3);
+      expect(paged.toMap()['page'], 3);
+      /* the thin contract keeps its shape */
+      expect(paged.toMap().containsKey('workerPath'), isFalse);
+      expect(paged.toMap().containsKey('bookmark'), isFalse);
+    });
+
+    test('the read result parses the rects of the text kind', () {
+      final read = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'kind': 'text',
+        'text': 'Lestang probe text',
+        'rects': <dynamic>[
+          <dynamic>[100.0, 700.0, 112.0, 724.0],
+          <dynamic>[112.0, 700.0, 124.0, 724.0],
+        ],
+        'errorCode': 'none',
+        'message': 'the supervised job read the page text',
+      });
+      expect(read.ok, isTrue);
+      expect(read.kind, 'text');
+      expect(read.errorCode, 'none');
+      expect(read.message, 'the supervised job read the page text');
+      expect(read.structure, isA<List<dynamic>>());
     });
   });
 }

@@ -66,6 +66,12 @@
    text, search, docinfo, signatures ) on macOS, a refusal of the
    channel stays a refusal: no shard read walks behind it.
     */
+/* Lot 601: the page text rides the native channel too. The text of
+   one page with the rect of every character walks the same read
+   door with the page of the ask; the confined pool keeps the reads
+   the channel does not serve yet ( search, docinfo, signatures )
+   on macOS, a refusal stays a refusal.
+    */
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -221,6 +227,17 @@ List<dynamic>? nativeReadStructureOf(Map<String, dynamic> raw, String kind) {
   if (raw['kind'] != kind) return null;
   final structure = raw[kind];
   return structure is List ? structure : null;
+}
+
+/// Lot 601: the shape check of a native text answer. The ok signal, the
+/// text kind, the text string and the rects list must all answer, any
+/// other shape is an honest refusal ( null ), never a guessed text.
+PageTextRaw? nativeReadTextOf(Map<String, dynamic> raw) {
+  if (raw['ok'] is! bool || raw['ok'] != true) return null;
+  if (raw['kind'] != 'text') return null;
+  if (raw['text'] is! String) return null;
+  if (raw['rects'] is! List) return null;
+  return PageTextRaw.fromMap(raw);
 }
 
 class _PdfWorkerShard {
@@ -1126,7 +1143,11 @@ class _PdfWorkerShard {
     crypt reports, for a rail that may never ask a single thumbnail. The
     shard the routing hands work opens the document itself, with the
     password the front kept, and the flights of the same document share
-    one open. */
+    one open.
+    Lot 601: on macOS the asks the native channel serves ( the tiles
+    since lot 598, the structure reads since lot 600, the page text
+    since lot 601 ) never reach the pool, the shards answer the
+    reads the channel does not serve yet. */
 class PdfRenderClient {
   PdfRenderClient._(this._shards);
 
@@ -1612,7 +1633,7 @@ class PdfRenderClient {
          supervised job opens the document itself, so the confined pool
          renders no tile on macOS anymore; it keeps the reads the
          channel does not serve yet ( lot 600 walks the outline and
-         the links to the native door ). */
+         the links to the native door, lot 601 walks the page text ). */
       if (Platform.isMacOS) {
         if (!nativeTileRouteFits(
             rotation: rotation, invert: invert, crop: crop)) {
@@ -1703,6 +1724,25 @@ class PdfRenderClient {
     return parse(structure);
   }
 
+  /* Lot 601: the native channel text read of macOS. The ask walks
+     the same macos_worker door with the page of the read and the
+     stored secret of the document, the answer walks the shape check
+     then the pure parser of the domain. A refusal of the channel is
+     a refusal: the honest answer of a text read is null, exactly
+     the one the confined pool answers when its own door refuses. */
+  Future<PageTextRaw?> _readTextNative(String path, int page) async {
+    final r = await readPdfStructure(MacosWorkerReadRequest(
+        path: path, kind: 'text', page: page,
+        password: _passwords[path]));
+    final text = nativeReadTextOf(r.raw);
+    if (text == null) {
+      renderDebugLog('native text refused ( ${r.errorCode} ): '
+          '${r.message}');
+      return null;
+    }
+    return text;
+  }
+
   /// Renders one page to RAW BGRA pixels, the routing of the pool
   /// answers the shard.
   Future<PdfRawTile?> renderRaw(String path, int page, double scale,
@@ -1754,8 +1794,14 @@ class PdfRenderClient {
     return _shards[_front].search(path, query);
   }
   /// The text of one page with its character rects ( lot 235 ),
-  /// the front shard answers.
+  /// the front shard answers off macOS.
   Future<PageTextRaw?> text(String path, int page) {
+    /* Lot 601: on macOS the page text rides the native channel door,
+       the confined pool keeps the reads the channel does not serve
+       yet. */
+    if (Platform.isMacOS) {
+      return _readTextNative(path, page);
+    }
     return _shards[_front].text(path, page);
   }
 

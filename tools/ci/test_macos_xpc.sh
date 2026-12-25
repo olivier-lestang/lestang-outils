@@ -434,6 +434,8 @@ if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
   # route the Flutter door of the application registers.
   # Lot 600: the same probe walks the read entry of the channel too, the
   # outline and the links of the fixture answer the supervised read job.
+  # Lot 601: the page text of the fixture walks the same door with its
+  # page, the text string and its character rects answer the probe.
   fixture_pdf="$tmp/pdf-render-fixture.pdf"
   cp test/corpus/pdf-render-probe.pdf "$fixture_pdf"
   bundle_id="$(plutil -extract CFBundleIdentifier raw "$fresh_app/Contents/Info.plist")"
@@ -476,8 +478,9 @@ if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
      [[ -z "$render_log" ]] || ! grep -qF 'XPC_PDF_RENDER_PROBE_OK' "$render_log" || \
      ! grep -qF 'XPC_PRODUCTION_RENDER_OK' "$render_log" || \
      ! grep -qF 'XPC_CHANNEL_RENDER_OK' "$render_log" || \
+     ! grep -qF 'XPC_CHANNEL_TEXT_OK' "$render_log" || \
      ! grep -qF 'XPC_CHANNEL_READ_OK' "$render_log"; then
-    echo "::error::the supervised pdfium render probe did not prove the real PDF, the production render job, the native channel route and the native channel read" >&2
+    echo "::error::the supervised pdfium render probe did not prove the real PDF, the production render job, the native channel route and the native channel reads ( structure and text )" >&2
     exit 1
   fi
 fi

@@ -5,7 +5,9 @@
    the opening secret of a password-open document: the channel walks it
    into the per-job password file of the supervised job. Lot 600 adds the
    structure reads: the outline and the links of a document answer the
-   same supervised route, Dart only names the kind it asks for. */
+   same supervised route, Dart only names the kind it asks for. Lot 601
+   adds the page text: the text kind names its page, the same door
+   answers the string and the character rects. */
 import 'package:flutter/services.dart';
 
 const MethodChannel macosWorkerChannel = MethodChannel('macos_worker');
@@ -124,22 +126,28 @@ Future<MacosWorkerRenderResult> renderPdfPage(
   }
 }
 
-/// One structure read request of the native channel ( lot 600 ). The
-/// kind names what the supervised job reads, the outline or the links of
-/// the document; the executable path, the bookmark and the job limits
-/// stay owned by the native channel exactly like the render asks.
+/// One read request of the native channel ( lot 600, the page text of
+/// lot 601 ). The kind names what the supervised job reads, the outline,
+/// the links of the document or the text of one page; the executable
+/// path, the bookmark and the job limits stay owned by the native
+/// channel exactly like the render asks.
 class MacosWorkerReadRequest {
   const MacosWorkerReadRequest({
     required this.path,
     required this.kind,
+    this.page,
     this.password,
   });
 
   final String path;
 
-  /// The structure the read asks for: 'outline' or 'links', the two
+  /// The structure the read asks for: 'outline', 'links' or 'text', the
   /// accepted kinds of the channel contract.
   final String kind;
+
+  /// Lot 601: the page of the text kind ( 1...10000 ), null keeps the
+  /// structure ask. The channel refuses a page on the structure kinds.
+  final int? page;
 
   /// Lot 599: the opening secret of a password-open document, null keeps
   /// the passwordless ask. The channel walks it into the per-job password
@@ -151,6 +159,7 @@ class MacosWorkerReadRequest {
       'path': path,
       'kind': kind,
     };
+    if (page != null) map['page'] = page;
     if (password != null) map['password'] = password;
     return map;
   }
@@ -174,9 +183,10 @@ class MacosWorkerReadResult {
   /// the ask is a refusal: the shape check of the facade reads it.
   final String kind;
 
-  /// The structure the supervised job read, the outline nodes or the
-  /// links of the document. Hostile data never reads as success: [ok]
-  /// and [kind] are the single success signals.
+  /// The structure the supervised job read, the outline nodes, the
+  /// links of the document or the rects of the page text. Hostile data
+  /// never reads as success: [ok] and [kind] are the single success
+  /// signals.
   final dynamic structure;
 
   /// The raw answer of the channel, for diagnostics only.
@@ -187,7 +197,10 @@ class MacosWorkerReadResult {
     final dynamic errorCode = map['errorCode'];
     final dynamic message = map['message'];
     final dynamic kind = map['kind'];
-    final dynamic structure = map['outline'] ?? map['links'];
+    // Lot 601: the text kind answers its rects as the structure, the
+    // facade shape check reads the string and the rects of the raw map.
+    final dynamic structure =
+        map['outline'] ?? map['links'] ?? map['rects'];
     return MacosWorkerReadResult(
       ok: ok is bool && ok,
       errorCode: errorCode is String ? errorCode : '',
@@ -199,10 +212,11 @@ class MacosWorkerReadResult {
   }
 }
 
-/// Reads the outline or the links of a document through the native macOS
-/// worker channel. The channel owns the PowerBox bookmark, the supervised
-/// XPC job and the JSON parse; every unavailable channel, refused job or
-/// malformed answer is an error result, never an in-process fallback.
+/// Reads the outline, the links or the page text of a document through
+/// the native macOS worker channel ( the text since lot 601 ). The
+/// channel owns the PowerBox bookmark, the supervised XPC job and the
+/// JSON parse; every unavailable channel, refused job or malformed
+/// answer is an error result, never an in-process fallback.
 Future<MacosWorkerReadResult> readPdfStructure(
     MacosWorkerReadRequest request) async {
   try {
