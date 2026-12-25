@@ -297,7 +297,7 @@ if [[ "${RUN_XPC_INTEGRATION:-0}" == '1' ]]; then
   # supervision refusal instead of executing the job, so a bare launch can
   # never process hostile input through the registered backend. The signed
   # helper of the bundle is only ever launched by its XPC services.
-  unsupervised_bin="native_worker_self_test"
+  unsupervised_bin="./native_worker_self_test"
   if [[ ! -x "$unsupervised_bin" ]]; then
     echo "::error::the unsigned worker binary of the self-test step is absent" >&2
     exit 1
