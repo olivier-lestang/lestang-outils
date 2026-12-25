@@ -4,6 +4,7 @@
 #include <libproc.h>
 #include <stdint.h>
 #include <sys/types.h>
+#include <sys/proc_info.h>
 #include <sys/sysctl.h>
 #include <sys/proc.h>
 #include <errno.h>
@@ -78,6 +79,21 @@ static inline int LestangProcessStartTime(pid_t pid, uint64_t *seconds,
   if (size != (int)sizeof(info)) return -1;
   *seconds = (uint64_t)info.pbi_start_tvsec;
   *microseconds = (uint64_t)info.pbi_start_tvusec;
+  return 0;
+}
+
+
+static inline int LestangProcessFootprint(pid_t pid, uint64_t *bytes) {
+  if (bytes == NULL) return -1;
+  // PROC_PIDTASKINFO walks the same libproc door as the identity checks
+  // below, which App Sandbox already allows for the supervised children.
+  // pti_resident_size charges every resident page of the job, so the
+  // ceiling stays honest even when the kernel hides the jetsam footprint.
+  struct proc_taskinfo info;
+  const int size = proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &info,
+                                sizeof(info));
+  if (size != (int)sizeof(info)) return -1;
+  *bytes = (uint64_t)info.pti_resident_size;
   return 0;
 }
 

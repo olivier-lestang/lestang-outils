@@ -96,12 +96,101 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 reply(self.probeResponse(ok: ok, command: command, result: result,
                                          extra: extra, errorCode: errorCode))
             }
+        case "resource-limits":
+            runResourceLimitsProbe(reply)
         default:
             reply(XPCRequest.error("invalid_request", "Unknown probe command.") as NSDictionary)
         }
     }
 
-    private func runHelper(arguments: [String], maxProcesses: Int, timeout: TimeInterval,
+    // ADR 0013 item 4: the supervisor applies and measures the per-job
+    // resource limits beneath App Sandbox. One supervised run proves one
+    // boundary: the rlimits of the trampoline for the file size and the
+    // CPU, the supervisor footprint ceiling for the memory, the wall clock
+    // of the supervisor for the sleep.
+    private func runResourceLimitsProbe(_ reply: @escaping (NSDictionary) -> Void) {
+        let command = "resource-limits"
+        let probeLogURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("xpc-resource-probe.json")
+        try? FileManager.default.removeItem(at: probeLogURL)
+        let measureArguments = ["--apply-limits", "--cpu-seconds", "1",
+                                "--cpu-hard-seconds", "4",
+                                "--memory-mib", "64",
+                                "--fsize-mib", "1", "--",
+                                "--xpc-resource-probe",
+                                "--probe-json", probeLogURL.path,
+                                "--probe-file", "--probe-cpu"]
+        runHelper(arguments: measureArguments, maxProcesses: 1, timeout: 120) { resultA, _ in
+            let measureEvents = self.readProbeEvents(at: probeLogURL)
+            try? FileManager.default.removeItem(at: probeLogURL)
+            let memoryArguments = ["--apply-limits", "--cpu-seconds", "600",
+                                    "--memory-mib", "64", "--fsize-mib", "64", "--",
+                                    "--xpc-resource-probe",
+                                    "--probe-json", probeLogURL.path,
+                                    "--probe-memory"]
+            self.runHelper(arguments: memoryArguments, maxProcesses: 1, timeout: 45,
+                           memoryMiB: 64) { resultB, _ in
+                let memoryEvents = self.readProbeEvents(at: probeLogURL)
+                try? FileManager.default.removeItem(at: probeLogURL)
+                let idleArguments = ["--apply-limits", "--cpu-seconds", "600",
+                                     "--memory-mib", "512", "--fsize-mib", "64", "--",
+                                     "--xpc-resource-probe",
+                                     "--probe-json", probeLogURL.path,
+                                     "--sleep-seconds", "600"]
+                self.runHelper(arguments: idleArguments, maxProcesses: 1, timeout: 6) { resultC, _ in
+                    let idleEvents = self.readProbeEvents(at: probeLogURL)
+                    try? FileManager.default.removeItem(at: probeLogURL)
+                    let fileSize = self.probeEventFlag(measureEvents, "resource_probe_file")
+                    let cpu = self.probeEventFlag(measureEvents, "resource_probe_cpu")
+                    let cpuExit = resultA.exitCode == 0 && resultA.errorCode == nil
+                    let memoryRlimit = self.probeEventFlag(memoryEvents, "resource_probe_memory") == "enforced"
+                    let memorySupervisor = resultB.errorCode == "memory_limit_exceeded" &&
+                                           resultB.memoryLimitExceeded
+                    let wallClock = resultC.timedOut && resultC.errorCode == "wall_clock_exceeded"
+                    let memoryEnforced = memoryRlimit || memorySupervisor
+                    let ok = fileSize == "enforced" && cpu == "enforced" && cpuExit &&
+                             memoryEnforced && wallClock
+                    var response: [String: Any] = ["ok": ok,
+                                                    "probe": command,
+                                                    "fileSize": fileSize,
+                                                    "cpu": cpu,
+                                                    "memory": memoryEnforced ? "enforced" : "not_enforced",
+                                                    "memoryMechanism": memoryRlimit ? "rlimit-as" :
+                                                        (memorySupervisor ? "supervisor-footprint" : "none"),
+                                                    "wallClock": wallClock ? "enforced" : "not_enforced",
+                                                    "resultA": resultA.dictionary,
+                                                    "resultB": resultB.dictionary,
+                                                    "resultC": resultC.dictionary,
+                                                    "events": measureEvents + memoryEvents + idleEvents]
+                    if !ok {
+                        response["errorCode"] = "resource_limits_not_enforced"
+                        response["message"] = "A resource limit was not enforced beneath App Sandbox."
+                    }
+                    reply(response as NSDictionary)
+                }
+            }
+        }
+    }
+
+    private func readProbeEvents(at url: URL) -> [String] {
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+            return ["{\"event\":\"resource_probe_missing\"}"]
+        }
+        return text.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+    }
+
+    private func probeEventFlag(_ events: [String], _ name: String) -> String {
+        for line in events.reversed() {
+            guard let data = line.data(using: .utf8),
+                  let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  object["event"] as? String == name else { continue }
+            return (object["enforced"] as? Bool) == true ? "enforced" : "not_enforced"
+        }
+        return "not_measured"
+    }
+
+        private func runHelper(arguments: [String], maxProcesses: Int, timeout: TimeInterval,
+                           memoryMiB: Int = 0,
                            completion: @escaping (ProcessTreeSupervisor.Result, [String: Any]) -> Void) {
         do {
             let helper = try helperURL()
@@ -109,7 +198,8 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                                                     arguments: arguments,
                                                     workingDirectory: FileManager.default.temporaryDirectory.path,
                                                     maxProcesses: maxProcesses,
-                                                    timeoutSeconds: timeout)
+                                                    timeoutSeconds: timeout,
+                                                    memoryMiB: memoryMiB)
             stateLock.lock()
             supervisors.append(supervisor)
             stateLock.unlock()

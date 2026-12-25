@@ -275,6 +275,19 @@ private final class XPCIntegrationProbe {
                   processResult?["errorCode"] as? String == "process_limit_exceeded",
                   "process-limit", processLimit)
 
+      let resourceLimits = try call(.documents) { client, completion in
+        client.probe(["command": "resource-limits"], completion: completion)
+      }
+      // The full response rides the probe log so a refusal on the physical
+      // runner leaves the measured numbers in the ci-log tail.
+      print("XPC_RESOURCE_LIMITS_DETAIL \(String(describing: resourceLimits))")
+      try require(resourceLimits["ok"] as? Bool == true &&
+                  resourceLimits["memory"] as? String == "enforced" &&
+                  resourceLimits["fileSize"] as? String == "enforced" &&
+                  resourceLimits["cpu"] as? String == "enforced" &&
+                  resourceLimits["wallClock"] as? String == "enforced",
+                  "resource-limits", resourceLimits)
+
       let network = try call(.network) { client, completion in
         client.probe(["command": "network"], completion: completion)
       }

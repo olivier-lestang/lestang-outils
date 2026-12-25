@@ -128,6 +128,44 @@ cross-process route the integration probe proved. The service keeps the
 powerbox-persistent command so the direct refusal stays measurable on every
 macOS version.
 
+## Lot 593
+
+Lot 593 closes validation item 4 under the target architecture: the XPC
+supervisor, not an inherited profile, owns the per-job resource limits. The
+helper gains a trampoline mode: --apply-limits lowers RLIMIT_CPU and
+RLIMIT_FSIZE with matching soft and hard bounds before exec'ing the real
+command line, so a job cannot raise them back, and no RLIMIT_NPROC anywhere
+because the per-job process ceiling stays with the ProcessTreeSupervisor.
+RLIMIT_AS is applied best-effort: a kernel that refuses or ignores it must
+not fail the whole job silently, so the trampoline records the outcome in
+the probe log. The wired runs measured both faces of that boundary. The
+first run died in the trampoline before any probe event, because the null
+stderr of the supervised run swallowed the setrlimit diagnostics. The
+second run measured the refusal precisely: setrlimit(RLIMIT_AS) answers
+EINVAL (errno 22) on the physical runner while the CPU and file-size bounds
+apply, and the same run proved the file-size bound with EFBIG, the CPU
+bound with SIGXCPU and the wall clock with the supervisor kill. The memory
+boundary therefore has two measured lines: the address-space rlimit when a
+kernel honors it, and a per-job resident-size ceiling in the
+supervisor, read through proc_pidinfo PROC_PIDTASKINFO between two polls
+with SIGKILL for the whole tree, after proc_pid_rusage measured unavailable
+for the supervised children on the physical runner. The --xpc-resource-probe mode measures one
+boundary per supervised run beneath App Sandbox: a write stops at the
+file-size bound with EFBIG, the CPU burn receives SIGXCPU at the soft bound
+and exits through its own async-signal-safe handler, the memory burn holds
+resident pages until either line stops it, and a sleeping helper is killed
+by the supervisor wall clock. The service exposes one resource-limits probe
+command that runs the measurements with small diagnostic limits (1 CPU
+second, 64 MiB, 1 MiB file, a 64 MiB footprint ceiling, a 6 second wall
+clock) and reports which mechanism enforced the memory. The
+--xpc-integration-probe asserts every domain through DocumentsXPC on the
+self-hosted Mac runner. This is the enforcement machinery production runJob
+will use; no production adapter is registered and no role handler is
+enabled. With the lot 591 and 592 evidence, validation items 1 to 7 are
+proven on the physical Mac once this lot's wired run is green. The only
+remaining gate of this ADR is a real PDF through a production handler, which
+requires the pdfium render strategy decision.
+
 ## Consequences
 
 - No Dart twin is removed before the corresponding macOS native path is

@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-592).
+   the living comment walks here too (0 pins of 311-593).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 import 'package:flutter/gestures.dart';
@@ -1153,7 +1153,7 @@ void main() {
     });
 
     test('CI validates the XPC bundle on macOS', () {
-      expect(ci, contains('311-592'));
+      expect(ci, contains('311-593'));
       expect(ci, contains('tools/ci/test_macos_xpc.sh'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
