@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-601).
+   the living comment walks here too (0 pins of 311-602).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
@@ -15,9 +15,9 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/os_sandbox/src/macos_worker_client.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show nativeTileDpiOf, nativeTileRouteFits, nativeTileBitmapOk,
-        nativeReadStructureOf, nativeReadTextOf;
+        nativeReadStructureOf, nativeReadTextOf, nativeSearchOf;
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
-    show PageTextRaw;
+    show PageTextRaw, SearchHit;
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart' show EditorPermissions;
@@ -1160,7 +1160,7 @@ void main() {
     });
 
     test('CI validates the XPC bundle on macOS', () {
-      expect(ci, contains('311-601'));
+      expect(ci, contains('311-602'));
       expect(ci, contains('tools/ci/test_macos_xpc.sh'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -1548,6 +1548,133 @@ void main() {
       expect(read.errorCode, 'none');
       expect(read.message, 'the supervised job read the page text');
       expect(read.structure, isA<List<dynamic>>());
+    });
+  });
+
+  group('Lot 602', () {
+    /* Lot 602: the search leaves the pool and rides the macos_worker
+       channel with the query of the ask. The facade shape-checks the
+       search answer, a mismatch or a hostile shape is an honest
+       refusal, never a guessed hit list. */
+
+    test('the search shape check accepts only the exact answer', () {
+      const answer = <String, dynamic>{
+        'ok': true,
+        'kind': 'search',
+        'hits': <dynamic>[
+          <String, dynamic>{
+            'page': 1,
+            'start': 0,
+            'len': 7,
+            'rects': <dynamic>[
+              <dynamic>[100.0, 700.0, 240.0, 724.0],
+            ],
+          },
+          <String, dynamic>{
+            'page': 1,
+            'start': 30,
+            'len': 7,
+            'rects': <dynamic>[
+              <dynamic>[100.0, 650.0, 240.0, 674.0],
+            ],
+          },
+        ],
+      };
+      final hits = nativeSearchOf(answer);
+      expect(hits, isA<List<SearchHit>>());
+      expect(hits!.length, 2);
+      expect(hits[0].page, 1);
+      expect(hits[0].start, 0);
+      expect(hits[0].length, 7);
+      expect(hits[1].start, 30);
+      expect(
+          hits[0].rects,
+          isA<List<List<double>>>()
+              .having((r) => r.length, 'length', 1)
+              .having((r) => r[0], 'first rect',
+                  [100.0, 700.0, 240.0, 724.0]));
+      /* a kind mismatch or a structure kind is a refusal */
+      expect(nativeSearchOf(<String, dynamic>{
+        'ok': true,
+        'kind': 'text',
+        'hits': <dynamic>[],
+      }), isNull);
+      /* ok false, ok absent or a non-bool ok never reads as success */
+      expect(nativeSearchOf(<String, dynamic>{
+        'ok': false,
+        'kind': 'search',
+        'hits': <dynamic>[],
+      }), isNull);
+      expect(nativeSearchOf(<String, dynamic>{
+        'kind': 'search',
+        'hits': <dynamic>[],
+      }), isNull);
+      expect(nativeSearchOf(<String, dynamic>{
+        'ok': 1,
+        'kind': 'search',
+        'hits': <dynamic>[],
+      }), isNull);
+      /* the hits must be a list, anything else is a refusal */
+      expect(nativeSearchOf(<String, dynamic>{
+        'ok': true,
+        'kind': 'search',
+        'hits': <String, dynamic>{'hostile': 1},
+      }), isNull);
+      /* a hostile hit walks the domain parse, the honest answer keeps
+         only the hits that parse */
+      expect(nativeSearchOf(<String, dynamic>{
+        'ok': true,
+        'kind': 'search',
+        'hits': <dynamic>[
+          <String, dynamic>{
+            'page': 1,
+            'start': 0,
+            'len': 7,
+            'rects': <dynamic>[],
+          },
+          <String, dynamic>{'page': 'hostile'},
+        ],
+      })!.length, 1);
+    });
+
+    test('the read request stays thin and carries the query only on ask',
+        () {
+      const bare =
+          MacosWorkerReadRequest(path: '/tmp/document.pdf', kind: 'outline');
+      expect(bare.query, isNull);
+      expect(bare.toMap().containsKey('query'), isFalse);
+      const searched = MacosWorkerReadRequest(
+          path: '/tmp/document.pdf', kind: 'search', query: 'Lestang');
+      expect(searched.toMap()['query'], 'Lestang');
+      /* the thin contract keeps its shape */
+      expect(searched.toMap().containsKey('workerPath'), isFalse);
+      expect(searched.toMap().containsKey('bookmark'), isFalse);
+      expect(searched.toMap().containsKey('page'), isFalse);
+    });
+
+    test('the read result parses the hits of the search kind', () {
+      final read = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'kind': 'search',
+        'hits': <dynamic>[
+          <String, dynamic>{
+            'page': 1,
+            'start': 0,
+            'len': 7,
+            'rects': <dynamic>[
+              <dynamic>[100.0, 700.0, 240.0, 724.0],
+            ],
+          },
+        ],
+        'errorCode': 'none',
+        'message': 'the supervised job read the search hits',
+      });
+      expect(read.ok, isTrue);
+      expect(read.kind, 'search');
+      expect(read.errorCode, 'none');
+      expect(read.message, 'the supervised job read the search hits');
+      expect(read.structure, isA<List<dynamic>>());
+      expect((read.structure as List<dynamic>).length, 1);
     });
   });
 }

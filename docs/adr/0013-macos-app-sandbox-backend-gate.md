@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision, the native channel route in the Lot 597 revision, the tile route of the editor in the Lot 598 revision, the password route of the channel in the Lot 599 revision, the structure reads of the channel in the Lot 600 revision and the page text of the channel in the Lot 601 revision)
+Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision, the native channel route in the Lot 597 revision, the tile route of the editor in the Lot 598 revision, the password route of the channel in the Lot 599 revision, the structure reads of the channel in the Lot 600 revision, the page text of the channel in the Lot 601 revision and the search of the channel in the Lot 602 revision)
 
 ## Context
 
@@ -381,6 +381,37 @@ a refusal: the facade answers null exactly like the confined pool
 answers its own refusals, and no read walks an in-process path behind
 the door. The remaining reading calls and the pool retirement stay
 separate lots.
+
+## Lot 602
+
+Lot 602 walks the search to the native door: the hits of a folded query
+answer the same supervised read route as the structure reads of lot 600
+and the page text of lot 601, so the confined Dart pool keeps only the
+reading calls the channel does not serve yet (docinfo, signatures). The
+read parser gains the strict `query` key: the `search` kind requires an
+escape-free string of 1 to 1024 bytes (the password bound) and the other
+kinds refuse it, so the role params of a read still name exactly one
+ask. The documents service joins the query to its params protocol with
+the same honest refusal messages, and the ObjC++ channel `read` method
+carries the query of the search ask. The fold of the reader domain
+(`foldForSearch`, `findHits`, `mergeRects` of `text_search.dart`) gains
+an honest C++ twin inside the worker: lower case, base letters for the
+accented Latin letters, one space for every run of whitespace, a hit of
+the folded text walking back to the exact code units of the page text.
+The twins stay portable, outside the platform guard, so the standalone
+self-test pins their parity on every platform, and no new pdfium symbol
+joins the resolver: the search walks the same text surfaces as the page
+text read. The budgets of the walk (65536 characters per page, 4096
+hits per document) answer a hostile document with the honest
+`read_failed` refusal instead of a truncated guess. The CI probe of the
+channel searches a real fixture whose probe word sits on two text
+lines, so the measured evidence proves the hit extraction with its code
+unit ranges and merged rects, not an empty answer. A refusal of the
+channel is a refusal: the facade answers the empty hit list exactly like
+the confined pool answers its own refusals, and no search walks an
+in-process path behind the door. The docinfo read needs its own scope
+decision (the trust scan of the domain stays a Dart walk today), the
+signatures read and the pool retirement stay separate lots.
 
 ## Consequences
 

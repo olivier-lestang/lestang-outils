@@ -84,6 +84,12 @@ The decision was taken by the project owner on 25 December 2026.
   (`FPDFText_LoadPage`, `FPDFText_CountChars`, `FPDFText_GetUnicode`,
   `FPDFText_GetCharBox`), resolved from the same single dlopen. The
   read changes no PDFium decision and the artifact stays pinned.
+- Lot 602 opens the search on that channel (ADR 0013, Lot 602
+  revision): the hits of a folded query answer through the same
+  text-page surfaces of the same pinned library, resolved from the
+  same single dlopen; the fold itself is a portable C++ twin of the
+  Dart domain, no new PDFium symbol joins the resolver. The read
+  changes no PDFium decision and the artifact stays pinned.
 
 ## Measured lesson: App Sandbox implies library validation
 

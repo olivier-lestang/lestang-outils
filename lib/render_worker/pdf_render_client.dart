@@ -72,6 +72,12 @@
    the channel does not serve yet ( search, docinfo, signatures )
    on macOS, a refusal stays a refusal.
     */
+/* Lot 602: the search rides the native channel too. The hits of the
+   folded query with their code unit ranges and merged rects walk
+   the same read door with the query of the ask; the confined pool
+   keeps the reads the channel does not serve yet ( docinfo,
+   signatures ) on macOS, a refusal stays a refusal.
+    */
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -238,6 +244,25 @@ PageTextRaw? nativeReadTextOf(Map<String, dynamic> raw) {
   if (raw['text'] is! String) return null;
   if (raw['rects'] is! List) return null;
   return PageTextRaw.fromMap(raw);
+}
+
+/// Lot 602: the shape check of a native search answer. The ok signal,
+/// the search kind and the hits list must all answer, every hit walks
+/// the domain parse, any other shape is an honest refusal ( null ),
+/// never a guessed hit list.
+List<SearchHit>? nativeSearchOf(Map<String, dynamic> raw) {
+  if (raw['ok'] is! bool || raw['ok'] != true) return null;
+  if (raw['kind'] != 'search') return null;
+  final hits = raw['hits'];
+  if (hits is! List) return null;
+  final out = <SearchHit>[];
+  for (final h in hits) {
+    if (h is Map<String, dynamic>) {
+      final s = SearchHit.fromMap(h);
+      if (s != null) out.add(s);
+    }
+  }
+  return out;
 }
 
 class _PdfWorkerShard {
@@ -1147,7 +1172,9 @@ class _PdfWorkerShard {
     Lot 601: on macOS the asks the native channel serves ( the tiles
     since lot 598, the structure reads since lot 600, the page text
     since lot 601 ) never reach the pool, the shards answer the
-    reads the channel does not serve yet. */
+    reads the channel does not serve yet.
+    Lot 602: the search joins the served asks, the shards answer
+    docinfo and signatures alone on macOS. */
 class PdfRenderClient {
   PdfRenderClient._(this._shards);
 
@@ -1633,7 +1660,8 @@ class PdfRenderClient {
          supervised job opens the document itself, so the confined pool
          renders no tile on macOS anymore; it keeps the reads the
          channel does not serve yet ( lot 600 walks the outline and
-         the links to the native door, lot 601 walks the page text ). */
+         the links to the native door, lot 601 walks the page text,
+         lot 602 walks the search ). */
       if (Platform.isMacOS) {
         if (!nativeTileRouteFits(
             rotation: rotation, invert: invert, crop: crop)) {
@@ -1743,6 +1771,26 @@ class PdfRenderClient {
     return text;
   }
 
+  /* Lot 602: the native channel search of macOS. The ask walks the
+     same macos_worker door with the query of the search and the
+     stored secret of the document, the answer walks the shape check
+     then the pure parser of the domain. A refusal of the channel is
+     a refusal: the honest answer of a search is the empty hit list,
+     exactly the one the confined pool answers when its own door
+     refuses. */
+  Future<List<SearchHit>> _searchNative(String path, String query) async {
+    final r = await readPdfStructure(MacosWorkerReadRequest(
+        path: path, kind: 'search', query: query,
+        password: _passwords[path]));
+    final hits = nativeSearchOf(r.raw);
+    if (hits == null) {
+      renderDebugLog('native search refused ( ${r.errorCode} ): '
+          '${r.message}');
+      return const [];
+    }
+    return hits;
+  }
+
   /// Renders one page to RAW BGRA pixels, the routing of the pool
   /// answers the shard.
   Future<PdfRawTile?> renderRaw(String path, int page, double scale,
@@ -1788,9 +1836,15 @@ class PdfRenderClient {
   }
 
   /// Searches [query] in every page of the document, the front
-  /// shard answers ( the reads of the user never queue behind the
-  /// rail, the worker walks them first inside its queue ).
+  /// shard answers off macOS ( the reads of the user never queue
+  /// behind the rail, the worker walks them first inside its queue ).
   Future<List<SearchHit>> search(String path, String query) {
+    /* Lot 602: on macOS the search rides the native channel door,
+       the confined pool keeps the reads the channel does not serve
+       yet. */
+    if (Platform.isMacOS) {
+      return _searchNative(path, query);
+    }
     return _shards[_front].search(path, query);
   }
   /// The text of one page with its character rects ( lot 235 ),

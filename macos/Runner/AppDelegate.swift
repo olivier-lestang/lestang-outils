@@ -272,10 +272,12 @@ private final class XPCIntegrationProbe {
       // and a real link annotation, so the probe proves the structure
       // reads of the supervised job, not an empty answer. Lot 601: the
       // page text walks the same door with its page, the fixture
-      // carries a real text line.
+      // carries a real text line. Lot 602: the search walks the same
+      // door with its query, the fixture carries the word twice.
       var readError: NSString?
       let outlineResponse = XPCWorkerChannel.readDocument(
-        atPath: documentURL.path, kind: "outline", page: nil, password: nil, error: &readError)
+        atPath: documentURL.path, kind: "outline", page: nil, query: nil,
+        password: nil, error: &readError)
       print("XPC_CHANNEL_READ_DETAIL \(String(describing: outlineResponse))")
       let outlineNodes = outlineResponse?["outline"] as? [[String: Any]]
       let outlineTitle = outlineNodes?.first?["title"] as? String
@@ -285,7 +287,8 @@ private final class XPCIntegrationProbe {
                   (outlineTitle?.contains("chapter") ?? false),
                   "channel-read-outline", outlineResponse as NSDictionary?)
       let linksResponse = XPCWorkerChannel.readDocument(
-        atPath: documentURL.path, kind: "links", page: nil, password: nil, error: &readError)
+        atPath: documentURL.path, kind: "links", page: nil, query: nil,
+        password: nil, error: &readError)
       print("XPC_CHANNEL_READ_LINKS_DETAIL \(String(describing: linksResponse))")
       let linksList = linksResponse?["links"] as? [[String: Any]]
       let firstLinkUrl = linksList?.first?["url"] as? String
@@ -298,7 +301,8 @@ private final class XPCIntegrationProbe {
       // line, the probe proves the text string and the character rects
       // of the supervised job, never an empty answer.
       let textResponse = XPCWorkerChannel.readDocument(
-        atPath: documentURL.path, kind: "text", page: 1, password: nil, error: &readError)
+        atPath: documentURL.path, kind: "text", page: 1, query: nil,
+        password: nil, error: &readError)
       print("XPC_CHANNEL_TEXT_DETAIL \(String(describing: textResponse))")
       let textString = textResponse?["text"] as? String
       let textRects = textResponse?["rects"] as? [[Any]]
@@ -308,6 +312,25 @@ private final class XPCIntegrationProbe {
                   (textRects?.isEmpty ?? true) == false,
                   "channel-read-text", textResponse as NSDictionary?)
       print("XPC_CHANNEL_TEXT_OK")
+      // Lot 602: the search read. The fixture carries the probe word on
+      // two text lines, the probe proves the hits, their code unit
+      // ranges and their merged rects through the supervised job,
+      // never an empty answer.
+      let searchResponse = XPCWorkerChannel.readDocument(
+        atPath: documentURL.path, kind: "search", page: nil, query: "Lestang",
+        password: nil, error: &readError)
+      print("XPC_CHANNEL_SEARCH_DETAIL \(String(describing: searchResponse))")
+      let searchHits = searchResponse?["hits"] as? [[String: Any]]
+      let searchHitOk = searchHits?.count == 2 &&
+        (searchHits?.allSatisfy { hit in
+          (hit["len"] as? Int) == 7 &&
+          ((hit["rects"] as? [[Any]])?.isEmpty ?? true) == false
+        } ?? false)
+      try require(searchResponse?["ok"] as? Bool == true &&
+                  (searchResponse?["kind"] as? String) == "search" &&
+                  searchHitOk,
+                  "channel-read-search", searchResponse as NSDictionary?)
+      print("XPC_CHANNEL_SEARCH_OK")
       print("XPC_CHANNEL_READ_OK")
       return 0
     } catch let error as XPCIntegrationProbeError {

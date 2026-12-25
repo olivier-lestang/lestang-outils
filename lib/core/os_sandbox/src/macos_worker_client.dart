@@ -7,7 +7,9 @@
    structure reads: the outline and the links of a document answer the
    same supervised route, Dart only names the kind it asks for. Lot 601
    adds the page text: the text kind names its page, the same door
-   answers the string and the character rects. */
+   answers the string and the character rects. Lot 602 adds the search:
+   the search kind names its query, the same door answers the hits with
+   their code unit ranges and merged rects. */
 import 'package:flutter/services.dart';
 
 const MethodChannel macosWorkerChannel = MethodChannel('macos_worker');
@@ -127,8 +129,9 @@ Future<MacosWorkerRenderResult> renderPdfPage(
 }
 
 /// One read request of the native channel ( lot 600, the page text of
-/// lot 601 ). The kind names what the supervised job reads, the outline,
-/// the links of the document or the text of one page; the executable
+/// lot 601, the search of lot 602 ). The kind names what the supervised
+/// job reads, the outline, the links of the document, the text of one
+/// page or the hits of a search; the executable
 /// path, the bookmark and the job limits stay owned by the native
 /// channel exactly like the render asks.
 class MacosWorkerReadRequest {
@@ -136,18 +139,24 @@ class MacosWorkerReadRequest {
     required this.path,
     required this.kind,
     this.page,
+    this.query,
     this.password,
   });
 
   final String path;
 
-  /// The structure the read asks for: 'outline', 'links' or 'text', the
-  /// accepted kinds of the channel contract.
+  /// The structure the read asks for: 'outline', 'links', 'text' or
+  /// 'search', the accepted kinds of the channel contract.
   final String kind;
 
   /// Lot 601: the page of the text kind ( 1...10000 ), null keeps the
-  /// structure ask. The channel refuses a page on the structure kinds.
+  /// structure ask. The channel refuses a page on the other kinds.
   final int? page;
+
+  /// Lot 602: the query of the search kind ( 1...1024 code units ),
+  /// null keeps the other asks. The channel refuses a query on the
+  /// other kinds.
+  final String? query;
 
   /// Lot 599: the opening secret of a password-open document, null keeps
   /// the passwordless ask. The channel walks it into the per-job password
@@ -160,6 +169,7 @@ class MacosWorkerReadRequest {
       'kind': kind,
     };
     if (page != null) map['page'] = page;
+    if (query != null) map['query'] = query;
     if (password != null) map['password'] = password;
     return map;
   }
@@ -199,8 +209,9 @@ class MacosWorkerReadResult {
     final dynamic kind = map['kind'];
     // Lot 601: the text kind answers its rects as the structure, the
     // facade shape check reads the string and the rects of the raw map.
+    // Lot 602: the search kind answers its hits the same way.
     final dynamic structure =
-        map['outline'] ?? map['links'] ?? map['rects'];
+        map['outline'] ?? map['links'] ?? map['rects'] ?? map['hits'];
     return MacosWorkerReadResult(
       ok: ok is bool && ok,
       errorCode: errorCode is String ? errorCode : '',
@@ -212,8 +223,9 @@ class MacosWorkerReadResult {
   }
 }
 
-/// Reads the outline, the links or the page text of a document through
-/// the native macOS worker channel ( the text since lot 601 ). The
+/// Reads the outline, the links, the page text or the search hits of a
+/// document through the native macOS worker channel ( the text since
+/// lot 601, the search since lot 602 ). The
 /// channel owns the PowerBox bookmark, the supervised XPC job and the
 /// JSON parse; every unavailable channel, refused job or malformed
 /// answer is an error result, never an in-process fallback.

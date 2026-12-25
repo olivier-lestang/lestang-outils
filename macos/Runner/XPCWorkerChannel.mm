@@ -163,15 +163,16 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
   return answer;
 }
 
-// The read entry of the channel (lot 600, the page text of lot 601): the
-// document reads answer the same supervised documents job, the outline,
-// the links or the page text of the named kind. The JSON of the worker
-// output rides the reply as a parsed dictionary, a refusal of the
-// transport or of the job is always an error, never a fallback to any
-// in-process read.
+// The read entry of the channel (lot 600, the page text of lot 601, the
+// search of lot 602): the document reads answer the same supervised
+// documents job, the outline, the links, the page text or the search
+// hits of the named kind. The JSON of the worker output rides the reply
+// as a parsed dictionary, a refusal of the transport or of the job is
+// always an error, never a fallback to any in-process read.
 static NSDictionary *XPCChannelReadDocument(NSString *path,
                                             NSString *kind,
                                             NSNumber * _Nullable page,
+                                            NSString * _Nullable query,
                                             NSString * _Nullable password,
                                             NSString * _Nullable * _Nullable error) {
   if (error != NULL) *error = nil;
@@ -181,12 +182,16 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
   }
   if (kind == nil || (![kind isEqualToString:@"outline"] &&
                       ![kind isEqualToString:@"links"] &&
-                      ![kind isEqualToString:@"text"])) {
-    if (error != NULL) *error = @"the read kind must be outline, links or text";
+                      ![kind isEqualToString:@"text"] &&
+                      ![kind isEqualToString:@"search"])) {
+    if (error != NULL) *error = @"the read kind must be outline, links, text or search";
     return nil;
   }
   // Lot 601: the text kind names its page, the strict integer of the
-  // render parser; the structure kinds keep refusing it.
+  // render parser; the structure kinds keep refusing it. Lot 602: the
+  // search kind names its query, one strict string of the password
+  // bound without a quote, a backslash or a control character; the
+  // page kinds keep refusing it.
   if ([kind isEqualToString:@"text"]) {
     if (page == nil || page.integerValue < 1 || page.integerValue > 10000 ||
         ![page isKindOfClass:[NSNumber class]]) {
@@ -195,8 +200,36 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
       }
       return nil;
     }
+    if (query != nil) {
+      if (error != NULL) *error = @"the text kind refuses a query";
+      return nil;
+    }
+  } else if ([kind isEqualToString:@"search"]) {
+    if (query == nil || query.length < 1 || query.length > 1024) {
+      if (error != NULL) {
+        *error = @"the search kind requires a query between 1 and 1024";
+      }
+      return nil;
+    }
+    unichar queryUnit = 0;
+    for (NSUInteger qi = 0; qi < query.length; ++qi) {
+      queryUnit = [query characterAtIndex:qi];
+      if (queryUnit == 0x22 || queryUnit == 0x5C || queryUnit < 0x20) {
+        if (error != NULL) {
+          *error = @"the search kind refuses a quote, a backslash or a control character";
+        }
+        return nil;
+      }
+    }
+    if (page != nil) {
+      if (error != NULL) *error = @"the search kind refuses a page";
+      return nil;
+    }
   } else if (page != nil) {
     if (error != NULL) *error = @"the structure kinds refuse a page";
+    return nil;
+  } else if (query != nil) {
+    if (error != NULL) *error = @"the structure kinds refuse a query";
     return nil;
   }
   if (password != nil && password.length > 1024) {
@@ -229,6 +262,9 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
   NSMutableDictionary *params = [@{@"kind" : kind} mutableCopy];
   if (page != nil) {
     params[@"page"] = page;
+  }
+  if (query != nil) {
+    params[@"query"] = query;
   }
   NSDictionary *request = @{
     @"jobId" : kXPCChannelReadJobId,
@@ -288,9 +324,11 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
   answer[@"outline"] = [structureMap objectForKey:@"outline"];
   answer[@"links"] = [structureMap objectForKey:@"links"];
   // Lot 601: the page text answers its string and its character rects,
-  // the facade shape check reads them beside the kind.
+  // the facade shape check reads them beside the kind. Lot 602: the
+  // search answers its hits the same way.
   answer[@"text"] = [structureMap objectForKey:@"text"];
   answer[@"rects"] = [structureMap objectForKey:@"rects"];
+  answer[@"hits"] = [structureMap objectForKey:@"hits"];
   return answer;
 }
 
@@ -433,19 +471,23 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
             return;
           }
           // Lot 600: the kind names the structure the read asks for, the
-          // strict outline, links and text strings alone pass.
+          // strict outline, links and text strings alone pass. Lot 602:
+          // the search kind joins the strict strings.
           NSString *kind = args[@"kind"];
           if (![kind isKindOfClass:[NSString class]] ||
               (![kind isEqualToString:@"outline"] &&
                ![kind isEqualToString:@"links"] &&
-               ![kind isEqualToString:@"text"])) {
+               ![kind isEqualToString:@"text"] &&
+               ![kind isEqualToString:@"search"])) {
             result([FlutterError errorWithCode:@"macos_worker_invalid_request"
-                                       message:@"kind must be outline, links or text"
+                                       message:@"kind must be outline, links, text or search"
                                        details:nil]);
             return;
           }
           // Lot 601: the text kind names its page, the strict integer
           // of the render parser; the structure kinds keep refusing it.
+          // Lot 602: the search kind names its query, one strict string
+          // of the password bound; the page kinds keep refusing it.
           NSNumber *page = nil;
           id pageValue = args[@"page"];
           if (pageValue != nil) {
@@ -457,6 +499,17 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
             }
             page = (NSNumber *)pageValue;
           }
+          NSString *query = nil;
+          id queryValue = args[@"query"];
+          if (queryValue != nil) {
+            if (![queryValue isKindOfClass:[NSString class]]) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"query must be a string"
+                                         details:nil]);
+              return;
+            }
+            query = (NSString *)queryValue;
+          }
           if ([kind isEqualToString:@"text"]) {
             if (page == nil || page.integerValue < 1 ||
                 page.integerValue > 10000) {
@@ -465,9 +518,33 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
                                          details:nil]);
               return;
             }
+            if (query != nil) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"the text kind refuses a query"
+                                         details:nil]);
+              return;
+            }
+          } else if ([kind isEqualToString:@"search"]) {
+            if (query == nil || query.length < 1 || query.length > 1024) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"the search kind requires a query between 1 and 1024"
+                                         details:nil]);
+              return;
+            }
+            if (page != nil) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"the search kind refuses a page"
+                                         details:nil]);
+              return;
+            }
           } else if (page != nil) {
             result([FlutterError errorWithCode:@"macos_worker_invalid_request"
                                        message:@"the structure kinds refuse a page"
+                                       details:nil]);
+            return;
+          } else if (query != nil) {
+            result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                       message:@"the structure kinds refuse a query"
                                        details:nil]);
             return;
           }
@@ -494,7 +571,7 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
           dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
             NSString * _Nullable callError = nil;
             NSDictionary *answer =
-                XPCChannelReadDocument(path, kind, page, password, &callError);
+                XPCChannelReadDocument(path, kind, page, query, password, &callError);
             dispatch_async(dispatch_get_main_queue(), ^{
               if (answer == nil) {
                 result([FlutterError
@@ -529,9 +606,10 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
 + (nullable NSDictionary *)readDocumentAtPath:(NSString *)path
                                           kind:(NSString *)kind
                                           page:(NSNumber * _Nullable)page
+                                         query:(NSString * _Nullable)query
                                       password:(NSString * _Nullable)password
                                          error:(NSString * _Nullable * _Nullable)error {
-  return XPCChannelReadDocument(path, kind, page, password, error);
+  return XPCChannelReadDocument(path, kind, page, query, password, error);
 }
 
 @end
