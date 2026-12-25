@@ -69,10 +69,13 @@ static NSDictionary *XPCChannelCallRunJob(NSDictionary *request,
 
 // The render entry shared by the method channel handler and the CI probe:
 // the exact route of the Flutter door answers the measured response of the
-// supervised job, with the bitmap bytes when the render succeeds.
+// supervised job, with the bitmap bytes when the render succeeds. Lot 598:
+// the annotations flag rides beside page and dpi, true draws the baked
+// annotations of the page through FPDF_ANNOT, false keeps the bare page.
 static NSDictionary *XPCChannelRenderDocument(NSString *path,
                                               NSInteger page,
                                               NSInteger dpi,
+                                              BOOL annotations,
                                               NSString * _Nullable * _Nullable error) {
   if (error != NULL) *error = nil;
   if (path == nil || path.length == 0) {
@@ -110,7 +113,8 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
     @"jobId" : kXPCChannelJobId,
     @"role" : @"render",
     @"bookmark" : bookmark,
-    @"params" : @{@"page" : @(page), @"dpi" : @(dpi)},
+    @"params" : @{@"page" : @(page), @"dpi" : @(dpi),
+                  @"annotations" : @(annotations)},
     @"limits" : @{
       @"maxInputBytes" : @(kXPCChannelMaxInputBytes),
       @"maxOutputBytes" : @(kXPCChannelMaxOutputBytes)
@@ -183,6 +187,7 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
           }
           NSInteger page = 1;
           NSInteger dpi = 150;
+          BOOL annotations = NO;
           for (NSArray *spec in
                @[ @[ @"page", @1, @10000 ], @[ @"dpi", @10, @1200 ] ]) {
             NSString *key = spec[0];
@@ -212,10 +217,23 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
               dpi = parsed;
             }
           }
+          // Lot 598: the annotations flag of the tile ask, a strict boolean
+          // alone passes, anything else answers the invalid request.
+          id annotValue = args[@"annotations"];
+          if (annotValue != nil) {
+            if (![annotValue isKindOfClass:[NSNumber class]] ||
+                CFGetTypeID((CFTypeRef)annotValue) != CFBooleanGetTypeID()) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"annotations must be a boolean"
+                                         details:nil]);
+              return;
+            }
+            annotations = [(NSNumber *)annotValue boolValue];
+          }
           dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
             NSString * _Nullable callError = nil;
             NSDictionary *answer =
-                XPCChannelRenderDocument(path, page, dpi, &callError);
+                XPCChannelRenderDocument(path, page, dpi, annotations, &callError);
             dispatch_async(dispatch_get_main_queue(), ^{
               if (answer == nil) {
                 result([FlutterError
@@ -241,8 +259,9 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
 + (nullable NSDictionary *)renderDocumentAtPath:(NSString *)path
                                           page:(NSInteger)page
                                            dpi:(NSInteger)dpi
+                                  annotations:(BOOL)annotations
                                          error:(NSString * _Nullable * _Nullable)error {
-  return XPCChannelRenderDocument(path, page, dpi, error);
+  return XPCChannelRenderDocument(path, page, dpi, annotations, error);
 }
 
 @end

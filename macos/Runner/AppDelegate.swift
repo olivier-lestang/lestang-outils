@@ -245,9 +245,12 @@ private final class XPCIntegrationProbe {
       // door: the transient bookmark, the production runJob and the bitmap
       // bytes of the supervised render all answer through the channel
       // path, so the probe proves the exact route of the application.
+      // Lot 598: the probe asks the bare page ( annotations false ), the
+      // shape the stage tiles of the editor ask through the same door.
       var channelError: NSString?
       let channelResponse = XPCWorkerChannel.renderDocument(
-        atPath: documentURL.path, page: 1, dpi: 150, error: &channelError)
+        atPath: documentURL.path, page: 1, dpi: 150, annotations: false,
+        error: &channelError)
       print("XPC_CHANNEL_RENDER_DETAIL \(String(describing: channelResponse))")
       if channelResponse == nil {
         print("XPC_CHANNEL_RENDER_FAILED: \(channelError ?? "unknown error" as NSString)")

@@ -21,10 +21,13 @@ NS_ASSUME_NONNULL_BEGIN
    answers the measured response of the supervised job: the bitmap bytes
    ride the response when the job succeeds. The entry is the one the
    method channel handler uses, so the application probe of the CI proves
-   the exact route of the Flutter door. */
+   the exact route of the Flutter door. Lot 598: the annotations flag
+   rides beside the page and the dpi, true draws the baked annotations of
+   the page, false keeps the bare page of the earlier lots. */
 + (nullable NSDictionary *)renderDocumentAtPath:(NSString *)path
                                            page:(NSInteger)page
                                             dpi:(NSInteger)dpi
+                                   annotations:(BOOL)annotations
                                           error:(NSString * _Nullable * _Nullable)error;
 
 @end
