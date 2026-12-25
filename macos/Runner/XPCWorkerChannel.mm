@@ -183,15 +183,18 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
   if (kind == nil || (![kind isEqualToString:@"outline"] &&
                       ![kind isEqualToString:@"links"] &&
                       ![kind isEqualToString:@"text"] &&
-                      ![kind isEqualToString:@"search"])) {
-    if (error != NULL) *error = @"the read kind must be outline, links, text or search";
+                      ![kind isEqualToString:@"search"] &&
+                      ![kind isEqualToString:@"docinfo"])) {
+    if (error != NULL) *error = @"the read kind must be outline, links, text, search or docinfo";
     return nil;
   }
   // Lot 601: the text kind names its page, the strict integer of the
   // render parser; the structure kinds keep refusing it. Lot 602: the
   // search kind names its query, one strict string of the password
   // bound without a quote, a backslash or a control character; the
-  // page kinds keep refusing it.
+  // page kinds keep refusing it. Lot 603: the docinfo kind names the
+  // trust scan, no page and no query rides it, the structure kinds
+  // answer it the same refusal.
   if ([kind isEqualToString:@"text"]) {
     if (page == nil || page.integerValue < 1 || page.integerValue > 10000 ||
         ![page isKindOfClass:[NSNumber class]]) {
@@ -325,10 +328,12 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
   answer[@"links"] = [structureMap objectForKey:@"links"];
   // Lot 601: the page text answers its string and its character rects,
   // the facade shape check reads them beside the kind. Lot 602: the
-  // search answers its hits the same way.
+  // search answers its hits the same way. Lot 603: the trust scan
+  // answers its info map the same way.
   answer[@"text"] = [structureMap objectForKey:@"text"];
   answer[@"rects"] = [structureMap objectForKey:@"rects"];
   answer[@"hits"] = [structureMap objectForKey:@"hits"];
+  answer[@"info"] = [structureMap objectForKey:@"info"];
   return answer;
 }
 
@@ -472,15 +477,17 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
           }
           // Lot 600: the kind names the structure the read asks for, the
           // strict outline, links and text strings alone pass. Lot 602:
-          // the search kind joins the strict strings.
+          // the search kind joins the strict strings. Lot 603: the
+          // docinfo kind joins them too, it carries the trust scan.
           NSString *kind = args[@"kind"];
           if (![kind isKindOfClass:[NSString class]] ||
               (![kind isEqualToString:@"outline"] &&
                ![kind isEqualToString:@"links"] &&
                ![kind isEqualToString:@"text"] &&
-               ![kind isEqualToString:@"search"])) {
+               ![kind isEqualToString:@"search"] &&
+               ![kind isEqualToString:@"docinfo"])) {
             result([FlutterError errorWithCode:@"macos_worker_invalid_request"
-                                       message:@"kind must be outline, links, text or search"
+                                       message:@"kind must be outline, links, text, search or docinfo"
                                        details:nil]);
             return;
           }

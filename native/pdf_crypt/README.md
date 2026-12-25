@@ -40,4 +40,12 @@ clear document leaves through `pdfc_free_secure` ( lot 390 ).
 The indirect /Length of a stream is resolved in place ( lot 407
 ), no offset of the header moves.
 
+Lot 603 exports `pdfc_inflate` on the same C ABI ( 0 = decoded,
+the caller frees through `pdfc_free`; 1 = refuse, a stream over
+the 64 MiB cap or a broken zlib container; -1 = bad args ): the
+trust scan of the native read role decodes the object streams of
+the file through the inflate the core already owns, and the
+export keeps the memory of the scan bounded where the Dart twin
+answers the whole unbounded decode.
+
 

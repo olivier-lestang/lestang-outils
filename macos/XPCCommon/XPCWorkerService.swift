@@ -90,7 +90,9 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 // Lot 602: the search kind names its query, one strict
                 // string of the password bound without a quote, a
                 // backslash or a control character; the page kinds keep
-                // refusing it.
+                // refusing it. Lot 603: the docinfo kind names the trust
+                // scan, no page and no query rides it, the structure
+                // kinds answer it the same refusal.
                 for key in params.keys {
                     if key != "kind" && key != "page" && key != "query" {
                         reply(XPCRequest.error("invalid_job",
@@ -100,9 +102,9 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 }
                 guard let kind = params["kind"] as? String,
                       kind == "outline" || kind == "links" || kind == "text" ||
-                      kind == "search" else {
+                      kind == "search" || kind == "docinfo" else {
                     reply(XPCRequest.error("invalid_job",
-                        "kind must be outline, links, text or search.") as NSDictionary)
+                        "kind must be outline, links, text, search or docinfo.") as NSDictionary)
                     return
                 }
                 if kind == "text" {

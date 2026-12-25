@@ -4579,6 +4579,35 @@ PDFC_EXPORT int pdfc_session_locked(uint64_t h) {
   } catch (...) { return pdfcFail(__func__, -1); }
 }
 
+/* Lot 603: the inflate of the core for the docinfo scan of the worker,
+   the export of the lot 409 walk ( the fuzz hook of the lot 432 stays a
+   seam of the CI builds alone ). The worker reads the object streams of
+   the skeleton through this door: 0 = decoded, 1 = the stream refuses
+   ( a cap run over included ), -1 = a bad argument; the caller releases
+   the buffer with pdfc_free. The plain content of a document is no
+   secret, the zeroing of the test hook answers the streams of the
+   decrypt pass alone. */
+PDFC_EXPORT int pdfc_inflate(const uint8_t *in, size_t n,
+                            uint8_t **outBuf, size_t *outLen,
+                            size_t cap) {
+  try {
+    if (outBuf) *outBuf = nullptr;
+    if (outLen) *outLen = 0;
+    if (!in || !outBuf || !outLen) return -1;
+    std::string plain;
+    if (!pdfcInflate(in, n, plain, cap)) return 1;
+    const size_t size = plain.empty() ? 1 : plain.size();
+    uint8_t *buf = static_cast<uint8_t *>(malloc(size));
+    if (buf == nullptr) return -1;
+    if (!plain.empty()) {
+      memcpy(buf, plain.data(), plain.size());
+    }
+    *outBuf = buf;
+    *outLen = plain.size();
+    return 0;
+  } catch (...) { return pdfcFail(__func__, -1); }
+}
+
 #if defined(PDFC_TEST_HOOKS)
 /* The seams of the smoke ( -DPDFC_TEST_HOOKS, the CI only; no build of the
    app defines it ): a way to throw on purpose and a way to read the lock

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision, the native channel route in the Lot 597 revision, the tile route of the editor in the Lot 598 revision, the password route of the channel in the Lot 599 revision, the structure reads of the channel in the Lot 600 revision, the page text of the channel in the Lot 601 revision and the search of the channel in the Lot 602 revision)
+Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision, the native channel route in the Lot 597 revision, the tile route of the editor in the Lot 598 revision, the password route of the channel in the Lot 599 revision, the structure reads of the channel in the Lot 600 revision, the page text of the channel in the Lot 601 revision, the search of the channel in the Lot 602 revision and the trust scan of the channel in the Lot 603 revision)
 
 ## Context
 
@@ -412,6 +412,53 @@ the confined pool answers its own refusals, and no search walks an
 in-process path behind the door. The docinfo read needs its own scope
 decision (the trust scan of the domain stays a Dart walk today), the
 signatures read and the pool retirement stay separate lots.
+
+## Lot 603
+
+Lot 603 walks the trust scan to the native door with its own scope
+decision: the `docinfo` kind answers the same supervised read route as
+the structure reads of lot 600, the page text of lot 601 and the
+search of lot 602, so the confined Dart pool keeps only the reading
+calls the channel does not serve yet (signatures). The read parser
+gains the strict `docinfo` kind: it refuses the `page` and the `query`
+of the other kinds, so the role params of a read still name exactly
+one ask. The scan itself is a portable C++ twin of the Dart domain
+(`pdfSkeleton`, `scanDocInfo` of `pdf_skeleton.dart` and
+`doc_info.dart`): the window scan of the file (the whole file under
+head plus tail, else its head plus its tail), the literal string
+parser of the Info fields with the octal, the hex and the escaped
+bytes, the shared decoder of the text strings (the byte order marks,
+the unmarked UTF-16 guess, the latin1 floor and the WinAnsi glyphs of
+the C1 slot), the dictionary parser of the object streams (the
+inflate export `pdfc_inflate` of the crypt core decodes them, a
+refusal of the decompressor answers a scan without the object
+streams, and the export refuses a stream over the 64 MiB cap where
+the Dart twin answers the whole unbounded decode, the honest
+divergence of a bounded native memory), and the exact key order of
+the pool answer rides the info map. The crypt report of the scan
+walks the existing native crypt core (`pdfc_check_password` with the
+empty password, `pdfc_decrypt_perms` for the effective permissions
+when the check produced a 32-byte file key; a refused or hostile
+entry answers the declared /P alone), so no new pdfium symbol joins
+the resolver: the scan walks only the load and the page count the
+read route already owns, and a document pdfium cannot even load
+answers the scan with a zero page count instead of a refusal, the
+honest verdict of an unreadable file. Two honest divergences of the
+native scan are recorded here: the pool scans the possibly decrypted
+sandbox copy of the document (its answers read `encrypted: false` on
+a password-open file), while the native job scans its own per-job
+copy of the original bytes, so the native answer reads
+`encrypted: true` on the same file, the more honest verdict of the
+original document; and the hex pairs of the /Encrypt dictionaries
+refuse a minus sign where the Dart parser crashes on it, the
+fail-closed answer of the native parse. The CI probe of the channel
+scans a real fixture whose Info dictionary carries the probe title
+and the probe producer, so the measured evidence proves the scan
+with its metadata and its honest flags, not an empty answer. A
+refusal of the channel is a refusal: the facade answers null exactly
+like the confined pool answers its own refusals, and no scan walks
+an in-process path behind the door. The signatures read and the pool
+retirement stay separate lots.
 
 ## Consequences
 

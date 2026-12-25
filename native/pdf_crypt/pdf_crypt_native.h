@@ -319,6 +319,21 @@ PDFC_EXPORT int pdfc_decrypt_perms(const uint8_t *fileKey, size_t fileKeyLen,
                                    const uint8_t *perms, size_t permsLen,
                                    int32_t *p, int *encryptMetadata);
 
+/* Lot 603: the inflate of the core for the docinfo scan of the worker
+   ( the object streams of the skeleton ride inflated, pdf_skeleton.dart
+   in the pool ). Same walk and answers as the lot 432 fuzz hook
+   ( pdfc_test_inflate, a CI build alone ): the two header bytes of the
+   zlib wrapper are recognised and skipped when they ride, the Adler-32
+   is NOT verified ( the pass vetoes on what it cannot decode, never on
+   the honesty of a checksum ), a stream that inflates past [cap] is
+   REFUSED, not truncated. 0 = decoded into a malloc'd *outBuf of
+   *outLen bytes the caller releases with pdfc_free, 1 = the stream
+   refuses ( a cap run over or a byte the walk cannot read ),
+   -1 = a bad argument. */
+PDFC_EXPORT int pdfc_inflate(const uint8_t *in, size_t n,
+                            uint8_t **outBuf, size_t *outLen,
+                            size_t cap);
+
 /* Lot 411: the SESSION, the file key never in Dart. The standard
    security handler derives the file key from the password inside the
    core and keeps it there: the caller holds a handle and never a key.

@@ -119,6 +119,22 @@ truncated guess. Every hit carries its page (1 based), its code unit
 range in the page text and its merged character rects, and the rects
 keep the PDF page coordinates (y up) of the reader contract.
 
+Lot 603 widens the `read` role with the trust scan: `--role read
+--role-params {\"kind\":\"docinfo\"}` answers the metadata, the
+dangerous markers and the crypt report of the file as JSON in the
+plain output file. The `docinfo` kind refuses the `page` and the
+`query` keys, so one ask still names exactly one read. The scan is
+the honest C++ twin of the Dart domain: the window scan of the file,
+the Info fields with their octal, hex and escaped bytes, the shared
+decoder of the text strings, the object streams through the inflate
+export of the crypt core (a stream over the 64 MiB cap answers a
+refusal, the scan walks on without it), and the crypt report through
+the existing password check and permission decrypt of the core. A
+document the pinned pdfium cannot even load still answers its scan
+with a zero page count, the honest verdict of an unreadable file, and
+the scan of the original bytes reads `encrypted: true` where the pool
+answered on its possibly decrypted copy, the more honest verdict.
+
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
 policy then uses the Windows fallback reference.
 
@@ -210,8 +226,10 @@ lot 601 the `read` method also answers the page text: the ask carries
 the page of the text kind, and the confined pool keeps only the reads
 the channel does not serve yet (search, docinfo, signatures). Since
 lot 602 the `read` method also answers the search: the ask carries the
-query of the search kind, and the confined pool keeps only the reads
-the channel does not serve yet (docinfo, signatures).
+query of the search kind. Since lot 603 the `read` method also answers
+the trust scan: the ask carries the `docinfo` kind, and the confined
+pool keeps only the reads the channel does not serve yet
+(signatures).
 
 The standalone self-test also exercises the native network SHA-256 handler
 with synthetic bounded input and output files. It also covers CLI overflow and
