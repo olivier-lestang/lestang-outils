@@ -273,11 +273,14 @@ private final class XPCIntegrationProbe {
       // reads of the supervised job, not an empty answer. Lot 601: the
       // page text walks the same door with its page, the fixture
       // carries a real text line. Lot 602: the search walks the same
-      // door with its query, the fixture carries the word twice.
+      // door with its query, the fixture carries the word twice. Lot
+      // 605: the signatures walk the same door with the trusted
+      // fingerprints of the ask, the fixture carries a real /Sig
+      // dictionary.
       var readError: NSString?
       let outlineResponse = XPCWorkerChannel.readDocument(
         atPath: documentURL.path, kind: "outline", page: nil, query: nil,
-        password: nil, error: &readError)
+        trusted: nil, password: nil, error: &readError)
       print("XPC_CHANNEL_READ_DETAIL \(String(describing: outlineResponse))")
       let outlineNodes = outlineResponse?["outline"] as? [[String: Any]]
       let outlineTitle = outlineNodes?.first?["title"] as? String
@@ -288,7 +291,7 @@ private final class XPCIntegrationProbe {
                   "channel-read-outline", outlineResponse as NSDictionary?)
       let linksResponse = XPCWorkerChannel.readDocument(
         atPath: documentURL.path, kind: "links", page: nil, query: nil,
-        password: nil, error: &readError)
+        trusted: nil, password: nil, error: &readError)
       print("XPC_CHANNEL_READ_LINKS_DETAIL \(String(describing: linksResponse))")
       let linksList = linksResponse?["links"] as? [[String: Any]]
       let firstLinkUrl = linksList?.first?["url"] as? String
@@ -302,7 +305,7 @@ private final class XPCIntegrationProbe {
       // of the supervised job, never an empty answer.
       let textResponse = XPCWorkerChannel.readDocument(
         atPath: documentURL.path, kind: "text", page: 1, query: nil,
-        password: nil, error: &readError)
+        trusted: nil, password: nil, error: &readError)
       print("XPC_CHANNEL_TEXT_DETAIL \(String(describing: textResponse))")
       let textString = textResponse?["text"] as? String
       let textRects = textResponse?["rects"] as? [[Any]]
@@ -318,7 +321,7 @@ private final class XPCIntegrationProbe {
       // never an empty answer.
       let searchResponse = XPCWorkerChannel.readDocument(
         atPath: documentURL.path, kind: "search", page: nil, query: "Lestang",
-        password: nil, error: &readError)
+        trusted: nil, password: nil, error: &readError)
       print("XPC_CHANNEL_SEARCH_DETAIL \(String(describing: searchResponse))")
       let searchHits = searchResponse?["hits"] as? [[String: Any]]
       let searchHitOk = searchHits?.count == 2 &&
@@ -337,7 +340,7 @@ private final class XPCIntegrationProbe {
       // supervised job, never an empty answer.
       let docinfoResponse = XPCWorkerChannel.readDocument(
         atPath: documentURL.path, kind: "docinfo", page: nil, query: nil,
-        password: nil, error: &readError)
+        trusted: nil, password: nil, error: &readError)
       print("XPC_CHANNEL_DOCINFO_DETAIL \(String(describing: docinfoResponse))")
       let docinfoInfo = docinfoResponse?["info"] as? [String: Any]
       try require(docinfoResponse?["ok"] as? Bool == true &&
@@ -348,6 +351,26 @@ private final class XPCIntegrationProbe {
                   (docinfoInfo?["pageCount"] as? Int) == 1,
                   "channel-read-docinfo", docinfoResponse as NSDictionary?)
       print("XPC_CHANNEL_DOCINFO_OK")
+      // Lot 605: the signatures read. The fixture carries a real /Sig
+      // dictionary with its CMS, the probe proves the verdict walk of
+      // the supervised job with the trusted fingerprint of the ask,
+      // never an empty answer.
+      let signaturesResponse = XPCWorkerChannel.readDocument(
+        atPath: documentURL.path, kind: "signatures", page: nil, query: nil,
+        trusted: ["1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad"],
+        password: nil, error: &readError)
+      print("XPC_CHANNEL_SIGNATURES_DETAIL \(String(describing: signaturesResponse))")
+      let signaturesList = signaturesResponse?["signatures"] as? [[String: Any]]
+      let firstSignature = signaturesList?.first
+      try require(signaturesResponse?["ok"] as? Bool == true &&
+                  (signaturesResponse?["kind"] as? String) == "signatures" &&
+                  (signaturesList?.isEmpty ?? true) == false &&
+                  (firstSignature?["valid"] as? Bool) == true &&
+                  (firstSignature?["reason"] as? String) == "ok" &&
+                  (firstSignature?["trusted"] as? Bool) == true &&
+                  ((firstSignature?["signer"] as? String)?.contains("Lestang") ?? false),
+                  "channel-read-signatures", signaturesResponse as NSDictionary?)
+      print("XPC_CHANNEL_SIGNATURES_OK")
       print("XPC_CHANNEL_READ_OK")
       return 0
     } catch let error as XPCIntegrationProbeError {

@@ -164,15 +164,18 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
 }
 
 // The read entry of the channel (lot 600, the page text of lot 601, the
-// search of lot 602): the document reads answer the same supervised
-// documents job, the outline, the links, the page text or the search
-// hits of the named kind. The JSON of the worker output rides the reply
+// search of lot 602, the trust scan of lot 603): the document reads
+// answer the same supervised documents job, the outline, the links, the
+// page text, the search hits or the trust scan of the named kind. Lot
+// 605: the signatures kind joins them, it walks the raw signature
+// dictionaries with its trusted fingerprints. The JSON of the worker output rides the reply
 // as a parsed dictionary, a refusal of the transport or of the job is
 // always an error, never a fallback to any in-process read.
 static NSDictionary *XPCChannelReadDocument(NSString *path,
                                             NSString *kind,
                                             NSNumber * _Nullable page,
                                             NSString * _Nullable query,
+                                            NSArray<NSString *> * _Nullable trusted,
                                             NSString * _Nullable password,
                                             NSString * _Nullable * _Nullable error) {
   if (error != NULL) *error = nil;
@@ -184,8 +187,9 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
                       ![kind isEqualToString:@"links"] &&
                       ![kind isEqualToString:@"text"] &&
                       ![kind isEqualToString:@"search"] &&
-                      ![kind isEqualToString:@"docinfo"])) {
-    if (error != NULL) *error = @"the read kind must be outline, links, text, search or docinfo";
+                      ![kind isEqualToString:@"docinfo"] &&
+                      ![kind isEqualToString:@"signatures"])) {
+    if (error != NULL) *error = @"the read kind must be outline, links, text, search, docinfo or signatures";
     return nil;
   }
   // Lot 601: the text kind names its page, the strict integer of the
@@ -194,7 +198,9 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
   // bound without a quote, a backslash or a control character; the
   // page kinds keep refusing it. Lot 603: the docinfo kind names the
   // trust scan, no page and no query rides it, the structure kinds
-  // answer it the same refusal.
+  // answer it the same refusal. Lot 605: the signatures kind names the
+  // signature read, the trusted fingerprints ride it alone, a strict
+  // list of at most 64 lowercase hex strings of 64 characters.
   if ([kind isEqualToString:@"text"]) {
     if (page == nil || page.integerValue < 1 || page.integerValue > 10000 ||
         ![page isKindOfClass:[NSNumber class]]) {
@@ -228,11 +234,52 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
       if (error != NULL) *error = @"the search kind refuses a page";
       return nil;
     }
+  } else if ([kind isEqualToString:@"signatures"]) {
+    // Lot 605: the signatures kind refuses the keys of the other
+    // reads, the trusted list stays the strict hex of the signatures
+    // kind alone.
+    if (page != nil) {
+      if (error != NULL) *error = @"the signatures kind refuses a page";
+      return nil;
+    }
+    if (query != nil) {
+      if (error != NULL) *error = @"the signatures kind refuses a query";
+      return nil;
+    }
+    if (trusted != nil) {
+      if (trusted.count > 64) {
+        if (error != NULL) {
+          *error = @"the trusted list stays inside 64 fingerprints";
+        }
+        return nil;
+      }
+      for (NSString *fp in trusted) {
+        if (fp.length != 64) {
+          if (error != NULL) {
+            *error = @"the trusted fingerprints walk a list of lowercase hex strings of 64 characters";
+          }
+          return nil;
+        }
+        for (NSUInteger fi = 0; fi < fp.length; ++fi) {
+          const unichar unit = [fp characterAtIndex:fi];
+          if (!((unit >= '0' && unit <= '9') ||
+                (unit >= 'a' && unit <= 'f'))) {
+            if (error != NULL) {
+              *error = @"the trusted fingerprints walk a list of lowercase hex strings of 64 characters";
+            }
+            return nil;
+          }
+        }
+      }
+    }
   } else if (page != nil) {
     if (error != NULL) *error = @"the structure kinds refuse a page";
     return nil;
   } else if (query != nil) {
     if (error != NULL) *error = @"the structure kinds refuse a query";
+    return nil;
+  } else if (trusted != nil) {
+    if (error != NULL) *error = @"the structure kinds refuse a trusted list";
     return nil;
   }
   if (password != nil && password.length > 1024) {
@@ -268,6 +315,9 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
   }
   if (query != nil) {
     params[@"query"] = query;
+  }
+  if (trusted != nil) {
+    params[@"trusted"] = trusted;
   }
   NSDictionary *request = @{
     @"jobId" : kXPCChannelReadJobId,
@@ -329,11 +379,14 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
   // Lot 601: the page text answers its string and its character rects,
   // the facade shape check reads them beside the kind. Lot 602: the
   // search answers its hits the same way. Lot 603: the trust scan
-  // answers its info map the same way.
+  // answers its info map the same way. Lot 605: the signatures answer
+  // their verdict list the same way.
   answer[@"text"] = [structureMap objectForKey:@"text"];
   answer[@"rects"] = [structureMap objectForKey:@"rects"];
   answer[@"hits"] = [structureMap objectForKey:@"hits"];
   answer[@"info"] = [structureMap objectForKey:@"info"];
+  // Lot 605: the signatures answer their verdict list the same way.
+  answer[@"signatures"] = [structureMap objectForKey:@"signatures"];
   return answer;
 }
 
@@ -479,15 +532,18 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
           // strict outline, links and text strings alone pass. Lot 602:
           // the search kind joins the strict strings. Lot 603: the
           // docinfo kind joins them too, it carries the trust scan.
+          // Lot 605: the signatures kind joins them too, it carries the
+          // trusted fingerprints of the ask.
           NSString *kind = args[@"kind"];
           if (![kind isKindOfClass:[NSString class]] ||
               (![kind isEqualToString:@"outline"] &&
                ![kind isEqualToString:@"links"] &&
                ![kind isEqualToString:@"text"] &&
                ![kind isEqualToString:@"search"] &&
-               ![kind isEqualToString:@"docinfo"])) {
+               ![kind isEqualToString:@"docinfo"] &&
+               ![kind isEqualToString:@"signatures"])) {
             result([FlutterError errorWithCode:@"macos_worker_invalid_request"
-                                       message:@"kind must be outline, links, text, search or docinfo"
+                                       message:@"kind must be outline, links, text, search, docinfo or signatures"
                                        details:nil]);
             return;
           }
@@ -517,6 +573,28 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
             }
             query = (NSString *)queryValue;
           }
+          // Lot 605: the trusted fingerprints ride the signatures kind
+          // alone, a strict list of strings; the hex and the bound walk
+          // their check below with the kind.
+          NSArray<NSString *> *trusted = nil;
+          id trustedValue = args[@"trusted"];
+          if (trustedValue != nil) {
+            if (![trustedValue isKindOfClass:[NSArray class]]) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"trusted must be a list of strings"
+                                         details:nil]);
+              return;
+            }
+            for (id entry in (NSArray *)trustedValue) {
+              if (![entry isKindOfClass:[NSString class]]) {
+                result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                           message:@"trusted must be a list of strings"
+                                           details:nil]);
+                return;
+              }
+            }
+            trusted = (NSArray<NSString *> *)trustedValue;
+          }
           if ([kind isEqualToString:@"text"]) {
             if (page == nil || page.integerValue < 1 ||
                 page.integerValue > 10000) {
@@ -544,6 +622,19 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
                                          details:nil]);
               return;
             }
+          } else if ([kind isEqualToString:@"signatures"]) {
+            if (page != nil) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"the signatures kind refuses a page"
+                                         details:nil]);
+              return;
+            }
+            if (query != nil) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"the signatures kind refuses a query"
+                                         details:nil]);
+              return;
+            }
           } else if (page != nil) {
             result([FlutterError errorWithCode:@"macos_worker_invalid_request"
                                        message:@"the structure kinds refuse a page"
@@ -552,6 +643,11 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
           } else if (query != nil) {
             result([FlutterError errorWithCode:@"macos_worker_invalid_request"
                                        message:@"the structure kinds refuse a query"
+                                       details:nil]);
+            return;
+          } else if (trusted != nil) {
+            result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                       message:@"the structure kinds refuse a trusted list"
                                        details:nil]);
             return;
           }
@@ -578,7 +674,7 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
           dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
             NSString * _Nullable callError = nil;
             NSDictionary *answer =
-                XPCChannelReadDocument(path, kind, page, query, password, &callError);
+                XPCChannelReadDocument(path, kind, page, query, trusted, password, &callError);
             dispatch_async(dispatch_get_main_queue(), ^{
               if (answer == nil) {
                 result([FlutterError
@@ -614,9 +710,10 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
                                           kind:(NSString *)kind
                                           page:(NSNumber * _Nullable)page
                                          query:(NSString * _Nullable)query
+                                       trusted:(NSArray<NSString *> * _Nullable)trusted
                                       password:(NSString * _Nullable)password
                                          error:(NSString * _Nullable * _Nullable)error {
-  return XPCChannelReadDocument(path, kind, page, query, password, error);
+  return XPCChannelReadDocument(path, kind, page, query, trusted, password, error);
 }
 
 @end
