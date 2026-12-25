@@ -77,6 +77,12 @@ validate_package() (
   codesign -d --entitlements :- "$helper" > "$tmp/Helper.entitlements"
   assert_contains "$tmp/Helper.entitlements" 'com.apple.security.app-sandbox'
   assert_contains "$tmp/Helper.entitlements" 'com.apple.security.inherit'
+  # Lot 594: App Sandbox implies library validation, and the debug build is
+  # ad-hoc signed, so the pinned pdfium library cannot share a Team ID with
+  # the helper yet. The debug helper carries the audited library-validation
+  # exception; a distribution build signs the library with the same Team ID
+  # and drops this key.
+  assert_contains "$tmp/Helper.entitlements" 'com.apple.security.cs.disable-library-validation'
   assert_not_contains "$tmp/Helper.entitlements" 'com.apple.security.network.client'
   assert_not_contains "$tmp/Helper.entitlements" 'com.apple.security.network.server'
   assert_not_contains "$tmp/Helper.entitlements" 'com.apple.security.files.user-selected.read-write'
@@ -85,8 +91,8 @@ validate_package() (
   assert_not_contains "$tmp/Helper.entitlements" 'com.apple.security.cs.allow-jit'
   assert_not_contains "$tmp/Helper.entitlements" 'com.apple.security.files.bookmarks.document-scope'
   helper_keys="$(grep -o '<key>com\.apple\.security\.[^<]*' "$tmp/Helper.entitlements" | grep -v 'temporary-exception' | awk 'END { print NR }' || true)"
-  if [[ "$helper_keys" != '2' ]]; then
-    echo "::error::Helper must keep exactly app-sandbox and inherit entitlements (found $helper_keys)" >&2
+  if [[ "$helper_keys" != '3' ]]; then
+    echo "::error::Helper must keep exactly app-sandbox, inherit and the debug library-validation exception (found $helper_keys)" >&2
     exit 1
   fi
   local entitlement_file
