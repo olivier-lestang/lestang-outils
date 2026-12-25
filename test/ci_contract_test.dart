@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (66 pins of 311-605).
+   the living comment walks here too (70 pins of 311-605).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -4074,6 +4074,19 @@ void main() {
         expect(fixture, contains('/ByteRange'));
         expect(fixture, contains('/Contents <'));
         expect(fixture, contains('/Info 10 0 R'));
+      });
+
+      test('the honest CLI refusals answer through the result file', () {
+        // Lot 605: the first probe run answered a bare result_missing:
+        // the doubled comma of the trusted params walked the worker
+        // into a CLI refusal that wrote no result file. The template
+        // owns the comma now and every CLI refusal writes the honest
+        // structured result.
+        expect(service, contains('trustedJson = "\\"trusted\\":[" +'));
+        expect(service, isNot(contains('trustedJson = ",\\"trusted')));
+        expect(worker, isNot(contains('return EmitRefusal(request, result);')));
+        expect(worker,
+            contains('return EmitRefusal(request, result, result_json_path);'));
       });
 
       test('the CI graph and the lot ceiling stay intact', () {

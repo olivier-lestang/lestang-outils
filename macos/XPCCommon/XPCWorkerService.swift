@@ -158,7 +158,12 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 } else if kind == "signatures" {
                     // Lot 605: the signatures kind refuses the keys of
                     // the other reads, the trusted list stays the strict
-                    // hex of the signatures kind alone.
+                    // hex of the signatures kind alone. Lot 605: the comma
+                    // after the kind rides the template alone, the trusted
+                    // string never starts with its own comma: a doubled
+                    // comma walks the worker into an invalid params
+                    // refusal that writes no result file, and the service
+                    // answers a bare result_missing.
                     if params["page"] != nil {
                         reply(XPCRequest.error("invalid_job",
                             "the signatures kind refuses a page.") as NSDictionary)
@@ -190,7 +195,7 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                             }
                         }
                         let fps = trustedList.compactMap { $0 as? String }
-                        trustedJson = ",\"trusted\":[" +
+                        trustedJson = "\"trusted\":[" +
                             fps.map({ "\"\($0)\"" }).joined(separator: ",") + "]"
                     }
                     if trustedJson.isEmpty {

@@ -5817,6 +5817,11 @@ int main(int argc, char** argv) {
   std::string result_json_path;
   bool have_role = false;
 
+  // Lot 605: a refusal of the argument walk answers through the
+  // structured result file as soon as --result-json is known, so the
+  // service reports the honest refusal instead of a bare result_missing.
+  // A refusal that fires before the option is parsed keeps the empty
+  // default and writes nothing.
   for (int i = 1; i < argc; ++i) {
     const std::string argument = argv[i];
     if (argument == "--help" || argument == "-h") {
@@ -5834,7 +5839,7 @@ int main(int argc, char** argv) {
           lestang::worker::kExitInvalidRequest,
           "invalid_request",
           "missing value for command-line option"};
-      return EmitRefusal(request, result);
+      return EmitRefusal(request, result, result_json_path);
     }
 
     if (argument == "--job-id") {
@@ -5845,7 +5850,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "role must be render, read, ocr, image or network"};
-        return EmitRefusal(request, result);
+        return EmitRefusal(request, result, result_json_path);
       }
       have_role = true;
     } else if (argument == "--build-mode") {
@@ -5855,7 +5860,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "build_mode must be debug, profile or release"};
-        return EmitRefusal(request, result);
+        return EmitRefusal(request, result, result_json_path);
       }
     } else if (argument == "--total-ram-mib") {
       if (!ParseNonNegative(value, &request.total_ram_mib)) {
@@ -5863,7 +5868,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "total_ram_mib must be a non-negative integer"};
-        return EmitRefusal(request, result);
+        return EmitRefusal(request, result, result_json_path);
       }
     } else if (argument == "--result-json") {
       result_json_path = value;
@@ -5877,7 +5882,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "memory_mib must be a non-negative integer"};
-        return EmitRefusal(request, result);
+        return EmitRefusal(request, result, result_json_path);
       }
     } else if (argument == "--cpu-seconds") {
       if (!ParseNonNegative(value, &request.limits.cpu_seconds)) {
@@ -5885,7 +5890,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "cpu_seconds must be a non-negative integer"};
-        return EmitRefusal(request, result);
+        return EmitRefusal(request, result, result_json_path);
       }
     } else if (argument == "--max-input-bytes") {
       if (!ParseNonNegative(value, &request.limits.max_input_bytes)) {
@@ -5893,7 +5898,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "max_input_bytes must be a non-negative integer"};
-        return EmitRefusal(request, result);
+        return EmitRefusal(request, result, result_json_path);
       }
     } else if (argument == "--max-output-bytes") {
       if (!ParseNonNegative(value, &request.limits.max_output_bytes)) {
@@ -5901,7 +5906,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "max_output_bytes must be a non-negative integer"};
-        return EmitRefusal(request, result);
+        return EmitRefusal(request, result, result_json_path);
       }
     } else if (argument == "--max-processes") {
       if (!ParseNonNegative(value, &request.limits.max_processes)) {
@@ -5909,7 +5914,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "max_processes must be a non-negative integer"};
-        return EmitRefusal(request, result);
+        return EmitRefusal(request, result, result_json_path);
       }
     } else if (argument == "--wall-clock-seconds") {
       if (!ParseNonNegative(value, &request.limits.wall_clock_seconds)) {
@@ -5917,7 +5922,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "wall_clock_seconds must be a non-negative integer"};
-        return EmitRefusal(request, result);
+        return EmitRefusal(request, result, result_json_path);
       }
     } else if (argument == "--password-file") {
       // Lot 599: the opening secret of the document never rides the
@@ -5931,7 +5936,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "the password file cannot be read"};
-        return EmitRefusal(request, result);
+        return EmitRefusal(request, result, result_json_path);
       }
       secret.seekg(0, std::ios::end);
       const std::streamoff secret_size = secret.tellg();
@@ -5940,7 +5945,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "the password file exceeds the accepted size"};
-        return EmitRefusal(request, result);
+        return EmitRefusal(request, result, result_json_path);
       }
       secret.seekg(0, std::ios::beg);
       std::string secret_text(static_cast<size_t>(secret_size), '\0');
@@ -5950,7 +5955,7 @@ int main(int argc, char** argv) {
             lestang::worker::kExitInvalidRequest,
             "invalid_request",
             "the password file cannot be read"};
-        return EmitRefusal(request, result);
+        return EmitRefusal(request, result, result_json_path);
       }
       request.password = secret_text;
     } else if (argument == "--role-params") {
@@ -5970,7 +5975,7 @@ int main(int argc, char** argv) {
               lestang::worker::kExitInvalidRequest,
               "invalid_request",
               "role params must be a compact JSON object of kind"};
-          return EmitRefusal(request, result);
+          return EmitRefusal(request, result, result_json_path);
         }
       } else {
         RenderJobParams parsed_params;
@@ -5980,7 +5985,7 @@ int main(int argc, char** argv) {
               lestang::worker::kExitInvalidRequest,
               "invalid_request",
               "role params must be a compact JSON object of page and dpi"};
-          return EmitRefusal(request, result);
+          return EmitRefusal(request, result, result_json_path);
         }
       }
       request.role_params = value;
@@ -5989,7 +5994,7 @@ int main(int argc, char** argv) {
           lestang::worker::kExitInvalidRequest,
           "invalid_request",
           "unknown command-line option"};
-      return EmitRefusal(request, result);
+      return EmitRefusal(request, result, result_json_path);
     }
   }
 
@@ -5998,7 +6003,7 @@ int main(int argc, char** argv) {
         lestang::worker::kExitInvalidRequest,
         "invalid_request",
         "role is required"};
-    return EmitRefusal(request, result);
+    return EmitRefusal(request, result, result_json_path);
   }
 
   const JobResult result = lestang::worker::RunJob(request);
@@ -6008,7 +6013,7 @@ int main(int argc, char** argv) {
       const JobResult write_failure{
           lestang::worker::kExitJobCallbackFailed, "result_write_failed",
           "cannot write the structured worker result"};
-      return EmitRefusal(request, write_failure);
+      return EmitRefusal(request, write_failure, result_json_path);
     }
     return 0;
   }
