@@ -496,8 +496,9 @@ if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
      ! grep -qF 'XPC_CHANNEL_SEARCH_OK' "$render_log" || \
      ! grep -qF 'XPC_CHANNEL_DOCINFO_OK' "$render_log" || \
      ! grep -qF 'XPC_CHANNEL_SIGNATURES_OK' "$render_log" || \
+     ! grep -qF 'XPC_CHANNEL_PAGES_OK' "$render_log" || \
      ! grep -qF 'XPC_CHANNEL_READ_OK' "$render_log"; then
-    echo "::error::the supervised pdfium render probe did not prove the real PDF, the production render job, the native channel route and the native channel reads ( structure, text, search, trust scan and signatures )" >&2
+    echo "::error::the supervised pdfium render probe did not prove the real PDF, the production render job, the native channel route and the native channel reads ( structure, text, search, trust scan, signatures and the open ask )" >&2
     exit 1
   fi
 

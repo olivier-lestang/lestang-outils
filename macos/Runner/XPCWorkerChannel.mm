@@ -211,7 +211,9 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
 // answer the same supervised documents job, the outline, the links, the
 // page text, the search hits or the trust scan of the named kind. Lot
 // 605: the signatures kind joins them, it walks the raw signature
-// dictionaries with its trusted fingerprints. The JSON of the worker output rides the reply
+// dictionaries with its trusted fingerprints. Lot 611: the pages kind
+// joins them, it answers the open ask of the facade with the page
+// count, the page sizes and the crypt report of the document. The JSON of the worker output rides the reply
 // as a parsed dictionary, a refusal of the transport or of the job is
 // always an error, never a fallback to any in-process read.
 static NSDictionary *XPCChannelReadDocument(NSString *path,
@@ -231,19 +233,23 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
                       ![kind isEqualToString:@"text"] &&
                       ![kind isEqualToString:@"search"] &&
                       ![kind isEqualToString:@"docinfo"] &&
-                      ![kind isEqualToString:@"signatures"])) {
-    if (error != NULL) *error = @"the read kind must be outline, links, text, search, docinfo or signatures";
+                      ![kind isEqualToString:@"signatures"] &&
+                      ![kind isEqualToString:@"pages"])) {
+    if (error != NULL) *error = @"the read kind must be outline, links, text, search, docinfo, signatures or pages";
     return nil;
   }
   // Lot 601: the text kind names its page, the strict integer of the
   // render parser; the structure kinds keep refusing it. Lot 602: the
   // search kind names its query, one strict string of the password
   // bound without a quote, a backslash or a control character; the
-  // page kinds keep refusing it. Lot 603: the docinfo kind names the
+  // the page kinds keep refusing it. Lot 603: the docinfo kind names the
   // trust scan, no page and no query rides it, the structure kinds
   // answer it the same refusal. Lot 605: the signatures kind names the
   // signature read, the trusted fingerprints ride it alone, a strict
   // list of at most 64 lowercase hex strings of 64 characters.
+  // Lot 611: the pages kind names the open ask alone, the page, the
+  // query and the trusted list keep refusing it below, so the kinds of
+  // the read stay isolated.
   if ([kind isEqualToString:@"text"]) {
     if (page == nil || page.integerValue < 1 || page.integerValue > 10000 ||
         ![page isKindOfClass:[NSNumber class]]) {
@@ -430,6 +436,12 @@ static NSDictionary *XPCChannelReadDocument(NSString *path,
   answer[@"info"] = [structureMap objectForKey:@"info"];
   // Lot 605: the signatures answer their verdict list the same way.
   answer[@"signatures"] = [structureMap objectForKey:@"signatures"];
+  // Lot 611: the pages kind answers the open ask of the facade, the
+  // page count, the page sizes and the crypt report ride the same
+  // shape check of the Dart door.
+  answer[@"pages"] = [structureMap objectForKey:@"pages"];
+  answer[@"sizes"] = [structureMap objectForKey:@"sizes"];
+  answer[@"crypt"] = [structureMap objectForKey:@"crypt"];
   return answer;
 }
 
@@ -590,7 +602,8 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
           // the search kind joins the strict strings. Lot 603: the
           // docinfo kind joins them too, it carries the trust scan.
           // Lot 605: the signatures kind joins them too, it carries the
-          // trusted fingerprints of the ask.
+          // trusted fingerprints of the ask. Lot 611: the pages kind
+          // joins them too, it carries the open ask of the facade.
           NSString *kind = args[@"kind"];
           if (![kind isKindOfClass:[NSString class]] ||
               (![kind isEqualToString:@"outline"] &&
@@ -598,9 +611,10 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
                ![kind isEqualToString:@"text"] &&
                ![kind isEqualToString:@"search"] &&
                ![kind isEqualToString:@"docinfo"] &&
-               ![kind isEqualToString:@"signatures"])) {
+               ![kind isEqualToString:@"signatures"] &&
+               ![kind isEqualToString:@"pages"])) {
             result([FlutterError errorWithCode:@"macos_worker_invalid_request"
-                                       message:@"kind must be outline, links, text, search, docinfo or signatures"
+                                       message:@"kind must be outline, links, text, search, docinfo, signatures or pages"
                                        details:nil]);
             return;
           }

@@ -312,6 +312,25 @@ Map<String, dynamic>? nativeDocInfoOf(Map<String, dynamic> raw) {
   return info;
 }
 
+/// Lot 611: the shape check of a native open answer. The ok signal,
+/// the pages kind, the page count and the size of every page must all
+/// answer, any other shape is an honest refusal ( null ), never a
+/// guessed document.
+WorkerDoc? nativeOpenDocOf(Map<String, dynamic> raw, String path) {
+  if (raw['ok'] is! bool || raw['ok'] != true) return null;
+  if (raw['kind'] != 'pages') return null;
+  final pages = raw['pages'];
+  if (pages is! int || pages < 0) return null;
+  final doc = WorkerDoc.fromMap(<String, dynamic>{
+    'path': path,
+    'pages': pages,
+    'sizes': raw['sizes'],
+    'crypt': raw['crypt'],
+  });
+  if (doc == null || doc.sizes.length != pages) return null;
+  return doc;
+}
+
 /// Lot 605: the shape check of a native signatures answer. The ok
 /// signal, the signatures kind and the verdict list must all answer,
 /// every other shape is an honest refusal ( null ), never a guessed
@@ -1246,7 +1265,9 @@ class _PdfWorkerShard {
     Lot 602: the search joins the served asks. Lot 603: the trust
     scan joins them too, the shards answer signatures alone on
     macOS. Lot 605: the signatures join them too, the shards answer
-    no read on macOS. */
+    no read on macOS. Lot 611: the open walks the native door too,
+    the pool leaves macOS entirely, the shards of Windows and Linux
+    answer the platform alone. */
 class PdfRenderClient {
   PdfRenderClient._(this._shards);
 
@@ -1287,8 +1308,13 @@ class PdfRenderClient {
   /* lot 463: the queue of the tiles. At most one ask per shard walks
      at once and the highest priority leaves first, so the page on
      stage passes the thumbnails of the rail and the pages a travel
-     crossed instead of queueing behind them */
-  late final _TileQueue _tileQueue = _TileQueue(_shards.length);
+     crossed instead of queueing behind them.
+     Lot 611: macOS owns no shard any more, the native channel answers
+     the tile asks of the platform and the queue keeps its priority
+     order with the lanes of a small pool, a queue of zero lanes would
+     answer no ask at all. */
+  late final _TileQueue _tileQueue =
+      _TileQueue(_shards.isEmpty ? 2 : _shards.length);
 
   /* lot 231: the single flight of the tiles: the scroll asks the
      same page many times inside its debounce, the first flight
@@ -1329,6 +1355,11 @@ class PdfRenderClient {
   Timer? _idleWalk;
   /// The last sweep of the sandbox folders ( lot 430 ).
   DateTime? _lastSweep;
+  /* Lot 611: the base folder of the sweep on macOS, the folder the
+     spawn of the retired pool used to walk ( the container folder or
+     the system temp ); the pool reads the parent of the workDir of
+     its front shard instead. */
+  String? _nativeSweepBase;
   bool _idleSleeping = false;
   DateTime _lastActivity = DateTime.now();
 
@@ -1370,6 +1401,55 @@ class PdfRenderClient {
   /// one walks the pool short: the machine of two cores asks
   /// nothing it cannot hold and the front carries the tiles alone.
   static Future<PdfRenderClient> start() async {
+    /* Lot 611: on macOS the pool is RETIRED. The open, the tiles and
+       every read walk the supervised native channel ( the render
+       since lot 598, the reads since lot 600, the open here ), so
+       the start spawns no shard, copies no sandbox document and
+       starts no sandbox-exec: the budgets, the tile cache, the
+       memory watch and the idle walk stay, the folders of the runs
+       that died keep their sweep. Windows and Linux keep their
+       confined pool below. */
+    if (Platform.isMacOS) {
+      final ram = await machineRamMb();
+      final tier = machineTierOf(ram, Platform.numberOfProcessors);
+      final batt = await batteryInfo();
+      final onBattery = batt != null
+          ? !batt.charging
+          : await powerSource() == PowerSource.battery;
+      var budgets = budgetsFor(tier, ram,
+          poolSizeFor(Platform.numberOfProcessors));
+      if (onBattery && budgets.prefetch) {
+        budgets = budgets.copyWith(prefetch: false);
+      }
+      final client = PdfRenderClient._(const []);
+      client._budgets = budgets;
+      client._tiles = TileLru(budgetBytes: budgets.tileBudgetBytes);
+      client._nativeSweepBase =
+          await containerWorkDir() ?? Directory.systemTemp.path;
+      /* lot 416, lot 417, lot 430: the sweep of the folders of the
+         runs that died keeps walking: the freshness of the stamp
+         guards the live runs of the other workers ( image, OCR,
+         network ), a folder without a fresh stamp belongs to a run
+         that died. */
+      unawaited(sweepDeadSandboxDirs(
+        basePath: client._nativeSweepBase!,
+        keep: const {},
+        log: renderDebugLog,
+      ));
+      client._lastSweep = DateTime.now();
+      renderDebugLog('pool start: macOS owns no shard any more, the '
+          'native channel answers the PDF');
+      renderDebugLog('machine profile: tier=$tier '
+          'ram=${ram ?? 'null'}MB batt=${batt?.level} '
+          'battery=$onBattery '
+          'pool=0 tile=${budgets.tileBudgetBytes} '
+          'prefetch=${budgets.prefetch}');
+      client._startMemoryWatch();
+      client._startIdleWalk();
+      renderStats.update(
+          poolSize: 0, tileBudgetBytes: budgets.tileBudgetBytes);
+      return client;
+    }
     final front = await _PdfWorkerShard.start();
     /* lot 242, lot 610: the profile of the machine decides the pool,
        the cache and the prefetch, a laptop on battery skips the
@@ -1492,8 +1572,11 @@ class PdfRenderClient {
       return;
     }
     _lastSweep = now;
+    final String sweepBasePath = _shards.isNotEmpty
+        ? Directory(_shards.first.workDir).parent.path
+        : (_nativeSweepBase ?? Directory.systemTemp.path);
     unawaited(sweepDeadSandboxDirs(
-      basePath: Directory(_shards.first.workDir).parent.path,
+      basePath: sweepBasePath,
       keep: {for (final s in _shards) s.workDir},
       log: renderDebugLog,
     ));
@@ -1552,13 +1635,22 @@ class PdfRenderClient {
   }
 
   /// The process of the front shard ( lot 230 ): the diagnostics
-  /// of the run read the worker that owns the page on stage.
-  SandboxedProcess get process => _shards[_front].process;
+  /// of the run read the worker that owns the page on stage. Lot 611:
+  /// macOS owns no shard any more, the retired pool answers the
+  /// honest refusal of the getter, never a crash of an empty list.
+  SandboxedProcess get process {
+    if (_shards.isEmpty) {
+      throw StateError('the macOS client owns no worker process');
+    }
+    return _shards[_front].process;
+  }
 
   /// Opens a PDF on the FRONT shard, which answers the caller ( lot
   /// 230 ). The shards behind open their own copy on demand ( lot
   /// 418 ): a shard that refuses answers nothing, the routing skips
   /// it and the front carries the tiles alone until it comes back.
+  /// Lot 611: on macOS the open rides the pages kind of the native
+  /// read door instead, the pool owns no shard on the platform.
   Future<WorkerDoc?> open(String path,
       {String? password, void Function(String reason)? onRefused})
       async {
@@ -1570,6 +1662,21 @@ class PdfRenderClient {
         s.setIdleSleep(false);
       }
       _startMemoryWatch();
+    }
+    /* Lot 611: on macOS the open walks the native channel, the pages
+       kind of the read role answers the page count, the sizes and
+       the crypt report of the document; the confined pool answers
+       the open of Windows and Linux below. */
+    if (Platform.isMacOS) {
+      final nativeDoc = await _openNative(path,
+          password: password, onRefused: onRefused);
+      if (nativeDoc == null) return null;
+      _openPaths.add(path);
+      _pageCounts[path] = nativeDoc.pageCount;
+      if (password != null && password.isNotEmpty) {
+        _passwords[path] = password;
+      }
+      return nativeDoc;
     }
     final w = await _shards[_front].open(path,
         password: password, onRefused: onRefused);
@@ -1920,6 +2027,39 @@ class PdfRenderClient {
       return const [];
     }
     return list;
+  }
+
+  /* Lot 611: the native channel open of macOS. The ask walks the
+     pages kind of the read door with the secret of the document, the
+     answer walks the shape check then the pure protocol parse. A
+     refusal of the channel is a refusal: a locked document answers
+     the honest password word the dialog of the screen reads, a
+     broken file keeps its own, exactly the words the confined pool
+     answers when its own door refuses. */
+  Future<WorkerDoc?> _openNative(String path,
+      {String? password, void Function(String reason)? onRefused}) async {
+    final r = await readPdfStructure(MacosWorkerReadRequest(
+        path: path, kind: 'pages',
+        password: password != null && password.isNotEmpty
+            ? password
+            : null));
+    if (!r.ok || r.kind != 'pages') {
+      renderDebugLog('native open refused ( ${r.errorCode} ): '
+          '${r.message}');
+      onRefused?.call(
+          r.errorCode == 'password_refused' ? 'password' : 'broken');
+      return null;
+    }
+    final nativeDoc = nativeOpenDocOf(r.raw, path);
+    if (nativeDoc == null) {
+      renderDebugLog('native open refused: the pages answer does not '
+          'walk its shape');
+      onRefused?.call('broken');
+      return null;
+    }
+    renderDebugLog('open done: ${nativeDoc.pageCount} pages in the '
+        'native channel');
+    return nativeDoc;
   }
 
   /// Renders one page to RAW BGRA pixels, the routing of the pool

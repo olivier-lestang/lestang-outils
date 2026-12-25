@@ -179,6 +179,19 @@ supervised job answers the converted bytes with the measured header
 evidence. The channel route and the Dart facade of the image asks
 walk their own later lot.
 
+Lot 611 lands the open ask: the `pages` kind joins the `read` role
+(`--role read --role-params '{"kind":"pages"}'`), one strict kind
+string with no page, no query and no trusted list, and the worker
+answers the page count, the size of every page and the crypt report of
+the `/Encrypt` with the supplied password ( the password itself never
+rides the answer ). A locked document keeps the honest
+`password_refused` of the load, a document over the `kMaxOpenPages`
+budget of 10000 pages answers the honest `read_failed` refusal, and
+the standalone self-test accepts the kind and refuses its page, query
+and trusted keys. The Dart pool of the PDF facade retires on macOS:
+the open walks the native door, no shard, no sandbox copy and no
+`sandbox-exec` profile spawns for a PDF ask on the platform any more.
+
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
 policy then uses the Windows fallback reference.
 
@@ -276,8 +289,12 @@ lot 602 the `read` method also answers the search: the ask carries the
 query of the search kind. Since lot 603 the `read` method also answers
 the trust scan: the ask carries the `docinfo` kind. Since lot 605
 the `read` method also answers the signatures: the ask carries the
-`signatures` kind and its `trusted` fingerprints, and the confined
-pool keeps no read on macOS anymore.
+`signatures` kind and its `trusted` fingerprints. Since lot 611 the
+`read` method also answers the open ask: the `pages` kind carries the
+page count, the page sizes and the crypt report of the document, and
+the confined pool leaves macOS entirely ( the facade spawns no shard,
+no sandbox copy and no `sandbox-exec` profile for a PDF ask on the
+platform any more ).
 
 The standalone self-test also exercises the native network SHA-256 handler
 with synthetic bounded input and output files. It also covers CLI overflow and
@@ -293,4 +310,8 @@ image handler of lot 606 answers its honest `image_failed` refusal there
 (the self-test job names no readable input image). The macOS self-test also
 pins the core parity of the stb subset: the synthetic pixels walk the
 encode, the probe and the convert of the real image core, and a WebP
-header answers the `no_codec` refusal of the capability macros.
+header answers the `no_codec` refusal of the capability macros. The
+read params self-test of lot 611 accepts the `pages` kind and refuses
+its page, query and trusted keys, and the crypt report self-test walks
+a supplied password while keeping the exact key order of the domain
+report.
