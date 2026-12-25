@@ -37,7 +37,9 @@ import 'package:lestang_outils/features/pdf_reading/domain/page_text.dart'
     show PageTextRaw;
 import 'package:lestang_outils/render_worker/pdf_render_client.dart';
 import 'package:lestang_outils/render_worker/pdf_worker_protocol.dart'
-    show WorkerDoc, clampScaleToPixelBudget, kGiantTilePixels;
+    show WorkerDoc;
+import 'package:lestang_outils/core/machine_profile.dart'
+    show overviewScaleOf;
 
 import 'ocr_client.dart';
 import 'ocr_diag.dart';
@@ -59,6 +61,13 @@ const List<int> kOcrProbeCaps = <int>[1568, 4000];
 /// makes. Lot 479: the walk no longer freezes that number, every page
 /// takes the scale of `ocrRasterScale` unless the measure pins one.
 const double kOcrProbeDpi = 300;
+
+/// Lot 609: the pixel budget of the raster of the OCR probe ( ADR
+/// 0017 ): the ceiling of the protocol left with the JPEG road it
+/// guarded, the probe owns its fit scale now through
+/// `overviewScaleOf`, the same 16 megapixels of air the lot 232
+/// gave its whole-page answers.
+const int kOcrRasterPixels = 16 * 1024 * 1024;
 
 /// The configuration of one run of the probe.
 class OcrProbeConfig {
@@ -249,14 +258,18 @@ Future<void> ocrProbeCap(
     final width = sizes.isNotEmpty ? sizes[0] : 595.0;
     final height = sizes.length > 1 ? sizes[1] : 842.0;
     /* the scale we ASK of the pool and the scale the raster really
-       has: the profile of the machine ( lot 242 ) and the pixel budget
-       of the worker ( the lot 232 clamps every answer at
-       kGiantTilePixels ) sit between the two. The words of the layer
-       and the boxes of the models map through the SECOND, otherwise the
-       measure of a lightened machine, or of a pinned 600 dpi, compares
-       two geometries the pool never rendered. */
-    final asked = clampScaleToPixelBudget(
-        width, height, cfg.rasterScale(width, height), kGiantTilePixels);
+       has: the profile of the machine ( lot 242 ) and the raster
+       budget of the probe sit between the two. The words of the
+       layer and the boxes of the models map through the SECOND,
+       otherwise the measure of a lightened machine, or of a pinned
+       600 dpi, compares two geometries the pool never rendered.
+       Lot 609: the ceiling of the protocol left with the JPEG road
+       it guarded ( ADR 0017 ); the probe owns its fit now: an
+       adjustment CHOSEN by this caller ( the pixel budget of the
+       raster of the OCR, the same air the lot 232 gave ), never a
+       ceiling IMPOSED by the worker. */
+    final asked = overviewScaleOf(
+        width, height, cfg.rasterScale(width, height), kOcrRasterPixels);
     final scale = asked * client.renderScaleFactor;
     final clock = Stopwatch()..start();
     Uint8List? jpeg;

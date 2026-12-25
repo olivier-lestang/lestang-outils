@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (1 pins of 311-608).
+   the living comment walks here too (1 pins of 311-609).
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -2088,12 +2088,14 @@ void main() {
       });
 
       test('the policy never passes the budget of the worker', () {
-        /* the worker of the render clamps every answer to kGiantTilePixels
-           ( 16 777 216 pixels, lot 232 ): the long side of the policy is
-           capped at 4000 and the short side never passes the long one, so
-           the widest raster the policy asks is 4000 by 4000, 16,0 Mpx. The
-           raster we ask is therefore always the raster we get, and a
-           measure never maps boxes through a size the worker refused */
+        /* lot 609: the ceiling of the lot 232 left the protocol ( ADR
+           0017 ), the probe owns its fit now ( kOcrRasterPixels, the
+           same 16 777 216 pixels of air ): the long side of the policy
+           is capped at 4000 and the short side never passes the long
+           one, so the widest raster the policy asks is 4000 by 4000,
+           16,0 Mpx. The raster we ask is therefore always the raster
+           we get, and a measure never maps boxes through a size the
+           fit refused */
         const budget = 16777216;
         for (final page in <List<double>>[
           <double>[4000, 4000],
@@ -2133,10 +2135,10 @@ void main() {
 
       test('the probe walks the policy unless the measure pins a dpi', () {
         final probe = File('lib/pdf_editor/ocr/ocr_probe.dart').readAsStringSync();
-        expect(probe, contains('final asked = clampScaleToPixelBudget('),
-            reason: 'the probe renders at the scale of the configuration without '
-                'the pixel budget of the worker, so a measure of the policy '
-                'compares two geometries the pool never rendered');
+        expect(probe, contains('final asked = overviewScaleOf('),
+            reason: 'lot 609: the ceiling left the protocol ( ADR 0017 ), the '
+                'probe owns its fit scale now, so a measure of the policy '
+                'compares the geometries the pool really rendered');
         expect(probe, contains('final scale = asked * client.renderScaleFactor;'),
             reason: 'the measure maps its layer and its boxes through the asked '
                 'scale, so a lightened machine compares two geometries the pool '
@@ -4847,7 +4849,7 @@ void main() {
            ceiling, the pin walks with the living comment, the lot 531
            moved it the same way, the lot 533 moved it once more, the
            lot 534 moves it again */
-        expect(ci, contains('311-608'));
+        expect(ci, contains('311-609'));
       });
 
       testWidgets('the options dialog answers the chosen quality',

@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-608).
+   the living comment walks here too (0 pins of 311-609).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -857,11 +857,30 @@ void main() {
           'client.decodeRgb(bytes)',
           'client.resizeRgb(',
           'client.encodeRgb(',
-          'resized image exceeds the pixel budget',
           'maxSide: convertMaxSide',
         ]) {
           expect(worker, contains(pin));
         }
+      });
+
+      test('the worker reduces an over-budget image instead of refusing ( lot 609 )', () {
+        /* ADR 0017, the road of Chrome's ImageDecoder: an honest
+           photo over the budgets downsamples into them and the
+           answer reports the reduction; the bomb guard of the core
+           keeps refusing the headers its decoder would refuse and
+           the final invariant keeps its guard */
+        for (final pin in <String>[
+          'imageWorkerFitDims(',
+          'mode: imgcResizeFitBox',
+          "'reduced': reduced",
+        ]) {
+          expect(worker, contains(pin));
+        }
+        expect(worker, isNot(contains('resized image exceeds the pixel budget')),
+            reason: 'lot 609: the resize road downsamples into the budget, '
+                'the refusal of the lot 520 walks out');
+        expect(worker, contains('decoded image exceeds the pixel budget'),
+            reason: 'the final invariant keeps its guard on the answer');
       });
 
       test('the CI keeps the lot proven', () {

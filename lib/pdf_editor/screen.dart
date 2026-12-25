@@ -6,6 +6,12 @@
    archived ( temp/lot-285-old-editor ), this one replaces it.
    Lot 336: the rendered page moved to ui/viewer/rendered_page.dart,
    the screen sheds its first block past 2 500 lines.
+   Lot 609: the stage renders the visible area in RAW crops (
+   ADR 0017 ): the screen owns the ValueNotifier of the visible
+   window the viewer publishes, the page on stage rides the new
+   VisiblePage widget, the JPEG road stays the road of the rail
+   and of the print dialog and owns its own fit scale (
+   overviewScaleOf ), the zoom ceiling walks to 1000 %.
     */
 
 import 'dart:async';
@@ -22,7 +28,7 @@ import 'package:printing/printing.dart' show Printing;
 import 'package:lestang_outils/core/backup.dart' show saveBytesAs;
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/machine_profile.dart'
-    show tileBudgetFor;
+    show tileBudgetFor, kOverviewTilePixels, overviewScaleOf;
 import 'package:lestang_outils/core/memory.dart' show systemMemory;
 import 'package:lestang_outils/core/os_sandbox/image_worker_client.dart';
 import 'package:lestang_outils/core/os_sandbox/image_worker_protocol.dart'
@@ -412,6 +418,14 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
   final TileLru _pageCache =
       TileLru(budgetBytes: tileBudgetFor(_machineRamMb()));
 
+  /// Lot 609: the visible window of the stage, page-local rects in
+  /// logical pixels published by the viewer after every travel (
+  /// ADR 0017 ). The raw cells of [VisiblePage] listen: the window
+  /// tells the grid what to render and what to evict, the memory
+  /// follows the viewport the way Chrome's tiling does.
+  final ValueNotifier<Map<int, Rect>?> _stageVisible =
+      ValueNotifier(null);
+
   /// The ram of the machine in megabytes, null where the platform
   /// keeps its memory silent.
   static int? _machineRamMb() {
@@ -772,6 +786,7 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
     _findFocus.removeListener(_onFindFocus);
     _findFocus.dispose();
     _findCtrl.dispose();
+    _stageVisible.dispose();
     _signals.dispose();
     _authorTimer?.cancel();
     _draftTimer?.cancel();
@@ -1789,8 +1804,22 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
           builder: (c) => PdfPrintSelectionDialog(
             translator: t.call,
             pageCount: d.pageCount,
-            thumbnail: (i) =>
-                client.renderJpeg(path, i + 1, 0.25, pri: 2),
+            thumbnail: (i) {
+              final s = i >= 0 &&
+                      i < d.sizes.length &&
+                      d.sizes[i].length >= 2
+                  ? d.sizes[i]
+                  : const [595.0, 842.0];
+              /* lot 609: the dialog owns its fit: a giant page asks
+                 the scale that fits its own pixel budget (
+                 overviewScaleOf of the machine profile, ADR 0017 ),
+                 never the 0.25 of the box alone */
+              return client.renderJpeg(
+                  path,
+                  i + 1,
+                  overviewScaleOf(s[0], s[1], 0.25, kOverviewTilePixels),
+                  pri: 2);
+            },
           ),
         );
         if (selection == null || selection.isEmpty) return;
@@ -2921,6 +2950,11 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
                which page it shows, the rail and the status bar
                follow the ONE door of the page */
             onVisiblePage: _showVisiblePage,
+            /* lot 609: the window of the stage feeds the raw cells
+               of the visible area ( ADR 0017 ): every page the
+               viewport touches reads its local rect, the grid asks
+               its crops and evicts behind the travel */
+            onStageVisible: (m) => _stageVisible.value = m,
             pageOf: _pageOf,
             onOpen: open,
             onPinchSettle: setZoomPercent,
@@ -2968,6 +3002,10 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
           /* lot 429: the rail rides at pri 2, the routing sends
              the thumbnail behind the page on stage */
           pri: 2,
+          /* lot 609: the vignette owns its fit: a giant page asks
+             the scale that fits its own pixel budget ( ADR 0017 ),
+             never the 0.5 of the box alone */
+          pageSize: size,
           cache: _pageCache),
       Positioned.fill(child: _thumbMarksOf(page, size)),
     ]);
@@ -3019,21 +3057,30 @@ class _PdfEditorScreenState extends State<PdfEditorScreen>
       return const Center(child: MockSpinner(size: 28));
     }
     final scale = 1.2 * _signals.zoom.value / 100.0;
-    /* lot 451: the page rides a key of its own scale, a new zoom gets
-       a fresh state and a fresh render, never the bitmap of the
-       previous zoom stretched in the box */
-    final rendered = RenderedPage(
-        key: ValueKey('${d.path}|$page|$scale'),
-        client: client,
-        path: d.path,
-        page: page,
-        scale: scale,
-        cache: _pageCache);
     final size = page >= 1 &&
             page <= d.sizes.length &&
             d.sizes[page - 1].length >= 2
         ? d.sizes[page - 1]
         : [595.0, 842.0];
+    /* lot 451: the page rides a key of its own scale, a new zoom gets
+       a fresh state and a fresh render, never the bitmap of the
+       previous zoom stretched in the box.
+       Lot 609: the stage renders the visible area in RAW crops (
+       ADR 0017 ): the widget asks the crop of every cell of the
+       window at the physical scale and paints its pixels one to
+       one, the page never crosses the channel whole anymore, the
+       budget of the byte cache stays the eviction trigger of the
+       margin. */
+    final rendered = VisiblePage(
+        key: ValueKey('${d.path}|$page|$scale'),
+        client: client,
+        path: d.path,
+        page: page,
+        scale: scale,
+        pageSize: size,
+        visible: _stageVisible,
+        byteBudget: _pageCache.budgetBytes,
+        pri: 0);
     /* lot 325: each page keeps its own raster layer: the hover and
        the drag of the marks repaint the overlay alone, the page
        bitmap behind stays cached */

@@ -129,7 +129,13 @@ double pinchOffset(double offset, double focal, double factor,
 /// the badge never announces a target the field would refuse.
 const double kZoomMinPercent = 25.0;
 
-const double kZoomMaxPercent = 400.0;
+/* Lot 609: the ceiling of the zoom walks to 1000 % ( ADR 0017 ):
+   the raw road of the visible area renders the window whatever
+   the zoom says, a big zoom asks the same crop of the size of
+   the window, so the ceiling of 400 % of the JPEG road ( a
+   whole-page bitmap stretched on screen ) has no reason to stay:
+   the bitmap never grows with the zoom anymore. */
+const double kZoomMaxPercent = 1000.0;
 
 /// Lot 360: the arm threshold of the trackpad pinch. A scale
 /// this close to 1 is the noise of the pad ( the Windows
@@ -213,6 +219,7 @@ class PdfViewer extends StatefulWidget {
     required this.pageOf,
     required this.onOpen,
     this.onVisiblePage,
+    this.onStageVisible,
     this.pageSizeOf,
     this.onPinchSettle,
     this.tool = 'select',
@@ -238,6 +245,17 @@ class PdfViewer extends StatefulWidget {
   /// for. Null when the caller reads nothing ( the previews, the
   /// tests of the row ).
   final ValueChanged<int>? onVisiblePage;
+
+  /// Lot 609: the visible WINDOW of the stage ( ADR 0017 ): the
+  /// page-local rect of every page the viewport touches, in the
+  /// logical pixels of the page box, published after every travel
+  /// of the scroll and after every move of the layout, the zoom or
+  /// the count of pages. The raw cells of the stage listen: the
+  /// window tells the grid what to render and what to evict, the
+  /// memory follows the viewport the way Chrome's tiling does.
+  /// Null when the caller renders no raw road ( the previews, the
+  /// tests of the row ).
+  final void Function(Map<int, Rect> visible)? onStageVisible;
 
   /// The size of a 1-based page in PDF points [ width, height ],
   /// null when the screen has none ( the A4 box answers there ).
@@ -360,6 +378,12 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
        the stage shows now */
     _vertical.addListener(_reportVisible);
     _horizontal.addListener(_reportVisible);
+    /* lot 609: the same travels publish the visible window to the
+       raw cells of the stage ( every tick: the window of the crop
+       walks with the travel, the epsilon of the page report would
+       starve the grid of a slow glide ) */
+    _vertical.addListener(_reportGeometry);
+    _horizontal.addListener(_reportGeometry);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       /* the seat of the open: a document that came back on page 7
@@ -367,6 +391,7 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
          travel the user never asked for */
       if (widget.layout == 2) _revealPage(widget.currentPage, animate: false);
       _reportVisible();
+      _reportGeometry();
     });
   }
 
@@ -375,6 +400,8 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
     _pinchBadge.dispose();
     _vertical.removeListener(_reportVisible);
     _horizontal.removeListener(_reportVisible);
+    _vertical.removeListener(_reportGeometry);
+    _horizontal.removeListener(_reportGeometry);
     _wheelHorizontal.dispose();
     _wheelVertical.dispose();
     _vertical.dispose();
@@ -477,6 +504,29 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
     if (page == _reported) return;
     _reported = page;
     cb(page);
+  }
+
+  /* lot 609: the report of the VISIBLE WINDOW ( ADR 0017 ): the
+     viewport intersected with the rect of every page it touches,
+     shifted into the page-local frame of the page box, published
+     to the raw cells of the stage through onStageVisible. The
+     walk owns no epsilon and no quiet of a reveal: the window of
+     the crop moves on every tick of every travel, and the grid
+     asks its cells the moment they enter the margin. */
+  void _reportGeometry() {
+    final cb = widget.onStageVisible;
+    if (cb == null || widget.pageCount <= 0) return;
+    final rects = _pageRects();
+    final vp = _viewport();
+    final spread = widget.layout == 2 ? null : _spread();
+    final out = <int, Rect>{};
+    for (var i = 0; i < rects.length; i++) {
+      final r = rects[i];
+      if (!r.overlaps(vp)) continue;
+      final page = spread == null ? i + 1 : spread[i];
+      out[page] = r.intersect(vp).translate(-r.left, -r.top);
+    }
+    cb(out);
   }
 
   /* lot 360: one update of the trackpad pinch. The pan travels
@@ -757,7 +807,10 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
       _reportH = null;
       _reportV = null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _reportVisible();
+        if (mounted) {
+          _reportVisible();
+          _reportGeometry();
+        }
       });
     }
   }
