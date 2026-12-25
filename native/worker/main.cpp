@@ -60,7 +60,8 @@ void PrintUsage() {
                "[--max-output-bytes N] [--max-processes N] "
                "[--wall-clock-seconds N] "
                "[--build-mode debug|profile|release] "
-               "[--total-ram-mib N] [--result-json PATH]\n"
+               "[--total-ram-mib N] [--role-params JSON] "
+               "[--result-json PATH]\n"
                "The worker fails closed when no sandbox backend is registered.\n");
 }
 
@@ -116,6 +117,95 @@ bool ParseNonNegative(const std::string& value, std::int64_t* output) {
     return false;
   }
   *output = static_cast<std::int64_t>(parsed);
+  return true;
+}
+
+// Lot 597: the render parameters of the native channel route. The defaults
+// keep the lot 596 behavior exactly: page one at 150 DPI under the 1600
+// pixel cap. The XPC service validates the same ranges before the job is
+// scheduled, and the worker re-validates here so hostile input reaching a
+// bare binary is still refused.
+struct RenderJobParams {
+  int page = 1;
+  int dpi = 150;
+};
+
+// Strict parser of the validated role params: a compact JSON object with
+// optional "page" (1...10000) and "dpi" (10...1200) integers, in any order.
+// Anything else, a duplicate key, a decimal, a string or an unknown name is
+// a refusal. The parser is portable: the standalone self-test of every
+// platform pins its accepted and refused shapes.
+bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
+  if (params == nullptr) return false;
+  RenderJobParams parsed;
+  size_t i = 0;
+  const auto skip_spaces = [&]() {
+    while (i < text.size() && (text[i] == ' ' || text[i] == '\t' ||
+                               text[i] == '\n' || text[i] == '\r')) {
+      ++i;
+    }
+  };
+  skip_spaces();
+  if (i >= text.size() || text[i] != '{') return false;
+  ++i;
+  skip_spaces();
+  bool have_page = false;
+  bool have_dpi = false;
+  if (i < text.size() && text[i] == '}') {
+    ++i;
+  } else {
+    for (;;) {
+      skip_spaces();
+      if (i >= text.size() || text[i] != '"') return false;
+      ++i;
+      const size_t key_start = i;
+      while (i < text.size() && text[i] != '"') {
+        // Escapes are not part of the accepted key alphabet.
+        if (text[i] == '\\') return false;
+        ++i;
+      }
+      if (i >= text.size()) return false;
+      const std::string key = text.substr(key_start, i - key_start);
+      ++i;
+      skip_spaces();
+      if (i >= text.size() || text[i] != ':') return false;
+      ++i;
+      skip_spaces();
+      const size_t digits_start = i;
+      if (i < text.size() && text[i] == '-') ++i;
+      const size_t number_end = i;
+      while (i < text.size() && text[i] >= '0' && text[i] <= '9') ++i;
+      if (i == number_end || i - digits_start > 6) return false;
+      const long value =
+          std::strtol(text.substr(digits_start, i - digits_start).c_str(),
+                      nullptr, 10);
+      if (key == "page") {
+        if (have_page || value < 1 || value > 10000) return false;
+        parsed.page = static_cast<int>(value);
+        have_page = true;
+      } else if (key == "dpi") {
+        if (have_dpi || value < 10 || value > 1200) return false;
+        parsed.dpi = static_cast<int>(value);
+        have_dpi = true;
+      } else {
+        return false;
+      }
+      skip_spaces();
+      if (i >= text.size()) return false;
+      if (text[i] == ',') {
+        ++i;
+        continue;
+      }
+      if (text[i] == '}') {
+        ++i;
+        break;
+      }
+      return false;
+    }
+  }
+  skip_spaces();
+  if (i != text.size()) return false;
+  *params = parsed;
   return true;
 }
 
@@ -688,16 +778,22 @@ int RunXPCPdfRender(int argc, char** argv) {
     return 2;
   }
   JobResult render_outcome;
-  return RenderPdfPageToBitmap(input_path, output_path, &render_outcome);
+  RenderJobParams render_params;
+  return RenderPdfPageToBitmap(input_path, output_path, render_params,
+                               &render_outcome);
 }
 
 // Lot 596: the render core shared by the lot 594 CLI probe and the
 // activated production role handler. The probe exit codes stay the ones
 // the lot 594 script already pins; the outcome carries the honest error
 // codes of each refusal for the production job result. The per-user
-// process rlimit of POSIX stays out of this path.
+// process rlimit of POSIX stays out of this path. Lot 597 adds the
+// validated render parameters of the channel route: the requested page
+// and DPI keep the lot 596 defaults when the params stay empty, and the
+// 1600 pixel cap of the bitmap stays.
 int RenderPdfPageToBitmap(const std::string& input_path,
                           const std::string& output_path,
+                          const RenderJobParams& render_params,
                           JobResult* outcome) {
   const std::string library_path = PdfiumLibraryPath();
   void* library = dlopen(library_path.c_str(), RTLD_NOW | RTLD_LOCAL);
@@ -765,13 +861,27 @@ int RenderPdfPageToBitmap(const std::string& input_path,
     }
     return 4;
   }
+  // Lot 597: a page beyond the document answers the honest refusal before
+  // pdfium is asked for it.
+  if (render_params.page > pages) {
+    WriteRenderEvent("{\"event\":\"pdfium_load\",\"ok\":false,"
+                     "\"error\":\"page_absent\"}\n");
+    api.close_document(document);
+    api.destroy_library();
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "render_failed",
+                           "the requested page is absent from the document"};
+    }
+    return 4;
+  }
   char load_line[256];
   int written = std::snprintf(load_line, sizeof(load_line),
                               "{\"event\":\"pdfium_load\",\"ok\":true,"
                               "\"pages\":%d}\n",
                               pages);
   WriteRenderEvent(std::string(load_line, static_cast<size_t>(written)));
-  void* page = api.load_page(document, 0);
+  void* page = api.load_page(document, render_params.page - 1);
   if (page == nullptr) {
     WriteRenderEvent("{\"event\":\"pdfium_load\",\"ok\":false,"
                      "\"error\":\"page_failed\"}\n");
@@ -780,13 +890,13 @@ int RenderPdfPageToBitmap(const std::string& input_path,
     if (outcome != nullptr) {
       *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
                            "render_failed",
-                           "the first page cannot be loaded"};
+                           "the requested page cannot be loaded"};
     }
     return 4;
   }
   const float width_pt = api.get_page_width(page);
   const float height_pt = api.get_page_height(page);
-  const double scale = 150.0 / 72.0;
+  const double scale = render_params.dpi / 72.0;
   int width_px = static_cast<int>(width_pt * scale + 0.5);
   int height_px = static_cast<int>(height_pt * scale + 0.5);
   if (width_px < 1) width_px = 1;
@@ -912,8 +1022,8 @@ int RenderPdfPageToBitmap(const std::string& input_path,
     char message_line[160];
     const int message_written = std::snprintf(
         message_line, sizeof(message_line),
-        "rendered page 1 at %dx%d pixels, %lld non-white pixels, %lld bytes",
-        width_px, height_px, non_white, file_size);
+        "rendered page %d at %dx%d pixels, %lld non-white pixels, %lld bytes",
+        render_params.page, width_px, height_px, non_white, file_size);
     *outcome =
         JobResult{0, "",
                   std::string(message_line,
@@ -1163,11 +1273,21 @@ JobResult RunMacOSJobBackend(const JobRequest& request) {
 // adapter: an unsupervised binary answers sandbox_supervision_unverified
 // before any handler is consulted, and the pinned pdfium keeps running only
 // inside the sandboxed helper. OCR, image and the network production route
-// stay refused until their own validation lots.
+// stay refused until their own validation lots. Lot 597: the channel route
+// hands its validated page and dpi parameters through the role params
+// string; anything the strict parser refuses never reaches pdfium.
 JobResult RunRenderJobCallback(const JobRequest& request) {
+  RenderJobParams render_params;
+  // Empty params keep the lot 596 defaults; only a present string that the
+  // strict parser refuses answers invalid_params.
+  if (!request.role_params.empty() &&
+      !ParseRenderJobParams(request.role_params, &render_params)) {
+    return JobResult{lestang::worker::kExitInvalidRequest, "invalid_params",
+                     "the role params are not an accepted render request"};
+  }
   JobResult outcome;
-  const int render_exit =
-      RenderPdfPageToBitmap(request.input_path, request.output_path, &outcome);
+  const int render_exit = RenderPdfPageToBitmap(
+      request.input_path, request.output_path, render_params, &outcome);
   if (render_exit != 0 && outcome.error_code.empty()) {
     return JobResult{lestang::worker::kExitJobCallbackFailed, "render_failed",
                      "the render handler refused the job"};
@@ -1378,14 +1498,40 @@ int main(int argc, char** argv) {
         callback_refusal.error_code == "role_handler_unavailable";
     const bool callbacks_ok = hostile_handlers_absent && callback_fail_closed;
 #endif
+    // Lot 597: the strict role params parser answers its accepted and
+    // refused shapes on every platform; the empty defaults keep the lot
+    // 596 render behavior and the channel route validates the same
+    // ranges before the job is scheduled.
+    RenderJobParams accepted_params;
+    const bool params_defaults_ok =
+        ParseRenderJobParams("{}", &accepted_params) &&
+        accepted_params.page == 1 && accepted_params.dpi == 150;
+    const bool params_full_ok =
+        ParseRenderJobParams("{\"page\":3,\"dpi\":200}", &accepted_params) &&
+        accepted_params.page == 3 && accepted_params.dpi == 200;
+    const bool params_order_ok =
+        ParseRenderJobParams("{\"dpi\":72,\"page\":2}", &accepted_params) &&
+        accepted_params.page == 2 && accepted_params.dpi == 72;
+    const bool params_refused =
+        !ParseRenderJobParams("{\"page\":0}", &accepted_params) &&
+        !ParseRenderJobParams("{\"dpi\":9}", &accepted_params) &&
+        !ParseRenderJobParams("{\"page\":1,\"dpi\":150,\"extra\":1}",
+                              &accepted_params) &&
+        !ParseRenderJobParams("not json", &accepted_params) &&
+        !ParseRenderJobParams("{\"page\":1.5}", &accepted_params);
+    const bool render_params_ok =
+        params_defaults_ok && params_full_ok && params_order_ok &&
+        params_refused;
     const bool ok =
-        md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok;
+        md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
+        render_params_ok;
     std::fprintf(stderr,
-                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"network_handler":%s,"ok":%s}
+                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"role_params":%s,"network_handler":%s,"ok":%s}
 )json",
                  cli_ok ? "true" : "false",
                  limits_ok ? "true" : "false",
                  callbacks_ok ? "true" : "false",
+                 render_params_ok ? "true" : "false",
                  network_ok ? "true" : "false",
                  ok ? "true" : "false");
     return ok ? 0 : 1;
@@ -1497,6 +1643,20 @@ int main(int argc, char** argv) {
             "wall_clock_seconds must be a non-negative integer"};
         return EmitRefusal(request, result);
       }
+    } else if (argument == "--role-params") {
+      // Lot 597: the validated role params of the channel route ride the
+      // command line as a strict JSON object string; the handler refuses
+      // anything the portable parser does not accept.
+      RenderJobParams parsed_params;
+      if (!value.empty() &&
+          !ParseRenderJobParams(value, &parsed_params)) {
+        const JobResult result{
+            lestang::worker::kExitInvalidRequest,
+            "invalid_request",
+            "role params must be a compact JSON object of page and dpi"};
+        return EmitRefusal(request, result);
+      }
+      request.role_params = value;
     } else {
       const JobResult result{
           lestang::worker::kExitInvalidRequest,
