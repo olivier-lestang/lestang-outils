@@ -72,10 +72,13 @@ static NSDictionary *XPCChannelCallRunJob(NSDictionary *request,
 // supervised job, with the bitmap bytes when the render succeeds. Lot 598:
 // the annotations flag rides beside page and dpi, true draws the baked
 // annotations of the page through FPDF_ANNOT, false keeps the bare page.
+// Lot 599: the opening secret of a password-open document rides the ask,
+// the service carries it to the per-job password file of the worker.
 static NSDictionary *XPCChannelRenderDocument(NSString *path,
                                               NSInteger page,
                                               NSInteger dpi,
                                               BOOL annotations,
+                                              NSString * _Nullable password,
                                               NSString * _Nullable * _Nullable error) {
   if (error != NULL) *error = nil;
   if (path == nil || path.length == 0) {
@@ -85,6 +88,12 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
   if (page < 1 || page > 10000 || dpi < 10 || dpi > 1200) {
     if (error != NULL) {
       *error = @"the render params are outside the accepted ranges";
+    }
+    return nil;
+  }
+  if (password != nil && password.length > 1024) {
+    if (error != NULL) {
+      *error = @"the password exceeds the accepted size";
     }
     return nil;
   }
@@ -121,8 +130,14 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
     },
     @"includeOutput" : @YES
   };
+  // Lot 599: the opening secret rides the request only when the ask
+  // carries one, the service walks it into the per-job password file.
+  NSMutableDictionary *mutableRequest = [request mutableCopy];
+  if (password != nil && password.length > 0) {
+    mutableRequest[@"password"] = password;
+  }
   NSString * _Nullable callError = nil;
-  NSDictionary *response = XPCChannelCallRunJob(request, &callError);
+  NSDictionary *response = XPCChannelCallRunJob(mutableRequest, &callError);
   if (response == nil) {
     if (error != NULL) *error = callError;
     return nil;
@@ -230,10 +245,31 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
             }
             annotations = [(NSNumber *)annotValue boolValue];
           }
+          // Lot 599: the opening secret of a password-open document rides
+          // the ask when the document asked for one, a strict string
+          // alone passes, anything else answers the invalid request.
+          NSString *password = nil;
+          id passwordValue = args[@"password"];
+          if (passwordValue != nil) {
+            if (![passwordValue isKindOfClass:[NSString class]]) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"password must be a string"
+                                         details:nil]);
+              return;
+            }
+            if ([passwordValue length] > 1024) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"the password exceeds the accepted size"
+                                         details:nil]);
+              return;
+            }
+            password = (NSString *)passwordValue;
+          }
           dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
             NSString * _Nullable callError = nil;
             NSDictionary *answer =
-                XPCChannelRenderDocument(path, page, dpi, annotations, &callError);
+                XPCChannelRenderDocument(path, page, dpi, annotations,
+                                         password, &callError);
             dispatch_async(dispatch_get_main_queue(), ^{
               if (answer == nil) {
                 result([FlutterError
@@ -260,8 +296,9 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
                                           page:(NSInteger)page
                                            dpi:(NSInteger)dpi
                                   annotations:(BOOL)annotations
+                                      password:(NSString * _Nullable)password
                                          error:(NSString * _Nullable * _Nullable)error {
-  return XPCChannelRenderDocument(path, page, dpi, annotations, error);
+  return XPCChannelRenderDocument(path, page, dpi, annotations, password, error);
 }
 
 @end

@@ -23,11 +23,14 @@ NS_ASSUME_NONNULL_BEGIN
    method channel handler uses, so the application probe of the CI proves
    the exact route of the Flutter door. Lot 598: the annotations flag
    rides beside the page and the dpi, true draws the baked annotations of
-   the page, false keeps the bare page of the earlier lots. */
+   the page, false keeps the bare page of the earlier lots. Lot 599: the
+   opening secret of a password-open document rides the ask, the service
+   walks it into the per-job password file of the worker. */
 + (nullable NSDictionary *)renderDocumentAtPath:(NSString *)path
                                            page:(NSInteger)page
                                             dpi:(NSInteger)dpi
                                    annotations:(BOOL)annotations
+                                       password:(nullable NSString *)password
                                           error:(NSString * _Nullable * _Nullable)error;
 
 @end
