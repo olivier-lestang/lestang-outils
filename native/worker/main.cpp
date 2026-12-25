@@ -2367,15 +2367,30 @@ int main(int argc, char** argv) {
     } else if (argument == "--role-params") {
       // Lot 597: the validated role params of the channel route ride the
       // command line as a strict JSON object string; the handler refuses
-      // anything the portable parser does not accept.
-      RenderJobParams parsed_params;
-      if (value[0] != '\0' &&
-          !ParseRenderJobParams(value, &parsed_params)) {
-        const JobResult result{
-            lestang::worker::kExitInvalidRequest,
-            "invalid_request",
-            "role params must be a compact JSON object of page and dpi"};
-        return EmitRefusal(request, result);
+      // anything the portable parser does not accept. Lot 600: the read
+      // role carries its kind alone, the strict parser of the role walks
+      // here, so the render parser keeps refusing a kind key and the
+      // read parser keeps refusing a page.
+      if (request.role == lestang::sandbox::WorkerRole::kRead) {
+        ReadJobParams parsed_read_params;
+        if (value[0] != '\0' &&
+            !ParseReadJobParams(value, &parsed_read_params)) {
+          const JobResult result{
+              lestang::worker::kExitInvalidRequest,
+              "invalid_request",
+              "role params must be a compact JSON object of kind"};
+          return EmitRefusal(request, result);
+        }
+      } else {
+        RenderJobParams parsed_params;
+        if (value[0] != '\0' &&
+            !ParseRenderJobParams(value, &parsed_params)) {
+          const JobResult result{
+              lestang::worker::kExitInvalidRequest,
+              "invalid_request",
+              "role params must be a compact JSON object of page and dpi"};
+          return EmitRefusal(request, result);
+        }
       }
       request.role_params = value;
     } else {

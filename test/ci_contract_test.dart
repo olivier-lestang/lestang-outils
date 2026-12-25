@@ -3618,7 +3618,6 @@ void main() {
     });
 
     group('Lot 600 CI pins the native structure reads', () {
-      final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final worker = File('native/worker/main.cpp').readAsStringSync();
       final jobCpp = File('native/worker/job.cpp').readAsStringSync();
       final jobCallbackCpp =
@@ -3658,6 +3657,7 @@ void main() {
         expect(worker, contains('FPDFLink_Enumerate'));
         expect(worker, contains('read_failed'));
         expect(worker, contains('role must be render, read, ocr, image or network'));
+        expect(worker, contains('role params must be a compact JSON object of kind'));
         expect(worker, isNot(contains('RLIMIT_NPROC')));
         expect(jobCpp, contains('role must be render, read, ocr, image or network'));
         expect(jobCpp, contains('*role = lestang::sandbox::WorkerRole::kRead;'));
