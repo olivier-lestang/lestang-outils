@@ -90,6 +90,13 @@ The decision was taken by the project owner on 25 December 2026.
   same single dlopen; the fold itself is a portable C++ twin of the
   Dart domain, no new PDFium symbol joins the resolver. The read
   changes no PDFium decision and the artifact stays pinned.
+- Lot 603 opens the trust scan on that channel (ADR 0013, Lot 603
+  revision): the metadata, the dangerous markers and the crypt report
+  of the file answer through the load and the page count the read
+  route already owns; the scan itself is a portable C++ twin of the
+  Dart domain beside the inflate export of the native crypt core, no
+  new PDFium symbol joins the resolver. The read changes no PDFium
+  decision and the artifact stays pinned.
 
 ## Measured lesson: App Sandbox implies library validation
 
