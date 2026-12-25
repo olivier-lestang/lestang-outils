@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <algorithm>
 #include <fstream>
 #include <sstream>
@@ -246,7 +247,10 @@ bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
 // its page, the strict integer of the render parser; the two structure
 // kinds keep refusing it. Lot 602: the search joins the read with its
 // query, one strict string of the password bound; the page kinds keep
-// refusing it. The same strictness rides here: a compact JSON
+// refusing it. Lot 605: the signatures kind joins the read with its
+// trusted list, one strict array of at most 64 sha256 fingerprints, each
+// a lowercase hex string of exactly 64 characters; every other kind keeps
+// refusing the key. The same strictness rides here: a compact JSON
 // object, a duplicate key, a decimal, a string or an unknown name is a
 // refusal. The portable self-test of every platform pins the accepted
 // and refused shapes.
@@ -254,6 +258,7 @@ struct ReadJobParams {
   std::string kind;
   int page = 0;
   std::string query;
+  std::vector<std::string> trusted;
 };
 
 bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
@@ -273,6 +278,7 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
   bool have_kind = false;
   bool have_page = false;
   bool have_query = false;
+  bool have_trusted = false;
   if (i < text.size() && text[i] == '}') {
     ++i;
   } else {
@@ -308,7 +314,7 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
         ++i;
         if (parsed.kind != "outline" && parsed.kind != "links" &&
             parsed.kind != "text" && parsed.kind != "search" &&
-            parsed.kind != "docinfo") {
+            parsed.kind != "docinfo" && parsed.kind != "signatures") {
           return false;
         }
         have_kind = true;
@@ -347,6 +353,58 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
           return false;
         }
         have_query = true;
+      } else if (key == "trusted") {
+        // Lot 605: the trusted fingerprints of the signatures kind, one
+        // strict array of at most 64 strings, each the lowercase sha256
+        // hex of exactly 64 characters; the empty array names the ask
+        // without a trust list. The other kinds keep refusing the key
+        // below, the isolation of the read kinds stays pinned.
+        if (have_trusted) return false;
+        if (i >= text.size() || text[i] != '[') return false;
+        ++i;
+        skip_spaces();
+        std::vector<std::string> list;
+        if (i < text.size() && text[i] == '}') return false;
+        if (i < text.size() && text[i] == ']') {
+          ++i;
+        } else {
+          for (;;) {
+            skip_spaces();
+            if (i >= text.size() || text[i] != '"') return false;
+            ++i;
+            const size_t entry_start = i;
+            while (i < text.size() && text[i] != '"') {
+              if (text[i] == '\\') return false;
+              ++i;
+            }
+            if (i >= text.size()) return false;
+            const std::string entry =
+                text.substr(entry_start, i - entry_start);
+            ++i;
+            if (entry.size() != 64) return false;
+            for (size_t k = 0; k < entry.size(); ++k) {
+              const char c = entry[k];
+              if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) {
+                return false;
+              }
+            }
+            if (list.size() >= 64) return false;
+            list.push_back(entry);
+            skip_spaces();
+            if (i >= text.size()) return false;
+            if (text[i] == ',') {
+              ++i;
+              continue;
+            }
+            if (text[i] == ']') {
+              ++i;
+              break;
+            }
+            return false;
+          }
+        }
+        parsed.trusted = list;
+        have_trusted = true;
       } else {
         return false;
       }
@@ -379,6 +437,11 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
   // no query rides it ( the isolation above already refuses both for
   // every kind but text and search, the pin stays honest here ).
   if (parsed.kind == "docinfo" && (have_page || have_query)) return false;
+  // Lot 605: the signatures kind names the signature read alone, the
+  // trusted list rides it and nothing else; the other kinds keep
+  // refusing the trusted key.
+  if (parsed.kind == "signatures" && (have_page || have_query)) return false;
+  if (parsed.kind != "signatures" && have_trusted) return false;
   *params = parsed;
   return true;
 }
@@ -2748,6 +2811,220 @@ SignatureVerdict SignatureVerifyOf(const uint8_t *pdf, size_t pdf_len,
   return v;
 }
 
+/* Lot 605: the whole file inside a cap, the raw walk of the signature
+   read needs every byte the ByteRange covers ( the digest walks the
+   two segments at their exact offsets ). A file over the cap answers
+   the honest refusal of the caller, never a windowed guess. */
+bool ReadWholeFile(const std::string& path, size_t cap, std::string* out) {
+  std::ifstream input(path, std::ios::binary);
+  if (!input) return false;
+  input.seekg(0, std::ios::end);
+  const std::streamoff size = input.tellg();
+  if (size < 0) return false;
+  if (static_cast<unsigned long long>(size) >
+      static_cast<unsigned long long>(cap)) {
+    return false;
+  }
+  out->clear();
+  out->resize(static_cast<size_t>(size));
+  input.seekg(0, std::ios::beg);
+  if (size > 0) {
+    input.read(&(*out)[0], size);
+  }
+  return input.good() || size == 0;
+}
+
+/* Lot 605: the raw signature dictionaries of the file, the honest
+   C++ twin of the raw walk of the Dart pool ( readSignaturesRaw of
+   pdf_stamper.dart, lot 241 ). The walk reads the structural text
+   alone: the skeleton of lot 603 kills the content of every stream,
+   so a ByteRange that lives inside an image, a font or a page
+   content never answers, and the object streams ride inflated. A
+   dictionary names a signature when it carries a /ByteRange of
+   exactly four non-negative integers and a /Contents string ( the
+   hex form <...> or the literal form ( ... ) ) after it, inside the
+   same object: the shape every producer writes. Anything else stays
+   invisible, exactly the shapes the Dart walk skipped ( a range of
+   another length, a Contents that is not a string ). Fail closed:
+   the budgets ( at most 16 dictionaries, 64 KiB of decoded Contents
+   each ) answer the over-budget answer, the caller refuses the
+   whole read instead of guessing a truncated list. */
+const size_t kMaxSigDicts = 16;
+const size_t kSigContentsCap = 64u * 1024u;
+const size_t kSigContentsSearch = 4u * 1024u;
+const size_t kSigScanBytes = 64u * 1024u * 1024u;
+
+struct RawSigDict {
+  std::vector<int64_t> byte_range;
+  std::vector<uint8_t> cms;
+};
+
+enum class RawSigWalk { kOk, kOverBudget };
+
+/* decodes the hex digits of a /Contents string ( the whitespace the
+   producers fold inside a long hex dies, an odd tail gains its zero
+   the grammar of the spec writes ), false when the cap answers */
+bool SigHexBytes(const std::string& hex, std::vector<uint8_t>* out) {
+  std::string clean;
+  clean.reserve(hex.size());
+  for (size_t i = 0; i < hex.size(); ++i) {
+    const char c = hex[i];
+    if (PdfIsRegexSpace(c)) continue;
+    if (PdfHexDigit(c) < 0) return false;
+    clean.push_back(c);
+    if (clean.size() > 2 * kSigContentsCap) return false;
+  }
+  if (clean.size() % 2 == 1) clean.push_back('0');
+  out->clear();
+  out->reserve(clean.size() / 2);
+  for (size_t i = 0; i + 1 < clean.size(); i += 2) {
+    out->push_back(static_cast<uint8_t>((PdfHexDigit(clean[i]) << 4) |
+                                        PdfHexDigit(clean[i + 1])));
+  }
+  return true;
+}
+
+/* decodes a literal /Contents string with the escape grammar of the
+   PDF names ( the balanced parens, the backslash pairs and the octal
+   digits ), false when the cap answers */
+bool SigLiteralBytes(const std::string& text, size_t at,
+                     std::vector<uint8_t>* out) {
+  out->clear();
+  size_t i = at;
+  int depth = 0;
+  while (i < text.size()) {
+    const char c = text[i];
+    if (out->size() >= kSigContentsCap) return false;
+    if (c == '\\') {
+      ++i;
+      if (i >= text.size()) return false;
+      const char e = text[i];
+      if (e == 'n') { out->push_back('\n'); }
+      else if (e == 'r') { out->push_back('\r'); }
+      else if (e == 't') { out->push_back('\t'); }
+      else if (e == 'b') { out->push_back('\b'); }
+      else if (e == 'f') { out->push_back('\f'); }
+      else if (e >= '0' && e <= '7') {
+        int v = e - '0';
+        ++i;
+        for (int k = 0; k < 2 && i < text.size() && text[i] >= '0' &&
+                         text[i] <= '7'; ++k) {
+          v = v * 8 + (text[i] - '0');
+          ++i;
+        }
+        out->push_back(static_cast<uint8_t>(v));
+        continue;
+      } else {
+        out->push_back(static_cast<uint8_t>(e));
+      }
+      ++i;
+      continue;
+    }
+    if (c == '(') {
+      ++depth;
+      if (depth > 1) out->push_back(static_cast<uint8_t>(c));
+      ++i;
+      continue;
+    }
+    if (c == ')') {
+      --depth;
+      if (depth == 0) return true;
+      out->push_back(static_cast<uint8_t>(c));
+      ++i;
+      continue;
+    }
+    out->push_back(static_cast<uint8_t>(c));
+    ++i;
+  }
+  return false;
+}
+
+RawSigWalk ReadRawSignatures(const std::string& raw,
+                             std::vector<RawSigDict>* out) {
+  out->clear();
+  const std::string skeleton = PdfSkeletonOf(raw);
+  size_t pos = 0;
+  for (;;) {
+    const size_t hit = skeleton.find("/ByteRange", pos);
+    if (hit == std::string::npos) break;
+    pos = hit + 10;
+    size_t i = hit + 10;
+    while (i < skeleton.size() && PdfIsRegexSpace(At(skeleton, i))) ++i;
+    if (i >= skeleton.size() || At(skeleton, i) != '[') continue;
+    ++i;
+    std::vector<int64_t> range;
+    bool range_ok = true;
+    while (range.size() < 4) {
+      while (i < skeleton.size() && PdfIsRegexSpace(At(skeleton, i))) ++i;
+      const size_t digits_start = i;
+      while (i < skeleton.size() && At(skeleton, i) >= '0' &&
+             At(skeleton, i) <= '9') {
+        ++i;
+      }
+      if (i == digits_start || i - digits_start > 10) {
+        range_ok = false;
+        break;
+      }
+      range.push_back(std::strtoll(
+          skeleton.substr(digits_start, i - digits_start).c_str(), nullptr,
+          10));
+    }
+    if (range_ok) {
+      while (i < skeleton.size() && PdfIsRegexSpace(At(skeleton, i))) ++i;
+      if (i >= skeleton.size() || At(skeleton, i) != ']') {
+        range_ok = false;
+      } else {
+        ++i;
+      }
+    }
+    if (!range_ok || range.size() != 4) continue;
+    /* the /Contents of the same dictionary: the search stops at the
+       end of the object or at the honest bound, a Contents that
+       names no string keeps the dictionary invisible exactly like
+       the Dart walk. */
+    const size_t endobj = skeleton.find("endobj", i);
+    const size_t limit = std::min(
+        endobj == std::string::npos ? skeleton.size() : endobj,
+        i + kSigContentsSearch);
+    const size_t contents_at = skeleton.find("/Contents", i);
+    if (contents_at == std::string::npos || contents_at >= limit) continue;
+    size_t k = contents_at + 9;
+    while (k < skeleton.size() && PdfIsRegexSpace(At(skeleton, k))) ++k;
+    if (k >= skeleton.size()) continue;
+    const char open = At(skeleton, k);
+    RawSigDict dict;
+    dict.byte_range = range;
+    if (open == '<') {
+      ++k;
+      const size_t hex_start = k;
+      while (k < skeleton.size() && At(skeleton, k) != '>' &&
+             k - hex_start < 2 * kSigContentsCap + 16) {
+        ++k;
+      }
+      if (k >= skeleton.size() || At(skeleton, k) != '>') {
+        if (k - hex_start >= 2 * kSigContentsCap + 16) {
+          return RawSigWalk::kOverBudget;
+        }
+        continue;
+      }
+      if (!SigHexBytes(skeleton.substr(hex_start, k - hex_start),
+                       &dict.cms)) {
+        return RawSigWalk::kOverBudget;
+      }
+    } else if (open == '(') {
+      ++k;
+      if (!SigLiteralBytes(skeleton, k, &dict.cms)) {
+        return RawSigWalk::kOverBudget;
+      }
+    } else {
+      continue;
+    }
+    if (out->size() >= kMaxSigDicts) return RawSigWalk::kOverBudget;
+    out->push_back(std::move(dict));
+  }
+  return RawSigWalk::kOk;
+}
+
 
 #if defined(__APPLE__)
 // Diagnostic plumbing of the resource probe: the events ride a raw fd so
@@ -4005,7 +4282,8 @@ int ReadPdfStructure(const std::string& input_path,
   void* document = api.load_document(
       input_path.c_str(),
       open_params.password.empty() ? nullptr : open_params.password.c_str());
-  if (document == nullptr && read_params.kind != "docinfo") {
+  if (document == nullptr && read_params.kind != "docinfo" &&
+      read_params.kind != "signatures") {
     const unsigned long load_error = api.get_last_error();
     api.destroy_library();
     if (load_error == 4) {
@@ -4199,6 +4477,89 @@ int ReadPdfStructure(const std::string& input_path,
     const std::string skeleton = PdfSkeletonOf(window);
     json = "{\"kind\":\"docinfo\",\"info\":" +
            DocInfoJsonBody(skeleton, page_count) + "}";
+  } else if (read_params.kind == "signatures") {
+    // Lot 605: the signature read answers the panel. The walk needs no
+    // pdfium page: it reads the raw bytes of the per-job copy, walks
+    // the /Sig dictionaries of the structural text and hands each one
+    // to the proven core of lot 604 ( the digest of the ByteRange, the
+    // RSA of the CMS, the chain, the dates and the trusted fingerprints
+    // of the ask ). An encrypted document answers the honest refusal:
+    // its /Contents strings are ciphertext and a verdict walked over
+    // them would lie; a file over the scan budget or a walk over its
+    // budgets answers the same refusal, never a truncated guess.
+    if (document != nullptr) {
+      api.close_document(document);
+    }
+    api.destroy_library();
+    std::string raw;
+    if (!ReadWholeFile(input_path, kSigScanBytes, &raw)) {
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "read_failed",
+                             "the document cannot be read for the "
+                             "signature scan"};
+      }
+      return 4;
+    }
+    const std::string sig_skeleton = PdfSkeletonOf(raw);
+    EncryptScanInfo sig_crypt_scan;
+    if (ParseEncryptOf(sig_skeleton, std::vector<unsigned char>(),
+                       &sig_crypt_scan)) {
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "read_failed",
+                             "the signatures of an encrypted document "
+                             "wait for their own lot"};
+      }
+      return 4;
+    }
+    std::vector<RawSigDict> sig_dicts;
+    if (ReadRawSignatures(raw, &sig_dicts) == RawSigWalk::kOverBudget) {
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "read_failed",
+                             "the signature walk stays inside the "
+                             "accepted read budget"};
+      }
+      return 4;
+    }
+    const int64_t sig_now = static_cast<int64_t>(std::time(nullptr));
+    json = "{\"kind\":\"signatures\",\"signatures\":[";
+    bool sig_first = true;
+    for (const RawSigDict& sig_dict : sig_dicts) {
+      const SignatureVerdict sig_verdict =
+          SignatureVerifyOf(raw.empty() ? NULL
+                                        : reinterpret_cast<const uint8_t*>(
+                                              &raw[0]),
+                            raw.size(), sig_dict.byte_range,
+                            sig_dict.cms.empty()
+                                ? NULL
+                                : &sig_dict.cms[0],
+                            sig_dict.cms.size(), read_params.trusted,
+                            sig_now);
+      if (!sig_first) json += ",";
+      sig_first = false;
+      json += "{\"valid\":";
+      json += sig_verdict.valid ? "true" : "false";
+      json += ",\"reason\":\"";
+      json += JsonEscapeText(sig_verdict.reason);
+      json += "\",\"signer\":\"";
+      json += JsonEscapeText(sig_verdict.signer);
+      json += "\",\"issuer\":\"";
+      json += JsonEscapeText(sig_verdict.issuer);
+      json += "\",\"notBefore\":\"";
+      json += JsonEscapeText(sig_verdict.not_before_iso);
+      json += "\",\"notAfter\":\"";
+      json += JsonEscapeText(sig_verdict.not_after_iso);
+      json += "\",\"signedAt\":\"";
+      json += JsonEscapeText(sig_verdict.signed_at_iso);
+      json += "\",\"certFingerprint\":\"";
+      json += JsonEscapeText(sig_verdict.fingerprint);
+      json += "\",\"trusted\":";
+      json += sig_verdict.trusted ? "true" : "false";
+      json += "}";
+    }
+    json += "]}";
   } else {
     // Lot 601: the page text with the rect of every character. The
     // answer string carries one UTF-16 code unit per rect ( a
@@ -4921,6 +5282,26 @@ int main(int argc, char** argv) {
     const bool read_params_docinfo_ok =
         ParseReadJobParams("{\"kind\":\"docinfo\"}", &accepted_read_params) &&
         accepted_read_params.kind == "docinfo";
+    // Lot 605: the signatures kind names the signature read, the
+    // trusted fingerprints ride it alone: a strict array of at most 64
+    // lowercase hex strings of 64 characters, the empty array names
+    // the ask without a trust list.
+    const bool read_params_signatures_ok =
+        ParseReadJobParams("{\"kind\":\"signatures\"}",
+                           &accepted_read_params) &&
+        accepted_read_params.kind == "signatures" &&
+        accepted_read_params.trusted.empty() &&
+        ParseReadJobParams(
+            "{\"kind\":\"signatures\",\"trusted\":[\"" + std::string(198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde) + "\"]}",
+            &accepted_read_params) &&
+        accepted_read_params.trusted.size() == 1 &&
+        accepted_read_params.trusted[0] == std::string(198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde);
+    std::string trusted_65_json = "[";
+    for (int ti = 0; ti < 65; ++ti) {
+      if (ti > 0) trusted_65_json += ",";
+      trusted_65_json += "\"" + std::string(198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde) + "\"";
+    }
+    trusted_65_json += "]";
     const bool read_params_refused =
         !ParseReadJobParams("{}", &accepted_read_params) &&
         !ParseReadJobParams("{\"kind\":\"text\"}", &accepted_read_params) &&
@@ -4969,6 +5350,43 @@ int main(int argc, char** argv) {
             "{\"kind\":\"text\",\"page\":5,\"query\":\"a\"}",
             &accepted_read_params) &&
         !ParseReadJobParams("{\"kind\":\"outline\",\"query\":\"a\"}",
+                            &accepted_read_params) &&
+        // Lot 605: the signatures kind refuses the keys of the other
+        // reads, the trusted list stays the strict hex of the
+        // signatures kind alone.
+        !ParseReadJobParams("{\"kind\":\"signatures\",\"page\":2}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"signatures\",\"query\":\"a\"}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"signatures\",\"trusted\":\"" +
+                std::string(64, 'a') + "\"}",
+            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"signatures\",\"trusted\":[\"abc\"]}",
+            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"signatures\",\"trusted\":[\"" +
+                std::string(63, 'a') + "\"]}",
+            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"signatures\",\"trusted\":[\"" +
+                std::string(65, 'a') + "\"]}",
+            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"signatures\",\"trusted\":[\"" +
+                std::string(64, 'A') + "\"]}",
+            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"signatures\",\"trusted\":" + trusted_65_json +
+                "}",
+            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"signatures\",\"trusted\":[],\"trusted\":[]}",
+            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"docinfo\",\"trusted\":[]}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"outline\",\"trusted\":[]}",
                             &accepted_read_params) &&
         !ParseReadJobParams("not json", &accepted_read_params);
     // The render parser never accepts a kind key and the read parser
@@ -5031,6 +5449,7 @@ int main(int argc, char** argv) {
                                 read_params_text_ok &&
                                 read_params_search_ok &&
                                 read_params_docinfo_ok &&
+                                read_params_signatures_ok &&
                                 read_params_refused && read_params_isolated &&
                                 search_helpers_ok;
     // Lot 603: the trust scan pins its parity on every platform: the
@@ -5312,10 +5731,53 @@ int main(int argc, char** argv) {
         sig_cms.empty() ? NULL : &sig_cms[0], sig_cms.size(), sig_untrusted,
         1782864000);
     const bool sig_lying_ok = !sig_lying.valid && sig_lying.reason == "error";
+    /* Lot 605: the raw walk pins its route on every platform: the mini
+       PDF answers its /Sig dictionary, a /ByteRange inside a stream
+       stays invisible, a short ByteRange walks on and a walk over its
+       dictionary budget answers the honest over-budget refusal. */
+    const std::string sig_route_pdf =
+        "%PDF-1.4\n1 0 obj\n<< /Type /Sig /ByteRange [0 37 42 30] "
+        "/Contents <" +
+        HexOf(sig_cms.empty() ? NULL : &sig_cms[0], sig_cms.size()) +
+        "> /Reason (probe) >>\nendobj\ntrailer << /Size 2 /Root 1 0 R >>";
+    std::vector<RawSigDict> sig_route_dicts;
+    const bool sig_route_walk_ok =
+        ReadRawSignatures(sig_route_pdf, &sig_route_dicts) ==
+            RawSigWalk::kOk &&
+        sig_route_dicts.size() == 1 &&
+        sig_route_dicts[0].byte_range == sig_br &&
+        sig_route_dicts[0].cms == sig_cms;
+    const std::string sig_route_stream =
+        "%PDF-1.4\n1 0 obj\n<< >>\nstream\n/ByteRange [0 37 42 30] "
+        "/Contents <303030303030>\nendstream\nendobj\n";
+    std::vector<RawSigDict> sig_stream_dicts;
+    const bool sig_route_stream_ok =
+        ReadRawSignatures(sig_route_stream, &sig_stream_dicts) ==
+            RawSigWalk::kOk &&
+        sig_stream_dicts.empty();
+    const std::string sig_route_short =
+        "%PDF-1.4\n1 0 obj\n<< /Type /Sig /ByteRange [0 37 42] /Contents "
+        "<3030> >>\nendobj\n";
+    std::vector<RawSigDict> sig_short_dicts;
+    const bool sig_route_short_ok =
+        ReadRawSignatures(sig_route_short, &sig_short_dicts) ==
+            RawSigWalk::kOk &&
+        sig_short_dicts.empty();
+    std::string sig_route_17 = "%PDF-1.4\n";
+    for (int si = 0; si < 17; ++si) {
+      sig_route_17 += "1 0 obj\n<< /Type /Sig /ByteRange [0 37 42 30] "
+                      "/Contents <303030303030> >>\nendobj\n";
+    }
+    std::vector<RawSigDict> sig_over_dicts;
+    const bool sig_route_over_ok =
+        ReadRawSignatures(sig_route_17, &sig_over_dicts) ==
+        RawSigWalk::kOverBudget;
     const bool signature_scan_ok =
         sig_positive_ok && sig_untrusted_ok && sig_tampered_ok &&
         sig_broken_ok && sig_chain_ok && sig_expired_ok && sig_nocert_ok &&
-        sig_badsig_ok && sig_badcms_ok && sig_lying_ok;
+        sig_badsig_ok && sig_badcms_ok && sig_lying_ok &&
+        sig_route_walk_ok && sig_route_stream_ok && sig_route_short_ok &&
+        sig_route_over_ok;
     const bool docinfo_scan_ok =
         docinfo_field_ok && docinfo_decode_ok && docinfo_nav_ok &&
         docinfo_skeleton_ok && docinfo_inflate_ok &&
