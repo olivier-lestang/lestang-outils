@@ -166,6 +166,31 @@ proven on the physical Mac once this lot's wired run is green. The only
 remaining gate of this ADR is a real PDF through a production handler, which
 requires the pdfium render strategy decision.
 
+## Lot 594
+
+Lot 594 closes the last explicit validation gate: a real PDF through the
+production render path of the documents role. The pdfium strategy decision
+(recorded in ADR 0014) retains the precompiled binary distribution, pinned to
+the chromium/8230 release and content-pinned by sha256; the worker binary
+carries no pdfium build and resolves the embedded libpdfium.dylib at run time
+with dlopen from Contents/Frameworks of the documents service bundle. The CI
+script embeds and ad-hoc re-signs the library, re-signs the DocumentsXPC
+bundle and the app with preserved entitlements, and revalidates the whole
+package contract before launching the probe. The probe opens a committed
+one-page fixture through LaunchServices, the app hands a transient
+PowerBox bookmark to DocumentsXPC, the service copies the document into a
+per-job directory and runs the supervised helper with the lot 593 limits
+(CPU 120 s, 128 MiB file bound, a 1024 MiB supervisor footprint ceiling
+matching the Windows debug floor, a 90 s wall clock). The helper loads the
+document, renders page one at 150 DPI into a plain 24-bit bitmap and reports
+the measured page count, pixel size and non-white pixel count in its probe
+JSON; the service refuses the run unless the bitmap header matches the file
+and the fixture's rectangle produced real pixels. On the other platforms the
+render command line refuses with pdfium_backend_unavailable, and the
+production runJob adapter stays unregistered: with this evidence the
+registration becomes a separate explicit decision, not an automatic
+consequence of the green probe.
+
 ## Consequences
 
 - No Dart twin is removed before the corresponding macOS native path is
@@ -175,5 +200,7 @@ requires the pdfium render strategy decision.
   silent network capability.
 - The next macOS lot must record the measured evidence and the final backend
   decision in a new revision of this ADR.
+- ADR 0014 records the pdfium render strategy; the backend registration lot
+  must cite the physical render evidence of this revision.
 - This revision reconciles the lot 589 probe ADR with the lot 591 XPC
   architecture. PR #327 is merged; PR #324 and PR #321 are closed as superseded.
