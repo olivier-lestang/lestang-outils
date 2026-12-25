@@ -9,8 +9,8 @@
    IO: the worker hands the skeleton over, the test suite feeds strings.
    The password never lands in a returned map or a log. The
    primitives ( MD5, SHA-256/384/512, RC4, AES-CBC ) come from
-   infrastructure/crypt_primitives.dart: the C++ core of the runner
-   when its symbols resolve, the pure Dart twins otherwise.
+   the C++ core of the runner
+   alone ( lot 612: the pure Dart twins left ).
     */
 import 'dart:convert';
 import 'dart:typed_data';
@@ -589,304 +589,58 @@ List<int> _int32LE(int p) {
   return [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
 }
 
-/// Algorithm 3.2 ( R2-R4 ): the encryption key from the padded
-/// password, /O, /P, /ID and the metadata flag.
-Uint8List _key2A(
-    Uint8List pw32, Uint8List o, int p, Uint8List id0, int r, int n,
-    bool encryptMetadata) {
-  /* lot 380: /O, /P and /ID ride in the hash of EVERY revision, R2
-     included ( algorithm 3.2 step b: the old r >= 3 guard hashed the
-     password alone on R2 and answered a key no file carries ). Only the
-     50 rounds and the FF FF FF FF of a clear metadata are R3/R4. */
-  final input = BytesBuilder(copy: false)
-    ..add(pw32)
-    ..add(o.length > 32 ? o.sublist(0, 32) : o)
-    ..add(_int32LE(p))
-    ..add(id0);
-  if (r >= 4 && !encryptMetadata) input.add([0xFF, 0xFF, 0xFF, 0xFF]);
-  var d = cryptPrimitives.md5(input.toBytes());
-  if (r >= 3) {
-    for (var i = 0; i < 50; i++) {
-      d = cryptPrimitives.md5(d.sublist(0, n));
-    }
-  }
-  return Uint8List.fromList(d.sublist(0, n));
-}
 
-/// Algorithm 3.4/3.5: the /U entry of R2-R4 from the padded password.
-Uint8List _u2A(Uint8List pw32, Uint8List id0, Uint8List key, int r) {
-  if (r == 2) return cryptPrimitives.rc4(key, kPdfPad);
-  var x = cryptPrimitives.md5([...kPdfPad, ...id0]);
-  for (var i = 0; i < 20; i++) {
-    x = cryptPrimitives.rc4([for (final b in key) b ^ i], x);
-  }
-  return Uint8List.fromList(x);
-}
 
-/// Algorithm 3.3: the owner key from the padded owner password.
-Uint8List _ownerKey2A(Uint8List pw32, int r, int n) {
-  var d = cryptPrimitives.md5(pw32);
-  if (r >= 3) {
-    for (var i = 0; i < 50; i++) {
-      d = cryptPrimitives.md5(d.sublist(0, n));
-    }
-  }
-  return Uint8List.fromList(d.sublist(0, n));
-}
 
-/// Decrypts /O with the owner key: the padded user password.
-Uint8List _decryptO(Uint8List ok, Uint8List o, int r) {
-  if (r == 2) return cryptPrimitives.rc4(ok, o);
-  var d = o;
-  for (var i = 19; i >= 0; i--) {
-    d = cryptPrimitives.rc4([for (final b in ok) b ^ i], d);
-  }
-  return Uint8List.fromList(d);
-}
 
-/// The hash of algorithm 2.B ( R6 ): SHA-256 of the password, the
-/// 8-byte salt and the auxiliary data ( the 48 bytes of /U when
-/// hashing the owner password, empty otherwise ), then the loop of
-/// at least 64 rounds: K1 = ( password || K || udata ) repeated 64
-/// times, E = AES-128-CBC( key = K[0:16], iv = K[16:32], K1 ), the
-/// first 16 bytes of E mod 3 picks the next hash ( SHA-256/384/512
-/// of E alone ), the loop stops once 64 rounds are done and the last
-/// byte of E is at most roundsDone - 32.
-Uint8List hash2B(List<int> pw, List<int> salt, List<int> udata) {
-  /* lot 379: the spec truncates the password to 127 bytes, like the
-     C++ core; every caller agrees on the same head */
-  final p = pw.length > 127 ? pw.sublist(0, 127) : pw;
-  var k = cryptPrimitives.sha256([...p, ...salt, ...udata]);
-  var rounds = 0;
-  while (true) {
-    final unit = [...p, ...k, ...udata];
-    final k1 = BytesBuilder(copy: false);
-    for (var i = 0; i < 64; i++) {
-      k1.add(unit);
-    }
-    final e = cryptPrimitives.aesCbcEncrypt(
-        k.sublist(0, 16), k.sublist(16, 32), k1.toBytes());
-    var sum = 0;
-    for (var i = 0; i < 16; i++) {
-      sum += e[i];
-    }
-    k = switch (sum % 3) {
-      0 => cryptPrimitives.sha256(e),
-      1 => cryptPrimitives.sha384(e),
-      _ => cryptPrimitives.sha512(e),
-    };
-    rounds++;
-    if (rounds >= 64 && e[e.length - 1] <= rounds - 32) {
-      return Uint8List.fromList(k.sublist(0, 32));
-    }
-  }
-}
-
-/// Validates the user password against /U ( algorithm 2.A for R2-R4,
-/// the simple SHA-256 of R5, algorithm 2.B for R6 ). A /U or /O too
-/// short for the revision refuses here ( lot 377 ), exactly like the
-/// C++ core, instead of throwing a RangeError on the salt reads.
-bool validateUserPasswordDart(EncryptInfo e, String pw) =>
-    /* lot 390: the password bytes are zeroed however the check ends */
-    withPasswordScope(() => _validateUser(e, pw));
-
-bool _validateUser(EncryptInfo e, String pw) {
-  if (!e.hasWellFormedEntries) return false;
-  switch (e.scheme) {
-    case CryptScheme.rc4_40:
-    case CryptScheme.rc4_128:
-    case CryptScheme.aes128:
-      final pw32 = passwordBytesFor(e, pw);
-      final key =
-          _key2A(pw32, e.o, e.p, e.id0, e.r, e.lengthBytes, e.encryptMetadata);
-      final u = _u2A(pw32, e.id0, key, e.r);
-      /* R2 answers 32 bytes, R3/R4 only the first 16 ( the rest of
-         /U is arbitrary ): compare on the computed length */
-      return _eq(u, e.u.sublist(0, u.length));
-    case CryptScheme.aes256R5:
-      final h = cryptPrimitives
-          .sha256([...passwordBytesFor(e, pw), ...e.u.sublist(32, 40)]);
-      return _eq(h, e.u.sublist(0, 32));
-    /* lot 382: R7 ( AES-GCM ) validates with the very algorithms of R6,
-       2.B on the validation salt u[32:40] */
-    case CryptScheme.aes256R6:
-    case CryptScheme.aesGcm:
-      final h = hash2B(passwordBytesFor(e, pw), e.u.sublist(32, 40), const []);
-      return _eq(h, e.u.sublist(0, 32));
-    default:
-      return false;
-  }
-}
-
-/// Validates the owner password against /O ( the /U entry rides
-/// along as auxiliary data from R5 ). A /U or /O too short for the
-/// revision refuses here ( lot 377 ), like the C++ core, instead of
-/// throwing a RangeError on the salt reads.
-bool validateOwnerPasswordDart(EncryptInfo e, String pw) =>
-    /* lot 390: the same wipe as the user side */
-    withPasswordScope(() => _validateOwner(e, pw));
-
-bool _validateOwner(EncryptInfo e, String pw) {
-  if (!e.hasWellFormedEntries) return false;
-  switch (e.scheme) {
-    case CryptScheme.rc4_40:
-    case CryptScheme.rc4_128:
-    case CryptScheme.aes128:
-      final pw32 = passwordBytesFor(e, pw);
-      final ok = _ownerKey2A(pw32, e.r, e.lengthBytes);
-      final user32 = _decryptO(ok, e.o, e.r);
-      final key = _key2A(
-          user32, e.o, e.p, e.id0, e.r, e.lengthBytes, e.encryptMetadata);
-      final u = _u2A(user32, e.id0, key, e.r);
-      return _eq(u, e.u.sublist(0, u.length));
-    case CryptScheme.aes256R5:
-      final h = cryptPrimitives.sha256([
-        ...passwordBytesFor(e, pw),
-        ...e.o.sublist(32, 40),
-        ...e.u.sublist(0, 48)
-      ]);
-      return _eq(h, e.o.sublist(0, 32));
-    case CryptScheme.aes256R6:
-    case CryptScheme.aesGcm:
-      final h = hash2B(
-          passwordBytesFor(e, pw), e.o.sublist(32, 40), e.u.sublist(0, 48));
-      return _eq(h, e.o.sublist(0, 32));
-    default:
-      return false;
-  }
-}
-
-/// The file key of an opened file ( the user side when [userOk], the
-/// owner side otherwise ): pure Dart twin, the wrapper routes on the
-/// C++ core when its symbols resolve. A /U or /O too short for the
-/// revision answers null here ( lot 377 ), like the C++ core does.
-Uint8List? _fileKeyOfOpened(EncryptInfo e, String pw, bool userOk) {
-  if (!e.hasWellFormedEntries) return null;
-  switch (e.scheme) {
-    case CryptScheme.rc4_40:
-    case CryptScheme.rc4_128:
-    case CryptScheme.aes128:
-      if (userOk) {
-        return _key2A(passwordBytesFor(e, pw), e.o, e.p, e.id0, e.r,
-            e.lengthBytes, e.encryptMetadata);
-      }
-      final ok = _ownerKey2A(passwordBytesFor(e, pw), e.r, e.lengthBytes);
-      final user32 = _decryptO(ok, e.o, e.r);
-      /* algorithm 3.2 again from the decrypted /O: the file key is
-         MD5( user32 || /O || P || /ID [|| FF] ), 50 rounds of R3/R4 */
-      return _key2A(
-          user32, e.o, e.p, e.id0, e.r, e.lengthBytes, e.encryptMetadata);
-    case CryptScheme.aes256R5:
-      if (userOk && e.ue.length >= 32) {
-        final k = cryptPrimitives
-            .sha256([...passwordBytesFor(e, pw), ...e.u.sublist(40, 48)]);
-        return cryptPrimitives.aesCbcDecrypt(
-            k, List.filled(16, 0), e.ue.sublist(0, 32));
-      }
-      if (!userOk && e.oe.length >= 32) {
-        /* lot 380: the /OE key hashes the O KEY salt o[40:48], not the
-           validation salt o[32:40] ( algorithm 3.9 step 2 ): the lot
-           369 line pinned the validation salt on a vector regenerated
-           from the same code, so every real R5 file opened with the
-           owner password answered a wrong file key */
-        final k = cryptPrimitives.sha256([
-          ...passwordBytesFor(e, pw),
-          ...e.o.sublist(40, 48),
-          ...e.u.sublist(0, 48)
-        ]);
-        return cryptPrimitives.aesCbcDecrypt(
-            k, List.filled(16, 0), e.oe.sublist(0, 32));
-      }
-      return null;
-    /* lot 382: R7 unwraps /UE and /OE with the 2.B keys of R6 */
-    case CryptScheme.aes256R6:
-    case CryptScheme.aesGcm:
-      if (userOk && e.ue.length >= 32) {
-        /* lot 380: the /UE key hashes the U KEY salt alone, the 48 byte
-           /U rides only in the /OE derivation ( algorithm 3.8 step 2,
-           the qpdf formula ): hashing it here answered a wrong file key
-           on every R6 file, the copy fell back on the reader and the
-           /Perms proof failed */
-        final k =
-            hash2B(passwordBytesFor(e, pw), e.u.sublist(40, 48), const []);
-        return cryptPrimitives.aesCbcDecrypt(
-            k, List.filled(16, 0), e.ue.sublist(0, 32));
-      }
-      if (!userOk && e.oe.length >= 32) {
-        final k = hash2B(
-            passwordBytesFor(e, pw), e.o.sublist(40, 48), e.u.sublist(0, 48));
-        return cryptPrimitives.aesCbcDecrypt(
-            k, List.filled(16, 0), e.oe.sublist(0, 32));
-      }
-      return null;
-    default:
-      return null;
-  }
-}
 
 /// The answer of one password check: which side the password opens and
 /// the file key when it does. The password never rides in it.
 typedef PasswordCheck = ({bool userOk, bool ownerOk, Uint8List? fileKey});
 
-/// One password check: the C++ core of the runner first when its
-/// symbols resolve ( the desktop path Olivier mandates ), the pure
-/// Dart twin otherwise. Both answer the same bytes, pinned by the test
-/// suite on the R4/R5/R6 vectors.
+/// One password check: the C++ core of the runner alone ( lot 612:
+/// the Dart twin left, a core that never resolves refuses the
+/// check, the vectors live in the C++ smoke and the per-platform
+/// self-test ).
 PasswordCheck checkPasswordOf(EncryptInfo e, String pw) =>
-    /* lot 390: the password bytes and the keys derived from them are
-       zeroed however the check ends, an exception included ( a thrown
-       binding used to leave the padded password in a malloc'd block ) */
-    withPasswordScope(() => _checkPasswordOf(e, pw));
+    _checkPasswordOf(e, pw);
 
 PasswordCheck _checkPasswordOf(EncryptInfo e, String pw) {
+  /* lot 612: the C++ core alone answers, the Dart twin left with the
+     retirement of the Dart cryptography; a symbol that never resolves
+     refuses the check outright ( the vectors live in the C++ smoke and
+     the per-platform self-test, the app never runs without the core ) */
   final native = nativeCheckPassword();
-  if (native != null) {
-    try {
-      /* lot 380: the same bytes as the twin, never the raw UTF-8 of the
-         string ( an accented password read PDFDocEncoding on one side
-         and UTF-8 on the other, so the desktop refused a file the twin
-         opened ) */
-      final r = native(e.scheme.code, e.r, e.lengthBytes, e.p,
-          e.encryptMetadata, e.u, e.o, e.ue, e.oe, e.id0,
-          passwordBytesFor(e, pw));
-      if (r != null) {
-        return (userOk: r.userOk, ownerOk: r.ownerOk, fileKey: r.fileKey);
-      }
-    } catch (_) {
-      /* lot 390: a binding that throws falls back on the twin, the
-         audit of the lot found no guard around these closures at all */
-    }
+  if (native == null) {
+    throw StateError(
+        'the native crypt core is not available: the password check is refused');
   }
-  return checkPasswordOfDart(e, pw);
+  /* lot 380: the same bytes as the domain encodes, never the raw UTF-8
+     of the string ( an accented password read PDFDocEncoding on one
+     side and UTF-8 on the other, so the desktop refused a file the
+     core opened ) */
+  final r = native(e.scheme.code, e.r, e.lengthBytes, e.p,
+      e.encryptMetadata, e.u, e.o, e.ue, e.oe, e.id0,
+      passwordBytesFor(e, pw));
+  if (r == null) {
+    /* the core refused the walk ( a hostile shape of the entries ):
+       the refusal is final, no second implementation answers */
+    throw StateError('the native crypt core refused the password check');
+  }
+  return (userOk: r.userOk, ownerOk: r.ownerOk, fileKey: r.fileKey);
 }
 
-/// The pure Dart twin of [checkPasswordOf].
-PasswordCheck checkPasswordOfDart(EncryptInfo e, String pw) =>
-    withPasswordScope(() => _checkPasswordDart(e, pw));
 
-PasswordCheck _checkPasswordDart(EncryptInfo e, String pw) {
-  final userOk = validateUserPasswordDart(e, pw);
-  final ownerOk = userOk ? false : validateOwnerPasswordDart(e, pw);
-  if (!userOk && !ownerOk) {
-    return (userOk: false, ownerOk: false, fileKey: null);
-  }
-  return (
-    userOk: userOk,
-    ownerOk: ownerOk,
-    fileKey: _fileKeyOfOpened(e, pw, userOk),
-  );
-}
-
-/// True when [pw] is the user password of [e] ( native ?? Dart ).
+/// True when [pw] is the user password of [e] ( the C++ core of the runner ).
 bool validateUserPassword(EncryptInfo e, String pw) =>
     checkPasswordOf(e, pw).userOk;
 
-/// True when [pw] is the owner password of [e] ( native ?? Dart ).
+/// True when [pw] is the owner password of [e] ( the C++ core of the runner ).
 bool validateOwnerPassword(EncryptInfo e, String pw) =>
     checkPasswordOf(e, pw).ownerOk;
 
 /// The file key when [pw] opens [e] ( user or owner side ), null
-/// otherwise ( native ?? Dart ). Never returns the password.
+/// otherwise ( the C++ core of the runner ). Never returns the password.
 Uint8List? fileKeyOf(EncryptInfo e, String pw) =>
     checkPasswordOf(e, pw).fileKey;
 
@@ -919,41 +673,20 @@ List<String> deniedPermissionKeys(int p) => [
         if (p & (1 << (bit - 1)) == 0) key,
     ];
 
-/// The /Perms entry decrypted with the file key: the effective /P
-/// ( the first 4 bytes little-endian ), the metadata flag ( byte 8,
-/// 'T' or 'F' ) and the 'adb' mark ( bytes 9-11 ). Null when the
-/// entry is absent or does not carry the mark ( a producer that
-/// wrote it wrong ): the declared /P then answers alone.
-({int p, bool encryptMetadata})? permsOfDart(EncryptInfo e, Uint8List fileKey) {
-  if (e.perms.length < 16) return null;
-  final d = cryptPrimitives.aesCbcDecrypt(
-      fileKey, List.filled(16, 0), e.perms.sublist(0, 16));
-  /* the 'adb' mark rides at 8-10 or 9-11 depending on the producer,
-     only P ( the first 4 bytes ) proves the key */
-  var hasAdb = false;
-  for (var i = 8; i + 3 <= d.length; i++) {
-    if (d[i] == 0x61 && d[i + 1] == 0x64 && d[i + 2] == 0x62) {
-      hasAdb = true;
-      break;
-    }
-  }
-  if (!hasAdb) return null;
-  var p = d[0] | (d[1] << 8) | (d[2] << 16) | (d[3] << 24);
-  /* Dart ints are 64-bit: the top bit stays positive, bring P back to
-     its signed 32-bit value ( -3392, not 4294963904 ) */
-  if (p >= 0x80000000) p -= 0x100000000;
-  return (p: p, encryptMetadata: d[8] == 0x54);
-}
-/// The /Perms proof: the C++ core first when its symbols resolve,
-/// the pure Dart twin otherwise.
+/// The /Perms proof: the C++ core alone ( lot 612: the Dart twin
+/// left ). Null when the entry is absent or does not carry the mark
+/// ( a producer that wrote it wrong ): the declared /P answers alone.
 ({int p, bool encryptMetadata})? permsOf(EncryptInfo e, Uint8List fileKey) {
   if (e.perms.length < 16) return null;
   final native = nativeDecryptPerms();
-  if (native != null) {
-    final r = native(fileKey, e.perms);
-    if (r != null) return (p: r.p, encryptMetadata: r.encryptMetadata);
+  if (native == null) {
+    throw StateError(
+        'the native crypt core is not available: the permissions proof is refused');
   }
-  return permsOfDart(e, fileKey);
+  final r = native(fileKey, e.perms);
+  if (r != null) return (p: r.p, encryptMetadata: r.encryptMetadata);
+  /* the entry does not carry the mark: the declared /P answers alone */
+  return null;
 }
 
 
@@ -1310,14 +1043,3 @@ bool _isDelim(int c) =>
     c == 47 ||
     c == 37;
 
-/// Equality of two byte lists, length included ( the password compare ).
-/// Constant-time equality ( lot 379 ): no early exit, the timing of a
-/// password check never depends on the first byte that differs.
-bool _eq(List<int> a, List<int> b) {
-  if (a.length != b.length) return false;
-  var acc = 0;
-  for (var i = 0; i < a.length; i++) {
-    acc |= a[i] ^ b[i];
-  }
-  return acc == 0;
-}
