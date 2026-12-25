@@ -17,7 +17,6 @@ import 'dart:typed_data';
 
 import 'package:convert/convert.dart';
 
-import '../infrastructure/crypt_primitives.dart';
 import '../infrastructure/crypt_primitives_native.dart';
 import 'src/wipe_bytes.dart';
 
