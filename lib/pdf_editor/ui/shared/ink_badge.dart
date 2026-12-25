@@ -16,6 +16,7 @@
     */
 
 import 'package:flutter/material.dart';
+import 'package:lestang_outils/core/pixel_snap.dart';
 import 'package:lestang_outils/core/style.dart';
 
 /// The weight of the words of every badge of the app.
@@ -89,7 +90,9 @@ class InkBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final body = Container(
-      height: height,
+      /* Lot 607: the pill box snaps to the physical grid so its 1 px
+         frame paints the same thickness on all four sides. */
+      height: snapPx(height, dprOf(context)),
       padding: EdgeInsets.symmetric(horizontal: padH),
       decoration: BoxDecoration(
         color: fill ?? tone.withValues(alpha: 0.10),
@@ -109,8 +112,13 @@ class InkBadge extends StatelessWidget {
               short ?? label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              /* Lot 607: the ink-centred line lands on the physical
+                 grid ( snappedInkHeight of core/pixel_snap.dart ),
+                 the badge words stop straddling two rows. */
               style: ts(fontSize, weight: weight, color: ink ?? tone)
-                  .copyWith(height: kInkCenteredHeight),
+                  .copyWith(
+                      height:
+                          snappedInkHeight(fontSize, dprOf(context))),
             ),
           ),
         ],

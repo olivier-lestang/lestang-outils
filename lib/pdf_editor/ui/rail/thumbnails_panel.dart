@@ -39,6 +39,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lestang_outils/core/pixel_snap.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The guard of an impossibly narrow rail: the tile never reads
@@ -289,7 +290,12 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
         var columns = (avail / (kThumbMinSlot + 2 * kThumbMargin)).floor();
         if (columns < 1) columns = 1;
         final slotW = avail / columns;
-        final tileW = _atLeast0(slotW - 2 * kThumbMargin);
+        /* lot 607: every tile box walks the physical grid
+           ( core/pixel_snap.dart ), the slot stays the elastic that
+           absorbs the fraction of the rail width; the frame of a
+           tile paints the same thickness on all four sides, the
+           bottom edge stops falling between two pixel rows. */
+        final tileW = _atLeast0(snapPx(slotW - 2 * kThumbMargin, dprOf(context)));
         _columns = columns;
         _slotW = slotW;
         final rows = (widget.pageCount + columns - 1) ~/ columns;
@@ -417,8 +423,13 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
        target border of the old road walked out */
     /* the frame wraps the thumbnail only, like the mockup; the
        page number stays outside */
+    /* lot 607: the sheet keeps its ratio inside the snapped tile,
+       the height of the frame walks the grid too and what the snap
+       moves is clipped by the frame, never shown as a second blurred
+       edge; the drag ghost of the lot 366 stays unsnapped, motion
+       belongs to the anti-aliasing of the engine ( ADR 0015 ) */
     final thumbW = tileW - 2 * kThumbPadding;
-    final thumbH = thumbW / _aspect(page);
+    final thumbH = snapPx(thumbW / _aspect(page), dprOf(context));
     final body = Opacity(
         opacity: dragging ? 0.35 : 1,
         child: Container(
@@ -462,7 +473,7 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
                     child: widget.thumbOf?.call(page) ??
                         Center(
                             child: Icon(Icons.picture_as_pdf,
-                                size: 22, color: p.muted)),
+                                size: 20, color: p.muted)),
                   ),
                   if (sel)
                     Positioned(
@@ -564,7 +575,7 @@ class _ThumbnailsPanelState extends State<ThumbnailsPanel> {
               child: widget.thumbOf?.call(page) ??
                   Center(
                       child: Icon(Icons.picture_as_pdf,
-                          size: 22, color: p.muted)),
+                          size: 20, color: p.muted)),
             ),
             const SizedBox(height: 3),
             Text('$page',

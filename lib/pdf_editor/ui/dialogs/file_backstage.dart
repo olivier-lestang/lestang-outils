@@ -10,6 +10,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/pixel_snap.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
@@ -86,7 +87,8 @@ class _FileBackstageState extends State<FileBackstage> {
       color: editorPalette(widget.dark).strip,
       child: Row(children: [
         _navRail(t, s, a, close, pick),
-        const VerticalDivider(width: 1),
+        /* lot 607: the filet walks the nearest whole physical rows */
+        VerticalDivider(width: snapPx(1, dprOf(context))),
         Expanded(child: _mainArea(t, s, a, close)),
       ]),
     );
@@ -119,7 +121,7 @@ class _FileBackstageState extends State<FileBackstage> {
               : const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
           child: Row(children: [
             Icon(icon,
-                size: 17,
+                size: 16,
                 color: enabled ? Colors.white : Colors.white54),
             const SizedBox(width: 12),
             Flexible(
@@ -249,7 +251,8 @@ class _FileBackstageState extends State<FileBackstage> {
                   }),
             ),
             if (wide) ...[
-              const VerticalDivider(width: 1),
+              /* lot 607: the filet walks the nearest whole physical rows */
+        VerticalDivider(width: snapPx(1, dprOf(context))),
               Expanded(
                 child: recentDetails(t, s,
                     path: _pickedRecent,

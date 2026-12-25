@@ -45,7 +45,7 @@ class ThemeToggleButton extends StatelessWidget {
           },
           child: Icon(
               dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              size: 17,
+              size: 16,
               color: palette.text2),
         ),
       ),

@@ -29,6 +29,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/pixel_snap.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart';
 import 'package:lestang_outils/pdf_editor/ui/shared/ink_badge.dart';
@@ -557,20 +558,22 @@ class _CommentThreadViewState extends State<CommentThreadView> {
 
   /* lot 437: the letters of the avatar sit on the MIDDLE of the
      circle: a Center owns the box and the line of the words carries
-     kInkCenteredHeight, so the ink of the initials, not the em box
-     of the font, reads the centre */
+     the ink-centred height, so the ink of the initials, not the em
+     box of the font, reads the centre. Lot 607: the line and the
+     circle walk the physical grid ( core/pixel_snap.dart ), the
+     initials stop straddling two rows. */
   Widget _avatar(String author) {
     final c = Color(threadAvatarColor(author));
     return Container(
-      width: 21,
-      height: 21,
+      width: snapPx(21, dprOf(context)),
+      height: snapPx(21, dprOf(context)),
       decoration: BoxDecoration(color: c, shape: BoxShape.circle),
       child: Center(
         child: Text(threadInitials(author),
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 9,
                 fontWeight: FontWeight.w700,
-                height: kInkCenteredHeight,
+                height: snappedInkHeight(9, dprOf(context)),
                 color: Colors.white)),
       ),
     );

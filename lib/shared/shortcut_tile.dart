@@ -120,7 +120,7 @@ class _ShortcutTileState extends State<ShortcutTile> {
                         : _hover
                             ? glassBorder(dark)
                             : Colors.transparent,
-                    width: 1.5),
+                    width: 1),
             boxShadow: _hover && !widget.moving
                 ? [_tileShadow(dark)]
                 : const <BoxShadow>[],
@@ -288,7 +288,7 @@ class _ShortcutListRowState extends State<ShortcutListRow> {
                         : _hover
                             ? glassBorder(dark)
                             : Colors.transparent,
-                    width: 1.5),
+                    width: 1),
             boxShadow: _hover && !widget.moving
                 ? [_tileShadow(dark)]
                 : const <BoxShadow>[],

@@ -207,7 +207,7 @@ class _DocTabsState extends State<DocTabs> {
         borderRadius: BorderRadius.circular(4),
         child: Padding(
           padding: const EdgeInsets.all(5),
-          child: Icon(Icons.add, size: 15, color: p.text2),
+          child: Icon(Icons.add, size: 16, color: p.text2),
         ),
       ),
     );

@@ -8,6 +8,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/pixel_snap.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/ui/viewer/wheel_scroll.dart';
@@ -76,7 +77,7 @@ class PdfStatusBar extends StatelessWidget {
                       translator: translator,
                       palette: p,
                       activeTool: s.activeTool),
-                  _sep(p),
+                  _sep(context, p),
                   FileMeta(
                     translator: translator,
                     palette: p,
@@ -89,10 +90,10 @@ class PdfStatusBar extends StatelessWidget {
                     sigStatus: s.sigStatus,
                     certified: s.certified,
                   ),
-                  _sep(p),
+                  _sep(context, p),
                   Flexible(
                       child: MemWorkersChip(translator: translator, palette: p)),
-                  _sep(p),
+                  _sep(context, p),
                   Flexible(
                       child: WindowSizeChip(
                           translator: translator, palette: p)),
@@ -100,7 +101,7 @@ class PdfStatusBar extends StatelessWidget {
               : Row(children: [
                   Flexible(
                       child: MemWorkersChip(translator: translator, palette: p)),
-                  _sep(p),
+                  _sep(context, p),
                   Flexible(
                       child: WindowSizeChip(
                           translator: translator, palette: p)),
@@ -109,7 +110,7 @@ class PdfStatusBar extends StatelessWidget {
         Row(mainAxisSize: MainAxisSize.min, children: [
           if (wheelMode != null && onWheelModeChanged != null) ...[
             _wheelModeButton(p),
-            _sep(p),
+            _sep(context, p),
           ],
           PageNav(
             translator: translator,
@@ -118,13 +119,13 @@ class PdfStatusBar extends StatelessWidget {
             currentPage: s.currentPage,
             pageCount: s.pageCount,
           ),
-          if (s.pageCount > 0) _sep(p),
+          if (s.pageCount > 0) _sep(context, p),
           LayoutSwitch(
               translator: translator,
               palette: p,
               actions: actions,
               viewMode: s.viewMode),
-          _sep(p),
+          _sep(context, p),
           ZoomControl(
             translator: translator,
             palette: p,
@@ -132,7 +133,7 @@ class PdfStatusBar extends StatelessWidget {
             zoomPercent: s.zoomPercent,
             dark: dark,
           ),
-          _sep(p),
+          _sep(context, p),
           FitButtons(translator: translator, palette: p, actions: actions),
         ]),
       ]),
@@ -163,7 +164,7 @@ class PdfStatusBar extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.mouse, size: 14, color: p.text),
+            Icon(Icons.mouse, size: 16, color: p.text),
             const SizedBox(width: 4),
             Text('Molette: ${mode.label}',
                 style: TextStyle(fontSize: 12, color: p.text)),
@@ -173,8 +174,10 @@ class PdfStatusBar extends StatelessWidget {
     );
   }
 
-  Widget _sep(Palette p) => Container(
-      width: 1,
+  Widget _sep(BuildContext context, Palette p) => Container(
+      /* lot 607: the filet walks the nearest whole physical rows
+         ( core/pixel_snap.dart ), never a blurred half of a row */
+      width: snapPx(1, dprOf(context)),
       height: 24,
       margin: const EdgeInsets.symmetric(horizontal: 7),
       /* lot 366: the strong border grey of the palette ( the one

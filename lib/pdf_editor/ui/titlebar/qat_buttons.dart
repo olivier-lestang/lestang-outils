@@ -97,7 +97,7 @@ class _QatButtonState extends State<QatButton> {
               ),
               child: Center(
                 child: Icon(widget.icon,
-                    size: 17, color: on ? p.text2 : p.muted),
+                    size: 16, color: on ? p.text2 : p.muted),
               ),
             ),
           ),

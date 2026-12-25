@@ -7,6 +7,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
+import 'package:lestang_outils/core/pixel_snap.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
@@ -97,8 +98,10 @@ class RibbonCategoryWidget extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: ts(kFsMicro, color: p.ink)
-                        .copyWith(height: kInkCenteredHeight),
+                    style: ts(kFsMicro, color: p.ink).copyWith(
+                        /* lot 607: the category title lands on the
+                           physical grid ( core/pixel_snap.dart ) */
+                        height: snappedInkHeight(kFsMicro, dprOf(context))),
                   ),
                 ),
               ),
@@ -177,7 +180,7 @@ class RibbonCategoryWidget extends StatelessWidget {
             value: b.id,
             enabled: ribbonEnabled(b.id, state),
             child: Row(children: [
-              Icon(ribbonIcon(b.icon), size: 18, color: p.ink),
+              Icon(ribbonIcon(b.icon), size: 20, color: p.ink),
               const SizedBox(width: 10),
               Text(translator(b.labelKey),
                   style: ts(kFsBody, color: p.ink)),
@@ -199,7 +202,7 @@ class RibbonCategoryWidget extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: ts(kFsCaption, color: p.ink)),
           ),
-          Icon(Icons.arrow_drop_down, size: 14, color: p.muted),
+          Icon(Icons.arrow_drop_down, size: 16, color: p.muted),
         ]),
       ),
     );

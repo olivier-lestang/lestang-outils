@@ -6,6 +6,7 @@
     */
 
 import 'package:flutter/material.dart';
+import 'package:lestang_outils/core/pixel_snap.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'qat_style.dart';
 
@@ -18,7 +19,10 @@ class TitleBarSeparator extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 1,
+      /* lot 607: the filet walks the nearest whole physical rows
+         ( core/pixel_snap.dart ), one at 100 and 200 %, one or two
+         at the fractional ratios, never a blurred half of a row */
+      width: snapPx(1, dprOf(context)),
       height: kQatSeparatorHeight,
       margin: const EdgeInsets.symmetric(horizontal: 3),
       color: palette.border,
