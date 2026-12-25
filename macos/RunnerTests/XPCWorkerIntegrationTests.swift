@@ -28,9 +28,11 @@ final class XPCWorkerIntegrationTests: XCTestCase {
     }
 
     func testProductionJobsRemainFailClosed() throws {
-        // The documents backend is registered (lot 595): the production
-        // route reaches the supervised worker and answers the measured
-        // refusal of the empty role handler registry.
+        // The documents backend is registered (lot 595) and the render
+        // role handler is activated (lot 596). The text fixture is not a
+        // PDF, so the render job answers the honest render refusal of the
+        // activated handler, never the empty-registry refusal; OCR keeps
+        // the role_handler_unavailable refusal.
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("lestang-production-job-fixture.txt")
         try? FileManager.default.removeItem(at: url)
@@ -38,15 +40,26 @@ final class XPCWorkerIntegrationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: url) }
         let bookmark = try PowerBoxBookmark.createBookmarkData(for: url, readOnly: true)
         let documents = waitForResponse(role: .documents) { client, completion in
-            client.runJob(["jobId": "lot-595-test", "role": "render",
+            client.runJob(["jobId": "lot-596-test", "role": "render",
                            "bookmark": bookmark], completion: completion)
         }
         XCTAssertEqual(documents["ok"] as? Bool, false)
-        XCTAssertEqual(documents["errorCode"] as? String, "role_handler_unavailable")
+        XCTAssertEqual(documents["backend"] as? String, "macos_app_sandbox")
+        XCTAssertNotEqual(documents["errorCode"] as? String, "role_handler_unavailable")
+        let renderError = documents["errorCode"] as? String
+        XCTAssertTrue(renderError == "render_failed" ||
+                      renderError == "pdfium_unavailable")
+
+        let ocr = waitForResponse(role: .documents) { client, completion in
+            client.runJob(["jobId": "lot-596-test", "role": "ocr",
+                           "bookmark": bookmark], completion: completion)
+        }
+        XCTAssertEqual(ocr["ok"] as? Bool, false)
+        XCTAssertEqual(ocr["errorCode"] as? String, "role_handler_unavailable")
 
         // The network production route keeps its own gate.
         let network = waitForResponse(role: .network) { client, completion in
-            client.runJob(["jobId": "lot-595-test", "role": "network"], completion: completion)
+            client.runJob(["jobId": "lot-596-test", "role": "network"], completion: completion)
         }
         XCTAssertEqual(network["ok"] as? Bool, false)
         XCTAssertEqual(network["errorCode"] as? String, "sandbox_backend_unavailable")

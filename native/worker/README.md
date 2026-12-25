@@ -126,14 +126,20 @@ inheritance is intended to be launched by the sandboxed app rather than from a
 terminal. The embedded helper itself is not executed by CI.
 
 The Helper target links the portable callback registry, bounded job I/O and
-the native network SHA-256 handler. No macOS production backend is registered
-by this linkage: RunJob still fails closed, and render, OCR and image handlers
-remain unavailable.
+the native network SHA-256 handler. Since lot 595 the macOS App Sandbox
+production backend is registered during static initialization and refuses any
+job outside the supervised XPC context with `sandbox_supervision_unverified`.
+Since lot 596 the render role handler is activated behind that backend and
+renders through the pinned pdfium of the documents service bundle; OCR and
+image handlers remain refused with `role_handler_unavailable`.
 
 The standalone self-test also exercises the native network SHA-256 handler
 with synthetic bounded input and output files. It also covers CLI overflow and
 the remaining resource limit validation pins for
 input size, process count, memory range and total RAM.
 
-The standalone self-test also pins that render, OCR and image handlers are
-absent and that a render job is refused with `role_handler_unavailable`.
+The standalone self-test also pins that render, OCR and image handlers stay
+refused outside the activated macOS render handler of lot 596: an unregistered
+role answers `role_handler_unavailable` on every platform, and the activated
+macOS render handler answers its honest `pdfium_unavailable` refusal in the
+standalone binary, which carries no embedded pdfium.

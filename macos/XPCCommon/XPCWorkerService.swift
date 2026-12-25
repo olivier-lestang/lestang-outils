@@ -43,10 +43,11 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
     // transient PowerBox bookmark supplies the document, the copy into the
     // per-job directory happens before any supervised run, the trampoline
     // lowers the CPU and file bounds, and the supervisor owns the process
-    // tree, the resident footprint ceiling and the wall clock. The worker
-    // answers with the measured backend refusal until a role handler lot
-    // registers a real handler: role_handler_unavailable is the honest
-    // production answer of this lot.
+    // tree, the resident footprint ceiling and the wall clock. Since lot
+    // 596 the render role handler is activated, so a render job renders
+    // the document with the pinned pdfium and the response carries the
+    // measured output evidence; the other roles still answer
+    // role_handler_unavailable and the network route keeps its own gate.
     private func runProductionJob(_ dictionary: [String: Any], bookmark: Data,
                                   reply: @escaping (NSDictionary) -> Void) {
         let jobId = dictionary["jobId"] as? String ?? ""
@@ -129,6 +130,26 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 } else {
                     response["errorCode"] = result.errorCode ?? "result_missing"
                     ok = false
+                }
+                // Lot 596: a successful render job produces a real bitmap;
+                // the measured output evidence rides the response before
+                // the per-job directory is deleted.
+                if ok, let outputData = try? Data(contentsOf: outputURL) {
+                    response["outputBytes"] = outputData.count
+                    if outputData.count >= 54,
+                       outputData[0] == 0x42, outputData[1] == 0x4D {
+                        let headerWord = { (offset: Int) -> Int in
+                            Int(outputData[offset])
+                                | Int(outputData[offset + 1]) << 8
+                                | Int(outputData[offset + 2]) << 16
+                                | Int(outputData[offset + 3]) << 24
+                        }
+                        response["outputBitmapHeader"] = true
+                        response["outputWidthPx"] = headerWord(18)
+                        response["outputHeightPx"] = headerWord(22)
+                    } else {
+                        response["outputBitmapHeader"] = false
+                    }
                 }
                 response["ok"] = ok
                 try? FileManager.default.removeItem(at: jobDirectory)

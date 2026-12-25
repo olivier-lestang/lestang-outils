@@ -55,6 +55,9 @@ The decision was taken by the project owner on 25 December 2026.
   documents service carries the library.
 - The production backend registration remains a separate decision after
   the physical render evidence, per ADR 0013.
+- Lot 596 activates the render role handler behind the registered backend
+  (ADR 0013, Lot 596 revision): the handler reuses this pinned artifact and
+  the same render core, so the activation adds no new PDFium decision.
 
 ## Measured lesson: App Sandbox implies library validation
 
