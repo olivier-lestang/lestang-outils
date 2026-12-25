@@ -1,8 +1,6 @@
-/* The profile of the machine ( lot 242 ): the render pool answers
-   the ram and the cores of the host, and the energy saver mode of
-   the settings caps it further for the small machines and the
-   laptops on battery. Pure functions, the test suite walks every
-   decision without a process.
+/* The profile of the machine ( lot 242, lot 610 ): the render pool
+   answers the ram and the cores of the host. Pure functions, the
+   test suite walks every decision without a process.
     */
 import 'dart:math' show sqrt;
 
@@ -35,18 +33,16 @@ int tileBudgetFor(int? ramMb) {
 }
 
 /// The budgets of one render session: the size of the pool, the
-/// budget of the tile cache, the prefetch of the neighbours of the
-/// stage and the dpi scale of the renders.
+/// budget of the tile cache and the prefetch of the neighbours of
+/// the stage.
 class PowerBudgets {
   const PowerBudgets({
     required this.poolSize,
     required this.tileBudgetBytes,
     required this.prefetch,
-    required this.dpiScale,
   });
 
-  /// The shards of the pool: one carries the stage alone in the
-  /// energy saver mode, the lot 230 rule walks the cores otherwise.
+  /// The shards of the pool: the lot 230 rule walks the cores.
   final int poolSize;
 
   /// The budget of the tile cache in bytes.
@@ -55,34 +51,21 @@ class PowerBudgets {
   /// True when the neighbours of the stage prefetch behind it.
   final bool prefetch;
 
-  /// The scale of the renders, under 1 lightens the small machines.
-  final double dpiScale;
-
   PowerBudgets copyWith({int? poolSize, int? tileBudgetBytes,
-      bool? prefetch, double? dpiScale}) =>
+      bool? prefetch}) =>
       PowerBudgets(
         poolSize: poolSize ?? this.poolSize,
         tileBudgetBytes: tileBudgetBytes ?? this.tileBudgetBytes,
         prefetch: prefetch ?? this.prefetch,
-        dpiScale: dpiScale ?? this.dpiScale,
       );
 }
 
-/// The budgets of one machine: the energy saver mode caps
-/// everything ( one shard, a 32 mo cache, no prefetch, lighter
-/// renders ), the low tier keeps the pool at two and skips the
-/// prefetch, the standard and high tiers walk the lot 230 / 231
-/// roads. [poolSize] carries the lot 230 answer of the caller.
-PowerBudgets budgetsFor(MachineTier tier, int? ramMb, int poolSize,
-    {bool energySaver = false}) {
-  if (energySaver) {
-    return const PowerBudgets(
-      poolSize: 1,
-      tileBudgetBytes: 32 * 1024 * 1024,
-      prefetch: false,
-      dpiScale: 0.75,
-    );
-  }
+/// The budgets of one machine ( lot 610 ): the tier alone decides,
+/// the density of the renders never walks under 1 anymore. The low
+/// tier keeps the pool at two and skips the prefetch, the standard
+/// and high tiers walk the lot 230 / 231 roads. [poolSize] carries
+/// the lot 230 answer of the caller.
+PowerBudgets budgetsFor(MachineTier tier, int? ramMb, int poolSize) {
   final tile = tileBudgetFor(ramMb);
   switch (tier) {
     case MachineTier.low:
@@ -90,7 +73,6 @@ PowerBudgets budgetsFor(MachineTier tier, int? ramMb, int poolSize,
         poolSize: poolSize > 2 ? 2 : poolSize,
         tileBudgetBytes: tile,
         prefetch: false,
-        dpiScale: 0.85,
       );
     case MachineTier.standard:
     case MachineTier.high:
@@ -98,7 +80,6 @@ PowerBudgets budgetsFor(MachineTier tier, int? ramMb, int poolSize,
         poolSize: poolSize,
         tileBudgetBytes: tile,
         prefetch: true,
-        dpiScale: 1.0,
       );
   }
 }

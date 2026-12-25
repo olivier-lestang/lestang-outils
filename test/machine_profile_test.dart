@@ -34,13 +34,12 @@ void main() {
   });
 
   group('budgetsFor', () {
-    test('the energy saver caps everything', () {
-      final b = budgetsFor(MachineTier.high, 32 * 1024, 3,
-          energySaver: true);
-      expect(b.poolSize, 1);
-      expect(b.tileBudgetBytes, 32 * 1024 * 1024);
-      expect(b.prefetch, isFalse);
-      expect(b.dpiScale, lessThan(1));
+    test('lot 610: the tier alone decides, no branch walks lighter', () {
+      expect(budgetsFor(MachineTier.high, 32 * 1024, 3).poolSize, 3);
+      expect(budgetsFor(MachineTier.high, 32 * 1024, 3).prefetch, isTrue);
+      expect(budgetsFor(MachineTier.high, 32 * 1024, 3).tileBudgetBytes,
+          256 * 1024 * 1024);
+      expect(budgetsFor(MachineTier.low, 2 * 1024, 3).poolSize, 2);
     });
     test('the low tier keeps two shards and skips the prefetch', () {
       final b = budgetsFor(MachineTier.low, 2 * 1024, 3);

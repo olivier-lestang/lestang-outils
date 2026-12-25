@@ -521,9 +521,7 @@ class _RenderedPageState extends State<RenderedPage> {
     /* lot 608: the ask walks the physical resolution of the window,
        zoom x dpr: the box of the page owns page x zoom logical
        points, the screen paints page x zoom x dpr physical pixels,
-       the bitmap lands one pixel of ink per pixel of screen ( the
-       machine profile still walks its dpiScale behind the pool, the
-       weak machines trade density for air, ADR 0016 ).
+       the bitmap lands one pixel of ink per pixel of screen.
        Lot 609: the whole-page road owns its fit: a giant page asks
        the scale that fits its own pixel budget, an adjustment
        CHOSEN by this caller, never a ceiling of the protocol. */
