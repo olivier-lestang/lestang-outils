@@ -84,6 +84,11 @@
    reads the channel does not serve yet ( signatures ) on macOS, a
    refusal stays a refusal.
     */
+/* Lot 605: the signatures ride the native channel too. The verdicts
+   of the raw /Sig dictionaries with the trusted fingerprints of the
+   ask walk the same read door with the signatures kind; the confined
+   pool answers no read on macOS anymore, a refusal stays a refusal.
+    */
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -280,6 +285,25 @@ Map<String, dynamic>? nativeDocInfoOf(Map<String, dynamic> raw) {
   final info = raw['info'];
   if (info is! Map<String, dynamic>) return null;
   return info;
+}
+
+/// Lot 605: the shape check of a native signatures answer. The ok
+/// signal, the signatures kind and the verdict list must all answer,
+/// every other shape is an honest refusal ( null ), never a guessed
+/// list.
+List<PdfSignatureInfo>? nativeSignaturesOf(Map<String, dynamic> raw) {
+  if (raw['ok'] is! bool || raw['ok'] != true) return null;
+  if (raw['kind'] != 'signatures') return null;
+  final list = raw['signatures'];
+  if (list is! List) return null;
+  final out = <PdfSignatureInfo>[];
+  for (final e in list) {
+    if (e is Map<String, dynamic>) {
+      final s = PdfSignatureInfo.fromMap(e);
+      if (s != null) out.add(s);
+    }
+  }
+  return out;
 }
 
 class _PdfWorkerShard {
@@ -1192,7 +1216,8 @@ class _PdfWorkerShard {
     reads the channel does not serve yet.
     Lot 602: the search joins the served asks. Lot 603: the trust
     scan joins them too, the shards answer signatures alone on
-    macOS. */
+    macOS. Lot 605: the signatures join them too, the shards answer
+    no read on macOS. */
 class PdfRenderClient {
   PdfRenderClient._(this._shards);
 
@@ -1828,6 +1853,27 @@ class PdfRenderClient {
     return info;
   }
 
+  /* Lot 605: the native channel signatures of macOS. The ask walks
+     the same macos_worker door with the trusted fingerprints of the
+     verification panel, the answer walks the shape check then the
+     panel parses the verdicts. A refusal of the channel is a
+     refusal: the honest answer of the route is the empty list the
+     raw walk of the file answers when it finds no signature. */
+  Future<List<PdfSignatureInfo>> _signaturesNative(String path,
+      {List<String> trusted = const []}) async {
+    final r = await readPdfStructure(MacosWorkerReadRequest(
+        path: path, kind: 'signatures',
+        trusted: trusted.isEmpty ? null : trusted,
+        password: _passwords[path]));
+    final list = nativeSignaturesOf(r.raw);
+    if (list == null) {
+      renderDebugLog('native signatures refused ( ${r.errorCode} ): '
+          '${r.message}');
+      return const [];
+    }
+    return list;
+  }
+
   /// Renders one page to RAW BGRA pixels, the routing of the pool
   /// answers the shard.
   Future<PdfRawTile?> renderRaw(String path, int page, double scale,
@@ -1896,10 +1942,16 @@ class PdfRenderClient {
     return _shards[_front].text(path, page);
   }
 
-  /// The signatures of the document ( lot 241 ), verified by the
-  /// front shard in its sandbox.
+  /// The signatures of the document ( lot 241 ): the native channel
+  /// answers on macOS ( lot 605 ), the front shard answers in its
+  /// sandbox off macOS.
   Future<List<PdfSignatureInfo>> signatures(String path,
       {List<String> trusted = const []}) {
+    /* Lot 605: on macOS the signatures ride the native channel door,
+       the confined pool answers no read on macOS anymore. */
+    if (Platform.isMacOS) {
+      return _signaturesNative(path, trusted: trusted);
+    }
     return _shards[_front].signatures(path, trusted: trusted);
   }
 
