@@ -495,6 +495,35 @@ without moving the truth. This lot changes no role, no protocol and
 no pool: the confined Dart pool still answers the signatures read
 until the route of the next lot retires it.
 
+## Lot 605
+
+Lot 605 lands the signature route the core of lot 604 waited for: the
+`signatures` kind rides the read protocol, the `trusted` params ride
+it alone ( a strict JSON array of at most 64 lowercase sha256 hex
+strings of exactly 64 characters, the empty array names the ask
+without a trust list, and every other kind keeps refusing the key ),
+the service, the channel and the AppDelegate probe answer the kind,
+and the Dart facade routes the signatures of macOS through the
+native door, so the confined pool answers no read on macOS anymore:
+the lot 372 encrypted pool route retires with it, an honest
+documented regression, because a native verdict over the ciphertext
+of an encrypted /Contents would lie and the native route answers the
+refusal instead. The worker walks the raw /Sig dictionaries of the
+structural skeleton ( the stream content dies, the object streams ride
+inflated, no xref resolution ), an honest difference from the
+xref-based walk of the Dart `readSignaturesRaw`: the native walk finds
+MORE, never fewer, and every dictionary it finds gets a real verified
+verdict from the proven core of lot 604 with the trusted fingerprints
+of the ask. The budgets stay fail-closed: 64 MiB of file, 16
+dictionaries, 64 KiB of decoded Contents, and a walk over any of them
+answers the refusal of the whole read, never a truncated guess. The
+CI fixture of the probe carries a real /Sig dictionary ( its CMS
+signs the exact bytes of its ByteRange ), the probe requires a valid
+and trusted verdict through the channel, and the Dart twin test walks
+the same raw read on the same fixture. The next lots: the OCR and
+image handler activation, the network route, then the pool
+retirement of the `--pdf-worker` flag.
+
 ## Consequences
 
 - No Dart twin is removed before the corresponding macOS native path is

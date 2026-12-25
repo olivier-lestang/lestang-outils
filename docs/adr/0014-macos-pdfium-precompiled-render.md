@@ -102,6 +102,11 @@ The decision was taken by the project owner on 25 December 2026.
   DER/X.509/CMS walk rides the worker's portable region, so the
   resolver keeps the symbols of the render and the read routes and
   the artifact stays pinned.
+- Lot 605 asks no new pdfium symbol: the signature route walks the raw
+  bytes of the per-job copy, the skeleton walk of lot 603 and the
+  verified core of lot 604 answer the /Sig dictionaries without a
+  page, so the resolver keeps the symbols of the render and the read
+  routes and the artifact stays pinned.
 
 ## Measured lesson: App Sandbox implies library validation
 
