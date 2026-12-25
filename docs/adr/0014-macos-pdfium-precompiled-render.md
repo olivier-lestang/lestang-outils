@@ -66,6 +66,13 @@ The decision was taken by the project owner on 25 December 2026.
   598 revision): the render asks add the annotations flag, drawn through
   the standard render flags of the same pinned library. The flag changes
   no PDFium decision and the artifact stays pinned.
+- Lot 599 walks the opening secret of a password-open document through
+  the same channel (ADR 0013, Lot 599 revision): the secret reaches the
+  standard password argument of the FPDF load call of the pinned library
+  through the per-job file of the service, and a wrong or missing secret
+  answers the pdfium password error as an honest refusal. The transport
+  decision lives in ADR 0013, no new PDFium decision walks with it and
+  the artifact stays pinned.
 
 ## Measured lesson: App Sandbox implies library validation
 
