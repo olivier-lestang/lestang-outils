@@ -9,7 +9,12 @@
    page the user left first leaves first, the walk of a long
    document keeps its air. Lot 429: the caller names the
    priority of the render ( the rail rides at pri 2, behind the
-   page on stage ).
+   page on stage ). Lot 608: the ask walks the physical
+   resolution of the window ( zoom x dpr ) and the key of the
+   tile carries the dpr: a 150 % window keeps its pixels one
+   to one, a window that changes monitor never serves the
+   stale density, the old tiles age out of the byte budget (
+   ADR 0016 ).
     */
 import 'dart:typed_data';
 
@@ -21,6 +26,15 @@ import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient;
 import 'package:lestang_outils/render_worker/pdf_tile_cache.dart'
     show TileLru;
+
+/* lot 608: the key of one tile in the byte budget LRU. The zoom
+   and the dpr ride the signature TOGETHER: the same zoom on two
+   windows of two densities owns two tiles ( two windows, two
+   dprs, two keys ), and a window that changes monitor asks a
+   fresh key at once, the bitmap of the old density never serves
+   the new screen. Pure string, the test suite walks it. */
+String tileCacheKey(String path, int page, double zoom, double dpr) =>
+    '$path|$page|${zoom.toStringAsFixed(3)}@${dpr.toStringAsFixed(2)}';
 
 class RenderedPage extends StatefulWidget {
   const RenderedPage({
@@ -57,7 +71,12 @@ class _RenderedPageState extends State<RenderedPage> {
      leaves the cache AT ONCE instead of waiting for the LRU budget */
   MemoryImage? _provider;
 
-  String get _key => '${widget.path}|${widget.page}|${widget.scale}';
+  /* lot 608: the dpr the standing ask walked. The dependency on
+     the MediaQuery of dprOf fires didChangeDependencies when the
+     window changes monitor, the ask walks the new density at
+     once ( the keys differ, the caches hold both, the byte
+     budget ages the old one out ). */
+  double? _askedDpr;
 
   /* lot 452: the design log carries the file name only, never the
      folder of the user */
@@ -88,6 +107,18 @@ class _RenderedPageState extends State<RenderedPage> {
     }
   }
 
+  /* lot 608: a change of the dpr of the window ( the move to a
+     monitor of another density ) resets the ask: the bitmap of
+     the old density never paints the new grid. */
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_askedDpr != null && dprOf(context) != _askedDpr) {
+      _evictProvider();
+      _future = null;
+    }
+  }
+
   @override
   void dispose() {
     _evictProvider();
@@ -95,22 +126,34 @@ class _RenderedPageState extends State<RenderedPage> {
   }
 
   Future<Uint8List?> _load() {
-    final hit = widget.cache.get(_key);
+    final dpr = dprOf(context);
+    _askedDpr = dpr;
+    /* lot 608: the ask walks the physical resolution of the window,
+       zoom x dpr: the box of the page owns page x zoom logical
+       points, the screen paints page x zoom x dpr physical pixels,
+       the bitmap lands one pixel of ink per pixel of screen ( the
+       machine profile still walks its dpiScale behind the pool, the
+       weak machines trade density for air, ADR 0016 ). */
+    final phys = widget.scale * dpr;
+    final key = tileCacheKey(widget.path, widget.page, widget.scale, dpr);
+    final hit = widget.cache.get(key);
     if (hit != null) return Future.value(hit);
     /* lot 452: the design log walks the render asks and their bytes.
        Lot 607: the DPR of the window rides the ask line, the regime
-       of the window reads at once when a bug report walks ( the ask
-       scale itself stays zoom-true; the physical-resolution ask and
-       its byte budgets walk their own lot, ADR 0015 ). */
-    pdfViewLog('render ask $_name page=${widget.page} scale=${widget.scale} '
-        'pri=${widget.pri} dpr=${dprOf(context)}');
+       of the window reads at once when a bug report walks.
+       Lot 608: the zoom and the physical ask read together, the
+       density of the answer follows at once. */
+    pdfViewLog('render ask $_name page=${widget.page} '
+        'zoom=${widget.scale} phys=${phys.toStringAsFixed(3)} '
+        'pri=${widget.pri} dpr=${dpr.toStringAsFixed(2)}');
     return widget.client
-        .renderJpeg(widget.path, widget.page, widget.scale,
+        .renderJpeg(widget.path, widget.page, phys,
             annotations: false, pri: widget.pri)
         .then((j) {
-      if (j != null) widget.cache.put(_key, j);
+      if (j != null) widget.cache.put(key, j);
       pdfViewLog('render done $_name page=${widget.page} '
-          'scale=${widget.scale} bytes=${j?.length ?? 0}');
+          'zoom=${widget.scale} phys=${phys.toStringAsFixed(3)} '
+          'bytes=${j?.length ?? 0} dpr=${dpr.toStringAsFixed(2)}');
       return j;
     });
   }

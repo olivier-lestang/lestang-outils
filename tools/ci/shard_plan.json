@@ -33,7 +33,8 @@
     "linux_worker_client_test.dart",
     "numerals_test.dart",
     "pdf_highlight_test.dart",
-    "pixel_snap_test.dart"
+    "pixel_snap_test.dart",
+    "render_ask_test.dart"
   ],
   "2": [
     "ci_contract_test.dart",
