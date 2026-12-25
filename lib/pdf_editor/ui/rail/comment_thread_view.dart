@@ -30,7 +30,6 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/pixel_snap.dart';
-import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart';
 import 'package:lestang_outils/pdf_editor/ui/shared/ink_badge.dart';
 import 'package:lestang_outils/shared/framed_card.dart';
