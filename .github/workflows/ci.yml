@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-605.
+    # The ceiling of the living comment is 311-606.
     branches:
       - main
       - pdf-162
@@ -3016,10 +3016,21 @@ jobs:
           fi
           if [ "$rc" -eq 0 ]; then
             clang++ -std=c++17 -O1 -Wall -Wextra \
+              -DIMGC_WITH_WEBP=0 -DIMGC_WITH_AVIF=0 -DIMGC_WITH_JXL=0 \
               native/worker/main.cpp native/worker/job.cpp \
               native/worker/job_callback.cpp native/worker/job_io.cpp \
               native/worker/job_network_callback.cpp \
               native/pdf_crypt/pdf_crypt_native.cpp \
+              native/image_convert/image_convert.cpp \
+              native/image_convert/internal/imgc_codec.cpp \
+              native/image_convert/internal/imgc_codec_stb.cpp \
+              native/image_convert/internal/imgc_detect.cpp \
+              native/image_convert/internal/imgc_jpeg_scan.cpp \
+              native/image_convert/internal/imgc_meta.cpp \
+              native/image_convert/internal/imgc_orient.cpp \
+              native/image_convert/internal/imgc_plan.cpp \
+              native/image_convert/internal/imgc_resample.cpp \
+              native/image_convert/internal/imgc_stb.cpp \
               -o native_worker_self_test >> native-worker-self-test.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
