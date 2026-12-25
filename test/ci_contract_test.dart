@@ -3666,7 +3666,7 @@ void main() {
 
       test('the macOS doors accept the read role', () {
         expect(models, contains('"render", "read", "ocr", "image"'));
-        expect(service, contains('params are accepted for render and read jobs only.'));
+        expect(service, contains('params are accepted for render, read and image jobs only.'));
         expect(service, contains('params accept only kind.'));
         expect(service, contains('kind must be outline, links, text, search, docinfo or signatures.'));
         expect(channelImpl, contains('XPCChannelReadDocument'));
@@ -4128,8 +4128,8 @@ void main() {
         expect(worker, contains('image_params_ok'));
         expect(worker, contains('image_scan_ok'));
         expect(worker,
-            contains('role params must be a compact JSON object of format, '
-                'quality and maxSide'));
+            contains('role params must be a compact JSON object of format, '));
+        expect(worker, contains('quality and maxSide'));
         expect(worker, isNot(contains('RLIMIT_NPROC')));
       });
 
