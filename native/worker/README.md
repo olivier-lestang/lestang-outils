@@ -149,6 +149,24 @@ of a dictionary that lies about its range or its CMS. The route ( the
 retirement ) walks its own lot 605; this lot changes no role and no
 protocol, it only proves the core.
 
+Lot 605 lands the signature route: the `signatures` kind rides the
+read protocol with its `trusted` params ( a strict list of at most 64
+lowercase sha256 hex strings of 64 characters, the empty ask names no
+trust list ), the service, the channel and the AppDelegate probe
+answer it, and the Dart facade routes the signatures of macOS through
+the native door, so the confined pool answers no read on macOS
+anymore. The worker walks the raw /Sig dictionaries of the structural
+skeleton: the stream content dies, the object streams ride inflated
+and no xref resolution happens, so the walk finds MORE than the Dart
+xref walk of `readSignaturesRaw`, never fewer, and every dictionary
+it finds gets a real verified verdict. An encrypted document answers
+the honest refusal ( its /Contents strings are ciphertext, a verdict
+walked over them would lie ), and the budgets stay fail-closed: 64
+MiB of file, 16 dictionaries, 64 KiB of decoded Contents, and a walk
+over any of them answers the refusal of the whole read, never a
+truncated guess. A document the pinned pdfium cannot even load still
+answers its signature scan: the raw walk needs no page.
+
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
 policy then uses the Windows fallback reference.
 
@@ -241,9 +259,10 @@ the page of the text kind, and the confined pool keeps only the reads
 the channel does not serve yet (search, docinfo, signatures). Since
 lot 602 the `read` method also answers the search: the ask carries the
 query of the search kind. Since lot 603 the `read` method also answers
-the trust scan: the ask carries the `docinfo` kind, and the confined
-pool keeps only the reads the channel does not serve yet
-(signatures).
+the trust scan: the ask carries the `docinfo` kind. Since lot 605
+the `read` method also answers the signatures: the ask carries the
+`signatures` kind and its `trusted` fingerprints, and the confined
+pool keeps no read on macOS anymore.
 
 The standalone self-test also exercises the native network SHA-256 handler
 with synthetic bounded input and output files. It also covers CLI overflow and

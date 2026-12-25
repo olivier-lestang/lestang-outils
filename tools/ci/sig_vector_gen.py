@@ -147,5 +147,117 @@ out = {
     'smoke2048': {'nHex': format(N2048, 'x'), 'eHex': '10001',
                   'sigHex': smoke_sig.hex(), 'digestHex': smoke_digest.hex()},
 }
+
+# --- Lot 605: the signed probe fixture ( test/corpus/pdf-render-probe.pdf ) ---
+# The probe PDF of the channel gains a real /Sig dictionary: the
+# signatures kind of the read role walks its ByteRange and its CMS
+# through the supervised job and the verdict answers the panel. The
+# primes stay constants, the certificate window is honest for decades
+# ( 2026-01-01 .. 2049-01-01, the UTCTime bound of both walks ), so
+# the probe of a CI run never expires. The ByteRange rides a
+# fixpoint: the digits of the range shift the offsets of the xref,
+# the build walks until its own numbers stop moving.
+
+FIXVAL = ((26, 1, 1, 0, 0, 0), (49, 1, 1, 0, 0, 0))
+root_fix = make_cert(11, 'Lestang Root', 'Lestang Root', FIXVAL, NROOT, DROOT, NROOT)
+leaf_fix = make_cert(12, 'Lestang Root', 'Lestang Probe Leaf', FIXVAL, N512, DROOT, NROOT)
+
+FIXTURE_BASE = (
+    b'%PDF-1.4\n'
+    b'1 0 obj\n<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R >>\nendobj\n'
+    b'2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n'
+    b'3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] '
+    b'/Resources << /Font << /F1 9 0 R >> >> /Contents 4 0 R /Annots [8 0 R] >>\nendobj\n'
+    b'4 0 obj\n<< /Length 150 >>\nstream\n'
+    b'1 0 0 RG 0.2 0.2 0.9 rg 100 100 400 400 re f\n'
+    b'BT /F1 24 Tf 100 700 Td (Lestang probe text) Tj ET\n'
+    b'BT /F1 24 Tf 100 650 Td (A second Lestang line) Tj ET\n'
+    b'endstream\nendobj\n'
+    b'5 0 obj\n<< /Type /Outlines /First 6 0 R /Last 7 0 R /Count 2 >>\nendobj\n'
+    b'6 0 obj\n<< /Title (First chapter) /Parent 5 0 R /Next 7 0 R '
+    b'/Dest [3 0 R /XYZ 0 792 null] >>\nendobj\n'
+    b'7 0 obj\n<< /Title (Second chapter) /Parent 5 0 R /Prev 6 0 R '
+    b'/Dest [3 0 R /Fit] >>\nendobj\n'
+    b'8 0 obj\n<< /Type /Annot /Subtype /Link /Rect [100 100 500 500] '
+    b'/Border [0 0 0] /A << /S /URI /URI (https://example.com/lestang) >> >>\nendobj\n'
+    b'9 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n'
+    b'10 0 obj\n<< /Title (Lestang probe) /Producer (Lestang worker) >>\nendobj\n'
+)
+
+def fixture_cms(md_digest):
+    attrs = b''.join([
+        w_seq([w_oid('1.2.840.113549.1.9.3'),
+               w_set([w_seq([w_oid('1.2.840.113549.1.7.1')])])]),
+        w_seq([w_oid('1.2.840.113549.1.9.5'),
+               w_set([w_utc(26, 12, 25, 0, 0, 0)])]),
+        w_seq([w_oid('1.2.840.113549.1.9.4'),
+               w_set([w_octet(md_digest)])]),
+    ])
+    attrs_digest = hashlib.sha256(w_tlv(0x31, attrs)).digest()
+    si = w_seq([
+        w_int(1),
+        w_seq([w_name('Lestang Root'), w_int(12)]),
+        w_seq([w_oid(OID_SHA256), w_null()]),
+        w_tlv(0xa0, attrs),
+        w_seq([w_oid(OID_SHA256RSA), w_null()]),
+        w_octet(rsa_sign(attrs_digest, D512, N512)),
+    ])
+    return signed_data([leaf_fix, root_fix], [si])
+
+def build_fixture(cms_hex):
+    br = [0, 0, 0, 0]
+    whole = b''
+    for _ in range(8):
+        sig = (b'11 0 obj\n<< /Type /Sig /Filter /Adobe.PPKLite '
+               b'/SubFilter /adbe.pkcs7.detached '
+               b'/ByteRange [0 %d %d %d] /Contents <%s> '
+               b'/Reason (Lestang probe signature) /M (D:20261225000000Z) '
+               b'>>\nendobj\n' % (br[1], br[2], br[3], cms_hex.encode()))
+        body = FIXTURE_BASE + sig
+        xref_at = len(body)
+        entries = [b'0000000000 65535 f \n']
+        for num in range(1, 12):
+            marker = b'%d 0 obj' % num
+            if num == 11:
+                offset = len(FIXTURE_BASE)
+            else:
+                offset = FIXTURE_BASE.find(marker)
+            entries.append(b'%010d 00000 n \n' % offset)
+        xref = b'xref\n0 12\n' + b''.join(entries)
+        trailer = (b'trailer << /Size 12 /Root 1 0 R /Info 10 0 R >>\n'
+                   b'startxref\n%d\n%%%%EOF\n' % xref_at)
+        whole = body + xref + trailer
+        at = whole.find(b'/Contents <') + len(b'/Contents ')
+        end = at + 1 + len(cms_hex) + 1
+        new_br = [0, at, end, len(whole) - end]
+        if new_br == br:
+            break
+        br = new_br
+    return whole, br
+
+# the lengths of the CMS never move ( the message digest is 32 bytes ),
+# a dummy digest walks the offsets, the real digest signs the result
+_dummy = fixture_cms(b'\x00' * 32)
+_fixture, _fixture_br = build_fixture(_dummy.hex())
+assert len(fixture_cms(hashlib.sha256(
+    _fixture[:_fixture_br[1]] + _fixture[_fixture_br[2]:]).digest())) == len(_dummy)
+_fixture_cms = fixture_cms(hashlib.sha256(
+    _fixture[:_fixture_br[1]] + _fixture[_fixture_br[2]:]).digest())
+fixture, fixture_byte_range = build_fixture(_fixture_cms.hex())
+
+out['fixtureByteRange'] = fixture_byte_range
+out['fixtureCmsHex'] = _fixture_cms.hex()
+out['fixtureLeafFingerprint'] = hashlib.sha256(leaf_fix).hexdigest()
+out['fixtureRootFingerprint'] = hashlib.sha256(root_fix).hexdigest()
+out['fixtureHex'] = fixture.hex()
+
+if '--write-fixture' in sys.argv:
+    at = sys.argv.index('--write-fixture')
+    path = sys.argv[at + 1] if len(sys.argv) > at + 1 else 'test/corpus/pdf-render-probe.pdf'
+    with open(path, 'wb') as fh:
+        fh.write(fixture)
+    print('wrote %d bytes to %s' % (len(fixture), path), file=sys.stderr)
+
 print(json.dumps(out, indent=1))
-print('cms bytes', len(cms), 'doc bytes', len(doc), 'content bytes', len(seg1)+len(seg2), file=sys.stderr)
+print('cms bytes', len(cms), 'doc bytes', len(doc), 'content bytes', len(seg1)+len(seg2),
+      'fixture bytes', len(fixture), file=sys.stderr)

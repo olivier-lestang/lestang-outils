@@ -4,6 +4,7 @@
    the failure.
     */
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -11,6 +12,8 @@ import 'package:convert/convert.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
+import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
+    show readSignaturesRaw;
 
 /* --- a mini DER writer --- */
 Uint8List wLen(int l) {
@@ -361,5 +364,27 @@ void main() {
     expect(infos.length, 1);
     expect(infos.first.valid, true);
     expect(infos.first.trusted, true);
+  });
+
+  test('the lot 605 route reads the raw signatures of the fixture', () {
+    /* Lot 605: the CI fixture of the native probe walks the same raw
+       read the confined pool answers off macOS: the xref-based walk
+       finds the /Sig dictionary of the file, its ByteRange and its
+       CMS verify against the bytes of the file, the trusted
+       fingerprint of the ask walks the verdict. */
+    final bytes = File('test/corpus/pdf-render-probe.pdf').readAsBytesSync();
+    final raws = readSignaturesRaw(bytes);
+    expect(raws.length, 1);
+    final raw = raws.first;
+    expect(raw['byteRange'], [0, 1134, 2910, 387]);
+    final contents = hex.decode(raw['contents'] as String);
+    expect(contents.length, 887);
+    final at = DateTime.utc(2026, 12, 25);
+    final info = verifyOne(bytes, raw, trusted: {'1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad'}, now: at);
+    expect(info.valid, true);
+    expect(info.reason, 'ok');
+    expect(info.trusted, true);
+    expect(info.signer, 'CN=Lestang Probe Leaf');
+    expect(info.notAfter, '2049-01-01T00:00:00.000Z');
   });
 }

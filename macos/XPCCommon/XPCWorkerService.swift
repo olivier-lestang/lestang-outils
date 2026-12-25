@@ -92,19 +92,25 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 // backslash or a control character; the page kinds keep
                 // refusing it. Lot 603: the docinfo kind names the trust
                 // scan, no page and no query rides it, the structure
-                // kinds answer it the same refusal.
+                // kinds answer it the same refusal. Lot 605: the
+                // signatures kind names the signature read, the trusted
+                // fingerprints ride it alone: a strict list of at most
+                // 64 lowercase hex strings of 64 characters, the other
+                // kinds keep refusing the trusted key.
                 for key in params.keys {
-                    if key != "kind" && key != "page" && key != "query" {
+                    if key != "kind" && key != "page" && key != "query" &&
+                        key != "trusted" {
                         reply(XPCRequest.error("invalid_job",
-                            "params accept only kind, page and query.") as NSDictionary)
+                            "params accept only kind, page, query and trusted.") as NSDictionary)
                         return
                     }
                 }
                 guard let kind = params["kind"] as? String,
                       kind == "outline" || kind == "links" || kind == "text" ||
-                      kind == "search" || kind == "docinfo" else {
+                      kind == "search" || kind == "docinfo" ||
+                      kind == "signatures" else {
                     reply(XPCRequest.error("invalid_job",
-                        "kind must be outline, links, text, search or docinfo.") as NSDictionary)
+                        "kind must be outline, links, text, search, docinfo or signatures.") as NSDictionary)
                     return
                 }
                 if kind == "text" {
@@ -119,6 +125,11 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                     if params["query"] != nil {
                         reply(XPCRequest.error("invalid_job",
                             "the text kind refuses a query.") as NSDictionary)
+                        return
+                    }
+                    if params["trusted"] != nil {
+                        reply(XPCRequest.error("invalid_job",
+                            "the text kind refuses a trusted list.") as NSDictionary)
                         return
                     }
                     roleParamsJson = "{\"kind\":\"text\",\"page\":\(pageValue.intValue)}"
@@ -138,9 +149,63 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                             "the search kind refuses a page.") as NSDictionary)
                         return
                     }
+                    if params["trusted"] != nil {
+                        reply(XPCRequest.error("invalid_job",
+                            "the search kind refuses a trusted list.") as NSDictionary)
+                        return
+                    }
                     roleParamsJson = "{\"kind\":\"search\",\"query\":\"\(query)\"}"
+                } else if kind == "signatures" {
+                    // Lot 605: the signatures kind refuses the keys of
+                    // the other reads, the trusted list stays the strict
+                    // hex of the signatures kind alone. Lot 605: the comma
+                    // after the kind rides the template alone, the trusted
+                    // string never starts with its own comma: a doubled
+                    // comma walks the worker into an invalid params
+                    // refusal that writes no result file, and the service
+                    // answers a bare result_missing.
+                    if params["page"] != nil {
+                        reply(XPCRequest.error("invalid_job",
+                            "the signatures kind refuses a page.") as NSDictionary)
+                        return
+                    }
+                    if params["query"] != nil {
+                        reply(XPCRequest.error("invalid_job",
+                            "the signatures kind refuses a query.") as NSDictionary)
+                        return
+                    }
+                    var trustedJson = ""
+                    if let trusted = params["trusted"] {
+                        guard let trustedList = trusted as? [Any],
+                              trustedList.count <= 64 else {
+                            reply(XPCRequest.error("invalid_job",
+                                "the trusted list stays inside 64 fingerprints.") as NSDictionary)
+                            return
+                        }
+                        for entry in trustedList {
+                            guard let fp = entry as? String,
+                                  fp.count == 64,
+                                  fp.unicodeScalars.allSatisfy({
+                                      ($0.value >= 0x30 && $0.value <= 0x39) ||
+                                      ($0.value >= 0x61 && $0.value <= 0x66)
+                                  }) else {
+                                reply(XPCRequest.error("invalid_job",
+                                    "a trusted fingerprint is lowercase hex of 64 characters.") as NSDictionary)
+                                return
+                            }
+                        }
+                        let fps = trustedList.compactMap { $0 as? String }
+                        trustedJson = "\"trusted\":[" +
+                            fps.map({ "\"\($0)\"" }).joined(separator: ",") + "]"
+                    }
+                    if trustedJson.isEmpty {
+                        roleParamsJson = "{\"kind\":\"signatures\"}"
+                    } else {
+                        roleParamsJson = "{\"kind\":\"signatures\"," + trustedJson + "}"
+                    }
                 } else {
-                    if params["page"] != nil || params["query"] != nil {
+                    if params["page"] != nil || params["query"] != nil ||
+                        params["trusted"] != nil {
                         reply(XPCRequest.error("invalid_job",
                             "params accept only kind.") as NSDictionary)
                         return

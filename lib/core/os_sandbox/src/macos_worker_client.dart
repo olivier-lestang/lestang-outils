@@ -11,7 +11,10 @@
    the search kind names its query, the same door answers the hits with
    their code unit ranges and merged rects. Lot 603 adds the trust
    scan: the docinfo kind names it, the same door answers the
-   metadata, the dangerous markers and the crypt report of the file. */
+   metadata, the dangerous markers and the crypt report of the file.
+   Lot 605 adds the signatures: the signatures kind names the
+   signature read, the trusted fingerprints of the ask ride it, the
+   same door answers the verdicts of the raw /Sig dictionaries. */
 import 'package:flutter/services.dart';
 
 const MethodChannel macosWorkerChannel = MethodChannel('macos_worker');
@@ -133,8 +136,9 @@ Future<MacosWorkerRenderResult> renderPdfPage(
 /// One read request of the native channel ( lot 600, the page text of
 /// lot 601, the search of lot 602, the trust scan of lot 603 ). The
 /// kind names what the supervised job reads, the outline, the links of
-/// the document, the text of one page, the hits of a search or the
-/// trust scan of the file; the executable
+/// the document, the text of one page, the hits of a search, the trust
+/// scan of the file or the signatures of its /Sig dictionaries; the
+/// executable
 /// path, the bookmark and the job limits stay owned by the native
 /// channel exactly like the render asks.
 class MacosWorkerReadRequest {
@@ -143,14 +147,15 @@ class MacosWorkerReadRequest {
     required this.kind,
     this.page,
     this.query,
+    this.trusted,
     this.password,
   });
 
   final String path;
 
   /// The structure the read asks for: 'outline', 'links', 'text',
-  /// 'search' or 'docinfo', the accepted kinds of the channel
-  /// contract.
+  /// 'search', 'docinfo' or 'signatures', the accepted kinds of the
+  /// channel contract.
   final String kind;
 
   /// Lot 601: the page of the text kind ( 1...10000 ), null keeps the
@@ -161,6 +166,12 @@ class MacosWorkerReadRequest {
   /// null keeps the other asks. The channel refuses a query on the
   /// other kinds.
   final String? query;
+
+  /// Lot 605: the trusted fingerprints of the signatures kind ( at
+  /// most 64 lowercase sha256 hex strings of 64 characters ), null
+  /// keeps the ask without a trust list. The channel refuses the key
+  /// on the other kinds.
+  final List<String>? trusted;
 
   /// Lot 599: the opening secret of a password-open document, null keeps
   /// the passwordless ask. The channel walks it into the per-job password
@@ -174,6 +185,7 @@ class MacosWorkerReadRequest {
     };
     if (page != null) map['page'] = page;
     if (query != null) map['query'] = query;
+    if (trusted != null) map['trusted'] = trusted;
     if (password != null) map['password'] = password;
     return map;
   }
@@ -187,6 +199,7 @@ class MacosWorkerReadResult {
     this.kind = '',
     this.structure,
     this.info,
+    this.signatures,
     this.raw = const <String, dynamic>{},
   });
 
@@ -210,6 +223,12 @@ class MacosWorkerReadResult {
   /// check reads the map.
   final Map<String, dynamic>? info;
 
+  /// Lot 605: the signature verdicts of the signatures kind, one map
+  /// per /Sig dictionary of the file. Hostile data never reads as
+  /// success: [ok] and [kind] are the single success signals, the
+  /// facade shape check reads the list.
+  final dynamic signatures;
+
   /// The raw answer of the channel, for diagnostics only.
   final Map<String, dynamic> raw;
 
@@ -222,10 +241,12 @@ class MacosWorkerReadResult {
     // facade shape check reads the string and the rects of the raw map.
     // Lot 602: the search kind answers its hits the same way. Lot 603:
     // the docinfo kind answers its info map, a hostile shape stays
-    // null.
+    // null. Lot 605: the signatures kind answers its verdict list, a
+    // hostile shape stays null.
     final dynamic structure =
         map['outline'] ?? map['links'] ?? map['rects'] ?? map['hits'];
     final dynamic info = map['info'];
+    final dynamic signatures = map['signatures'];
     return MacosWorkerReadResult(
       ok: ok is bool && ok,
       errorCode: errorCode is String ? errorCode : '',
@@ -235,15 +256,17 @@ class MacosWorkerReadResult {
       info: info is Map
           ? Map<String, dynamic>.from(info)
           : null,
+      signatures: signatures is List ? signatures : null,
       raw: Map<String, dynamic>.from(map),
     );
   }
 }
 
-/// Reads the outline, the links, the page text, the search hits or
-/// the trust scan of a document through the native macOS worker
-/// channel ( the text since lot 601, the search since lot 602, the
-/// trust scan since lot 603 ). The
+/// Reads the outline, the links, the page text, the search hits, the
+/// trust scan or the signatures of a document through the native
+/// macOS worker channel ( the text since lot 601, the search since
+/// lot 602, the trust scan since lot 603, the signatures since lot
+/// 605 ). The
 /// channel owns the PowerBox bookmark, the supervised XPC job and the
 /// JSON parse; every unavailable channel, refused job or malformed
 /// answer is an error result, never an in-process fallback.

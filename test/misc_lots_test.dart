@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-604).
+   the living comment walks here too (0 pins of 311-605).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
@@ -16,9 +16,11 @@ import 'package:lestang_outils/core/os_sandbox/src/macos_worker_client.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show nativeTileDpiOf, nativeTileRouteFits, nativeTileBitmapOk,
         nativeReadStructureOf, nativeReadTextOf, nativeSearchOf,
-        nativeDocInfoOf;
+        nativeDocInfoOf, nativeSignaturesOf;
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
     show PageTextRaw, SearchHit;
+import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart'
+    show PdfSignatureInfo;
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart' show EditorPermissions;
@@ -1161,7 +1163,7 @@ void main() {
     });
 
     test('CI validates the XPC bundle on macOS', () {
-      expect(ci, contains('311-604'));
+      expect(ci, contains('311-605'));
       expect(ci, contains('tools/ci/test_macos_xpc.sh'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -1787,6 +1789,142 @@ void main() {
         'info': 'hostile',
       });
       expect(hostile.info, isNull);
+    });
+  });
+
+  group('Lot 605', () {
+    /* Lot 605: the signatures leave the pool and ride the
+       macos_worker channel with the signatures kind and its trusted
+       fingerprints. The facade shape-checks the verdict list, a
+       mismatch or a hostile shape is an honest refusal, never a
+       guessed verdict. */
+
+    test('the signatures shape check accepts only the exact answer', () {
+      const answer = <String, dynamic>{
+        'ok': true,
+        'kind': 'signatures',
+        'signatures': <dynamic>[
+          <String, dynamic>{
+            'valid': true,
+            'reason': 'ok',
+            'signer': 'CN=Lestang Probe Leaf',
+            'issuer': 'CN=Lestang Root',
+            'notBefore': '2026-01-01T00:00:00.000Z',
+            'notAfter': '2049-01-01T00:00:00.000Z',
+            'signedAt': '2026-12-25T00:00:00.000Z',
+            'certFingerprint': '1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad',
+            'trusted': true,
+          },
+        ],
+      };
+      final list = nativeSignaturesOf(answer);
+      expect(list, isA<List<PdfSignatureInfo>?>());
+      expect(list!.length, 1);
+      expect(list.first.valid, isTrue);
+      expect(list.first.reason, 'ok');
+      expect(list.first.signer, 'CN=Lestang Probe Leaf');
+      expect(list.first.trusted, isTrue);
+      /* a kind mismatch or a read kind is a refusal */
+      expect(
+          nativeSignaturesOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'docinfo',
+            'signatures': <dynamic>[],
+          }),
+          isNull);
+      /* ok false, ok absent or a non-bool ok never reads as success */
+      expect(
+          nativeSignaturesOf(<String, dynamic>{
+            'ok': false,
+            'kind': 'signatures',
+            'signatures': <dynamic>[],
+          }),
+          isNull);
+      expect(
+          nativeSignaturesOf(<String, dynamic>{
+            'kind': 'signatures',
+            'signatures': <dynamic>[],
+          }),
+          isNull);
+      expect(
+          nativeSignaturesOf(<String, dynamic>{
+            'ok': 1,
+            'kind': 'signatures',
+            'signatures': <dynamic>[],
+          }),
+          isNull);
+      /* the verdicts must be a list, anything else is a refusal */
+      expect(
+          nativeSignaturesOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'signatures',
+            'signatures': 'hostile',
+          }),
+          isNull);
+      expect(
+          nativeSignaturesOf(<String, dynamic>{
+            'ok': true,
+            'kind': 'signatures',
+          }),
+          isNull);
+    });
+
+    test('the read request stays thin and carries the trusted list of '
+        'the signatures ask', () {
+      const bare =
+          MacosWorkerReadRequest(path: '/tmp/document.pdf', kind: 'signatures');
+      expect(bare.page, isNull);
+      expect(bare.query, isNull);
+      expect(bare.trusted, isNull);
+      expect(bare.toMap().containsKey('page'), isFalse);
+      expect(bare.toMap().containsKey('query'), isFalse);
+      expect(bare.toMap().containsKey('trusted'), isFalse);
+      /* the thin contract keeps its shape */
+      expect(bare.toMap().containsKey('workerPath'), isFalse);
+      expect(bare.toMap().containsKey('bookmark'), isFalse);
+      expect(bare.toMap()['kind'], 'signatures');
+      const trusted = MacosWorkerReadRequest(
+          path: '/tmp/document.pdf',
+          kind: 'signatures',
+          trusted: <String>['198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde']);
+      expect(trusted.trusted!.length, 1);
+      expect(trusted.toMap()['trusted'], <String>['198a4fa1ff5d80c36862291f4be0fbc527c1fa02a449e9d032213553eb93ebde']);
+      expect(trusted.toMap().containsKey('workerPath'), isFalse);
+      expect(trusted.toMap().containsKey('bookmark'), isFalse);
+    });
+
+    test('the read result parses the signatures of the signatures kind', () {
+      final read = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'kind': 'signatures',
+        'signatures': <dynamic>[
+          <String, dynamic>{
+            'valid': true,
+            'reason': 'ok',
+            'signer': 'CN=Lestang Probe Leaf',
+            'issuer': 'CN=Lestang Root',
+            'notBefore': '2026-01-01T00:00:00.000Z',
+            'notAfter': '2049-01-01T00:00:00.000Z',
+            'signedAt': '2026-12-25T00:00:00.000Z',
+            'certFingerprint': '1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad',
+            'trusted': true,
+          },
+        ],
+        'errorCode': 'none',
+        'message': 'the supervised job read the signatures',
+      });
+      expect(read.ok, isTrue);
+      expect(read.kind, 'signatures');
+      expect(read.errorCode, 'none');
+      expect(read.message, 'the supervised job read the signatures');
+      expect(read.signatures, isA<List>());
+      /* a hostile signatures shape stays null */
+      final hostile = MacosWorkerReadResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'kind': 'signatures',
+        'signatures': 'hostile',
+      });
+      expect(hostile.signatures, isNull);
     });
   });
 }

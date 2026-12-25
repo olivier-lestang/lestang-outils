@@ -34,22 +34,27 @@ NS_ASSUME_NONNULL_BEGIN
                                        password:(nullable NSString *)password
                                           error:(NSString * _Nullable * _Nullable)error;
 
-/* Reads the outline, the links, the page text or the search hits of a
-   document through the production XPC route (lot 600, the page text of
-   lot 601, the search of lot 602): the answer carries the parsed
-   structure of the supervised read job, the outline or links array of
-   the named kind, the text string with its character rects for the text
-   kind, the hits array of the search kind. The text kind names its
-   page, the search kind names its query, the structure kinds keep
-   refusing both. The entry is the one the
+/* Reads the outline, the links, the page text, the search hits, the
+   trust scan or the signatures of a document through the production XPC
+   route (lot 600, the page text of lot 601, the search of lot 602, the
+   trust scan of lot 603): the answer carries the parsed structure of
+   the supervised read job, the outline or links array of the named
+   kind, the text string with its character rects for the text kind,
+   the hits array of the search kind, the info map of the docinfo kind
+   or the verdict list of the signatures kind. The text kind names its
+   page, the search kind names its query, the signatures kind names its
+   trusted fingerprints, the structure kinds keep refusing them. The
+   entry is the one the
    method channel handler uses, so the application probe of the CI
    proves the exact route of the Flutter door. The opening secret of a
    password-open document rides the ask like the render route of lot
-   599. */
+   599. Lot 605: the signatures kind walks the raw /Sig dictionaries
+   with the trusted fingerprints of the ask. */
 + (nullable NSDictionary *)readDocumentAtPath:(NSString *)path
                                           kind:(NSString *)kind
                                           page:(nullable NSNumber *)page
                                          query:(nullable NSString *)query
+                                       trusted:(nullable NSArray<NSString *> *)trusted
                                       password:(nullable NSString *)password
                                          error:(NSString * _Nullable * _Nullable)error;
 
