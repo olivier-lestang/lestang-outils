@@ -41,6 +41,16 @@
 		5A5420000000000000000010 /* pdf_ocr_deskew_ex.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000000F /* pdf_ocr_deskew_ex.cpp */; };
 		5A5420000000000000000012 /* pdf_policy.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000011 /* pdf_policy.cpp */; };
 		5A5420000000000000000014 /* pdf_xmp.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000013 /* pdf_xmp.cpp */; };
+		5A5420000000000000000051 /* image_convert.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000050 /* image_convert.cpp */; };
+		5A5420000000000000000053 /* imgc_codec.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000052 /* imgc_codec.cpp */; };
+		5A5420000000000000000055 /* imgc_codec_stb.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000054 /* imgc_codec_stb.cpp */; };
+		5A5420000000000000000057 /* imgc_detect.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000056 /* imgc_detect.cpp */; };
+		5A5420000000000000000059 /* imgc_jpeg_scan.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000058 /* imgc_jpeg_scan.cpp */; };
+		5A542000000000000000005B /* imgc_meta.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000005A /* imgc_meta.cpp */; };
+		5A542000000000000000005D /* imgc_orient.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000005C /* imgc_orient.cpp */; };
+		5A542000000000000000005F /* imgc_plan.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000005E /* imgc_plan.cpp */; };
+		5A5420000000000000000061 /* imgc_resample.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000060 /* imgc_resample.cpp */; };
+		5A5420000000000000000063 /* imgc_stb.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000062 /* imgc_stb.cpp */; };
 		5A542000000000000000001B /* LestangPdfEditorHelper in Embed Helper Tools */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000001A /* LestangPdfEditorHelper */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		5B5420000000000000000001 /* pdf_crypt_native.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000005 /* pdf_crypt_native.cpp */; };
 		5B5420000000000000000002 /* pdf_ocr_native.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000007 /* pdf_ocr_native.cpp */; };
@@ -232,6 +242,16 @@
 		5A542000000000000000000F /* pdf_ocr_deskew_ex.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = pdf_ocr_deskew_ex.cpp; path = ../native/pdf_ocr/pdf_ocr_deskew_ex.cpp; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000011 /* pdf_policy.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = pdf_policy.cpp; path = ../native/pdf_policy/pdf_policy.cpp; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000013 /* pdf_xmp.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = pdf_xmp.cpp; path = ../native/pdf_xmp/pdf_xmp.cpp; sourceTree = SOURCE_ROOT; };
+		5A5420000000000000000050 /* image_convert.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = image_convert.cpp; path = ../native/image_convert/image_convert.cpp; sourceTree = SOURCE_ROOT; };
+		5A5420000000000000000052 /* imgc_codec.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = imgc_codec.cpp; path = ../native/image_convert/internal/imgc_codec.cpp; sourceTree = SOURCE_ROOT; };
+		5A5420000000000000000054 /* imgc_codec_stb.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = imgc_codec_stb.cpp; path = ../native/image_convert/internal/imgc_codec_stb.cpp; sourceTree = SOURCE_ROOT; };
+		5A5420000000000000000056 /* imgc_detect.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = imgc_detect.cpp; path = ../native/image_convert/internal/imgc_detect.cpp; sourceTree = SOURCE_ROOT; };
+		5A5420000000000000000058 /* imgc_jpeg_scan.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = imgc_jpeg_scan.cpp; path = ../native/image_convert/internal/imgc_jpeg_scan.cpp; sourceTree = SOURCE_ROOT; };
+		5A542000000000000000005A /* imgc_meta.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = imgc_meta.cpp; path = ../native/image_convert/internal/imgc_meta.cpp; sourceTree = SOURCE_ROOT; };
+		5A542000000000000000005C /* imgc_orient.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = imgc_orient.cpp; path = ../native/image_convert/internal/imgc_orient.cpp; sourceTree = SOURCE_ROOT; };
+		5A542000000000000000005E /* imgc_plan.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = imgc_plan.cpp; path = ../native/image_convert/internal/imgc_plan.cpp; sourceTree = SOURCE_ROOT; };
+		5A5420000000000000000060 /* imgc_resample.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = imgc_resample.cpp; path = ../native/image_convert/internal/imgc_resample.cpp; sourceTree = SOURCE_ROOT; };
+		5A5420000000000000000062 /* imgc_stb.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = imgc_stb.cpp; path = ../native/image_convert/internal/imgc_stb.cpp; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000015 /* job.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = job.h; path = ../native/worker/job.h; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000016 /* job_smoke.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = job_smoke.cpp; path = ../native/worker/job_smoke.cpp; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000017 /* resource_limits.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = resource_limits.h; path = ../native/common/resource_limits.h; sourceTree = SOURCE_ROOT; };
@@ -421,6 +441,16 @@
 				5A5420000000000000000016 /* job_smoke.cpp */,
 				5A5420000000000000000017 /* resource_limits.h */,
 				5A5420000000000000000018 /* worker_measurement.h */,
+				5A5420000000000000000050 /* image_convert.cpp */,
+				5A5420000000000000000052 /* imgc_codec.cpp */,
+				5A5420000000000000000054 /* imgc_codec_stb.cpp */,
+				5A5420000000000000000056 /* imgc_detect.cpp */,
+				5A5420000000000000000058 /* imgc_jpeg_scan.cpp */,
+				5A542000000000000000005A /* imgc_meta.cpp */,
+				5A542000000000000000005C /* imgc_orient.cpp */,
+				5A542000000000000000005E /* imgc_plan.cpp */,
+				5A5420000000000000000060 /* imgc_resample.cpp */,
+				5A5420000000000000000062 /* imgc_stb.cpp */,
 			);
 			name = Native;
 			sourceTree = "<group>";
@@ -787,6 +817,16 @@
 				5A5420000000000000000010 /* pdf_ocr_deskew_ex.cpp in Sources */,
 				5A5420000000000000000012 /* pdf_policy.cpp in Sources */,
 				5A5420000000000000000014 /* pdf_xmp.cpp in Sources */,
+				5A5420000000000000000051 /* image_convert.cpp in Sources */,
+				5A5420000000000000000053 /* imgc_codec.cpp in Sources */,
+				5A5420000000000000000055 /* imgc_codec_stb.cpp in Sources */,
+				5A5420000000000000000057 /* imgc_detect.cpp in Sources */,
+				5A5420000000000000000059 /* imgc_jpeg_scan.cpp in Sources */,
+				5A542000000000000000005B /* imgc_meta.cpp in Sources */,
+				5A542000000000000000005D /* imgc_orient.cpp in Sources */,
+				5A542000000000000000005F /* imgc_plan.cpp in Sources */,
+				5A5420000000000000000061 /* imgc_resample.cpp in Sources */,
+				5A5420000000000000000063 /* imgc_stb.cpp in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1183,6 +1223,11 @@
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				FRAMEWORK_SEARCH_PATHS = ();
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"IMGC_WITH_AVIF=0",
+					"IMGC_WITH_JXL=0",
+					"IMGC_WITH_WEBP=0",
+				);
 				LD_RUNPATH_SEARCH_PATHS = ();
 				OTHER_LDFLAGS = ();
 				OTHER_CODE_SIGN_FLAGS = "$(inherited) -i $(PRODUCT_BUNDLE_IDENTIFIER)";
@@ -1204,6 +1249,11 @@
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				FRAMEWORK_SEARCH_PATHS = ();
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"IMGC_WITH_AVIF=0",
+					"IMGC_WITH_JXL=0",
+					"IMGC_WITH_WEBP=0",
+				);
 				LD_RUNPATH_SEARCH_PATHS = ();
 				OTHER_LDFLAGS = ();
 				OTHER_CODE_SIGN_FLAGS = "$(inherited) -i $(PRODUCT_BUNDLE_IDENTIFIER)";
@@ -1225,6 +1275,11 @@
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				FRAMEWORK_SEARCH_PATHS = ();
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"IMGC_WITH_AVIF=0",
+					"IMGC_WITH_JXL=0",
+					"IMGC_WITH_WEBP=0",
+				);
 				LD_RUNPATH_SEARCH_PATHS = ();
 				OTHER_LDFLAGS = ();
 				OTHER_CODE_SIGN_FLAGS = "$(inherited) -i $(PRODUCT_BUNDLE_IDENTIFIER)";
