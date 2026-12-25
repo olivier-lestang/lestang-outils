@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision and the native channel route in the Lot 597 revision)
+Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision, the native channel route in the Lot 597 revision and the tile route of the editor in the Lot 598 revision)
 
 ## Context
 
@@ -275,6 +275,33 @@ the same channel entry the Flutter door registers and prints
 evidence covers the exact route of the application. The full PdfRenderClient
 rewiring of the editor stays a separate lot: this revision opens the
 native door without closing the old Dart pool yet.
+
+## Lot 598
+
+Lot 598 carries the render asks of the editor onto the native channel: the
+tile route of `PdfRenderClient` walks the `macos_worker` door on macOS, so
+the application no longer renders a page through the confined Dart pool
+there. A tile ask names the document, the page, the dpi derived from its
+scale and the annotations flag: the ObjC++ channel validates the shapes,
+the documents service validates the ranges and the strict booleans, the
+worker parser pins the same shapes again, and pdfium draws the bare page
+or the page with its baked annotations through the render flags of the
+pinned library. The answer is the plain 24-bit bitmap of the render core,
+checked against the measured dimensions of the job before it reaches the
+tile cache; the framework decodes it natively, the OCR worker reads it
+through its auto-detect decoder and the image conversion core knows its
+header, so no encode ever rides the route. The confined Dart pool keeps
+the reading calls (text, search, outline, links, docinfo, signatures) and
+the tiles of the password-open documents until the native route carries
+their own ports: the channel holds no password today and a password-open
+document keeps the tile of the shard that already holds its open copy.
+The pool renders nothing else on macOS, and a refusal of the channel is
+a refusal: no shard and no in-process render walk behind the native
+route. The CI probe keeps proving the exact door of the application
+(`XPC_CHANNEL_RENDER_OK`), the standalone worker self-test pins the
+accepted and refused shapes of the annotations flag on every platform,
+and the portable worker compiles of Linux, Windows and the sanitizers
+prove the parser again.
 
 ## Consequences
 
