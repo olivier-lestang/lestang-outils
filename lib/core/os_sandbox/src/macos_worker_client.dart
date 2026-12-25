@@ -14,7 +14,11 @@
    metadata, the dangerous markers and the crypt report of the file.
    Lot 605 adds the signatures: the signatures kind names the
    signature read, the trusted fingerprints of the ask ride it, the
-   same door answers the verdicts of the raw /Sig dictionaries. */
+   same door answers the verdicts of the raw /Sig dictionaries.
+   Lot 609 adds the crop of the visible area: the render ask of the
+   stage names the rect of the window in display points, the channel
+   and the supervised job clip the raster to it, Dart keeps naming
+   the document and the page alone. */
 import 'package:flutter/services.dart';
 
 const MethodChannel macosWorkerChannel = MethodChannel('macos_worker');
@@ -28,6 +32,7 @@ class MacosWorkerRenderRequest {
     this.page = 1,
     this.dpi = 150,
     this.annotations = false,
+    this.crop,
     this.password,
   });
 
@@ -39,6 +44,12 @@ class MacosWorkerRenderRequest {
   /// ( the thumbnails of the rail ), false keeps the bare page ( the
   /// stage tiles of the editor and the OCR rasters ).
   final bool annotations;
+
+  /// Lot 609: the rect of the visible area in display points ( left,
+  /// top, width, height, the axes already swapped by the rotation ),
+  /// null keeps the full page. The stage tiles of ADR 0017 ask the
+  /// crop of the window, the supervised job clips the raster to it.
+  final List<double>? crop;
 
   /// Lot 599: the opening secret of a password-open document, null keeps
   /// the passwordless ask. The channel walks it into the per-job password
@@ -52,6 +63,7 @@ class MacosWorkerRenderRequest {
       'dpi': dpi,
       'annotations': annotations,
     };
+    if (crop != null) map['crop'] = crop;
     if (password != null) map['password'] = password;
     return map;
   }

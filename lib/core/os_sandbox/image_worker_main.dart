@@ -12,7 +12,12 @@
    of the input. Lot 520: the resize road rides the same worker:
    the argv carries the mode and its values, the worker decodes,
    resizes and encodes in process, the native core owns every
-   pixel walk.
+   pixel walk. Lot 609: the worker REDUCES an over-budget image
+   instead of refusing it ( ADR 0017, the road of Chrome's
+   ImageDecoder ): decode, fit into the budgets, encode, the
+   answer reports the honest flag of the reduction; the bomb
+   guard of the core keeps refusing the headers its decoder
+   would refuse.
     */
 import 'dart:convert';
 import 'dart:io';
@@ -22,7 +27,8 @@ import 'package:lestang_outils/image_convert/image_convert_client.dart'
     show ImageConvertClient, ImageConvertRequest, ImageResizeRequest,
         imgcProbeFlagDimensionsPending, imgcProbeFlagOversize,
         imgcResizeColorLinear, imgcResizeColorSrgb, imgcResizeFilterAuto,
-        imgcResizeFilterLanczos3, imgcResizeNone, imgcResizePaper;
+        imgcResizeFilterLanczos3, imgcResizeFitBox, imgcResizeNone,
+        imgcResizePaper;
 
 import 'image_worker_protocol.dart';
 
@@ -100,8 +106,14 @@ Future<void> runImageWorker(List<String> args) async {
     }
     final bytes = await input.readAsBytes();
 
-    /* The native core answers the probe and the decode, the guards
-       refuse a bomb BEFORE any allocation. */
+    /* The native core answers the probe and the decode, the bomb
+       guard of the core refuses a bomb BEFORE any allocation.
+       Lot 609: the budgets of the caller ( maxEdge, maxPixels )
+       REDUCE instead of refusing ( ADR 0017, the road of
+       Chrome's ImageDecoder ): an honest photo over the budget
+       downsamples into it and the answer reports the reduction,
+       the flag of the core keeps refusing the headers its own
+       decoder would refuse. */
     final client = ImageConvertClient.open();
     final info = client.probe(bytes);
     if ((info.flags & imgcProbeFlagDimensionsPending) != 0 ||
@@ -109,13 +121,14 @@ Future<void> runImageWorker(List<String> args) async {
         info.height <= 0) {
       throw StateError('unsupported or corrupt image header');
     }
-    if ((info.flags & imgcProbeFlagOversize) != 0 ||
-        info.width > maxEdge ||
-        info.height > maxEdge ||
-        info.width * info.height > maxPixels) {
+    if ((info.flags & imgcProbeFlagOversize) != 0) {
       throw StateError('image dimensions exceed the budget before decoding');
     }
+    final headerOver = info.width > maxEdge ||
+        info.height > maxEdge ||
+        info.width * info.height > maxPixels;
 
+    var reduced = false;
     Uint8List out;
     int width;
     int height;
@@ -124,12 +137,7 @@ Future<void> runImageWorker(List<String> args) async {
          resize, encode, one confined process, the native core
          owns every pixel walk and the UI never sees a raw pixel. */
       final decoded = client.decodeRgb(bytes);
-      if (decoded.width > maxEdge ||
-          decoded.height > maxEdge ||
-          decoded.width * decoded.height > maxPixels) {
-        throw StateError('decoded image exceeds the pixel budget');
-      }
-      final resized = client.resizeRgb(
+      var pixels = client.resizeRgb(
           decoded,
           ImageResizeRequest(
               mode: resizeMode,
@@ -138,18 +146,54 @@ Future<void> runImageWorker(List<String> args) async {
               value3: resizeValue3,
               filter: resizeFilter,
               colorSpace: resizeColorSpace));
-      if (resized.width > maxEdge ||
-          resized.height > maxEdge ||
-          resized.width * resized.height > maxPixels) {
-        throw StateError('resized image exceeds the pixel budget');
+      /* Lot 609: an answer over the budget downsamples instead of
+         refusing: the fit keeps the ratio, never upscales, and the
+         flag of the reduction walks the answer. */
+      if (pixels.width > maxEdge ||
+          pixels.height > maxEdge ||
+          pixels.width * pixels.height > maxPixels) {
+        final fit = imageWorkerFitDims(
+            pixels.width, pixels.height, maxEdge, maxPixels);
+        pixels = client.resizeRgb(
+            pixels,
+            ImageResizeRequest(
+                mode: imgcResizeFitBox,
+                value: fit[0],
+                value2: fit[1],
+                filter: imgcResizeFilterAuto,
+                colorSpace: resizeColorSpace));
+        reduced = true;
       }
       out = client.encodeRgb(
-          resized.rgb,
-          resized.width,
-          resized.height,
+          pixels.rgb,
+          pixels.width,
+          pixels.height,
           ImageConvertRequest(targetFormat: targetFormat, quality: quality));
-      width = resized.width;
-      height = resized.height;
+      width = pixels.width;
+      height = pixels.height;
+    } else if (headerOver) {
+      /* Lot 609: the plain convert road of an over-budget input
+         downsamples too ( ADR 0017 ): decode, fit into the
+         budgets, encode, the reduction walks the answer. */
+      final decoded = client.decodeRgb(bytes);
+      final fit = imageWorkerFitDims(
+          decoded.width, decoded.height, maxEdge, maxPixels);
+      final fitted = client.resizeRgb(
+          decoded,
+          ImageResizeRequest(
+              mode: imgcResizeFitBox,
+              value: fit[0],
+              value2: fit[1],
+              filter: imgcResizeFilterAuto,
+              colorSpace: imgcResizeColorSrgb));
+      out = client.encodeRgb(
+          fitted.rgb,
+          fitted.width,
+          fitted.height,
+          ImageConvertRequest(targetFormat: targetFormat, quality: quality));
+      width = fitted.width;
+      height = fitted.height;
+      reduced = true;
     } else {
       out = client.convert(bytes,
           ImageConvertRequest(
@@ -180,6 +224,10 @@ Future<void> runImageWorker(List<String> args) async {
           'width': width,
           'height': height,
           'trailing': info.trailingBytes,
+          /* lot 609: the honest flag of the reduction ( ADR 0017 ):
+             true when the worker shrank the image into the
+             budgets of the caller */
+          'reduced': reduced,
           'file': 'img-$token.$ext',
         }),
         flush: true);

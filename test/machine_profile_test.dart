@@ -103,4 +103,27 @@ void main() {
           200 * 1024 * 1024);
     });
   });
+
+  // lot 609: the fit scale of a whole-page overview ask ( ADR 0017 ):
+  // the lot 232 math walks as the CALLER'S OWN choice now, the same
+  // expectations the protocol tests pinned before the ceiling left
+  // the protocol.
+  group('overviewScaleOf ( lot 609 )', () {
+    test('a giant page fits its pixel budget', () {
+      const budget = 16 * 1024 * 1024;
+      final s = overviewScaleOf(20000, 20000, 1.0, budget);
+      expect(s < 1.0, isTrue);
+      expect(s, closeTo(0.2048, 0.0005));
+      expect(20000 * 20000 * s * s <= budget + 1, isTrue);
+    });
+    test('a small page keeps its scale untouched', () {
+      expect(overviewScaleOf(595, 842, 2.0, kOverviewTilePixels), 2.0);
+      expect(overviewScaleOf(0, 842, 2.0, kOverviewTilePixels), 2.0);
+      expect(overviewScaleOf(595, 842, 0.0, kOverviewTilePixels), 0.0);
+    });
+    test('the overview budget of the overview road answers four megapixels',
+        () {
+      expect(kOverviewTilePixels, 4 * 1024 * 1024);
+    });
+  });
 }

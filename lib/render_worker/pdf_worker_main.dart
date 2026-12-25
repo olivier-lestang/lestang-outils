@@ -34,11 +34,15 @@
    platform ), the twenty milliseconds scan of the lots before
    stays the safety net alone: an idle worker wakes nothing, a
    laptop sleeps with the app.
-   Lot 232, the pixel budget of a giant page: a render of a page
-   of dozens of megapixels ( a poster, a cad drawing ) asked a
-   buffer no small machine holds, the clamp of the protocol walks
-   the scale of the render down until the answer fits, the worker
-   never dies inside its memory cap on a giant page again.
+   Lot 232, the pixel budget of the giant pages: a render of a
+   page of dozens of megapixels ( a poster, a cad drawing ) asked
+   a buffer no small machine holds, the clamp of the protocol
+   walked the scale of the render down until the answer fitted.
+   Lot 609: the ceiling walks out. The visible road of the stage
+   asks crops the size of the window ( ADR 0017 ), the whole-page
+   asks that remain compute their own fit scale before the ask,
+   and the wall of 8192 pixels per side stays the only allocation
+   guard of the raster.
     */
 /* Lot 235: the text request. The worker answers the full text of
    one page with the rect of every character ( PDF page
@@ -931,15 +935,15 @@ Future<void> runPdfWorker(List<String> args) async {
         final swap = rot is int && (rot & 1) == 1;
         /* lot 205: the zoom asks its tiles at the scale of the zoom,
            the clamp keeps a giant zoom inside a sane buffer. Lot
-           232: the budget of pixels walks BEFORE the buffer, a
-           giant page ( a poster of dozens of megapixels ) renders
-           at the scale the budget allows and never dies inside
-           the wall of the 8192 */
-        final eff = clampScaleToPixelBudget(
-            swap ? p.height : p.width,
-            swap ? p.width : p.height,
-            scale.toDouble(),
-            kGiantTilePixels);
+           232: the budget of pixels walked BEFORE the buffer, a
+           giant page ( a poster of dozens of megapixels ) rendered
+           at the scale the budget allowed and never died inside
+           the wall of the 8192. Lot 609: the budget walks out, the
+           callers own their fit ( overviewScaleOf of the machine
+           profile for the whole-page asks, the crop of the window
+           for the stage, ADR 0017 ), the wall of the 8192 stays
+           the guard of the whole-page road alone. */
+        final eff = scale.toDouble();
         final w = ((swap ? p.height : p.width) * eff)
             .round()
             .clamp(1, 8192)
