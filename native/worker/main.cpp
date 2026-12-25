@@ -6496,6 +6496,26 @@ int main(int argc, char** argv) {
         docinfo_skeleton_ok && docinfo_inflate_ok &&
         docinfo_inflate_refused && docinfo_encrypt_ok && docinfo_report_ok &&
         docinfo_password_report_ok && docinfo_body_ok;
+    std::fprintf(stderr,
+                 "{\"event\":\"docinfo_probe\",\"field\":%s,\"decode\":%s,"
+                 "\"nav\":%s,\"skeleton\":%s,\"inflate\":%s,"
+                 "\"inflate_refused\":%s,\"encrypt\":%s,\"report\":%s,"
+                 "\"password_report\":%s,\"body\":%s}\n",
+                 docinfo_field_ok ? "true" : "false",
+                 docinfo_decode_ok ? "true" : "false",
+                 docinfo_nav_ok ? "true" : "false",
+                 docinfo_skeleton_ok ? "true" : "false",
+                 docinfo_inflate_ok ? "true" : "false",
+                 docinfo_inflate_refused ? "true" : "false",
+                 docinfo_encrypt_ok ? "true" : "false",
+                 docinfo_report_ok ? "true" : "false",
+                 docinfo_password_report_ok ? "true" : "false",
+                 docinfo_body_ok ? "true" : "false");
+    std::fprintf(stderr,
+                 "{\"event\":\"docinfo_probe_json\",\"empty\":%s,\"\"
+                 "\"password\":%s}\n",
+                 docinfo_crypt_json.c_str(),
+                 docinfo_crypt_password_json.c_str());
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
         render_params_ok && read_params_ok && image_params_ok &&
