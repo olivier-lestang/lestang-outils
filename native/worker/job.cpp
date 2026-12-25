@@ -64,6 +64,13 @@ bool ParseJobRole(const std::string& value, lestang::sandbox::WorkerRole* role) 
     *role = lestang::sandbox::WorkerRole::kNetwork;
     return true;
   }
+  // Lot 600: the document structure reads ride their own role so the
+  // render parser never accepts a kind key and the read parser never
+  // accepts a page.
+  if (value == "read") {
+    *role = lestang::sandbox::WorkerRole::kRead;
+    return true;
+  }
   return false;
 }
 
@@ -93,7 +100,7 @@ bool ValidateJobRequest(const JobRequest& request, std::string* error) {
     return fail("job_id must contain only safe identifier characters");
   }
   if (!IsKnownRole(request.role)) {
-    return fail("role must be render, ocr, image or network");
+    return fail("role must be render, read, ocr, image or network");
   }
   if (request.input_path.empty()) {
     return fail("input_path is required");

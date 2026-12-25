@@ -25,6 +25,10 @@ enum class WorkerRole {
   kOcr,
   kImage,
   kNetwork,
+  // Lot 600: the document structure reads (outline, links) of the
+  // documents service. The role stays refused on the platforms whose
+  // backend has no registered read handler.
+  kRead,
 };
 
 struct ResourceLimits {
@@ -69,6 +73,8 @@ inline const char* WorkerRoleName(WorkerRole role) {
       return "image";
     case WorkerRole::kNetwork:
       return "network";
+    case WorkerRole::kRead:
+      return "read";
   }
   return "unknown";
 }
