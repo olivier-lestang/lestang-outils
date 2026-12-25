@@ -1,7 +1,9 @@
 /* Thin fail-closed client for the native macOS worker channel (lot 597).
    Lot 598 adds the annotations flag of the tile asks: the channel owns
    the flag the same way it owns the bookmark, Dart only names the page it
-   wants with or without the baked annotations of the file. */
+   wants with or without the baked annotations of the file. Lot 599 adds
+   the opening secret of a password-open document: the channel walks it
+   into the per-job password file of the supervised job. */
 import 'package:flutter/services.dart';
 
 const MethodChannel macosWorkerChannel = MethodChannel('macos_worker');
@@ -15,6 +17,7 @@ class MacosWorkerRenderRequest {
     this.page = 1,
     this.dpi = 150,
     this.annotations = false,
+    this.password,
   });
 
   final String path;
@@ -26,12 +29,21 @@ class MacosWorkerRenderRequest {
   /// stage tiles of the editor and the OCR rasters ).
   final bool annotations;
 
-  Map<String, dynamic> toMap() => <String, dynamic>{
-        'path': path,
-        'page': page,
-        'dpi': dpi,
-        'annotations': annotations,
-      };
+  /// Lot 599: the opening secret of a password-open document, null keeps
+  /// the passwordless ask. The channel walks it into the per-job password
+  /// file of the supervised job, it never rides the command line.
+  final String? password;
+
+  Map<String, dynamic> toMap() {
+    final map = <String, dynamic>{
+      'path': path,
+      'page': page,
+      'dpi': dpi,
+      'annotations': annotations,
+    };
+    if (password != null) map['password'] = password;
+    return map;
+  }
 }
 
 class MacosWorkerRenderResult {

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision, the native channel route in the Lot 597 revision and the tile route of the editor in the Lot 598 revision)
+Accepted (the validation gates are physically closed; the backend registration is recorded in the Lot 595 revision, the render role handler activation in the Lot 596 revision, the native channel route in the Lot 597 revision, the tile route of the editor in the Lot 598 revision and the password route of the channel in the Lot 599 revision)
 
 ## Context
 
@@ -302,6 +302,30 @@ route. The CI probe keeps proving the exact door of the application
 accepted and refused shapes of the annotations flag on every platform,
 and the portable worker compiles of Linux, Windows and the sanitizers
 prove the parser again.
+
+## Lot 599
+
+Lot 599 carries the opening secret of a password-open document through the
+native channel, so the tiles of the locked documents leave the confined
+Dart pool too: on macOS the pool renders no tile anymore, it keeps the
+reading calls (text, search, outline, links, docinfo, signatures) until
+their native ports exist. The password never rides the command line, the
+role params JSON or any log: the Dart client names it beside the page in
+the thin request, the ObjC++ channel accepts a strict string (an oversized
+or non-string value is an invalid request), the documents service writes
+it into a `password.bin` file inside the per-job directory with owner
+permissions only, and the worker CLI reads it back with `--password-file`
+before the supervised run; the file leaves with the job directory. The
+worker hands the secret to the pdfium load call alone and the strict role
+params parser keeps refusing a `password` key, so the validated JSON of
+the route never carries a secret. A document that asks for a password or
+refuses the supplied one answers the honest `password_refused` refusal
+(pdfium password error), never a silent fallback to the pool: the refusal
+is a refusal. The standalone self-test pins the refused `password` shape
+of the parser on every platform, and the portable worker compiles prove
+the CLI again. The retirement of the pool itself stays a separate lot:
+the reading calls still need it on macOS, and the other platforms keep
+their own routes until their native doors exist.
 
 ## Consequences
 

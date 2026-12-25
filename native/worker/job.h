@@ -45,6 +45,12 @@ struct JobRequest {
   // defaults of lot 596. The worker parses the string strictly; anything
   // beyond the accepted page and dpi integers is an invalid_params refusal.
   std::string role_params;
+  // Lot 599: the opening secret of the document. It never rides the
+  // command line and never walks the role params JSON: the caller
+  // writes it into the per-job password file, the worker CLI reads it
+  // with --password-file. Empty keeps the passwordless open of the
+  // earlier lots.
+  std::string password;
 };
 
 struct JobResult {

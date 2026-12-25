@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-598).
+   the living comment walks here too (0 pins of 311-599).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
@@ -1157,7 +1157,7 @@ void main() {
     });
 
     test('CI validates the XPC bundle on macOS', () {
-      expect(ci, contains('311-598'));
+      expect(ci, contains('311-599'));
       expect(ci, contains('tools/ci/test_macos_xpc.sh'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -1304,7 +1304,38 @@ void main() {
       expect(facade, contains('macos_worker_client.dart'));
       expect(facade, contains('renderPdfPage(MacosWorkerRenderRequest('));
       expect(facade, contains('native tile refused'));
-      expect(facade, contains('_passwords.containsKey(path)'));
+      /* lot 599 walks the pin: the stored secret rides the channel ask,
+         the confined pool no longer renders any tile on macOS */
+      expect(facade, contains('password: _passwords[path]'));
+    });
+  });
+
+  group('Lot 599', () {
+    /* Lot 599: the opening secret of a password-open document rides the
+       thin request of the channel when the document asked for one, and
+       the facade hands the stored secret to every native tile ask of
+       macOS. The pool keeps the reads, the tiles of the locked documents
+       leave it. */
+    final facade =
+        File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+
+    test('the request carries the secret only when the document asks', () {
+      const bare = MacosWorkerRenderRequest(path: '/tmp/document.pdf');
+      expect(bare.password, isNull);
+      expect(bare.toMap().containsKey('password'), isFalse);
+      const locked = MacosWorkerRenderRequest(
+          path: '/tmp/document.pdf', password: 'secret');
+      expect(locked.password, 'secret');
+      expect(locked.toMap()['password'], 'secret');
+      /* the thin contract keeps its shape without the secret */
+      expect(locked.toMap().containsKey('workerPath'), isFalse);
+      expect(locked.toMap().containsKey('bookmark'), isFalse);
+    });
+
+    test('the facade hands the stored secret to the native tile', () {
+      expect(facade, contains('password: _passwords[path]'));
+      expect(facade, contains('renderPdfPage(MacosWorkerRenderRequest('));
+      expect(facade, isNot(contains('_passwords.containsKey(path)')));
     });
   });
 }

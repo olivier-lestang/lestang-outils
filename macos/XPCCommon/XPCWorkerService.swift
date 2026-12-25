@@ -53,7 +53,11 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
     // the output receives the rendered bitmap bytes themselves, capped by
     // the output bound of the job. Lot 598 adds the annotations boolean:
     // true draws the baked annotations of the page, false keeps the bare
-    // page of the earlier lots.
+    // page of the earlier lots. Lot 599 adds the opening secret of the
+    // document: a strict string rides the request beside the params, the
+    // service writes it into the per-job password file and the worker
+    // reads it with --password-file; the secret never walks the command
+    // line, the role params or any log.
     private func runProductionJob(_ dictionary: [String: Any], bookmark: Data,
                                   reply: @escaping (NSDictionary) -> Void) {
         let jobId = dictionary["jobId"] as? String ?? ""
@@ -108,6 +112,24 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
             if !parts.isEmpty {
                 roleParamsJson = "{" + parts.joined(separator: ",") + "}"
             }
+        }
+        // Lot 599: the opening secret of the document rides the request
+        // beside the params, never inside them. A missing value keeps the
+        // passwordless open of the earlier lots, anything but a string
+        // or an oversized secret is an invalid_job refusal.
+        var jobPassword: String? = nil
+        if let rawPassword = dictionary["password"] {
+            guard let passwordValue = rawPassword as? String else {
+                reply(XPCRequest.error("invalid_job",
+                    "password must be a string.") as NSDictionary)
+                return
+            }
+            if passwordValue.count > 1024 {
+                reply(XPCRequest.error("invalid_job",
+                    "the password exceeds the accepted size.") as NSDictionary)
+                return
+            }
+            jobPassword = passwordValue
         }
         // Lot 597: the channel asks for the rendered bitmap bytes. The
         // worker output bound already caps the file, the response carries
@@ -165,6 +187,22 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
             }
             if let roleParamsJson = roleParamsJson {
                 arguments += ["--role-params", roleParamsJson]
+            }
+            // Lot 599: the secret of a password-open document never rides
+            // the command line: the per-job file carries it to the worker
+            // with the container permissions of the job directory and
+            // leaves with it.
+            if let jobPassword = jobPassword, !jobPassword.isEmpty {
+                let passwordURL = jobDirectory.appendingPathComponent("password.bin")
+                guard let passwordData = jobPassword.data(using: .utf8) else {
+                    reply(XPCRequest.error("invalid_job",
+                        "the password cannot be encoded.") as NSDictionary)
+                    return
+                }
+                try passwordData.write(to: passwordURL, options: .atomic)
+                try FileManager.default.setAttributes(
+                    [.posixPermissions: 0o600], ofItemAtPath: passwordURL.path)
+                arguments += ["--password-file", passwordURL.path]
             }
             arguments += ["--max-processes", String(maxProcesses),
                           "--wall-clock-seconds", String(wallClockSeconds)]

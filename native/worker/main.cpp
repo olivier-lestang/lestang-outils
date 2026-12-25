@@ -133,6 +133,12 @@ struct RenderJobParams {
   // the editor hide them behind the imported marks, the thumbnails of the
   // rail show them ).
   bool annotations = false;
+  // Lot 599: the opening secret of the document walks the pdfium load
+  // call alone. It never comes from the role params JSON ( the strict
+  // parser keeps refusing a password key ) and never rides the command
+  // line: the CLI fills it from the per-job password file of the
+  // service. Empty keeps the passwordless open of the earlier lots.
+  std::string password;
 };
 
 // Strict parser of the validated role params: a compact JSON object with
@@ -853,14 +859,35 @@ int RenderPdfPageToBitmap(const std::string& input_path,
   WriteRenderEvent("{\"event\":\"pdfium_dlopen\",\"ok\":true,\"library\":\"" +
                    EscapeProbeJson(library_path) + "\"}\n");
   api.init_library();
-  void* document = api.load_document(input_path.c_str(), nullptr);
+  // Lot 599: the opening secret of the document walks the pdfium load
+  // call alone, an empty password keeps the passwordless open of the
+  // earlier lots.
+  void* document = api.load_document(
+      input_path.c_str(),
+      render_params.password.empty() ? nullptr : render_params.password.c_str());
   if (document == nullptr) {
+    const unsigned long load_error = api.get_last_error();
+    // Lot 599: 4 is the pdfium password error, the document asks for a
+    // password or refuses the one it got; the honest refusal names it so
+    // the door above can tell a locked document from a broken one.
+    if (load_error == 4) {
+      WriteRenderEvent("{\"event\":\"pdfium_load\",\"ok\":false,"
+                       "\"error\":\"password\"}\n");
+      api.destroy_library();
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "password_refused",
+                             "the document refuses the supplied password "
+                             "or asks for one"};
+      }
+      return 4;
+    }
     char line[256];
     const int written = std::snprintf(
         line, sizeof(line),
         "{\"event\":\"pdfium_load\",\"ok\":false,"
         "\"error\":\"load_failed\",\"pdfium_error\":%lu}\n",
-        api.get_last_error());
+        load_error);
     WriteRenderEvent(std::string(line, static_cast<size_t>(written)));
     api.destroy_library();
     if (outcome != nullptr) {
@@ -1315,6 +1342,9 @@ JobResult RunRenderJobCallback(const JobRequest& request) {
     return JobResult{lestang::worker::kExitInvalidRequest, "invalid_params",
                      "the role params are not an accepted render request"};
   }
+  // Lot 599: the opening secret of the document walks the params of the
+  // core, the role params JSON never carries it.
+  render_params.password = request.password;
   JobResult outcome;
   const int render_exit = RenderPdfPageToBitmap(
       request.input_path, request.output_path, render_params, &outcome);
@@ -1565,10 +1595,14 @@ int main(int argc, char** argv) {
         !ParseRenderJobParams("{\"annotations\":1}", &accepted_params) &&
         !ParseRenderJobParams(
             "{\"annotations\":true,\"annotations\":false}", &accepted_params);
+    // Lot 599: the opening secret never rides the role params JSON, the
+    // strict parser keeps refusing a password key.
+    const bool params_password_refused =
+        !ParseRenderJobParams("{\"password\":\"secret\"}", &accepted_params);
     const bool render_params_ok =
         params_defaults_ok && params_full_ok && params_order_ok &&
         params_refused && params_annot_true_ok && params_annot_false_ok &&
-        params_annot_refused;
+        params_annot_refused && params_password_refused;
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
         render_params_ok;
@@ -1690,6 +1724,40 @@ int main(int argc, char** argv) {
             "wall_clock_seconds must be a non-negative integer"};
         return EmitRefusal(request, result);
       }
+    } else if (argument == "--password-file") {
+      // Lot 599: the opening secret of the document never rides the
+      // command line, the service writes it into the per-job password
+      // file and the worker reads it here. A missing file, a failed
+      // read or an oversized secret is a refusal; the file leaves with
+      // the job directory of the service.
+      std::ifstream secret(value, std::ios::binary);
+      if (!secret) {
+        const JobResult result{
+            lestang::worker::kExitInvalidRequest,
+            "invalid_request",
+            "the password file cannot be read"};
+        return EmitRefusal(request, result);
+      }
+      secret.seekg(0, std::ios::end);
+      const std::streamoff secret_size = secret.tellg();
+      if (secret_size < 0 || secret_size > 1024) {
+        const JobResult result{
+            lestang::worker::kExitInvalidRequest,
+            "invalid_request",
+            "the password file exceeds the accepted size"};
+        return EmitRefusal(request, result);
+      }
+      secret.seekg(0, std::ios::beg);
+      std::string secret_text(static_cast<size_t>(secret_size), '\0');
+      secret.read(&secret_text[0], secret_size);
+      if (!secret) {
+        const JobResult result{
+            lestang::worker::kExitInvalidRequest,
+            "invalid_request",
+            "the password file cannot be read"};
+        return EmitRefusal(request, result);
+      }
+      request.password = secret_text;
     } else if (argument == "--role-params") {
       // Lot 597: the validated role params of the channel route ride the
       // command line as a strict JSON object string; the handler refuses

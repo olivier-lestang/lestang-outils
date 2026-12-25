@@ -59,7 +59,8 @@ LestangPdfEditorHelper --job-id ID --role render|ocr|image|network \
   --input PATH --output PATH [--memory-mib N] [--cpu-seconds N] \
   [--max-input-bytes N] [--max-output-bytes N] [--max-processes N] \
   [--wall-clock-seconds N] [--build-mode debug|profile|release] \
-  [--total-ram-mib N] [--role-params JSON] [--result-json PATH]
+  [--total-ram-mib N] [--role-params JSON] [--password-file PATH] \
+  [--result-json PATH]
 ```
 
 `role_params` is the compact JSON object of the validated role parameters
@@ -70,7 +71,13 @@ baked annotations of the page through the render flags of pdfium, `false`
 keeps the bare page of the earlier lots. The parser is strict: only `page`
 (1...10000), `dpi` (10...1200) and `annotations` (the true and false
 literals alone) are accepted, and anything else answers `invalid_params` in
-the handler or `invalid_request` on the command line.
+the handler or `invalid_request` on the command line. The opening secret of
+a password-open document never rides this JSON: lot 599 gives it the
+`--password-file` option, the service writes the secret into a per-job
+file and the worker reads it back before the run (at most 1024 bytes, a
+missing or oversized file answers `invalid_request`). The worker hands the
+secret to the pdfium load call alone and a document that refuses it answers
+the honest `password_refused` refusal.
 
 `total_ram_mib = 0` means that the RAM probe is unavailable. The Linux memory
 policy then uses the Windows fallback reference.
@@ -151,8 +158,11 @@ bitmap bytes to the thin fail-closed Dart client. Dart never supplies an
 executable path and there is no in-process render fallback on the route.
 Since lot 598 the render asks of the editor ride this channel on macOS: the
 tile route of `PdfRenderClient` walks the door with the page, the dpi and
-the `annotations` flag, and the confined Dart pool keeps only the reading
-calls and the tiles of the password-open documents.
+the `annotations` flag. Since lot 599 the opening secret of a password-open
+document rides the same ask: the service walks it into the per-job
+`--password-file` of the worker, and the confined Dart pool renders no
+tile on macOS anymore; it keeps only the reading calls until their native
+ports exist.
 
 The standalone self-test also exercises the native network SHA-256 handler
 with synthetic bounded input and output files. It also covers CLI overflow and
