@@ -185,7 +185,13 @@ matching the Windows debug floor, a 90 s wall clock). The helper loads the
 document, renders page one at 150 DPI into a plain 24-bit bitmap and reports
 the measured page count, pixel size and non-white pixel count in its probe
 JSON; the service refuses the run unless the bitmap header matches the file
-and the fixture's rectangle produced real pixels. On the other platforms the
+and the fixture's rectangle produced real pixels. The measured lesson of the
+wired iterations: App Sandbox implies library validation, so the ad-hoc
+debug build needed the audited
+com.apple.security.cs.disable-library-validation entitlement on the helper
+before dyld accepted the embedded library (ADR 0014); a distribution build
+signs the library with the same Team ID and drops the entitlement. On the
+other platforms the
 render command line refuses with pdfium_backend_unavailable, and the
 production runJob adapter stays unregistered: with this evidence the
 registration becomes a separate explicit decision, not an automatic

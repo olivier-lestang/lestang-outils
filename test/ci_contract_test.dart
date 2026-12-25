@@ -3192,6 +3192,7 @@ void main() {
     final service = File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
     final appDelegate =
         File('macos/Runner/AppDelegate.swift').readAsStringSync();
+    final helper = File('macos/Helper/Helper.entitlements').readAsStringSync();
 
     test('the worker renders through the pinned pdfium only', () {
       expect(worker, contains('--xpc-pdf-render'));
@@ -3213,6 +3214,18 @@ void main() {
       expect(appDelegate, contains('--xpc-pdf-render'));
       expect(appDelegate, contains('XPC_PDF_RENDER_PROBE_OK'));
       expect(appDelegate, contains('runPdfRender'));
+    });
+
+    test('the debug helper carries the audited library exception', () {
+      expect(helper, contains('com.apple.security.app-sandbox'));
+      expect(helper, contains('com.apple.security.inherit'));
+      expect(helper,
+          contains('com.apple.security.cs.disable-library-validation'));
+      expect(helper, isNot(contains('com.apple.security.network.client')));
+      expect(helper, isNot(contains('temporary-exception')));
+      expect(script,
+          contains('app-sandbox, inherit and the debug library-validation'
+              ' exception'));
     });
 
     test('the script pins the archive and proves the real PDF', () {

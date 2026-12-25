@@ -55,3 +55,17 @@ The decision was taken by the project owner on 25 December 2026.
   documents service carries the library.
 - The production backend registration remains a separate decision after
   the physical render evidence, per ADR 0013.
+
+## Measured lesson: App Sandbox implies library validation
+
+The first physical run refused the embedded library with
+"mapping process and mapped file (non-platform) have different Team
+IDs": the App Sandbox entitlement implies library validation, and with
+the ad-hoc "Sign to Run Locally" identity of debug and CI builds the
+helper and the pdfium library can never share a Team ID. The debug and CI
+helper therefore carries the audited
+com.apple.security.cs.disable-library-validation entitlement, the same
+debug-only pattern as the network.server entitlement of the debug Runner.
+A distribution build signs the pdfium library with the same Team ID as
+the app and drops the entitlement; the package validation pins the exact
+entitlement count of the helper either way.
