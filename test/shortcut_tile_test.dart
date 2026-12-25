@@ -54,8 +54,10 @@ Future<void> _hoverGlass(WidgetTester tester) async {
   expect(glass, findsOneWidget);
   final box = tester.widget<AnimatedContainer>(glass);
   expect((box.decoration as BoxDecoration).color, glassFill(true));
+  /* Lot 607: the tile border walks a whole logical pixel of the
+     grid, the 1.5 filet that straddled two rows left. */
   expect((box.decoration as BoxDecoration).border,
-      Border.all(color: glassBorder(true), width: 1.5));
+      Border.all(color: glassBorder(true), width: 1));
 }
 
 /* The tiles stay transparent at rest: the grey backing of the old
