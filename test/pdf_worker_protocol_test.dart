@@ -2,8 +2,12 @@
    names, the JSON encode/decode, the WorkerDoc round trip.
    The lot 191 adds the session token to the file names, the lot 195
    factors the channel out to core/file_channel ( re-exported here ).
+   Lot 609: the pixel ceilings of the lot 232 left the protocol (
+   ADR 0017 ), the test pins their absence, the callers own their
+   fit scale now.
     */
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/render_worker/pdf_worker_protocol.dart';
@@ -75,23 +79,14 @@ void main() {
     expect(channelProtocolVersion, 2);
   });
 
-  // lot 232: the clamp of a giant page walks the scale down to
-  // the budget, the pure math answers without an engine.
-  test('the pixel budget clamps the scale of a giant page', () {
-    final s = clampScaleToPixelBudget(
-        20000, 20000, 1.0, kGiantTilePixels);
-    expect(s < 1.0, isTrue);
-    expect(s, closeTo(0.2048, 0.0005));
-    expect(
-        20000 * 20000 * s * s <= kGiantTilePixels + 1, isTrue);
-  });
-
-  test('a small page keeps its scale untouched', () {
-    expect(clampScaleToPixelBudget(595, 842, 2.0, kGiantTilePixels),
-        2.0);
-    expect(clampScaleToPixelBudget(0, 842, 2.0, kGiantTilePixels),
-        2.0);
-    expect(clampScaleToPixelBudget(595, 842, 0.0, kGiantTilePixels),
-        0.0);
+  // lot 609: the ceiling of the lot 232 left the protocol ( ADR
+  // 0017 ), the callers own their fit scale now, no pixel budget
+  // walks the ask of the render anymore.
+  test('the protocol carries no pixel ceiling anymore', () {
+    final lib = File('lib/render_worker/pdf_worker_protocol.dart')
+        .readAsStringSync();
+    expect(lib, isNot(contains('kGiantTilePixels')));
+    expect(lib, isNot(contains('kMaxAnswerPixels')));
+    expect(lib, isNot(contains('clampScaleToPixelBudget')));
   });
 }

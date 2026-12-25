@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (1 pins of 311-608).
+   the living comment walks here too (1 pins of 311-609).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -2094,7 +2094,9 @@ void main() {
 
       test('the ctrl + wheel target walks one notch inside the bounds', () {
         expect(wheelZoomTarget(100, kWheelZoomStep), closeTo(110, 0.01));
-        expect(wheelZoomTarget(400, kWheelZoomStep), 400);
+        /* lot 609: the ceiling walks to 1000 % ( ADR 0017 ), the
+           clamp pins its new bound */
+        expect(wheelZoomTarget(1000, kWheelZoomStep), 1000);
         expect(wheelZoomTarget(25, 1.0 / kWheelZoomStep), 25);
         expect(wheelZoomTarget(100, 1.0 / kWheelZoomStep),
             closeTo(90.9, 0.01));
@@ -4000,7 +4002,7 @@ void main() {
         expect(ci, contains(r'"PDFX_LIB=$RUNNER_TEMP/libpdfx.so" >> "$GITHUB_ENV"'));
         expect(ci, contains('native/pdf_xmp/pdf_xmp_smoke.cpp'));
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-608'));
+        expect(ci, contains('311-609'));
         final win = File('windows/runner/CMakeLists.txt').readAsStringSync();
         expect(win,
             contains(r'"${CMAKE_SOURCE_DIR}/../native/pdf_xmp/pdf_xmp.cpp"'));

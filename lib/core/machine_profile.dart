@@ -4,6 +4,7 @@
    laptops on battery. Pure functions, the test suite walks every
    decision without a process.
     */
+import 'dart:math' show sqrt;
 
 /// The tier of the machine, read from its ram and its cores.
 enum MachineTier { low, standard, high }
@@ -100,6 +101,31 @@ PowerBudgets budgetsFor(MachineTier tier, int? ramMb, int poolSize,
         dpiScale: 1.0,
       );
   }
+}
+
+/* The pixel budget of a whole-page overview ask ( lot 609 ): the
+   rail thumbnails, the print dialog and the OCR probes own their
+   fit through [overviewScaleOf], no protocol ceiling walks the
+   ask of the render anymore ( the visible road of the stage asks
+   crops the size of the window instead, ADR 0017 ). */
+const int kOverviewTilePixels = 4 * 1024 * 1024;
+
+/// The fit scale of a whole-page overview ask ( lot 609 ): the
+/// scale that keeps [dispW] x [dispH] display points inside
+/// [budgetPixels]. The scale stays untouched when the page already
+/// fits, min( scale, sqrt( budget / pixels ) ) when it does not.
+/// The lot 232 math walks here since lot 609 as the CALLER'S OWN
+/// choice: the worker of the render keeps no pixel ceiling, the
+/// overview roads ( the thumbnails, the print dialog, the probes )
+/// pick the budget their box needs. Pure, the test suite walks the
+/// fit without an engine.
+double overviewScaleOf(
+    num dispW, num dispH, double scale, int budgetPixels) {
+  final pixels = (dispW * dispH).toDouble();
+  if (pixels <= 0 || budgetPixels <= 0 || scale <= 0) return scale;
+  if (pixels * scale * scale <= budgetPixels) return scale;
+  final f = sqrt(budgetPixels / pixels);
+  return f < scale ? f : scale;
 }
 
 /// The tile budget under memory pressure ( lot 244 ): under one

@@ -17,7 +17,7 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_client.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_compare.dart'
     show ocrCompareContent, ocrCompareWinAnsiUnsupported;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_probe.dart'
-    show ocrProbeInts;
+    show kOcrRasterPixels, ocrProbeInts;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_raster.dart'
     show ocrRasterScale;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
@@ -26,9 +26,9 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_protocol.dart'
     show OcrWorkerWord;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show PdfStamp, readPageOrigins, readPageRotations, stampPdf;
+import 'package:lestang_outils/core/machine_profile.dart'
+    show overviewScaleOf;
 import 'package:lestang_outils/render_worker/pdf_render_client.dart';
-import 'package:lestang_outils/render_worker/pdf_worker_protocol.dart'
-    show clampScaleToPixelBudget, kGiantTilePixels;
 
 const String kOcrCompareArg = '--ocr-compare';
 const List<String> kOcrCompareVariantNames = <String>[
@@ -171,8 +171,11 @@ Future<int> runOcrCompareOnce() async {
       final sizes = doc.sizes[pageNumber - 1];
       final width = sizes.isNotEmpty ? sizes[0] : 595.0;
       final height = sizes.length > 1 ? sizes[1] : 842.0;
-      final asked = clampScaleToPixelBudget(
-          width, height, cfg.rasterScale(width, height), kGiantTilePixels);
+      /* lot 609: the ceiling of the protocol left with the JPEG
+         road it guarded ( ADR 0017 ); the probe owns its fit scale
+         now, the same pixel budget of the raster of the OCR probe */
+      final asked = overviewScaleOf(
+          width, height, cfg.rasterScale(width, height), kOcrRasterPixels);
       final scale = asked * render.renderScaleFactor;
       final notes = <String>[];
       Uint8List? jpeg;

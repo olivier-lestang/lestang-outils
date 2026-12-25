@@ -7,7 +7,9 @@
    trailing weight the probe of the input reported. Lot 520: the
    argv carries the resize request of the conversion tool too,
    six entries behind the target format, the worker resizes in
-   its sandbox.
+   its sandbox. Lot 609: the worker reduces an over-budget image
+   instead of refusing it ( ADR 0017 ), the answer carries the
+   honest flag of the reduction.
     */
 import 'dart:async';
 import 'dart:io';
@@ -150,8 +152,12 @@ class ImageSandboxClient {
         throw StateError('image worker answered an invalid payload');
       }
       final trailing = response['trailing'];
-      return ImageConvertAnswer(
-          Uint8List.fromList(out), w, h, trailing is int ? trailing : -1);
+      /* lot 609: the honest flag of a downsampling ( ADR 0017 ):
+         true when the worker shrank the image into the budgets */
+      final reduced = response['reduced'];
+      return ImageConvertAnswer(Uint8List.fromList(out), w, h,
+          trailing is int ? trailing : -1,
+          reduced: reduced == true);
     } finally {
       await process?.kill();
       try {

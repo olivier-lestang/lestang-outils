@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-608).
+   the living comment walks here too (0 pins of 311-609).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
@@ -16,7 +16,7 @@ import 'package:lestang_outils/core/os_sandbox/src/macos_worker_client.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show nativeTileDpiOf, nativeTileRouteFits, nativeTileBitmapOk,
         nativeReadStructureOf, nativeReadTextOf, nativeSearchOf,
-        nativeDocInfoOf, nativeSignaturesOf;
+        nativeDocInfoOf, nativeSignaturesOf, bgraFromBmp24;
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
     show PageTextRaw, SearchHit;
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart'
@@ -1163,7 +1163,7 @@ void main() {
     });
 
     test('CI validates the XPC bundle on macOS', () {
-      expect(ci, contains('311-608'));
+      expect(ci, contains('311-609'));
       expect(ci, contains('tools/ci/test_macos_xpc.sh'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -1256,10 +1256,13 @@ void main() {
       expect(
           nativeTileRouteFits(rotation: 0, invert: true, crop: null),
           isFalse);
+      /* lot 609: the crop of the visible area rides the native door
+         now ( ADR 0017 ), the rotation and the inversion stay the
+         two shapes the door refuses */
       expect(
           nativeTileRouteFits(
               rotation: 0, invert: false, crop: [1.0, 2.0, 3.0, 4.0]),
-          isFalse);
+          isTrue);
     });
 
     test('the bitmap of the channel answers its header', () {
@@ -1925,6 +1928,61 @@ void main() {
         'signatures': 'hostile',
       });
       expect(hostile.signatures, isNull);
+    });
+  });
+
+  /* lot 609: the truth table of the BGRA lift of the native channel
+     ( ADR 0017 ): the 24-bit bitmap of the channel is bottom-up and
+     padded to four bytes a row, the stage paints top-down BGRA, the
+     rows flip and the alpha rides at 255. Pure bytes, no platform
+     walks here. */
+  group('the bottom-up bitmap lifts into BGRA ( lot 609 )', () {
+    test('a two by two bitmap flips its rows and owns its alpha', () {
+      /* two pixels a row ask six bytes, the row pads to eight: the
+         read skips the two pad bytes of every row */
+      final bmp = Uint8List(54 + 2 * 8);
+      bmp[0] = 0x42;
+      bmp[1] = 0x4D;
+      void put(int row, int x, int b, int g, int r) {
+        final o = 54 + row * 8 + x * 3;
+        bmp[o] = b;
+        bmp[o + 1] = g;
+        bmp[o + 2] = r;
+      }
+
+      /* the FIRST stored row of the format is the BOTTOM of the
+         image: the flip walks here */
+      put(0, 0, 10, 20, 30);
+      put(0, 1, 40, 50, 60);
+      put(1, 0, 70, 80, 90);
+      put(1, 1, 100, 110, 120);
+      final out = bgraFromBmp24(bmp, 2, 2);
+      expect(out.length, 16);
+      expect(out, [
+        70, 80, 90, 255, //
+        100, 110, 120, 255, //
+        10, 20, 30, 255, //
+        40, 50, 60, 255, //
+      ]);
+    });
+
+    test('a padded row answers the exact pixels of its width', () {
+      /* three pixels a row ask nine bytes, the row pads to twelve */
+      final bmp = Uint8List(54 + 12);
+      bmp[0] = 0x42;
+      bmp[1] = 0x4D;
+      for (var x = 0; x < 3; x++) {
+        final o = 54 + x * 3;
+        bmp[o] = x;
+        bmp[o + 1] = 100;
+        bmp[o + 2] = 200;
+      }
+      final out = bgraFromBmp24(bmp, 3, 1);
+      expect(out, [
+        0, 100, 200, 255, //
+        1, 100, 200, 255, //
+        2, 100, 200, 255, //
+      ]);
     });
   });
 }

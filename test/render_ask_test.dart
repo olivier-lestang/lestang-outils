@@ -5,6 +5,10 @@
    never serves the stale bitmap ), the bands walk one physical
    row of two. No engine: the suite walks the strings and the
    geometry.
+   Lot 609: the pure geometry of the visible grid joins the suite
+   ( ADR 0017 ): the cells that cover the window plus one cell of
+   margin, the clamp of a cell to the page box and the display
+   points of the crop the worker clips, no engine walks here.
     */
 import 'dart:ui' show Rect, Size;
 
@@ -12,7 +16,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor/ui/viewer/pixel_grid_debug.dart'
     show pixelGridBands;
 import 'package:lestang_outils/pdf_editor/ui/viewer/rendered_page.dart'
-    show tileCacheKey;
+    show tileCacheKey, visibleCellsOf, cellRectOf, cropPtsOf,
+        kVisibleCellW, kVisibleCellH;
 
 void main() {
   group('the key of a tile walks its zoom and its dpr', () {
@@ -68,6 +73,84 @@ void main() {
       expect(bands[8].top, closeTo(0, 1e-9));
       expect(bands[8].height, closeTo(2 / 3, 1e-9));
       expect(bands[8].width, closeTo(10, 1e-9));
+    });
+  });
+
+  /* lot 609: the truth table of the visible grid ( ADR 0017 ). The
+     window grows by one cell on every side, the cells clamp to the
+     page box, the eviction walks this table outside the viewer. */
+  group('the visible grid covers the window plus one cell ( lot 609 )', () {
+    test('the cell of the grid owns 1280 by 720', () {
+      expect(kVisibleCellW, 1280.0);
+      expect(kVisibleCellH, 720.0);
+    });
+
+    test('a window inside one cell answers the cells it grew into', () {
+      final cells = visibleCellsOf(
+          const Rect.fromLTWH(10, 10, 50, 50), const Size(600, 400));
+      /* the window grows to (-1270,-710)-(1330,790), the page keeps
+         the cells the box owns: one cell */
+      expect(cells, {(0, 0)});
+    });
+
+    test('a window across a cell boundary answers the cells of both', () {
+      final cells = visibleCellsOf(
+          const Rect.fromLTWH(1270, 0, 100, 100),
+          const Size(4000, 2000));
+      /* ( 0,0 ), ( 1,0 ) and ( 2,0 ) of the columns: the growth
+         reaches 2650 and the cell 2 starts at 2560, the rows answer
+         ( 0 ) and ( 1 ) the same way */
+      expect(cells, {(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1)});
+    });
+
+    test('the growth adds the cells the margin covers', () {
+      final cells = visibleCellsOf(
+          const Rect.fromLTWH(1300, 800, 100, 100),
+          const Size(4000, 3000));
+      /* the window touches ( 1,1 ), the growth answers the cells
+         ( 0..2, 0..2 ) */
+      expect(cells, {(0, 0), (1, 0), (2, 0), (0, 1), (1, 1), (2, 1),
+          (0, 2), (1, 2), (2, 2)});
+    });
+
+    test('a window outside the page answers nothing', () {
+      expect(
+          visibleCellsOf(const Rect.fromLTWH(-5000, -5000, 100, 100),
+              const Size(600, 400)),
+          isEmpty);
+    });
+
+    test('a degenerate page answers nothing', () {
+      expect(visibleCellsOf(const Rect.fromLTWH(0, 0, 100, 100),
+          const Size(0, 400)), isEmpty);
+    });
+  });
+
+  group('the cell rect clamps to the page box ( lot 609 )', () {
+    test('a cell inside the page keeps its rect', () {
+      expect(cellRectOf(0, 0, const Size(4000, 3000)),
+          const Rect.fromLTWH(0, 0, 1280, 720));
+    });
+
+    test('the last column owns the edge alone', () {
+      expect(cellRectOf(3, 0, const Size(4000, 3000)),
+          const Rect.fromLTWH(3840, 0, 160, 720));
+    });
+
+    test('a cell outside the page answers the empty rect', () {
+      expect(cellRectOf(9, 9, const Size(4000, 3000)), Rect.zero);
+    });
+  });
+
+  group('the crop walks the display points of the page ( lot 609 )', () {
+    test('the logical rect maps back into the points of the page', () {
+      expect(cropPtsOf(const Rect.fromLTWH(120, 240, 360, 480), 1.2),
+          [100.0, 200.0, 300.0, 400.0]);
+    });
+
+    test('a degenerate rect never walks the ask', () {
+      expect(cropPtsOf(Rect.zero, 1.2), isNull);
+      expect(cropPtsOf(const Rect.fromLTWH(0, 0, 10, 10), 0.0), isNull);
     });
   });
 }

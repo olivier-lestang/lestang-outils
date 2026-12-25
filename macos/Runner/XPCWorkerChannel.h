@@ -26,13 +26,17 @@ NS_ASSUME_NONNULL_BEGIN
    rides beside the page and the dpi, true draws the baked annotations of
    the page, false keeps the bare page of the earlier lots. Lot 599: the
    opening secret of a password-open document rides the ask, the service
-   walks it into the per-job password file of the worker. */
+   walks it into the per-job password file of the worker. Lot 609: the
+   crop of the visible area rides the ask ( ADR 0017 ): four display
+   point numbers ( x, y, width, height ) clip the raster to the window
+   of the stage, null keeps the whole page of the earlier lots. */
 + (nullable NSDictionary *)renderDocumentAtPath:(NSString *)path
-                                           page:(NSInteger)page
-                                            dpi:(NSInteger)dpi
-                                   annotations:(BOOL)annotations
-                                       password:(nullable NSString *)password
-                                          error:(NSString * _Nullable * _Nullable)error;
+                                          page:(NSInteger)page
+                                           dpi:(NSInteger)dpi
+                                 annotations:(BOOL)annotations
+                                          crop:(nullable NSArray<NSNumber *> *)crop
+                                      password:(nullable NSString *)password
+                                         error:(NSString * _Nullable * _Nullable)error;
 
 /* Reads the outline, the links, the page text, the search hits, the
    trust scan or the signatures of a document through the production XPC

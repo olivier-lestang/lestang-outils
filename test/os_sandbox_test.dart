@@ -236,5 +236,20 @@ void main() {
       expect(client, contains('SandboxKind.none'));
       expect(client, isNot(contains('decodeImage')));
     });
+
+    test('the fit dims of the reduction walk the budgets ( lot 609 )', () {
+      /* ADR 0017: reduce, never refuse. The target keeps the ratio,
+         never upscales, and lands under both budgets; the floors of
+         the scaled sides keep the product under the pixel budget by
+         construction. */
+      expect(imageWorkerFitDims(12000, 9000, 8192, 67108864), [8192, 6144]);
+      expect(imageWorkerFitDims(595, 842, 8192, 67108864), [595, 842]);
+      expect(imageWorkerFitDims(400, 300, 100, 10000), [100, 75]);
+      expect(imageWorkerFitDims(3000, 100, 100, 10000), [100, 3]);
+      final tall = imageWorkerFitDims(100, 30000, 8192, 67108864);
+      expect(tall[0] * tall[1] <= 67108864, isTrue);
+      expect(tall[1], 8192);
+      expect(imageWorkerFitDims(0, 0, 8192, 67108864), [0, 0]);
+    });
   });
 }

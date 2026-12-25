@@ -202,11 +202,14 @@ Future<bool> fileWritable(String path) async {
 
 /* Lot 598: the native tile route of macOS. The macos_worker channel of
    lot 597 serves the full upright page at a given dpi, with or without
-   the baked annotations of the file: the helpers stay pure so the suite
+   the baked annotations of the file. Lot 609: the CROP rides the same
+   door, the visible road of the stage ( ADR 0017 ) asks the rect of the
+   window in display points, the rotation and the inversion stay the
+   two shapes the door refuses: the helpers stay pure so the suite
    walks them without a platform. */
 bool nativeTileRouteFits(
     {required int rotation, required bool invert, List<double>? crop}) {
-  return rotation == 0 && !invert && crop == null;
+  return rotation == 0 && !invert;
 }
 
 /// The dpi of a native tile ask: the pool renders scale 1.0 at 72 dpi,
@@ -233,6 +236,28 @@ bool nativeTileBitmapOk(Uint8List bytes, int widthPx, int heightPx) {
   if (w < 1 || h < 1 || w != widthPx || h != heightPx) return false;
   final rowBytes = ((w * 3 + 3) ~/ 4) * 4;
   return bytes.length == 54 + rowBytes * h;
+}
+
+/* Lot 609: the bottom-up 24-bit bitmap of the native channel lifts
+   into the top-down BGRA buffer the stage paints: one pass, the
+   alpha rides at 255, the padding of every row of the format walks
+   the read. Pure, the test suite walks it without a platform. */
+Uint8List bgraFromBmp24(Uint8List bmp, int widthPx, int heightPx) {
+  final rowBytes = ((widthPx * 3 + 3) ~/ 4) * 4;
+  final out = Uint8List(widthPx * heightPx * 4);
+  var o = 0;
+  for (var y = heightPx - 1; y >= 0; y--) {
+    var s = 54 + y * rowBytes;
+    for (var x = 0; x < widthPx; x++) {
+      out[o] = bmp[s];
+      out[o + 1] = bmp[s + 1];
+      out[o + 2] = bmp[s + 2];
+      out[o + 3] = 0xFF;
+      o += 4;
+      s += 3;
+    }
+  }
+  return out;
 }
 
 /// Lot 600: the shape check of a native read answer. The ok signal, the
@@ -1010,9 +1035,12 @@ class _PdfWorkerShard {
   /// lands in seconds even on the debug VM ( the pure Dart JPEG of
   /// a zoomed crop crossed the window of the client ). The base
   /// tiles keep the JPEG road of the lot 181: their small pages
-  /// encode in seconds.
+  /// encode in seconds. Lot 609: the annotations flag rides the ask
+  /// the way it rides the jpeg road, the stage hides the baked
+  /// annotations behind the imported marks of the editor.
   Future<PdfRawTile?> renderRaw(String path, int page, double scale,
-      {int rotation = 0, List<double>? crop, int pri = 0}) async {
+      {int rotation = 0, List<double>? crop, bool annotations = true,
+      int pri = 0}) async {
     /* lot 230: a dead shard answers at once, the retries of the
        tile road cover the gap of the respawn */
     if (_dead) return null;
@@ -1020,7 +1048,8 @@ class _PdfWorkerShard {
     if (workerPath == null) return null;
     try {
       final r = await _send(renderCmd(workerPath, page, scale,
-          rot: rotation, crop: crop, raw: true, pri: pri));
+          rot: rotation, crop: crop, raw: true,
+          annots: annotations, pri: pri));
       if (r['ok'] != true) {
         /* lot 206trezecier: the refused raw render lands in the
            debug log with the error of the worker */
@@ -1776,6 +1805,40 @@ class PdfRenderClient {
     return bytes;
   }
 
+  /* Lot 609: the native raw tile of macOS. The visible road of the
+     stage ( ADR 0017 ) asks the crop of the window at the dpi of the
+     physical scale: the ask rides the same channel door as the jpeg
+     tiles of lot 598, the channel answers the bottom-up 24-bit bitmap
+     of the pinned pdfium and the facade lifts it into the top-down
+     BGRA buffer the stage paints. The integrity check pins the
+     header against the measured answer of the job, a hostile or
+     truncated bitmap never reaches the stage. A refusal of the
+     channel is a refusal: no shard and no in-process render walk
+     behind it, exactly like the jpeg door. */
+  Future<PdfRawTile?> _renderRawNative(String path, int page,
+      double scale,
+      {required List<double>? crop, required bool annotations,
+      String? password}) async {
+    final dpi = nativeTileDpiOf(scale, _budgets.dpiScale);
+    final r = await renderPdfPage(MacosWorkerRenderRequest(
+        path: path, page: page, dpi: dpi, annotations: annotations,
+        crop: crop, password: password));
+    if (!r.ok || r.bytes == null || r.bytes!.isEmpty) {
+      renderDebugLog('native raw refused ( ${r.errorCode} ): '
+          '${r.message}');
+      return null;
+    }
+    final bytes = Uint8List.fromList(r.bytes!);
+    if (!nativeTileBitmapOk(bytes, r.widthPx, r.heightPx)) {
+      renderDebugLog('native raw refused: the bitmap header does not '
+          'match the measured answer ( ${bytes.length} bytes for '
+          '${r.widthPx}x${r.heightPx} )');
+      return null;
+    }
+    return PdfRawTile(bgraFromBmp24(bytes, r.widthPx, r.heightPx),
+        r.widthPx, r.heightPx);
+  }
+
   /* Lot 600: the native channel structure read of macOS. The ask walks
      the macos_worker door with the kind of the read and the stored
      secret of the document, the answer walks the shape check then the
@@ -1875,18 +1938,28 @@ class PdfRenderClient {
   }
 
   /// Renders one page to RAW BGRA pixels, the routing of the pool
-  /// answers the shard.
+  /// answers the shard. Lot 609: [annotations] rides the ask the
+  /// way it rides the jpeg road ( the stage hides the baked
+  /// annotations behind the imported marks of the editor ), and the
+  /// raw road serves the CROP of the visible area: the stage tiles
+  /// of ADR 0017 never ask the whole page anymore.
   Future<PdfRawTile?> renderRaw(String path, int page, double scale,
-      {int rotation = 0, List<double>? crop, int pri = 0}) async {
+      {int rotation = 0, List<double>? crop, bool annotations = true,
+      int pri = 0}) async {
     /* lot 231: the single flight folds the raw asks of the same
        tile inside one request, the zoom asks its crop many
-       times inside its debounce */
-    final key =
-        'raw|${_tileKey(path, page, scale, rotation: rotation)}';
+       times inside its debounce. Lot 609: the crop rides the key,
+       the cells of the visible grid ask different crops of the
+       same page at once and each one owns its flight ( the key
+       forgot the crop since lot 231, no caller ever asked two
+       crops of one page before the visible road ). */
+    final key = 'raw|${_tileKey(path, page, scale,
+        rotation: rotation, crop: crop, annotations: annotations)}';
     final flight = _rawFlights[key];
     if (flight != null) return flight;
     final f = _renderRawSlow(path, page, scale,
-        rotation: rotation, crop: crop, pri: pri);
+        rotation: rotation, crop: crop, annotations: annotations,
+        pri: pri);
     _rawFlights[key] = f;
     unawaited(f.whenComplete(() => _rawFlights.remove(key)));
     return f;
@@ -1900,21 +1973,37 @@ class PdfRenderClient {
       double scale,
       {int rotation = 0,
       List<double>? crop,
+      bool annotations = true,
       int pri = 0}) async {
     final t = await _tileQueue.run<PdfRawTile?>(pri, () async {
+      /* Lot 609: on macOS the raw tiles ride the native channel door
+         like the jpeg tiles of lot 598, the crop of the visible area
+         rides the ask with the dpi of the physical scale, the
+         channel answers the bitmap of the pinned pdfium and the
+         facade lifts it into the BGRA buffer the stage paints. A
+         refusal is a refusal: no shard and no in-process render walk
+         behind the channel. */
+      if (Platform.isMacOS) {
+        if (!nativeTileRouteFits(
+            rotation: rotation, invert: false, crop: crop)) {
+          renderDebugLog('native tile refused: the ask carries a shape '
+              'the channel route does not serve');
+          return null;
+        }
+        return _renderRawNative(path, page, scale,
+            crop: crop, annotations: annotations,
+            password: _passwords[path]);
+      }
       final s = await _shardReady(_shardFor(path, pri), path);
       return s.renderRaw(path, page, scale,
-          rotation: rotation, crop: crop, pri: pri);
+          rotation: rotation, crop: crop,
+          annotations: annotations, pri: pri);
     });
-    /* lot 232: a giant answer never crosses the channel: the
-       budget of the protocol caps the pixels, a tile over
-       kMaxAnswerPixels answers null and the tile road walks its
-       fallback */
-    if (t != null && t.width * t.height > kMaxAnswerPixels) {
-      renderDebugLog('raw refused: ${t.width}x${t.height} '
-          'walks over the pixel budget');
-      return null;
-    }
+    /* lot 232: a giant answer never crossed the channel, the budget
+       of the protocol capped the pixels. Lot 609: the ceiling walks
+       out ( ADR 0017 ), the raw answers are born bounded by the
+       window their crop names, the wall of 8192 pixels per side of
+       the worker stays the last guard of a hostile or stale ask. */
     return t;
   }
 

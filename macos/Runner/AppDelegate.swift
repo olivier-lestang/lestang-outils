@@ -299,7 +299,7 @@ private final class XPCIntegrationProbe {
       var channelError: NSString?
       let channelResponse = XPCWorkerChannel.renderDocument(
         atPath: documentURL.path, page: 1, dpi: 150, annotations: false,
-        password: nil, error: &channelError)
+        crop: nil, password: nil, error: &channelError)
       print("XPC_CHANNEL_RENDER_DETAIL \(String(describing: channelResponse))")
       if channelResponse == nil {
         print("XPC_CHANNEL_RENDER_FAILED: \(channelError ?? "unknown error" as NSString)")
@@ -313,6 +313,23 @@ private final class XPCIntegrationProbe {
                   (channelResponse?["outputBytes"] as? Int ?? 0) == (channelBitmap?.count ?? -1),
                   "channel-render", channelResponse as NSDictionary?)
       print("XPC_CHANNEL_RENDER_OK")
+      // Lot 609: the crop of the visible area rides the same channel
+      // door ( ADR 0017 ): the probe asks a small rect of the page
+      // through the entry the Dart raw road uses, the supervised job
+      // clips the raster to the rect and the measured answer must
+      // name the pixel size of the crop alone: 72 points at 150 dpi
+      // answer 150 by 150 pixels.
+      var cropError: NSString?
+      let cropResponse = XPCWorkerChannel.renderDocument(
+        atPath: documentURL.path, page: 1, dpi: 150, annotations: false,
+        crop: [0.0, 0.0, 72.0, 72.0], password: nil, error: &cropError)
+      print("XPC_CHANNEL_CROP_RENDER_DETAIL \(String(describing: cropResponse))")
+      try require(cropResponse?["ok"] as? Bool == true &&
+                  (cropResponse?["outputWidthPx"] as? Int ?? 0) == 150 &&
+                  (cropResponse?["outputHeightPx"] as? Int ?? 0) == 150 &&
+                  ((cropResponse?["bitmapBytes"] as? Data)?.count ?? 0) > 0,
+                  "channel-crop-render", cropResponse as NSDictionary?)
+      print("XPC_CHANNEL_CROP_RENDER_OK")
       // Lot 600: the native channel read route. The outline and the links
       // of the same document walk the read entry the Flutter engine
       // registers for the Dart door. The fixture carries a real outline

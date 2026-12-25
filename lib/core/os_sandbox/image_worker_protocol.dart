@@ -6,8 +6,13 @@
    resize request of the conversion tool rides the same options:
    the mode, its values, the filter and the colour space walk the
    argv, the worker chains decode, resize and encode in its
-   sandbox.
+   sandbox. Lot 609: the pixel budgets of the options REDUCE
+   instead of refusing ( the road of Chrome's ImageDecoder, ADR
+   0017 ): an image over the budget downsamples into it and the
+   answer reports the reduction; the bomb guard of the core
+   keeps refusing the headers the decoder itself would refuse.
     */
+import 'dart:math' show sqrt;
 import 'dart:typed_data';
 
 import 'src/sandbox_limits.dart';
@@ -137,15 +142,47 @@ String imageWorkerExtOf(int format) => switch (format) {
 /// The answer of one conversion: the encoded bytes, the effective
 /// dimensions and the trailing weight the probe of the input
 /// reported ( the bytes that rode after the EOI of a JPEG, -1 for
-/// every other format ).
+/// every other format ). Lot 609: [reduced] tells the honest
+/// story of a downsampling ( ADR 0017 ): true when the answer had
+/// to shrink into the budgets of the options, false when the
+/// pixels of the input walked untouched.
 class ImageConvertAnswer {
   const ImageConvertAnswer(this.bytes, this.width, this.height,
-      this.trailingBytes);
+      this.trailingBytes, {this.reduced = false});
 
   final Uint8List bytes;
   final int width;
   final int height;
   final int trailingBytes;
+  final bool reduced;
+}
+
+/// Lot 609: the target dims of the downsampling of an over-budget
+/// image ( reduce, never refuse, the road of Chrome's
+/// ImageDecoder, ADR 0017 ): the target keeps the ratio of the
+/// source, never upscales, and lands under both [maxEdge] and
+/// [maxPixels]. The floors of the scaled sides keep the product
+/// under the pixel budget by construction. Pure, the test suite
+/// walks it.
+List<int> imageWorkerFitDims(
+    int width, int height, int maxEdge, int maxPixels) {
+  var w = width;
+  var h = height;
+  if (w <= 0 || h <= 0 || maxEdge <= 0 || maxPixels <= 0) return [w, h];
+  if (w > maxEdge) {
+    h = (h * maxEdge / w).round().clamp(1, maxEdge);
+    w = maxEdge;
+  }
+  if (h > maxEdge) {
+    w = (w * maxEdge / h).round().clamp(1, maxEdge);
+    h = maxEdge;
+  }
+  if (w * h > maxPixels) {
+    final f = sqrt(maxPixels / (w * h));
+    w = (w * f).floor().clamp(1, maxEdge);
+    h = (h * f).floor().clamp(1, maxEdge);
+  }
+  return [w, h];
 }
 
 /// A JPEG produced inside the sandbox, ready to be embedded in PDF.

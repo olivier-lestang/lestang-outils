@@ -68,6 +68,29 @@ static NSDictionary *XPCChannelCallRunJob(NSDictionary *request,
   return answer;
 }
 
+// Lot 609: the crop of the visible area ( ADR 0017 ): the render ask of
+// the stage clips the raster to the window. The crop is four
+// display-point numbers ( x, y, width, height ), each zero or more and
+// finite; anything else answers the invalid request. A NaN or an
+// infinity fails the range test on its own ( NaN never passes >= ),
+// no isfinite walk needs to ride here.
+static BOOL XPCChannelCropIsValid(id crop) {
+  if (![crop isKindOfClass:[NSArray class]] ||
+      [(NSArray *)crop count] != 4) {
+    return NO;
+  }
+  for (id v in (NSArray *)crop) {
+    if (![v isKindOfClass:[NSNumber class]]) {
+      return NO;
+    }
+    const double d = [(NSNumber *)v doubleValue];
+    if (!(d >= 0 && d <= 100000)) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
 // The render entry shared by the method channel handler and the CI probe:
 // the exact route of the Flutter door answers the measured response of the
 // supervised job, with the bitmap bytes when the render succeeds. Lot 598:
@@ -75,10 +98,13 @@ static NSDictionary *XPCChannelCallRunJob(NSDictionary *request,
 // annotations of the page through FPDF_ANNOT, false keeps the bare page.
 // Lot 599: the opening secret of a password-open document rides the ask,
 // the service carries it to the per-job password file of the worker.
+// Lot 609: the crop of the visible area rides the ask ( ADR 0017 ),
+// null keeps the whole page of the earlier lots.
 static NSDictionary *XPCChannelRenderDocument(NSString *path,
                                               NSInteger page,
                                               NSInteger dpi,
                                               BOOL annotations,
+                                              NSArray * _Nullable crop,
                                               NSString * _Nullable password,
                                               NSString * _Nullable * _Nullable error) {
   if (error != NULL) *error = nil;
@@ -95,6 +121,12 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
   if (password != nil && password.length > 1024) {
     if (error != NULL) {
       *error = @"the password exceeds the accepted size";
+    }
+    return nil;
+  }
+  if (crop != nil && !XPCChannelCropIsValid(crop)) {
+    if (error != NULL) {
+      *error = @"crop must be four numbers";
     }
     return nil;
   }
@@ -119,12 +151,23 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
     }
     return nil;
   }
+  // Lot 609: the crop of the visible area rides the params of the job
+  // when the ask carries one ( ADR 0017 ), the worker clips the raster
+  // to the window of the stage.
+  NSMutableDictionary *renderParams = [NSMutableDictionary
+      dictionaryWithDictionary:@{
+        @"page" : @(page),
+        @"dpi" : @(dpi),
+        @"annotations" : @(annotations)
+      }];
+  if (crop != nil) {
+    renderParams[@"crop"] = crop;
+  }
   NSDictionary *request = @{
     @"jobId" : kXPCChannelJobId,
     @"role" : @"render",
     @"bookmark" : bookmark,
-    @"params" : @{@"page" : @(page), @"dpi" : @(dpi),
-                  @"annotations" : @(annotations)},
+    @"params" : renderParams,
     @"limits" : @{
       @"maxInputBytes" : @(kXPCChannelMaxInputBytes),
       @"maxOutputBytes" : @(kXPCChannelMaxOutputBytes)
@@ -493,10 +536,24 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
             }
             password = (NSString *)passwordValue;
           }
+          // Lot 609: the crop of the visible area rides the ask of the
+          // stage ( ADR 0017 ): four display-point numbers or nothing,
+          // anything else answers the invalid request.
+          NSArray *crop = nil;
+          id cropValue = args[@"crop"];
+          if (cropValue != nil) {
+            if (!XPCChannelCropIsValid(cropValue)) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"crop must be four numbers"
+                                         details:nil]);
+              return;
+            }
+            crop = (NSArray *)cropValue;
+          }
           dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
             NSString * _Nullable callError = nil;
             NSDictionary *answer =
-                XPCChannelRenderDocument(path, page, dpi, annotations,
+                XPCChannelRenderDocument(path, page, dpi, annotations, crop,
                                          password, &callError);
             dispatch_async(dispatch_get_main_queue(), ^{
               if (answer == nil) {
@@ -700,10 +757,12 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
 + (nullable NSDictionary *)renderDocumentAtPath:(NSString *)path
                                           page:(NSInteger)page
                                            dpi:(NSInteger)dpi
-                                  annotations:(BOOL)annotations
+                                 annotations:(BOOL)annotations
+                                          crop:(NSArray<NSNumber *> * _Nullable)crop
                                       password:(NSString * _Nullable)password
                                          error:(NSString * _Nullable * _Nullable)error {
-  return XPCChannelRenderDocument(path, page, dpi, annotations, password, error);
+  return XPCChannelRenderDocument(path, page, dpi, annotations, crop,
+                                   password, error);
 }
 
 + (nullable NSDictionary *)readDocumentAtPath:(NSString *)path
