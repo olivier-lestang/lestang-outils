@@ -291,6 +291,26 @@ if [[ "${RUN_XPC_INTEGRATION:-0}" == '1' ]]; then
     echo "::error::the native XPC application probe did not emit its success marker" >&2
     exit 1
   fi
+  # The registered backend refuses a job outside the supervised XPC context
+  # ( lot 595 ): no service context marker, no trampoline bounds. The
+  # standalone helper answers the explicit supervision refusal instead of
+  # executing the job, so a bare launch can never process hostile input
+  # through the registered backend.
+  production_refusal="$tmp/production-refusal.txt"
+  set +e
+  "$fresh_app/Contents/MacOS/LestangPdfEditorHelper" \
+    --job-id lot-595-unsupervised --role render \
+    --input "$fixture" --output "$tmp/production-output.bin" \
+    --result-json "$tmp/production-result.json" > "$production_refusal" 2>&1
+  unsupervised_rc=$?
+  set -e
+  echo "unsupervised production job exit code: $unsupervised_rc"
+  cat "$production_refusal" || true
+  cp "$production_refusal" tools/ci/.xpc-production-refusal.log || true
+  if [[ "$unsupervised_rc" -ne 3 ]] || ! grep -qF 'sandbox_supervision_unverified' "$production_refusal"; then
+    echo "::error::the unsupervised helper did not answer the supervision refusal" >&2
+    exit 1
+  fi
 fi
 
 if [[ "${RUN_XPC_POWERBOX_PERSISTENT:-0}" == '1' ]]; then
