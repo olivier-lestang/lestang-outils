@@ -242,12 +242,15 @@ bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
 
 // Lot 600: the read parameters of the native channel route. A read job
 // names exactly one kind of document structure: the outline ( bookmarks )
-// or the links of every page. The same strictness as the render parser
-// rides here: a compact JSON object, one string key alone, a duplicate, a
-// number or an unknown name is a refusal. The portable self-test of
-// every platform pins the accepted and refused shapes.
+// or the links of every page. Lot 601: the page text joins the read with
+// its page, the strict integer of the render parser; the two structure
+// kinds keep refusing it. The same strictness rides here: a compact JSON
+// object, a duplicate key, a decimal, a string or an unknown name is a
+// refusal. The portable self-test of every platform pins the accepted
+// and refused shapes.
 struct ReadJobParams {
   std::string kind;
+  int page = 0;
 };
 
 bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
@@ -265,6 +268,7 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
   ++i;
   skip_spaces();
   bool have_kind = false;
+  bool have_page = false;
   if (i < text.size() && text[i] == '}') {
     ++i;
   } else {
@@ -286,7 +290,7 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
       ++i;
       skip_spaces();
       if (key == "kind") {
-        // One strict string literal alone, the two accepted kinds.
+        // One strict string literal alone, the three accepted kinds.
         if (have_kind) return false;
         if (i >= text.size() || text[i] != '"') return false;
         ++i;
@@ -298,8 +302,27 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
         if (i >= text.size()) return false;
         parsed.kind = text.substr(value_start, i - value_start);
         ++i;
-        if (parsed.kind != "outline" && parsed.kind != "links") return false;
+        if (parsed.kind != "outline" && parsed.kind != "links" &&
+            parsed.kind != "text") {
+          return false;
+        }
         have_kind = true;
+      } else if (key == "page") {
+        // Lot 601: the page of the text kind, the strict integer of the
+        // render parser ( 1...10000 ). The structure kinds keep refusing
+        // the key below, the isolation of the read kinds stays pinned.
+        if (have_page) return false;
+        const size_t digits_start = i;
+        if (i < text.size() && text[i] == '-') ++i;
+        const size_t number_end = i;
+        while (i < text.size() && text[i] >= '0' && text[i] <= '9') ++i;
+        if (i == number_end || i - digits_start > 6) return false;
+        const long value =
+            std::strtol(text.substr(digits_start, i - digits_start).c_str(),
+                        nullptr, 10);
+        if (value < 1 || value > 10000) return false;
+        parsed.page = static_cast<int>(value);
+        have_page = true;
       } else {
         return false;
       }
@@ -319,8 +342,12 @@ bool ParseReadJobParams(const std::string& text, ReadJobParams* params) {
   skip_spaces();
   if (i != text.size()) return false;
   // The kind is required: a read job without a named structure is a
-  // refusal, never a silent default.
+  // refusal, never a silent default. Lot 601: the text kind names its
+  // page, the structure kinds keep refusing it, so the kinds of the
+  // read stay isolated.
   if (!have_kind) return false;
+  if (parsed.kind == "text" && !have_page) return false;
+  if (parsed.kind != "text" && have_page) return false;
   *params = parsed;
   return true;
 }
@@ -857,6 +884,15 @@ struct PdfiumApi {
   int (*link_get_quad_points)(void*, int, PdfiumQuadPointsF*);
   void* (*link_get_dest)(void*, void*);
   void* (*link_get_action)(void*);
+  // Lot 601: the page text reads walk the text surfaces of the same
+  // pinned library, one char box per character, the plain C types of
+  // the public pdfium headers ride here as pointers.
+  void* (*text_load_page)(void*);
+  void (*text_close_page)(void*);
+  int (*text_count_chars)(void*);
+  unsigned int (*text_get_unicode)(void*, int);
+  int (*text_get_char_box)(void*, int, double*, double*, double*,
+                           double*);
 };
 
 bool ResolvePdfium(void* handle, PdfiumApi* api, std::string* missing) {
@@ -911,6 +947,18 @@ bool ResolvePdfium(void* handle, PdfiumApi* api, std::string* missing) {
       {"FPDFLink_GetDest", reinterpret_cast<void**>(&api->link_get_dest)},
       {"FPDFLink_GetAction",
        reinterpret_cast<void**>(&api->link_get_action)},
+      // Lot 601: the page text reads resolve their symbols from the
+      // same pinned library, one resolution pins the whole surface.
+      {"FPDFText_LoadPage",
+       reinterpret_cast<void**>(&api->text_load_page)},
+      {"FPDFText_ClosePage",
+       reinterpret_cast<void**>(&api->text_close_page)},
+      {"FPDFText_CountChars",
+       reinterpret_cast<void**>(&api->text_count_chars)},
+      {"FPDFText_GetUnicode",
+       reinterpret_cast<void**>(&api->text_get_unicode)},
+      {"FPDFText_GetCharBox",
+       reinterpret_cast<void**>(&api->text_get_char_box)},
   };
   for (const Entry& entry : entries) {
     *entry.target = dlsym(handle, entry.name);
@@ -1271,6 +1319,28 @@ std::string JsonEscapeTitle(const std::string& value) {
   return escaped;
 }
 
+// Lot 601: the page text escapes for the JSON answer. The control
+// characters walk as their JSON escapes so the selection layer reads
+// the character it walks, the quotes and backslashes ride escaped,
+// every other byte keeps its UTF-8 shape.
+std::string JsonEscapeText(const std::string& value) {
+  std::string escaped;
+  char unit[8];
+  for (char c : value) {
+    if (c == '"' || c == '\\') {
+      escaped += '\\';
+      escaped += c;
+    } else if (static_cast<unsigned char>(c) < 0x20) {
+      std::snprintf(unit, sizeof(unit), "\\u%04x",
+                    static_cast<unsigned>(static_cast<unsigned char>(c)));
+      escaped += unit;
+    } else {
+      escaped += c;
+    }
+  }
+  return escaped;
+}
+
 // The titles of the bookmarks arrive as UTF-16LE, the answer JSON is
 // UTF-8: the conversion keeps the surrogate pairs, a truncated pair
 // answers the replacement character instead of running past the buffer.
@@ -1354,6 +1424,11 @@ struct OutlineWalkBudget {
   static constexpr int kMaxNodes = 4096;
   static constexpr int kMaxDepth = 64;
 };
+
+// Lot 601: the budget of a page text read, the honest bound of the
+// walk ( one rect per code unit of the answer ): a page over the
+// bound answers the read_failed refusal, never a truncated guess.
+constexpr int kMaxReadTextChars = 65536;
 
 // One bookmark of the tree: the title, the destination page and the
 // children. A hostile tree ( circular references, a bomb of nodes )
@@ -1550,7 +1625,7 @@ int ReadPdfStructure(const std::string& input_path,
       bookmark = api.bookmark_get_next_sibling(document, bookmark);
     }
     json += "]}";
-  } else {
+  } else if (read_params.kind == "links") {
     json = "{\"kind\":\"links\",\"links\":[";
     const int pages = api.get_page_count(document);
     bool first = true;
@@ -1570,6 +1645,98 @@ int ReadPdfStructure(const std::string& input_path,
       api.close_page(page);
     }
     json += "]}";
+  } else {
+    // Lot 601: the page text with the rect of every character. The
+    // answer string carries one UTF-16 code unit per rect ( a
+    // surrogate pair carries its rect twice ), the selection layer
+    // walks the alignment of the pool answer; the rects keep the PDF
+    // page coordinates ( y up ). A page outside the document or over
+    // the text budget answers the honest read_failed refusal, never
+    // a truncated guess.
+    const int pages = api.get_page_count(document);
+    if (read_params.page < 1 || read_params.page > pages) {
+      api.close_document(document);
+      api.destroy_library();
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "read_failed",
+                             "the asked page stays outside the document"};
+      }
+      return 4;
+    }
+    void* page = api.load_page(document, read_params.page - 1);
+    if (page == nullptr) {
+      api.close_document(document);
+      api.destroy_library();
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "read_failed",
+                             "the asked page cannot be loaded"};
+      }
+      return 4;
+    }
+    void* text_page = api.text_load_page(page);
+    if (text_page == nullptr) {
+      api.close_page(page);
+      api.close_document(document);
+      api.destroy_library();
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "read_failed",
+                             "the text of the page cannot be read"};
+      }
+      return 4;
+    }
+    const int chars = api.text_count_chars(text_page);
+    if (chars < 0 || chars > kMaxReadTextChars) {
+      api.text_close_page(text_page);
+      api.close_page(page);
+      api.close_document(document);
+      api.destroy_library();
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "read_failed",
+                             "the page text stays inside the accepted "
+                             "read budget"};
+      }
+      return 4;
+    }
+    std::vector<unsigned char> text_le;
+    std::string rects_json;
+    for (int ci = 0; ci < chars; ++ci) {
+      const unsigned int code = api.text_get_unicode(text_page, ci);
+      double left = 0.0, right = 0.0, bottom = 0.0, top = 0.0;
+      api.text_get_char_box(text_page, ci, &left, &right, &bottom, &top);
+      unsigned int units[2] = {code, 0};
+      int unit_count = 1;
+      if (code >= 0x10000) {
+        units[0] = 0xD800 + ((code - 0x10000) >> 10);
+        units[1] = 0xDC00 + ((code - 0x10000) & 0x3FF);
+        unit_count = 2;
+      }
+      for (int u = 0; u < unit_count; ++u) {
+        text_le.push_back(static_cast<unsigned char>(units[u] & 0xFF));
+        text_le.push_back(static_cast<unsigned char>((units[u] >> 8) & 0xFF));
+        if (!rects_json.empty()) rects_json += ",";
+        char rect_line[128];
+        const int written = std::snprintf(
+            rect_line, sizeof(rect_line), "[%.2f,%.2f,%.2f,%.2f]", left, top,
+            right, bottom);
+        if (written > 0) {
+          rects_json.append(
+              rect_line,
+              static_cast<size_t>(written) < sizeof(rect_line) - 1
+                  ? static_cast<size_t>(written)
+                  : sizeof(rect_line) - 1);
+        }
+      }
+    }
+    api.text_close_page(text_page);
+    api.close_page(page);
+    json = "{\"kind\":\"text\",\"page\":" +
+           std::to_string(read_params.page) + ",\"text\":\"" +
+           JsonEscapeText(Utf16LeToUtf8(text_le.data(), text_le.size())) +
+           "\",\"rects\":[" + rects_json + "]}";
   }
   api.close_document(document);
   api.destroy_library();
@@ -1886,11 +2053,12 @@ JobResult RunRenderJobCallback(const JobRequest& request) {
 
 // Lot 600: the read role handler activation, the structure sibling of
 // the render handler. The handler only runs beneath the supervised
-// backend adapter, reads the outline or the links of the document
-// through the same pinned pdfium, and never touches a page bitmap: the
-// render parser keeps refusing a kind key and the read parser keeps
-// refusing a page, so the two roles stay isolated. A locked document
-// answers the same honest password refusal as the render route.
+// backend adapter, reads the outline, the links or the page text of
+// the document through the same pinned pdfium, and never touches a
+// page bitmap: the render parser keeps refusing a kind key and the
+// read parser accepts a page for the text kind alone, so the two
+// roles stay isolated. A locked document answers the same honest
+// password refusal as the render route.
 JobResult RunReadJobCallback(const JobRequest& request) {
   ReadJobParams read_params;
   // The kind is required: a read job without a named structure is a
@@ -2182,8 +2350,9 @@ int main(int argc, char** argv) {
         params_refused && params_annot_true_ok && params_annot_false_ok &&
         params_annot_refused && params_password_refused;
     // Lot 600: the strict read params parser answers its accepted and
-    // refused shapes on every platform: one kind string alone, the two
-    // accepted structures, anything else is a refusal.
+    // refused shapes on every platform: one kind string alone, the
+    // accepted kinds ( the text kind names its page since lot 601 ),
+    // anything else is a refusal.
     ReadJobParams accepted_read_params;
     const bool read_params_outline_ok =
         ParseReadJobParams("{\"kind\":\"outline\"}", &accepted_read_params) &&
@@ -2191,9 +2360,29 @@ int main(int argc, char** argv) {
     const bool read_params_links_ok =
         ParseReadJobParams("{\"kind\":\"links\"}", &accepted_read_params) &&
         accepted_read_params.kind == "links";
+    // Lot 601: the text kind names its page, the strict integer of the
+    // render parser.
+    const bool read_params_text_ok =
+        ParseReadJobParams("{\"kind\":\"text\",\"page\":5}",
+                           &accepted_read_params) &&
+        accepted_read_params.kind == "text" &&
+        accepted_read_params.page == 5;
     const bool read_params_refused =
         !ParseReadJobParams("{}", &accepted_read_params) &&
         !ParseReadJobParams("{\"kind\":\"text\"}", &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"text\",\"page\":0}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"text\",\"page\":\"5\"}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"text\",\"page\":5.5}",
+                            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"text\",\"page\":5,\"page\":6}",
+            &accepted_read_params) &&
+        !ParseReadJobParams(
+            "{\"kind\":\"text\",\"page\":5,\"dpi\":150}",
+            &accepted_read_params) &&
+        !ParseReadJobParams("{\"kind\":\"docinfo\"}", &accepted_read_params) &&
         !ParseReadJobParams("{\"kind\":\"outline\",\"kind\":\"links\"}",
                             &accepted_read_params) &&
         !ParseReadJobParams("{\"kind\":1}", &accepted_read_params) &&
@@ -2201,12 +2390,13 @@ int main(int argc, char** argv) {
                             &accepted_read_params) &&
         !ParseReadJobParams("not json", &accepted_read_params);
     // The render parser never accepts a kind key and the read parser
-    // never accepts a page: the two roles stay isolated.
+    // accepts a page for the text kind alone: the roles stay isolated.
     const bool read_params_isolated =
         !ParseRenderJobParams("{\"kind\":\"outline\"}", &accepted_params) &&
         !ParseReadJobParams("{\"page\":2}", &accepted_read_params);
     const bool read_params_ok = read_params_outline_ok &&
                                 read_params_links_ok &&
+                                read_params_text_ok &&
                                 read_params_refused && read_params_isolated;
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
@@ -2368,9 +2558,10 @@ int main(int argc, char** argv) {
       // Lot 597: the validated role params of the channel route ride the
       // command line as a strict JSON object string; the handler refuses
       // anything the portable parser does not accept. Lot 600: the read
-      // role carries its kind alone, the strict parser of the role walks
-      // here, so the render parser keeps refusing a kind key and the
-      // read parser keeps refusing a page.
+      // role carries its kind, the strict parser of the role walks here,
+      // so the render parser keeps refusing a kind key. Lot 601: the
+      // text kind names its page and the read parser accepts a page for
+      // the text kind alone.
       if (request.role == lestang::sandbox::WorkerRole::kRead) {
         ReadJobParams parsed_read_params;
         if (value[0] != '\0' &&
