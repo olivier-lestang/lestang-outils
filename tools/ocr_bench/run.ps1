@@ -61,7 +61,7 @@ if (-not $NoBuild) {
   $env:OCR_BENCH_WINML = "1"
   $env:OCR_BENCH_WINML_ROOT = $WinMlRoot
   try {
-    & flutter build windows "--$Configuration"
+    & flutter build windows "--$($Configuration.ToLowerInvariant())"
     if ($LASTEXITCODE -ne 0) { throw "the WinML build failed" }
   } finally {
     Remove-Item Env:OCR_BENCH_WINML, Env:OCR_BENCH_WINML_ROOT `
