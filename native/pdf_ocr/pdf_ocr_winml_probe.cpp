@@ -341,6 +341,9 @@ size_t RunDmlInference(Ort::Session& session, int width, int height,
   return dml_nodes;
 }
 
+std::vector<Ort::ConstEpDevice> SelectCpu(
+    const std::vector<Ort::ConstEpDevice>& devices);
+
 bool CheckDmlAdapter(const Ort::ConstEpDevice& selected,
                      Ort::Env* session_env = nullptr,
                      const std::wstring* model = nullptr,
@@ -413,7 +416,13 @@ bool CheckDmlAdapter(const Ort::ConstEpDevice& selected,
       if (compare_cpu) {
         Ort::SessionOptions cpu_options;
         cpu_options.SetIntraOpNumThreads(1);
-        cpu_options.AppendExecutionProvider_CPU(1);
+        const auto cpu_devices = SelectCpu(session_env->GetEpDevices());
+        if (cpu_devices.empty()) {
+          throw std::runtime_error("CPUExecutionProvider is unavailable");
+        }
+        Ort::KeyValuePairs cpu_ep_options;
+        cpu_options.AppendExecutionProvider_V2(*session_env, cpu_devices,
+                                              cpu_ep_options);
         Ort::Session cpu_session(*session_env, model->c_str(), cpu_options);
         const size_t dml_nodes = RunDmlInference(
             session, input_width, input_height, &cpu_session, abs_tol, rel_tol,
