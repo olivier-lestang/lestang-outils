@@ -49,3 +49,10 @@ jobs:
           $exe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_probe.exe"
           & $exe --provider cpu --model "$PWD/assets/ocr/ppocrv6_small_det.onnx"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Execute the native WinML inference probe
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_backend_probe.exe"
+          & $exe --det-model "$PWD/assets/ocr/ppocrv6_small_det.onnx" --rec-model "$PWD/assets/ocr/ppocrv6_small_rec.onnx"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

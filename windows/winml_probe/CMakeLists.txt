@@ -23,3 +23,22 @@ add_custom_command(TARGET pdf_ocr_winml_probe POST_BUILD
     $<TARGET_FILE_DIR:pdf_ocr_winml_probe>
   COMMAND_EXPAND_LISTS
   VERBATIM)
+
+
+add_executable(pdf_ocr_winml_backend_probe
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../native/pdf_ocr/pdf_ocr_winml_backend_probe.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../native/pdf_ocr/pdf_ocr_winml.cpp")
+target_link_libraries(pdf_ocr_winml_backend_probe PRIVATE
+  WindowsML::Api
+  WindowsML::OnnxRuntime)
+
+if(MSVC)
+  target_compile_options(pdf_ocr_winml_backend_probe PRIVATE /W4 /EHsc)
+endif()
+
+add_custom_command(TARGET pdf_ocr_winml_backend_probe POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    $<TARGET_RUNTIME_DLLS:pdf_ocr_winml_backend_probe>
+    $<TARGET_FILE_DIR:pdf_ocr_winml_backend_probe>
+  COMMAND_EXPAND_LISTS
+  VERBATIM)
