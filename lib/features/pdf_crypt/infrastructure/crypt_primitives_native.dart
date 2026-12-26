@@ -4,7 +4,7 @@
    resolved on DynamicLibrary.process() like the libc calls of
    pdf_editor/io/file_lock.dart. nativeCryptPrimitives() answers
    null when a symbol is absent ( the CI runner, the web target ): the
-   caller then falls back on the pure Dart twins. No allocation crosses
+   caller then refuses ( lot 612: the Dart twins left ). No allocation crosses
    the boundary: every call hands its input and output buffers, the
    malloc of package:ffi carries them ( lot 379: malloc answers a
    non-null pointer or throws OutOfMemoryError, so a failed allocation
@@ -129,7 +129,7 @@ class _FfiBuffers {
 }
 
 /// Resolves the C++ core on the process library. Null when the
-/// symbols are absent: the pure Dart twins then answer.
+/// symbols are absent: the caller then refuses ( lot 612 ).
 /* Lot 410: the shared library the CI hands, when it hands one. The
    runner links the core into its own executable: no test of the Dart
    suite can reach those symbols, so the CI compiles the same
@@ -180,7 +180,7 @@ CryptPrimitives? nativeCryptPrimitives() {
         lib.lookupFunction<_AesC, _AesD>('pdfc_aes_cbc_decrypt');
     return _NativeCryptPrimitives(md5, sha256, sha384, sha512, rc4, enc, dec);
   } catch (_) {
-    /* the CI runner carries no native crypt: the Dart twins walk */
+    /* the CI runner carries no native crypt: the caller refuses */
     return null;
   }
 }
@@ -226,7 +226,7 @@ class _NativeCryptPrimitives implements CryptPrimitives {
 
   @override
   Uint8List rc4(List<int> key, List<int> data) {
-    /* lot 375: an empty key refuses like the pure twin ( the C++ export answers -1 on keylen 0, a SIGFPE otherwise ) */
+    /* lot 375: an empty key refuses ( the C++ export answers -1 on keylen 0, a SIGFPE otherwise ) */
     if (key.isEmpty) return Uint8List(data.length);
     final n = data.length;
     final bufs = _FfiBuffers();
@@ -276,7 +276,7 @@ class _NativeCryptPrimitives implements CryptPrimitives {
       _aes(_dec, key, iv, data);
 }
 
-/* lot 496: the _ex twin adds the real allocation capacity. Keeping a new
+/* lot 496: the _ex variant adds the real allocation capacity. Keeping a new
    export preserves the old ABI for older Dart callers. */
 typedef _DecryptPdfExC = ffi.Int32 Function(
     ffi.Int32,
@@ -424,7 +424,7 @@ typedef PdfcDecryptResult = ({Uint8List bytes, bool allClear});
 /// The whole-file pass of the C++ core, as a closure over the resolved
 /// symbols ( the desktop path Olivier mandates: all the cryptography in
 /// C++ ). Null when the symbols are absent ( the CI runner, the web
-/// target ): the Dart twin of stream_crypt.dart then walks.
+/// target ): the caller then refuses the copy ( lot 612 ).
 typedef PdfcDecryptFn = PdfcDecryptResult? Function(int scheme,
     int lengthBytes, bool encryptMetadata, Uint8List fileKey, Uint8List bytes);
 
@@ -452,7 +452,7 @@ PdfcDecryptFn? _lookupDecryptPdf() {
        the clear text stayed readable in the block until the next
        allocation took it. pdfc_free_secure zeroes, then releases; a
        binary that predates the symbol still walks with the plain free
-       rather than turning every pass into the Dart twin. */
+       rather than failing the pass. */
     _FreeSecureD? freeSecure;
     try {
       freeSecure =
@@ -504,7 +504,7 @@ PdfcDecryptFn? _lookupDecryptPdf() {
       }
     };
   } catch (_) {
-    /* the CI runner carries no native crypt: the Dart twin walks */
+    /* the CI runner carries no native crypt: the caller refuses */
     return null;
   }
 }
@@ -604,20 +604,20 @@ PdfcDecryptFileFn? _lookupDecryptPdfFile() {
 
 /* ---------------------------------------------------------------- */
 /*  Lot 369: the standard security handler of the C++ core ( the
-    desktop path Olivier mandates ): algorithm 2.B, 2.A, the /UE /OE
-    /Perms unwraps, the object key and the stream decryption as
-    closures over the resolved symbols. Each answers null when its
-    symbol is absent ( the CI runner, the web target ): the pure Dart
-    twins of the domain then walk. No allocation crosses the boundary
-    except the malloc'd stream buffers, released inside with
+    desktop path Olivier mandates ): algorithm 2.A, the /UE /OE /Perms
+    unwraps and the password check as closures over the resolved
+    symbols. Each answers null when its symbol is absent ( the CI
+    runner, the web target ): the caller then refuses ( lot 612: the
+    Dart twins of the domain left ). No allocation crosses the
+    boundary except the malloc'd stream buffers, released inside with
     pdfc_free. */
 
 /* lot 390: the binding of pdfc_hash_2b is gone. Nothing ever resolved
-   it: the R6/R7 hash walks through cryptPrimitives.sha256 behind the
-   CryptPrimitives interface, and a resolver no caller asks for is a
-   second path that can drift from the one the tests pin. When the core
-   does need the native 2.B, the closure comes back with its first
-   caller, not before. */
+   it ( lot 612: the Dart walk of the R6/R7 hash left with the twins,
+   the C++ core computes algorithm 2.B inside pdfc_check_password ),
+   and a resolver no caller asks for is a second path that can drift
+   from the one the tests pin. When the core does need the native 2.B,
+   the closure comes back with its first caller, not before. */
 
 /* int pdfc_check_password( scheme, r, lengthBytes, p, encryptMetadata,
    u, uLen, o, oLen, ue, ueLen, oe, oeLen, id0, id0Len, pw, pwLen,
@@ -663,8 +663,8 @@ typedef CheckPasswordFn = CheckPasswordResult? Function(
 
 /// The whole password check of the C++ core ( algorithms 2.A/2.B, the
 /// /UE /OE unwrap ), as a closure over the resolved symbol. Null when
-/// the symbol is absent ( the CI runner, the web target ): the Dart
-/// twin then walks.
+/// the symbol is absent ( the CI runner, the web target ): the
+/// caller refuses the check ( lot 612 ).
 CheckPasswordFn? _checkPasswordCache;
 bool _checkPasswordDone = false;
 
@@ -728,202 +728,6 @@ CheckPasswordFn? _lookupCheckPassword() {
 
 /* int pdfc_object_key(scheme, lengthBytes, fk, fkLen, obj, gen, out,
    outCap, &outLen) */
-typedef _ObjKeyC = ffi.Int32 Function(ffi.Int32, ffi.Int32,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Int32, ffi.Int32,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.UintPtr>);
-typedef _ObjKeyD = int Function(int, int, ffi.Pointer<ffi.Uint8>, int, int,
-    int, ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.UintPtr>);
-
-/// Algorithm 3.1 of the C++ core: the object key of one object, at its
-/// real length ( lot 382: 10 bytes for RC4-40, 16 for AESV2 and
-/// RC4-128, the 32 bytes of the file key for AESV3 and AES-GCM; the
-/// wrapper used to answer 32 bytes whatever the scheme, so an AES-128
-/// signature string decrypted in AES-256 with 16 bytes of uninitialised
-/// heap and an RC4 one ran with a key twice too long ).
-typedef ObjectKeyFn = Uint8List? Function(
-    int scheme, int lengthBytes, Uint8List fileKey, int objNum, int genNum);
-
-ObjectKeyFn? _objectKeyCache;
-bool _objectKeyDone = false;
-
-ObjectKeyFn? nativeObjectKey() {
-  if (!_objectKeyDone) {
-    _objectKeyDone = true;
-    _objectKeyCache = _lookupObjectKey();
-  }
-  return _objectKeyCache;
-}
-
-ObjectKeyFn? _lookupObjectKey() {
-  try {
-    final lib = _coreLibrary();
-    final call = lib.lookupFunction<_ObjKeyC, _ObjKeyD>('pdfc_object_key');
-    return (int scheme, int lengthBytes, Uint8List fileKey, int objNum,
-        int genNum) {
-      /* lot 382: the core refuses an empty or oversized file key,
-         never let malloc( 0 ) reach asTypedList here */
-      if (fileKey.isEmpty || fileKey.length > 32) return null;
-      final bufs = _FfiBuffers();
-      try {
-        final fkP = bufs.bytes(fileKey.length);
-        final outP = bufs.bytes(32);
-        final lenP = bufs.outSize();
-        fkP.asTypedList(fileKey.length).setAll(0, fileKey);
-        lenP.value = 0;
-        final rc = call(scheme, lengthBytes, fkP, fileKey.length, objNum,
-            genNum, outP, 32, lenP);
-        if (rc != 0) return null;
-        final n = lenP.value;
-        /* lot 496: reject negative, empty and over-capacity answers before
-           asTypedList; the output allocation is exactly 32 bytes. */
-        if (n == 0 || !cryptFixedLengthValid(n, 32)) return null;
-        return Uint8List.fromList(outP.asTypedList(n));
-      } finally {
-        bufs.free();
-      }
-    };
-  } catch (_) {
-    return null;
-  }
-}
-
-/* int pdfc_decrypt_stream(scheme, key, keyLen, raw, n, &outBuf, &outLen) */
-typedef _DecStreamC = ffi.Int32 Function(ffi.Int32, ffi.Pointer<ffi.Uint8>,
-    ffi.UintPtr, ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Pointer<ffi.Uint8>>, ffi.Pointer<ffi.UintPtr>);
-typedef _DecStreamD = int Function(int, ffi.Pointer<ffi.Uint8>, int,
-    ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
-    ffi.Pointer<ffi.UintPtr>);
-
-/// One stream decrypted by the C++ core. Null when the bytes refuse
-/// or the symbol is absent; the malloc'd buffer is released inside.
-Uint8List? Function(int scheme, Uint8List key, Uint8List raw)?
-    nativeDecryptStream() {
-  try {
-    final lib = _coreLibrary();
-    final call =
-        lib.lookupFunction<_DecStreamC, _DecStreamD>('pdfc_decrypt_stream');
-    final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
-    _FreeSecureD? freeSecure;
-    try {
-      freeSecure =
-          lib.lookupFunction<_FreeSecureC, _FreeSecureD>('pdfc_free_secure');
-    } catch (_) {
-      freeSecure = null;
-    }
-    return (int scheme, Uint8List key, Uint8List raw) {
-      final bufs = _FfiBuffers();
-      try {
-        final keyP = bufs.bytes(key.length);
-        final inP = bufs.bytes(raw.length);
-        final outP = bufs.outBytes();
-        final lenP = bufs.outSize();
-        keyP.asTypedList(key.length).setAll(0, key);
-        inP.asTypedList(raw.length).setAll(0, raw);
-        outP.value = ffi.nullptr;
-        lenP.value = 0;
-        final rc =
-            call(scheme, keyP, key.length, inP, raw.length, outP, lenP);
-        final n = lenP.value;
-        final p = outP.value;
-        if (rc != 0) {
-          if (p != ffi.nullptr) {
-            _releaseCryptStream(p, n, raw.length, freeSecure, free);
-          }
-          return null; /* 1 refuses, -1 bad args */
-        }
-        return copyCryptStreamBuffer(p, n, raw.length, freeSecure, free);
-      } finally {
-        bufs.free();
-      }
-    };
-  } catch (_) {
-    return null;
-  }
-}
-
-/* int pdfc_decrypt_stream_auto(scheme, lengthBytes, fk, fkLen, obj, gen,
-   raw, n, &outBuf, &outLen, &fallbackUsed) */
-typedef _DecAutoC = ffi.Int32 Function(ffi.Int32, ffi.Int32,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Int32, ffi.Int32,
-    ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
-    ffi.Pointer<ffi.Pointer<ffi.Uint8>>, ffi.Pointer<ffi.UintPtr>,
-    ffi.Pointer<ffi.Int32>);
-typedef _DecAutoD = int Function(int, int, ffi.Pointer<ffi.Uint8>, int, int,
-    int, ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<ffi.Pointer<ffi.Uint8>>,
-    ffi.Pointer<ffi.UintPtr>, ffi.Pointer<ffi.Int32>);
-
-/// The answer of the native stream decryption.
-typedef DecStreamAutoResult = ({Uint8List content, bool fallbackUsed});
-
-/// One stream decrypted by the C++ core with the object key derived
-/// inside ( algorithm 3.1; lot 381: no raw file key fallback left, the
-/// flag of the answer always reads false ). Null when nothing answers
-/// or the symbol is absent.
-typedef DecStreamAutoFn = DecStreamAutoResult? Function(int scheme,
-    int lengthBytes, Uint8List fileKey, int objNum, int genNum, Uint8List raw);
-
-DecStreamAutoFn? _decStreamAutoCache;
-bool _decStreamAutoDone = false;
-
-DecStreamAutoFn? nativeDecryptStreamAuto() {
-  if (!_decStreamAutoDone) {
-    _decStreamAutoDone = true;
-    _decStreamAutoCache = _lookupDecryptStreamAuto();
-  }
-  return _decStreamAutoCache;
-}
-
-DecStreamAutoFn? _lookupDecryptStreamAuto() {
-  try {
-    final lib = _coreLibrary();
-    final call = lib.lookupFunction<_DecAutoC, _DecAutoD>(
-        'pdfc_decrypt_stream_auto');
-    final free = lib.lookupFunction<_FreeC, _FreeD>('pdfc_free');
-    _FreeSecureD? freeSecure;
-    try {
-      freeSecure =
-          lib.lookupFunction<_FreeSecureC, _FreeSecureD>('pdfc_free_secure');
-    } catch (_) {
-      freeSecure = null;
-    }
-    return (int scheme, int lengthBytes, Uint8List fileKey, int objNum,
-        int genNum, Uint8List raw) {
-      final bufs = _FfiBuffers();
-      try {
-        final fkP = bufs.bytes(fileKey.length);
-        final inP = bufs.bytes(raw.length);
-        final outP = bufs.outBytes();
-        final lenP = bufs.outSize();
-        final fbP = bufs.outInt();
-        fkP.asTypedList(fileKey.length).setAll(0, fileKey);
-        inP.asTypedList(raw.length).setAll(0, raw);
-        outP.value = ffi.nullptr;
-        lenP.value = 0;
-        fbP.value = 0;
-        final rc = call(scheme, lengthBytes, fkP, fileKey.length, objNum,
-            genNum, inP, raw.length, outP, lenP, fbP);
-        final n = lenP.value;
-        final p = outP.value;
-        if (rc != 0) {
-          if (p != ffi.nullptr) {
-            _releaseCryptStream(p, n, raw.length, freeSecure, free);
-          }
-          return null; /* 1 nothing answered, -1 bad args */
-        }
-        final data = copyCryptStreamBuffer(p, n, raw.length, freeSecure, free);
-        if (data == null) return null;
-        return (content: data, fallbackUsed: fbP.value != 0);
-      } finally {
-        bufs.free();
-      }
-    };
-  } catch (_) {
-    return null;
-  }
-}
-
-/* int pdfc_decrypt_perms(fileKey, fileKeyLen, perms, permsLen, &p, &meta) */
 typedef _PermsC = ffi.Int32 Function(ffi.Pointer<ffi.Uint8>, ffi.UintPtr,
     ffi.Pointer<ffi.Uint8>, ffi.UintPtr, ffi.Pointer<ffi.Int32>,
     ffi.Pointer<ffi.Int32>);
@@ -1139,8 +943,8 @@ bool nativeCryptSessionAvailable() {
 /// check of the lots 369-382 runs in the core, and the file key it derives
 /// stays there. Null when a symbol is absent ( the CI runner, the web
 /// target, a runner built by the lots before ), when the password opens
-/// nothing, or when the core refused the arguments: the caller then keeps
-/// its Dart twin, exactly like the other closures of this file.
+/// nothing, or when the core refused the arguments: the caller then
+/// refuses the copy ( lot 612: the Dart twin left ).
 ///
 /// [pw] is the bytes of the revision ( passwordBytesFor ), never the raw
 /// UTF-8 of a String: the core pads and truncates, it never re-encodes.
@@ -1194,7 +998,7 @@ CryptNativeSession? nativeCryptSessionOpen(
       bufs.free();
     }
   } catch (_) {
-    /* a missing symbol, a refused argument: the Dart twin answers */
+    /* a missing symbol, a refused argument: the caller refuses */
     return null;
   }
 }
@@ -1315,7 +1119,7 @@ CryptNativeSession? nativeCryptSessionAdopt(
   }
 }
 
-/* lot 496: the session _ex twin adds the real allocation capacity. */
+/* lot 496: the session _ex variant adds the real allocation capacity. */
 typedef _SessPdfExC = ffi.Int32 Function(
     ffi.Uint64,
     ffi.Pointer<ffi.Uint8>,

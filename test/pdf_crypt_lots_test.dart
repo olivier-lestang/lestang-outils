@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-611).
+   the living comment walks here too (0 pins of 311-612).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:ffi' as ffi;
@@ -15,12 +15,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/l10n.dart';
-import 'package:lestang_outils/features/pdf_crypt/domain/src/aes.dart';
-import 'package:lestang_outils/features/pdf_crypt/domain/src/rc4.dart';
 import 'package:lestang_outils/features/pdf_crypt/domain/src/wipe_bytes.dart';
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_leftovers.dart';
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives.dart';
-import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_dart.dart';
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart';
 import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
@@ -93,12 +90,6 @@ const streamV3 =
     '385943a36d4b3eab0c37ad18f684f62b6f4f9a67795831b2ac4876e1057da61f3aee7bd8d33a9a58a085cdbf3bcbba5517fd6a3367d32b61e48b22d51658800a';
 const plainV3 =
     '48656c6c6f205044462073747265616d2c2074686973206973206120736563726574207061676520636f6e74656e7421';
-/* AESV2 ( R4 ): fileKey of the R4 vector, object 7 generation 3. */
-const fkV2 = '707010458019885b5df41cfea1e224c8';
-Uint8List pkcs7Pad(List<int> d) {
-  final p = 16 - (d.length % 16);
-  return Uint8List.fromList([...d, ...List.filled(p, p)]);
-}
 
 void main() {
   group('Lot 372 pieges', () {
@@ -129,7 +120,7 @@ void main() {
             ...h(streamV3),
             ...latin1.encode(tail),
           ]);
-          final res = decryptPdfBytesDart(e, h(fkV3), pdf);
+          final res = decryptPdfBytes(e, h(fkV3), pdf);
           expect(res.allStreamsClear, isTrue);
           final out = latin1.decode(res.bytes);
           /* the whole dictionary went to spaces: no /CFM survives, and
@@ -151,7 +142,7 @@ void main() {
             ...h(streamV3),
             ...latin1.encode(tail),
           ]);
-          final res = decryptPdfBytesDart(e, h(fkV3), pdf);
+          final res = decryptPdfBytes(e, h(fkV3), pdf);
           expect(res.allStreamsClear, isTrue);
           final out = latin1.decode(res.bytes);
           expect(out.contains('/Info 5 0 R'), isTrue);
@@ -170,7 +161,7 @@ void main() {
             ...h(streamV3),
             ...latin1.encode(tail),
           ]);
-          final res = decryptPdfBytesDart(e, h(fkV3), pdf);
+          final res = decryptPdfBytes(e, h(fkV3), pdf);
           expect(res.allStreamsClear, isTrue);
           final out = latin1.decode(res.bytes);
           expect(out.contains(' 00003 n '), isTrue);
@@ -189,7 +180,7 @@ void main() {
             ...latin1.encode(meta),
             ...latin1.encode(tail),
           ]);
-          final res = decryptPdfBytesDart(e, h(fkV3), pdf);
+          final res = decryptPdfBytes(e, h(fkV3), pdf);
           expect(res.allStreamsClear, isTrue);
           final out = latin1.decode(res.bytes);
           expect(out.contains('/ObjStm'), isTrue);
@@ -207,7 +198,7 @@ void main() {
             ...h(streamV3),
             ...latin1.encode(tail),
           ]);
-          final res = decryptPdfBytesDart(e, h(fkV3), pdf);
+          final res = decryptPdfBytes(e, h(fkV3), pdf);
           expect(res.allStreamsClear, isTrue);
           final out = latin1.decode(res.bytes);
           expect(out.contains('/Length 999'), isTrue);
@@ -228,7 +219,7 @@ void main() {
             ...h(streamV3),
             ...latin1.encode(tail),
           ]);
-          final res = decryptPdfBytesDart(e, h(fkV3), pdf);
+          final res = decryptPdfBytes(e, h(fkV3), pdf);
           expect(res.allStreamsClear, isTrue);
           final out = latin1.decode(res.bytes);
           expect(out.contains('/ID (<a\\)b>)(<c>)'), isTrue);
@@ -246,7 +237,7 @@ void main() {
             ...h(streamV3),
             ...latin1.encode(tail),
           ]);
-          final res = decryptPdfBytesDart(e, h(fkV3), pdf);
+          final res = decryptPdfBytes(e, h(fkV3), pdf);
           expect(res.allStreamsClear, isFalse);
           expect(res.bytes, pdf);
         });
@@ -285,12 +276,14 @@ void main() {
       });
 
       group('lot 372 signatures of an encrypted file', () {
-        test('RC4: the /Contents string decrypts with the object key', () {
-          final e = info(CryptScheme.rc4_128, 16);
-          final fk = h(fkV2);
+        test('a session decrypts the /Contents of the right object', () {
+          /* lot 612: the strings decrypt through the OPEN SESSION of the
+             core, this file holds no key. The fake session reverses the
+             bytes: the reverse of the reverse is the clear hex again,
+             and the route proves the object identity the core reads */
           const cms = '3081fakeDERnotreallyCMSbutbytes';
-          final key = objectKeyOfDart(e, fk, 7, 3);
-          final enc = rc4(key, latin1.encode(cms));
+          final enc =
+              Uint8List.fromList(latin1.encode(cms).reversed.toList());
           final rawSigs = [
             {
               'num': 7,
@@ -299,27 +292,33 @@ void main() {
               'contents': hex.encode(enc),
             }
           ];
-          final out = decryptSignatureContents(rawSigs, e, fk);
+          final routed = <int>[];
+          final out = decryptSignatureContents(rawSigs,
+              viaCore: (int objNum, int genNum, Uint8List raw) {
+            routed.addAll(<int>[objNum, genNum]);
+            return Uint8List.fromList(raw.reversed.toList());
+          });
+          expect(routed, <int>[7, 3]);
           expect(out.single['contents'], hex.encode(latin1.encode(cms)));
           expect(out.single['byteRange'], [0, 10, 20, 30]);
         });
 
-        test('AESV2: zero-IV CBC + PKCS#7 unpad', () {
-          final e = info(CryptScheme.aes128, 16);
-          final fk = h(fkV2);
-          const cms = 'another CMS blob, 42 bytes long..............';
-          final key = objectKeyOfDart(e, fk, 7, 3);
-          final enc = Aes.cbcEncrypt(key, List.filled(16, 0), pkcs7Pad(latin1.encode(cms)));
+        test('a session that refuses answers the original hex unchanged',
+            () {
+          /* the veto is honest: the hex rides on, the caller digests
+             the original ciphertext */
           final rawSigs = [
             {
               'num': 7,
               'gen': 3,
               'byteRange': [0, 10, 20, 30],
-              'contents': hex.encode(enc),
+              'contents': '3081fa',
             }
           ];
-          final out = decryptSignatureContents(rawSigs, e, fk);
-          expect(out.single['contents'], hex.encode(latin1.encode(cms)));
+          final out = decryptSignatureContents(rawSigs,
+              viaCore: (int objNum, int genNum, Uint8List raw) => null);
+          expect(out.single['contents'], '3081fa');
+          expect(out.single['byteRange'], [0, 10, 20, 30]);
         });
       });
   });
@@ -365,9 +364,12 @@ void main() {
         final fk = Uint8List.fromList(
             List<int>.generate(16, (int i) => 0x10 + i));
         /* the stream of object 3, generation 0 */
-        final key = objectKeyOfDart(e, fk, 3, 0);
+        /* the stream of object 3, generation 0: the RC4-128 object key
+           is MD5( fk || 3 LE || 0 LE ), no salt ( lot 381 ), the same
+           key the core derives inside its own walk */
+        final key = cryptPrimitives.md5([...fk, 3, 0, 0, 0, 0]);
         final clear = latin1.encode('ABCDEFGH');
-        final ct = rc4(key, clear);
+        final ct = cryptPrimitives.rc4(key, clear);
         final pdf = StringBuffer()
           ..write('%PDF-1.4\n')
           ..write('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n')
@@ -378,7 +380,7 @@ void main() {
           ..write('\nendstream\nendobj\n')
           ..write('trailer\n<< /Size 4 /Root 1 0 R /Encrypt 9 0 R >>\n')
           ..write('startxref\n0\n%%EOF\n');
-        final res = decryptPdfBytesDart(
+        final res = decryptPdfBytes(
             e, fk, Uint8List.fromList(latin1.encode(pdf.toString())));
         final out = latin1.decode(res.bytes);
         expect(res.allStreamsClear, isTrue);
@@ -473,7 +475,10 @@ void main() {
         final fk = _fk(16);
         /* the stream belongs to object 3: 976 bytes of 'A' under the key of
            object 3, and the dictionary carries the text of object 12 */
-        final ct = rc4(objectKeyOfDart(e, fk, 3, 0), latin1.encode('A' * 976));
+        /* the object key of object 3 under RC4-128: MD5( fk || 3 LE ),
+           no salt, the same key the core derives ( lot 381 ) */
+        final key = cryptPrimitives.md5([...fk, 3, 0, 0, 0, 0]);
+        final ct = cryptPrimitives.rc4(key, latin1.encode('A' * 976));
         final pdf = StringBuffer()
           ..write('%PDF-1.4\n')
           ..write('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n')
@@ -483,7 +488,7 @@ void main() {
           ..write('\nendstream\nendobj\n')
           ..write('trailer\n<< /Size 4 /Root 1 0 R /Encrypt 9 0 R >>\n')
           ..write('startxref\n0\n%%EOF\n');
-        final res = decryptPdfBytesDart(
+        final res = decryptPdfBytes(
             e, fk, Uint8List.fromList(latin1.encode(pdf.toString())));
         final out = latin1.decode(res.bytes);
         expect(res.allStreamsClear, isTrue);
@@ -501,7 +506,11 @@ void main() {
         final padded = Uint8List(16)
           ..setAll(0, latin1.encode('A' * 8))
           ..fillRange(8, 16, 8);
-        final ct = cryptPrimitives.aesCbcEncrypt(objectKeyOfDart(e, fk, 3, 0), iv, padded);
+        /* the AESV2 object key salts the MD5 with sAlT ( lot 381 ), the
+           same key the core derives inside its own walk */
+        final key = cryptPrimitives.md5(
+            [...fk, 3, 0, 0, 0, 0, ...latin1.encode('sAlT')]);
+        final ct = cryptPrimitives.aesCbcEncrypt(key, iv, padded);
         /* the declared /Length is the ciphertext ( 32 ), the clear text is 8
            bytes: the copy moves, so the fresh table is written, and it
            declares twelve objects for the three the file carries. The veto
@@ -518,7 +527,7 @@ void main() {
           ..write('trailer\n<< /Size 12 /Root 1 0 R /Encrypt 9 0 R >>\n')
           ..write('startxref\n0\n%%EOF\n');
         final bytes = Uint8List.fromList(latin1.encode(pdf.toString()));
-        final res = decryptPdfBytesDart(e, fk, bytes);
+        final res = decryptPdfBytes(e, fk, bytes);
         final out = latin1.decode(res.bytes);
         expect(res.allStreamsClear, isTrue);
         expect(out, isNot(equals(pdf.toString())));
@@ -530,24 +539,14 @@ void main() {
         expect(out, contains('A' * 8));
       });
 
-      test('an RC4 object key stays within 5 and 16 bytes', () {
-        final e = _rc4();
-        final raw = latin1.encode('a stream of eight bytes');
-        final short = decryptStreamWithKey(e, Uint8List(3), raw);
-        final long = decryptStreamWithKey(e, Uint8List(17), raw);
-        final good = decryptStreamWithKey(e, _fk(16), raw);
-        expect(short, isNull);
-        expect(long, isNull);
-        expect(good, isNotNull);
-      });
 
       test('an /U or /O past 4096 bytes refuses like the native core', () {
         final ok = _rc4();
         final wide = _rc4(u: Uint8List(4097), o: Uint8List(4097));
         expect(ok.hasWellFormedEntries, isTrue);
         expect(wide.hasWellFormedEntries, isFalse);
-        expect(validateUserPasswordDart(wide, 'x'), isFalse);
-        expect(validateOwnerPasswordDart(wide, 'x'), isFalse);
+        expect(validateUserPassword(wide, 'x'), isFalse);
+        expect(validateOwnerPassword(wide, 'x'), isFalse);
       });
 
       test('a password buffer of the caller survives a check', () {
@@ -558,7 +557,7 @@ void main() {
            one of them: the test of the lot 380 builds an /U from such a
            buffer and reads it after a check ( the automatic wipe of the
            first draft zeroed it under its own feet ) */
-        expect(validateUserPasswordDart(e, 'secret'), isFalse);
+        expect(validateUserPassword(e, 'secret'), isFalse);
         expect(b.any((int v) => v != 0), isTrue);
       });
 
@@ -580,152 +579,6 @@ void main() {
       });
   });
 
-  group('Lot 391', () {
-    // original file: pdf_crypt_lot391_test.dart
-    /* The two left-overs of the lot 390 audit, closed here.
-       1. The whole-file pass held five copies of the document on the Dart
-       side ( the input, the latin1 String, the StringBuffer, the string of
-       the buffer and the encoded bytes ) and two on the C++ side ( the copy
-       the walk builds and the one pdfcAppendFreshXref assigned ). The twin
-       now builds its copy as BYTES, straight from the input and from the
-       vectors the decryption already returned.
-       2. A refusal of the native core left NO trace: the reader retried with
-       the password and the panel blamed the producer, so a native bug ( the
-       lot 390 poisoned struct was one ) read exactly like a hostile file.
-       decryptPdfBytesWith runs the Dart twin, the reference of the desktop,
-       on every native veto and answers which pass spoke.
-       No real password rides here: the file key is a fixed vector.
-       SPDX-License-Identifier: MIT. */
-
-    Uint8List _fk(int n) =>
-        Uint8List.fromList(List<int>.generate(n, (int i) => 0x10 + i));
-    const List<int> _id0 = <int>[
-      0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
-      0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10,
-    ];
-    /* RC4-128 ( /V 2 /R 3, /CFM /V2 ). */
-    EncryptInfo _rc4() => EncryptInfo(
-          filter: 'Standard',
-          v: 2,
-          r: 3,
-          p: -3392,
-          lengthBytes: 16,
-          encryptMetadata: true,
-          cfm: 'V2',
-          stmF: 'StdCF',
-          strF: 'StdCF',
-          u: Uint8List(32),
-          o: Uint8List(32),
-          ue: Uint8List(0),
-          oe: Uint8List(0),
-          perms: Uint8List(0),
-          id0: Uint8List.fromList(_id0),
-          scheme: CryptScheme.rc4_128,
-        );
-    /// A one stream document whose stream belongs to object 3: 976 bytes of
-    /// 'A' under the RC4 key of that object, a matching direct /Length ( so
-    /// nothing moves and no fresh table is written ) and the /Encrypt entry
-    /// of the trailer to blank.
-    Uint8List _rc4Doc(EncryptInfo e, Uint8List fk) {
-      final ct = rc4(objectKeyOfDart(e, fk, 3, 0), latin1.encode('A' * 976));
-      final pdf = StringBuffer()
-        ..write('%PDF-1.4\n')
-        ..write('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n')
-        ..write('3 0 obj\n<< /Length 976 >>\nstream\n')
-        ..write(latin1.decode(ct))
-        ..write('\nendstream\nendobj\n')
-        ..write('trailer\n<< /Size 4 /Root 1 0 R /Encrypt 9 0 R >>\n')
-        ..write('startxref\n0\n%%EOF\n');
-      return Uint8List.fromList(latin1.encode(pdf.toString()));
-    }
-    /// A document whose stream declares an INDIRECT /Length: the walk keeps
-    /// it as it lies and vetoes the whole pass, on both cores, whatever the
-    /// key is. The refusal is therefore deterministic.
-    Uint8List _refusingDoc() {
-      final pdf = StringBuffer()
-        ..write('%PDF-1.4\n')
-        ..write('3 0 obj\n<< /Length 9 0 R >>\nstream\n')
-        ..write('x' * 40)
-        ..write('\nendstream\nendobj\n')
-        ..write('trailer\n<< /Size 4 /Root 1 0 R /Encrypt 9 0 R >>\n')
-        ..write('startxref\n0\n%%EOF\n');
-      return Uint8List.fromList(latin1.encode(pdf.toString()));
-    }
-
-      test('a core that clears answers its own copy, untouched', () {
-        final bytes = _rc4Doc(_rc4(), _fk(16));
-        final mine = Uint8List.fromList(<int>[1, 2, 3]);
-        final res = decryptPdfBytesWith(
-            (EncryptInfo e, Uint8List fk, Uint8List b) =>
-                (bytes: mine, allClear: true),
-            _rc4(),
-            _fk(16),
-            bytes);
-        expect(res.engine, 'native');
-        expect(res.allStreamsClear, isTrue);
-        expect(identical(res.bytes, mine), isTrue);
-      });
-
-      test('a core that throws leaves the twin alone', () {
-        final bytes = _rc4Doc(_rc4(), _fk(16));
-        final res = decryptPdfBytesWith(
-            (EncryptInfo e, Uint8List fk, Uint8List b) =>
-                throw StateError('no core'),
-            _rc4(),
-            _fk(16),
-            bytes);
-        expect(res.engine, 'dart');
-        expect(res.allStreamsClear, isTrue);
-        expect(latin1.decode(res.bytes), contains('A' * 976));
-      });
-
-      test('a native veto the twin clears answers the twin copy', () {
-        final bytes = _rc4Doc(_rc4(), _fk(16));
-        final res = decryptPdfBytesWith(
-            (EncryptInfo e, Uint8List fk, Uint8List b) =>
-                (bytes: b, allClear: false),
-            _rc4(),
-            _fk(16),
-            bytes);
-        /* a native bug: the old path answered the refusal and the file was
-           blamed, the twin knows better and its answer is the one that ships */
-        expect(res.engine, 'dart-after-native-veto');
-        expect(res.allStreamsClear, isTrue);
-        final out = latin1.decode(res.bytes);
-        expect(out, contains('A' * 976));
-        /* the /Encrypt entry is blanked at its own width */
-        expect(out, isNot(contains('/Encrypt')));
-        expect(out, contains('/Size 4 /Root 1 0 R'));
-        expect(out, contains('startxref'));
-      });
-
-      test('a native veto the twin shares answers the caller bytes', () {
-        final bytes = _refusingDoc();
-        final res = decryptPdfBytesWith(
-            (EncryptInfo e, Uint8List fk, Uint8List b) =>
-                (bytes: Uint8List.fromList(b), allClear: false),
-            _rc4(),
-            _fk(16),
-            bytes);
-        /* the two passes agree: the file really resists, /Encrypt stays and
-           pdfium retries with the password. The copy the core made leaves at
-           once, the caller's own bytes go back */
-        expect(res.engine, 'native+dart');
-        expect(res.allStreamsClear, isFalse);
-        expect(identical(res.bytes, bytes), isTrue);
-        expect(latin1.decode(res.bytes), contains('/Encrypt 9 0 R'));
-      });
-
-      test('a document with no stream comes back byte for byte', () {
-        final plain = Uint8List.fromList(latin1.encode('%PDF-1.4\n'
-            '1 0 obj\n<< /Type /Catalog >>\nendobj\n'
-            'trailer\n<< /Size 2 /Root 1 0 R >>\n%%EOF\n'));
-        final res = decryptPdfBytesDart(_rc4(), _fk(16), plain);
-        expect(res.allStreamsClear, isTrue);
-        expect(res.engine, 'dart');
-        expect(res.bytes, equals(plain));
-      });
-  });
 
   group('Lot 404', () {
     // original file: pdf_crypt_lot404_test.dart
@@ -795,7 +648,7 @@ void main() {
           ...h(streamV3),
           ...latin1.encode(tail),
         ]);
-        final r = decryptPdfBytesDart(e, h(fkV3), pdf);
+        final r = decryptPdfBytes(e, h(fkV3), pdf);
         expect(r.allStreamsClear, isTrue);
         final out = latin1.decode(r.bytes);
         /* the stream WAS encrypted: it reads in the clear in the copy */
@@ -823,7 +676,7 @@ void main() {
           ...latin1.encode(clearMeta),
           ...latin1.encode(tail),
         ]);
-        final r = decryptPdfBytesDart(e, h(fkV3), pdf);
+        final r = decryptPdfBytes(e, h(fkV3), pdf);
         /* the content is 53 bytes ( the length rides the dictionary ): no
            filter could decrypt it, so a walk that tried would veto the whole
            pass */
@@ -850,7 +703,7 @@ void main() {
           ...h(streamV3),
           ...latin1.encode(tail),
         ]);
-        final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
+        final r = decryptPdfBytes(info(CryptScheme.aes256R6, 32), h(fkV3), pdf);
         expect(r.allStreamsClear, isTrue);
         final out = latin1.decode(r.bytes);
         expect(out.contains(plainV3), isTrue);
@@ -867,51 +720,6 @@ void main() {
         expect(rows[12].group(3), 'n');
       });
 
-      test('lot 404: the debug confrontation names the first divergent byte', () {
-        const head = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
-            '12 0 obj\n<< /Length 80 >>\nstream\n';
-        const tail = '\nendstream\nendobj\n'
-            'trailer\n<< /Size 13 /Root 1 0 R /Encrypt 9 0 R '
-            '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
-            'startxref\n999\n%%EOF\n';
-        final pdf = Uint8List.fromList([
-          ...latin1.encode(head),
-          ...h(streamV3),
-          ...latin1.encode(tail),
-        ]);
-        final e = info(CryptScheme.aes256R6, 32);
-        final logs = <String>[];
-        cryptDebugCompare = true;
-        cryptDebugLog = logs.add;
-        addTearDown(() {
-          cryptDebugCompare = false;
-          cryptDebugLog = null;
-        });
-        /* a core that answers a copy of its own: the confrontation logs the
-           offset where the two copies part */
-        final diverging = decryptPdfBytesWith(
-            (EncryptInfo en, Uint8List fk, Uint8List b) =>
-                (bytes: Uint8List.fromList(latin1.encode('not the copy')),
-                    allClear: true),
-            e,
-            h(fkV3),
-            pdf);
-        expect(diverging.engine, 'native');
-        expect(latin1.decode(diverging.bytes), 'not the copy');
-        expect(logs.length, 1);
-        expect(logs.single, contains('diverge'));
-        /* the twin's own copy: nothing to report */
-        logs.clear();
-        final twin = decryptPdfBytesDart(e, h(fkV3), pdf);
-        final agreeing = decryptPdfBytesWith(
-            (EncryptInfo en, Uint8List fk, Uint8List b) =>
-                (bytes: twin.bytes, allClear: true),
-            e,
-            h(fkV3),
-            pdf);
-        expect(agreeing.engine, 'native');
-        expect(logs, isEmpty);
-      });
   });
 
   group('Lot 405', () {
@@ -1063,7 +871,7 @@ void main() {
       test('lot 407: /Length 12 0 R is resolved and becomes a direct number',
           () {
         final pdf = _build('12 0 R');
-        final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(_fkV3), pdf);
+        final r = decryptPdfBytes(info(CryptScheme.aes256R6, 32), h(_fkV3), pdf);
         expect(r.allStreamsClear, isTrue);
         final out = latin1.decode(r.bytes);
         /* the stream IS decrypted */
@@ -1095,7 +903,7 @@ void main() {
 
       test('lot 407: a reference the file does not hold keeps the veto', () {
         final pdf = _build('99 0 R');
-        final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(_fkV3), pdf);
+        final r = decryptPdfBytes(info(CryptScheme.aes256R6, 32), h(_fkV3), pdf);
         expect(r.allStreamsClear, isFalse);
         /* all or nothing: the ORIGINAL bytes come back, /Encrypt and all */
         expect(latin1.decode(r.bytes), latin1.decode(pdf));
@@ -1113,7 +921,7 @@ void main() {
             '/ID [<0123456789abcdeffedcba9876543210> <00>] >>\n'
             'startxref\n999\n%%EOF\n';
         final pdf = _build('12 0 R', body: body);
-        final r = decryptPdfBytesDart(info(CryptScheme.aes256R6, 32), h(_fkV3), pdf);
+        final r = decryptPdfBytes(info(CryptScheme.aes256R6, 32), h(_fkV3), pdf);
         expect(r.allStreamsClear, isTrue);
         final out = latin1.decode(r.bytes);
         expect(out.contains(_plainV3), isTrue);
@@ -1122,14 +930,6 @@ void main() {
         expect(out.substring(lt + 8, lt + 14), '48    ');
       });
 
-      test('lot 407: the public entry point answers what the twin answers', () {
-        final pdf = _build('12 0 R');
-        final e = info(CryptScheme.aes256R6, 32);
-        final twin = decryptPdfBytesDart(e, h(_fkV3), pdf);
-        final entry = decryptPdfBytes(e, h(_fkV3), pdf);
-        expect(entry.allStreamsClear, twin.allStreamsClear);
-        expect(latin1.decode(entry.bytes), latin1.decode(twin.bytes));
-      });
   });
 
   group('Lot 408', () {
@@ -1263,7 +1063,7 @@ void main() {
 
       test('lot 409: an /ObjStm is described by the type 2 rows of an '
           'xref stream', () {
-        final r = decryptPdfBytesDart(info(), h(_fkV3), _build());
+        final r = decryptPdfBytes(info(), h(_fkV3), _build());
         expect(r.allStreamsClear, isTrue);
         final out = latin1.decode(r.bytes);
         /* the fresh table is a STREAM, and no classic table rides the copy */
@@ -1312,34 +1112,28 @@ void main() {
            a filter the pass cannot undo would make it read garbage as object
            numbers, so the whole pass vetoes like the lot 368 did */
         final pdf = _build(filter: '/Filter /LZWDecode');
-        final r = decryptPdfBytesDart(info(), h(_fkV3), pdf);
+        final r = decryptPdfBytes(info(), h(_fkV3), pdf);
         expect(r.allStreamsClear, isFalse);
         expect(latin1.decode(r.bytes), latin1.decode(pdf));
         expect(latin1.decode(r.bytes).contains('/Encrypt 9 0 R'), isTrue);
       });
 
-      test('lot 409: the public entry point answers what the twin answers', () {
-        final pdf = _build();
-        final e = info();
-        final twin = decryptPdfBytesDart(e, h(_fkV3), pdf);
-        final entry = decryptPdfBytes(e, h(_fkV3), pdf);
-        expect(entry.allStreamsClear, twin.allStreamsClear);
-        expect(latin1.decode(entry.bytes), latin1.decode(twin.bytes));
-      });
   });
 
   group('Lot 410', () {
     // original file: pdf_crypt_lot410_test.dart
-    /* Lot 410: the frontier between the C++ core and Dart, PROVEN on the CI.
-       The runner links native/pdf_crypt/pdf_crypt_native.cpp into its own
-       executable, where DynamicLibrary.process() finds the exports; no test
-       of the Dart suite ever reached that library, so the typedefs of
-       crypt_primitives_native.dart met a real symbol only on the machine of
-       the user. The analyze job builds the same source as libpdfc.so and
-       exports PDFC_LIB: this file sweeps every export the header publishes,
-       pins that the binding never names one the core does not carry, and
-       compares the attached core with the pure Dart twin on the published
-       paths. Without PDFC_LIB it skips, the local run keeps its twins.
+    /* Lot 410: the frontier between the C++ core and Dart, PROVEN on the
+       CI. The runner links native/pdf_crypt/pdf_crypt_native.cpp into its
+       own executable, where DynamicLibrary.process() finds the exports;
+       no test of the Dart suite ever reached that library, so the
+       typedefs of crypt_primitives_native.dart met a real symbol only on
+       the machine of the user. The analyze job builds the same source as
+       libpdfc.so and exports PDFC_LIB: this file sweeps every export the
+       header publishes and pins that the binding never names one the
+       core does not carry. Lot 612: the Dart twins left with the
+       retirement of the Dart cryptography, the published MD5 keeps the
+       attached walk honest. Without PDFC_LIB it skips: a runner that
+       carries no core refuses, never walks a second path.
        SPDX-License-Identifier: MIT. */
 
       final path = Platform.environment['PDFC_LIB'] ?? '';
@@ -1389,24 +1183,6 @@ void main() {
         }
       });
 
-      test('the attached core answers what the Dart twin answers', () {
-        attachCryptCoreLibrary(ffi.DynamicLibrary.open(path));
-        final nat = nativeCryptPrimitives();
-        expect(nat, isNotNull, reason: 'the library loaded but no symbol resolved');
-        final twin = CryptPrimitivesDart();
-        final data = List<int>.generate(200, (int i) => (i * 7 + 3) & 0xff);
-        final key = List<int>.generate(16, (int i) => i + 1);
-        final iv = List<int>.generate(16, (int i) => 16 - i);
-        final block = List<int>.generate(32, (int i) => (i * 11) & 0xff);
-        final rc4Key = <int>[1, 2, 3, 4, 5];
-        expect(nat!.md5(data), twin.md5(data));
-        expect(nat.sha256(data), twin.sha256(data));
-        expect(nat.sha384(data), twin.sha384(data));
-        expect(nat.sha512(data), twin.sha512(data));
-        expect(nat.rc4(rc4Key, data), twin.rc4(rc4Key, data));
-        expect(nat.aesCbcEncrypt(key, iv, block), twin.aesCbcEncrypt(key, iv, block));
-        expect(nat.aesCbcDecrypt(key, iv, block), twin.aesCbcDecrypt(key, iv, block));
-      });
 
       test('the attached core answers the published MD5 of abc', () {
         final nat = nativeCryptPrimitives()!;
@@ -1523,10 +1299,11 @@ void main() {
         final raw = <Map<String, dynamic>>[
           <String, dynamic>{'num': 3, 'gen': 0, 'contents': '00112233'},
         ];
-        final out = decryptSignatureContents(raw, info(), null);
+        final out = decryptSignatureContents(raw,
+            viaCore: (int objNum, int genNum, Uint8List c) => null);
         expect(out.first['contents'], '00112233',
-            reason: 'the caller that holds no key gets the ciphertext back, '
-                'it never gets a half decrypted string');
+            reason: 'the caller that holds no session gets the ciphertext '
+                'back, it never gets a half decrypted string');
       });
 
       test('lot 411: the /Contents decryption asks the core, never a key', () {
@@ -1537,7 +1314,7 @@ void main() {
           <String, dynamic>{'num': 7, 'gen': 2, 'contents': '00112233'},
           <String, dynamic>{'num': 9, 'gen': 0, 'contents': 'not hex'},
         ];
-        final out = decryptSignatureContents(raw, info(), null,
+        final out = decryptSignatureContents(raw,
             viaCore: (int objNum, int genNum, Uint8List c) {
           calls++;
           seenObj = objNum;
@@ -1706,7 +1483,7 @@ void main() {
           scheme: CryptScheme.aes256R6,
         );
     /// The R4 fixture ( MD5 and RC4, no 2.B at all ): user123 opens it, the
-    /// cheap twin of the very same surface.
+    /// cheap walk of the very same surface.
     EncryptInfo r4() => EncryptInfo(
           filter: 'Standard',
           v: 4,

@@ -70,8 +70,6 @@ import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart'
         checkPasswordOf,
         decryptPdfBytes,
         cryptSessionClearBytes,
-        cryptDebugCompare,
-        cryptDebugLog,
         nativePdfFilePass,
         nativeCryptResolved,
         adoptCryptSession,
@@ -371,24 +369,11 @@ Future<void> runPdfWorker(List<String> args) async {
   }
 
   wlog('worker up token=$token');
-  /* lot 404: in a DEBUG build the cipher pass confronts the two copies it
-     can produce ( the C++ core of the runner and the Dart twin ) and logs
-     the first offset that differs. The lot 391 compared the REFUSALS
-     alone: a file the core cleared with its own reading ( a row of the
-     fresh table pointing elsewhere, a stream taken for metadata ) went out
-     unseen and the twin's suite never saw it. A release build leaves the
-     flag false and pays no second pass. */
-  var cryptDebugBuild = false;
-  assert(() {
-    cryptDebugBuild = true;
-    return true;
-  }());
-  cryptDebugCompare = cryptDebugBuild;
-  cryptDebugLog = cryptDebugBuild ? wlog : null;
-  /* lot 406: the panel answers native ?? Dart, and a symbol that never
-     resolved is INVISIBLE: the app is slower and nobody knows why. One
-     line at start tells which core walks ( the same rule as the OCR
-     worker, whose refusal is loud ). */
+  /* lot 406: a crypt symbol that never resolved is INVISIBLE: the app
+      is slower and nobody knows why. One line at start tells which core
+      walks ( the same rule as the OCR worker, whose refusal is loud ).
+      Lot 612: the Dart twins left, the line stays the honest tell of
+      the core of this runner. */
   wlog('crypt native: ${nativeCryptResolved()}');
   /* lot 411: the session of the core keeps the file key, so the log says
      whether this runner carries it. A runner of the lots before answers
@@ -763,10 +748,9 @@ Future<void> runPdfWorker(List<String> args) async {
                 }
               }
               /* lot 411: a session that could not write the copy leaves at
-                 once, its key with it. The Dart twin below derives the key
-                 it needs, so a refusal is the only path that ever builds a
-                 Dart key now, and the next open of that document walks the
-                 core again. */
+                 once, its key with it. The bytes pass below walks the C++
+                 core again ( lot 612: no key is ever derived in Dart ),
+                 so the next open of that document walks the core again. */
               if (!done) core?.close();
               /* lot 412: the file pass that WROTE the clear copy answers
                  HERE. The block of the lot 405 only logged its success and
@@ -833,10 +817,11 @@ Future<void> runPdfWorker(List<String> args) async {
                   return answerOpen(
                       doc, tCore, 'bytes pass, the copy is clear');
                 } else if (res.engine != 'native') {
-                  /* lot 391: 'native+dart' is a file that really resists ( the
-                     core refused AND the twin refused ), 'dart' a core that
-                     threw or answered nothing: the trace the old path lost,
-                     where a native bug and a hostile file read the same. */
+                  /* lot 391: the engines of the lots before ( 'dart',
+                     'native+dart', 'dart-after-native-veto' ) traced a
+                     Dart pass here. Lot 612 left 'native' the only answer
+                     of decryptPdfBytes, so this trace is the guard of a
+                     pass that never walks, not the road. */
                   wlog('lot 391: the pass refused $path ( ${res.engine} )');
                 }
               }
@@ -1161,14 +1146,24 @@ Future<void> runPdfWorker(List<String> args) async {
                core wrote the copy, so the object key of every /Contents
                stays there too: this handler holds the clear strings and
                never a key */
-            final core = snap.session;
-            final key = snap.fk;
+            /* lot 612: the strings decrypt through the session of the
+               core only; a state that kept its key in Dart adopts a
+               session, a core that never resolves refuses the check
+               instead of digesting strings it cannot read */
+            final core = snap.session ??
+                (snap.fk != null
+                    ? adoptCryptSession(snap.enc, snap.fk!)
+                    : null);
             if (core != null) {
-              raw = decryptSignatureContents(raw, snap.enc, null,
+              raw = decryptSignatureContents(raw,
                   viaCore: (int objNum, int genNum, Uint8List c) =>
                       core.decryptStream(objNum, genNum, c));
-            } else if (key != null) {
-              raw = decryptSignatureContents(raw, snap.enc, key);
+            } else {
+              return {
+                'ok': false,
+                'error':
+                    'the signature contents of an encrypted file wait for the crypt session',
+              };
             }
           } catch (_) {
             /* the cipher left with the folder: the digest falls back on the

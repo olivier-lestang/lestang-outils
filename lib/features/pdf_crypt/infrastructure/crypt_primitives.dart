@@ -1,17 +1,14 @@
 /* The primitives behind the crypt panel ( lot 367 ): one interface,
-   two implementations. The desktop builds link the C++ core of
+   one implementation. The desktop builds link the C++ core of
    native/pdf_crypt/pdf_crypt_native.cpp into the runner and resolve
-   its exports on DynamicLibrary.process() ( the native path, the
-   one Olivier mandates ), every other target ( the CI runner, where no
-   native library carries the symbols ) walks the pure Dart twins of
-   domain/src ( package:crypto for the digests, the FIPS-197 AES and
-   the RC4 of the domain ). Both sides answer the same bytes: the test
-   suite pins the standard vectors on each and compares them when the
-   native core is present.
+   its exports on DynamicLibrary.process() ( the native path, the one
+   Olivier mandates ). Lot 612: the pure Dart twins of the domain left
+   with the retention of the Dart cryptography; a process that carries
+   no core refuses the primitives outright ( the CI runner walks the
+   C++ smoke and the per-platform self-test for the vectors ).
     */
 import 'dart:typed_data';
 
-import 'crypt_primitives_dart.dart';
 import 'crypt_primitives_native.dart';
 
 /// The cryptographic primitives of the PDF security handler: MD5,
@@ -33,7 +30,7 @@ abstract class CryptPrimitives {
   /// RC4 ( symmetric ): [key] 1 to 256 bytes.
   Uint8List rc4(List<int> key, List<int> data);
 
-  /// AES-CBC without padding, [data] a multiple of 16 bytes.
+  /// AES-CBC without padding, [key] 1 to 256 bytes.
   Uint8List aesCbcEncrypt(List<int> key, List<int> iv, List<int> data);
 
   /// AES-CBC without padding, [data] a multiple of 16 bytes.
@@ -42,8 +39,11 @@ abstract class CryptPrimitives {
 
 CryptPrimitives? _cryptPrimitives;
 
-/// The primitives of the session: the C++ core of the runner when its
-/// symbols resolve, the pure Dart twins otherwise. Resolved once, the
-/// lookup of a desktop process never moves under the app.
+/// The primitives of the session: the C++ core of the runner, the only
+/// implementation. Resolved once, the lookup of a desktop process never
+/// moves under the app. A process without the core refuses ( lot 612 ):
+/// the cryptography never walks a second implementation.
 CryptPrimitives get cryptPrimitives =>
-    _cryptPrimitives ??= nativeCryptPrimitives() ?? CryptPrimitivesDart();
+    _cryptPrimitives ??= nativeCryptPrimitives() ??
+        (throw StateError(
+            'the native crypt core is not available: the crypt primitives are refused'));
