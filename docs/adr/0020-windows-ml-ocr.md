@@ -127,3 +127,31 @@ comparison remains restricted to float inputs.
 These tests do not establish Paddle parity, OCR accuracy, performance,
 FP16/INT8 pinning, production activation or AppContainer compatibility. The
 production backend is unchanged and remains CPU-only in this unit.
+
+## Real-page benchmark decision
+
+The diagnostic benchmark is an additional, opt-in path. It does not alter the
+production `pdfo_winml_create` CPU/V2 entry point and does not migrate the
+production backend to the legacy DirectML API. The benchmark-only GPU path
+uses the separately verified legacy DirectML queue, checks its D3D12 adapter
+LUID and requires DML graph assignments before reporting a GPU configuration.
+
+The launcher builds a Release executable by default and runs the existing
+confined OCR worker. A page is rendered and decoded once; CPU FP32 and GPU
+FP16 then consume the same RGB buffer. Warmup and measured iterations are
+interleaved, with median/p95 latency, process CPU and RSS samples. The report
+also contains word counts, exact word differences and CER against the CPU
+FP32 reference. Recognized text is written only to the dedicated
+word-difference report, never to the metrics report or ordinary logs.
+
+GPU memory and utilization remain null when a reliable per-process counter is
+unavailable. Optional Windows GPU counters are system-wide, are not assigned
+to the OCR process and are off by default because they can perturb the
+measurement. Electrical power is `power_not_measured`.
+
+The benchmark does not establish Paddle parity. Paddle parity remains
+`not_run` until an actual PaddlePaddle inference comparison is supplied; the
+existing `OcrOnnxRunner` is not a Paddle installation. Real-PDF OCR validation
+and AppContainer validation are physical gates. FP16 and INT8 assets remain
+diagnostic-only and are excluded from `ocrAllPinnedFiles`; no variant is
+pinned or activated before those gates pass.

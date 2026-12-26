@@ -118,3 +118,46 @@ inputs. CPU/DML numerical comparison remains float-only. These are synthetic
 diagnostics, not Paddle parity, OCR accuracy validation, benchmarking, model
 pinning, production activation or AppContainer validation. The application
 backend remains CPU-only in this unit.
+
+## Real-page benchmark (lot 613)
+
+`tools/ocr_bench/run.ps1` runs the diagnostic from the repository root on
+the Windows machine that owns the GPU. The default is a Release build; use
+`-Configuration Debug` only for a smoke test. The WinML package root is
+required for a build, for example `-WinMlRoot "$HOME\Downloads\winml-2.6.93"`.
+Use `-NoBuild` with an existing build of the same configuration.
+
+The launcher renders each selected page once and sends the same JPEG to the
+confined OCR worker. The worker decodes it once and runs CPU FP32 and GPU FP16
+on the same RGB buffer, with three warmups and ten interleaved measurements by
+default. CPU device 0 and GPU device 1 are the defaults on the reference
+machine; GPU device 2 is the AMD device in the earlier diagnostics. `-Pages 0`
+selects every page. The production provider and the production model pins are
+not changed.
+
+The launcher writes a timestamped report directory containing:
+
+- `metrics.json`: durations, median/p95 latency, process CPU, RSS, provider and
+  EP assignment diagnostics, word counts, exact word differences and CER. It
+  does not contain recognized text. GPU memory and utilization are null when
+  no per-process counter is available; electrical power is
+  `power_not_measured`.
+- `word-differences.json`: only non-equal word operations, including the
+  recognized words needed for review. Keep this file private; it is the only
+  report that contains recognized text.
+- `process-metrics.jsonl`: main-process CPU time and peak working set.
+- `gpu-samples.jsonl`: optional Windows GPU counters requested with
+  `-GpuSampling`. These counters are system-wide, not attributed to the OCR
+  process, and are not merged into the per-configuration metrics. They can
+  perturb a measurement, so sampling is off by default.
+
+The CMake opt-in is `OCR_BENCH_WINML=1` with optional
+`OCR_BENCH_WINML_ROOT`; the ordinary `LESTANG_WINML_OCR=ON` option remains
+available for manual diagnostics. The default build does not find or link
+Windows ML. `GetEpDevices` is called only at session creation or in a
+diagnostic, never in an inference loop.
+
+A real-PDF report is required before any conclusion about acceleration or
+OCR accuracy. Paddle parity remains `not_run`, AppContainer validation remains
+a physical gate, and FP16/INT8 remain excluded from `ocrAllPinnedFiles` until
+those gates pass.
