@@ -1,3 +1,4 @@
+successfully downloaded text file (SHA: fab4515f910b77967787154e1f50f0faf0e4e391)
 // Lot 613: launch the WinML probe in a disposable AppContainer.
 // This is a diagnostic launcher only. It does not change the application
 // sandbox or grant a capability to a production worker.
@@ -300,7 +301,15 @@ int wmain(int argc, wchar_t* argv[]) {
   }
   CloseHandle(process.hThread);
   std::wcout << L"appcontainer_launch=ok mode=" << mode << L'\n';
-  if (WaitForSingleObject(process.hProcess, INFINITE) != WAIT_OBJECT_0) {
+  // A confined child must never hold the diagnostic job until the
+  // workflow timeout. Terminate it and preserve a distinctive exit code.
+  const DWORD wait_result = WaitForSingleObject(process.hProcess, 60000);
+  if (wait_result == WAIT_TIMEOUT) {
+    TerminateProcess(process.hProcess, 124);
+    CloseHandle(process.hProcess);
+    return SetupError(L"WaitForSingleObjectTimeout", 124);
+  }
+  if (wait_result != WAIT_OBJECT_0) {
     CloseHandle(process.hProcess);
     return SetupError(L"WaitForSingleObject", GetLastError());
   }

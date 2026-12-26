@@ -1,3 +1,4 @@
+successfully downloaded text file (SHA: 818907f4ab4e2f725067d0e533f0890fb118d79c)
 # Lot 613: run read-only WinML provider diagnostics and preserve their output.
 # The script never runs inference and never writes recognized text.
 param(
@@ -23,16 +24,26 @@ function Invoke-Probe {
       '"' + $_.Replace('"', '\"') + '"'
     }) -join ' '
   $process = Start-Process -FilePath $FilePath -ArgumentList $quotedArguments `
-    -Wait -PassThru -RedirectStandardOutput $stdoutPath `
+    -PassThru -RedirectStandardOutput $stdoutPath `
     -RedirectStandardError $stderrPath
+  # Bound every probe so a native initialization failure cannot stall CI.
+  $completed = $process.WaitForExit(60000)
+  if ($completed) {
+    $exitCode = $process.ExitCode
+  } else {
+    $process.Kill()
+    $process.WaitForExit()
+    $exitCode = 124
+  }
+  $process.Dispose()
   $stdout = if (Test-Path $stdoutPath) { Get-Content $stdoutPath -Raw } else { '' }
   $stderr = if (Test-Path $stderrPath) { Get-Content $stderrPath -Raw } else { '' }
-  Write-Host "--- $Name exit=$($process.ExitCode)"
+  Write-Host "--- $Name exit=$exitCode"
   if ($stdout) { Write-Host $stdout }
   if ($stderr) { Write-Host $stderr }
   $summary.Add([pscustomobject]@{
       name       = $Name
-      exit_code  = $process.ExitCode
+      exit_code  = $exitCode
       stdout_file = $stdoutPath
       stderr_file = $stderrPath
     })
