@@ -20,7 +20,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $version = '2.6.93'
           $root = Join-Path $env:RUNNER_TEMP "winml-$version"
-          $archive = Join-Path $env:RUNNER_TEMP "Microsoft.Windows.AI.MachineLearning.$version.nupkg"
+          $archive = Join-Path $env:RUNNER_TEMP "Microsoft.Windows.AI.MachineLearning.$version.zip"
           Invoke-WebRequest -Uri "https://www.nuget.org/api/v2/package/Microsoft.Windows.AI.MachineLearning/$version" -OutFile $archive
           Expand-Archive -Path $archive -DestinationPath $root -Force
           "CMAKE_PREFIX_PATH=$root/build/cmake" | Out-File -FilePath $env:GITHUB_ENV -Append
