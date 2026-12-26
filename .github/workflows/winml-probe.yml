@@ -25,12 +25,24 @@ jobs:
           Expand-Archive -Path $archive -DestinationPath $root -Force
           "CMAKE_PREFIX_PATH=$root/build/cmake" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: Configure the C++20 probe
-        shell: cmd
+        shell: pwsh
         run: |
-          cmake -S windows/winml_probe -B "%RUNNER_TEMP%/winml-probe-build" -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="%CMAKE_PREFIX_PATH%"
-          if errorlevel 1 exit /b 1
-          cmake --build "%RUNNER_TEMP%/winml-probe-build" --config Release
-          if errorlevel 1 exit /b 1
+          $ErrorActionPreference = 'Stop'
+          $log = Join-Path $env:RUNNER_TEMP 'winml-probe.log'
+          $build = Join-Path $env:RUNNER_TEMP 'winml-probe-build'
+          & cmake -S windows/winml_probe -B $build -DCMAKE_PREFIX_PATH=$env:CMAKE_PREFIX_PATH 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & cmake --build $build --config Release 2>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Report the WinML probe log
+        if: failure()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'winml-probe.log'
+          if (Test-Path $log) {
+            $lines = Get-Content $log | Select-Object -First 60
+            foreach ($line in $lines) { Write-Host "::error::$line" }
+          }
       - name: Create a WinML CPU session
         shell: pwsh
         run: |
