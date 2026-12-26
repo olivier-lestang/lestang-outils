@@ -233,6 +233,10 @@ bool CheckDmlAdapter(const Ort::ConstEpDevice& selected,
   }
 
   Ort::SessionOptions options;
+  if (run_inference) {
+    // EP graph assignment recording must be enabled before session creation.
+    options.AddConfigEntry("session.record_ep_graph_assignment_info", "1");
+  }
   ThrowOrtError(dml_api->SessionOptionsAppendExecutionProvider_DML(options, adapter),
                 "SessionOptionsAppendExecutionProvider_DML");
   // ORT 1.30.1 returns a borrowed queue pointer without AddRef. The
