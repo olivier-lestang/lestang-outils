@@ -2,6 +2,15 @@
 cmake_minimum_required(VERSION 3.14)
 project(lestang_outils LANGUAGES CXX)
 
+# Lot 613: opt-in native Windows ML OCR. The default build stays ORT-only.
+option(LESTANG_WINML_OCR "Build the native Windows ML OCR backend" OFF)
+if(LESTANG_WINML_OCR)
+  if(CMAKE_VERSION VERSION_LESS 3.21)
+    message(FATAL_ERROR "Lot 613 WinML OCR requires CMake 3.21 or later")
+  endif()
+  find_package(microsoft.windows.ai.machinelearning CONFIG REQUIRED)
+endif()
+
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
 # lot 214: the main app is the PDF editor, the executable is

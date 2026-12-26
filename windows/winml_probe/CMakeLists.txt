@@ -33,7 +33,7 @@ target_link_libraries(pdf_ocr_winml_backend_probe PRIVATE
   WindowsML::OnnxRuntime)
 
 if(MSVC)
-  target_compile_options(pdf_ocr_winml_backend_probe PRIVATE /W4 /EHsc)
+  target_compile_options(pdf_ocr_winml_backend_probe PRIVATE /W4 /WX /EHsc)
 endif()
 
 add_custom_command(TARGET pdf_ocr_winml_backend_probe POST_BUILD

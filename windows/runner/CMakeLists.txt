@@ -233,6 +233,25 @@ add_subdirectory("${CMAKE_SOURCE_DIR}/../native/image_convert/vendor/libjxl"
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
 
+# Lot 613: the WinML backend is isolated from the C++17 runner sources.
+if(LESTANG_WINML_OCR)
+  add_library(pdf_ocr_winml STATIC
+    "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_winml.cpp")
+  target_compile_features(pdf_ocr_winml PRIVATE cxx_std_20)
+  target_compile_options(pdf_ocr_winml PRIVATE /W4 /WX /EHsc)
+  target_compile_definitions(pdf_ocr_winml PRIVATE _HAS_EXCEPTIONS=1)
+  target_link_libraries(pdf_ocr_winml PRIVATE
+    WindowsML::Api WindowsML::OnnxRuntime)
+  target_link_libraries(${BINARY_NAME} PRIVATE
+    pdf_ocr_winml WindowsML::Api WindowsML::OnnxRuntime)
+  add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      $<TARGET_RUNTIME_DLLS:${BINARY_NAME}>
+      $<TARGET_FILE_DIR:${BINARY_NAME}>
+    COMMAND_EXPAND_LISTS
+    VERBATIM)
+endif()
+
 # Add preprocessor definitions for the build version.
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION=\"${FLUTTER_VERSION}\"")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MAJOR=${FLUTTER_VERSION_MAJOR}")
