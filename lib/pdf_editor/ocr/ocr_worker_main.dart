@@ -39,8 +39,9 @@ import 'ocr_deskew_native.dart'
 import 'ocr_dict.dart' show loadRecDict;
 import 'ocr_engine.dart';
 import 'ocr_native.dart'
-    show NativeOcrWord, nativeRecognizeWords, setNativeDetCap;
+    show NativeOcrWord, OcrNativeInference, nativeRecognizeWords, setNativeDetCap;
 import 'ocr_onnx.dart';
+import 'ocr_winml.dart';
 import 'ocr_realign_plan.dart';
 import 'ocr_rec_trace.dart'
     show setOcrRecTraceEnabled, setOcrRecTraceHashEnabled;
@@ -202,14 +203,18 @@ Future<void> runOcrWorker(List<String> args) async {
       wlog('engine refused: $engineError');
       return {'ok': false, 'error': engineError!};
     }
+    final useWinml = Platform.environment['OCR_WINML'] == '1';
     try {
-      final runner = OcrOnnxRunner.open(
-          detModel: det, recModel: rec, recClasses: dict.length + 1);
+      final OcrNativeInference runner = useWinml
+          ? OcrWinmlRunner.open(
+              detModel: det, recModel: rec, recClasses: dict.length + 1)
+          : OcrOnnxRunner.open(
+              detModel: det, recModel: rec, recClasses: dict.length + 1);
       engine = OcrEngine(infer: runner, yml: ymlText);
     } catch (e) {
       /* the onnxruntime that never opens answers here, the
          message rides the error of the start */
-      engineError = 'ort: $e';
+      engineError = '${useWinml ? 'winml' : 'ort'}: $e';
       wlog('engine refused: $engineError');
       return {'ok': false, 'error': engineError!};
     }
