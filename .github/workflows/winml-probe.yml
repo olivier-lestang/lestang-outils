@@ -14,6 +14,45 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the pinned ONNX FP16 converter
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install onnx==1.19.0 onnxconverter-common==1.16.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Convert and verify the FP16 diagnostic variants
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:RUNNER_TEMP 'ocr-fp16-variants'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          foreach ($kind in @('det', 'rec')) {
+            $source = Join-Path $PWD "assets/ocr/ppocrv6_small_${kind}.onnx"
+            $existing = Join-Path $PWD "assets/ocr/ppocrv6_small_${kind}_fp16.onnx"
+            $fp32io = Join-Path $out "ppocrv6_small_${kind}_fp16.onnx"
+            $fp16io = Join-Path $out "ppocrv6_small_${kind}_fp16_io16.onnx"
+            & python tools/ocr_bench/convert_fp16.py $source $fp32io --io-types fp32 --report "$fp32io.json"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & python tools/ocr_bench/convert_fp16.py $source $fp16io --io-types fp16 --report "$fp16io.json"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & python tools/ocr_bench/convert_fp16.py $existing --inspect-only --expect-io-types fp32 --report "$existing.json"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Get-ChildItem $out -Filter '*.json' | ForEach-Object {
+            Write-Host "--- $($_.Name)"
+            Get-Content $_.FullName
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ocr-fp16-variants
+          path: ${{ runner.temp }}/ocr-fp16-variants
+          if-no-files-found: error
+          retention-days: 7
       - name: Restore Windows ML 2.6.93
         shell: pwsh
         run: |
@@ -115,3 +154,4 @@ jobs:
             exit 0
           }
           exit $code
+
