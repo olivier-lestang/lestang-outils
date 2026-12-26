@@ -6,8 +6,12 @@
 // acceleration without an active GPU device on the session inputs.
 // It does not change the app.
 #include <winml/onnxruntime_cxx_api.h>
+#include <winml/dml_provider_factory.h>
+
+#include <wrl/client.h>
 
 #include <cstring>
+#include <cstdint>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -65,6 +69,71 @@ void PrintDevice(const Ort::ConstEpDevice& device, size_t index,
             << " device_id=0x" << hardware.DeviceId() << std::dec << '\n';
   PrintKeyValuePairs("device_metadata", role, index, hardware.Metadata());
   PrintKeyValuePairs("device_ep_option", role, index, device.EpOptions());
+}
+
+std::string LuidKey(const LUID& luid) {
+  const uint64_t key = (static_cast<uint64_t>(luid.HighPart) << 32) |
+                       static_cast<uint64_t>(luid.LowPart);
+  return std::to_string(key);
+}
+
+void ThrowOrtError(OrtStatus* status, const char* operation) {
+  if (!status) return;
+  const char* message = Ort::GetApi().GetErrorMessage(status);
+  const std::string copy = message ? message : "unknown error";
+  Ort::GetApi().ReleaseStatus(status);
+  throw std::runtime_error(std::string(operation) + ": " + copy);
+}
+
+bool CheckDmlAdapter(const Ort::ConstEpDevice& selected) {
+  const auto metadata = selected.Device().Metadata();
+  const char* adapter_text = metadata.GetValue("DxgiAdapterNumber");
+  const char* expected_luid = metadata.GetValue("LUID");
+  if (!adapter_text || !expected_luid) {
+    std::cout << "dml_adapter_check=error missing_dxgi_metadata\n";
+    return false;
+  }
+
+  int adapter = 0;
+  try {
+    size_t consumed = 0;
+    adapter = std::stoi(adapter_text, &consumed);
+    if (consumed != std::strlen(adapter_text)) throw std::invalid_argument("adapter");
+  } catch (const std::exception&) {
+    std::cout << "dml_adapter_check=error invalid_dxgi_adapter\n";
+    return false;
+  }
+
+  const void* provider_api = nullptr;
+  ThrowOrtError(Ort::GetApi().GetExecutionProviderApi(
+      "DML", ORT_API_VERSION, &provider_api), "GetExecutionProviderApi");
+  const auto* dml_api = static_cast<const OrtDmlApi*>(provider_api);
+  if (!dml_api) {
+    std::cout << "dml_adapter_check=error dml_api_unavailable\n";
+    return false;
+  }
+
+  Ort::SessionOptions options;
+  ThrowOrtError(dml_api->SessionOptionsAppendExecutionProvider_DML(options, adapter),
+                "SessionOptionsAppendExecutionProvider_DML");
+  Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
+  ThrowOrtError(dml_api->GetDMLCommandQueue(options, queue.GetAddressOf()),
+                "GetDMLCommandQueue");
+  Microsoft::WRL::ComPtr<ID3D12Device> d3d_device;
+  const HRESULT hr = queue->GetDevice(IID_PPV_ARGS(&d3d_device));
+  if (FAILED(hr)) {
+    std::cout << "dml_adapter_check=error get_d3d12_device_failed\n";
+    return false;
+  }
+
+  const std::string actual_luid = LuidKey(d3d_device->GetAdapterLuid());
+  std::cout << "selected_dxgi_adapter=" << adapter << '\n';
+  std::cout << "selected_luid=" << expected_luid << '\n';
+  std::cout << "dml_actual_luid=" << actual_luid << '\n';
+  const bool matches = actual_luid == expected_luid;
+  std::cout << "dml_adapter_match=" << (matches ? 1 : 0) << '\n';
+  std::cout << "dml_adapter_check=" << (matches ? "ok" : "mismatch") << '\n';
+  return matches;
 }
 
 std::vector<Ort::ConstEpDevice> SelectCpu(
@@ -127,6 +196,7 @@ int wmain(int argc, wchar_t* argv[]) {
     std::wstring device_arg;
     bool device_requested = false;
     bool list_devices = false;
+    bool dml_adapter_check = false;
     for (int i = 1; i < argc; ++i) {
       const std::wstring arg(argv[i]);
       if (arg == L"--provider" && i + 1 < argc) {
@@ -140,10 +210,12 @@ int wmain(int argc, wchar_t* argv[]) {
         device_arg = argv[++i];
       } else if (arg == L"--list-devices") {
         list_devices = true;
+      } else if (arg == L"--dml-adapter-check") {
+        dml_adapter_check = true;
       } else {
         std::cerr << "usage: pdf_ocr_winml_probe --provider cpu|gpu "
                      "[--ep <name>] [--device <index>] [--model <path.onnx>] "
-                     "[--list-devices]\n";
+                     "[--list-devices] [--dml-adapter-check]\n";
         return 64;
       }
     }
@@ -238,6 +310,14 @@ int wmain(int argc, wchar_t* argv[]) {
     if (selected_devices.empty()) {
       std::cerr << "winml_probe=error selected_device_unavailable\n";
       return 3;
+    }
+
+    if (dml_adapter_check) {
+      if (provider != L"gpu") {
+        std::cerr << "winml_probe=error dml_check_requires_gpu\n";
+        return 64;
+      }
+      return CheckDmlAdapter(selected_devices.front()) ? 0 : 4;
     }
 
     size_t selected_index = device_requested ? device_index : devices.size();
