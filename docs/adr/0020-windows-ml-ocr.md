@@ -182,3 +182,12 @@ rebuild therefore cannot reuse a stale confined runtime. The diagnostic
 launcher compares an outside process with AppContainer modes with and
 without the packageQuery capability. Production sandbox capabilities are
 unchanged.
+
+On a GitHub hosted Windows runner with ORT 1.30.1, the outside process and
+both AppContainer modes returned `dml_api_check=ok`. EP enumeration returned
+one CPU device in every mode and zero GPU devices because the hosted runner
+has no physical GPU. This diagnostic does not claim GPU acceleration. It
+shows that AppContainer did not block the DML API or CPU enumeration in this
+setup; the earlier provider error is consistent with the CPU-only runtime
+DLL collision fixed above. Real-PDF GPU benchmarking and AppContainer OCR
+validation remain physical gates on a GPU machine.
