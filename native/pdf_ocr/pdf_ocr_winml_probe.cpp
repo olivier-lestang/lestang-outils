@@ -111,7 +111,7 @@ size_t CheckedInputElementCount(int width, int height) {
   }
   const size_t w = static_cast<size_t>(width);
   const size_t h = static_cast<size_t>(height);
-  const size_t max = std::numeric_limits<size_t>::max();
+  const size_t max = (std::numeric_limits<size_t>::max)();
   if (w > max / 3 || h > max / (3 * w)) {
     throw std::overflow_error("input tensor is too large");
   }
