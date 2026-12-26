@@ -1,0 +1,6 @@
+===== analyze.txt ( tail )
+===== pub.txt ( tail )
+===== test.txt ( les suites en echec )
+===== test.txt ( les lignes Expected / Actual )
+===== test.txt ( tail )
+===== linux-worker-build.txt ( tail )
