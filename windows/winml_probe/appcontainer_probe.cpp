@@ -1,4 +1,3 @@
-successfully downloaded text file (SHA: fab4515f910b77967787154e1f50f0faf0e4e391)
 // Lot 613: launch the WinML probe in a disposable AppContainer.
 // This is a diagnostic launcher only. It does not change the application
 // sandbox or grant a capability to a production worker.

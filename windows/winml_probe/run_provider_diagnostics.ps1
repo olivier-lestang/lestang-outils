@@ -1,4 +1,3 @@
-successfully downloaded text file (SHA: 818907f4ab4e2f725067d0e533f0890fb118d79c)
 # Lot 613: run read-only WinML provider diagnostics and preserve their output.
 # The script never runs inference and never writes recognized text.
 param(
