@@ -8,6 +8,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($PSVersionTable.PSVersion.Major -ge 7) {
+    # Native warnings on stderr are log data, not PowerShell terminating errors.
+    $PSNativeCommandUseErrorActionPreference = $false
+}
 
 $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../'))
 if (-not $ProbePath) {
@@ -67,8 +71,13 @@ foreach ($model in $models) {
             $logName = $model.Name + '.dml-' + [string]$target.Device + '.log'
         }
         $logPath = Join-Path $OutputDirectory $logName
-        & $ProbePath @arguments *>&1 | Out-File -FilePath $logPath -Encoding utf8
-        $exitCode = $LASTEXITCODE
+        try {
+            & $ProbePath @arguments *>&1 | Out-File -FilePath $logPath -Encoding utf8
+            $exitCode = $LASTEXITCODE
+        } catch {
+            $exitCode = if ($null -ne $LASTEXITCODE) { $LASTEXITCODE } else { 1 }
+            $_.Exception.Message | Out-File -FilePath $logPath -Append -Encoding utf8
+        }
         $results.Add([pscustomobject]@{
             Model = $model.Name
             Variant = $variant
