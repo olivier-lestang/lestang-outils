@@ -1,8 +1,9 @@
 // Lot 613: a small Windows ML probe. It enumerates EP devices once and,
 // when a model is supplied, creates a session and reports the EP devices
 // selected for its inputs. Every available device is printed, including
-// multiple CPUs, GPUs and NPUs returned by the runtime. GPU mode never
-// claims acceleration without an active GPU device on the session inputs.
+// multiple CPUs, GPUs and NPUs returned by the runtime. Device metadata and
+// EP options are printed to diagnose adapter selection. GPU mode never claims
+// acceleration without an active GPU device on the session inputs.
 // It does not change the app.
 #include <winml/onnxruntime_cxx_api.h>
 
@@ -39,6 +40,18 @@ std::wstring EpNameW(const Ort::ConstEpDevice& device) {
               : std::wstring();
 }
 
+void PrintKeyValuePairs(const char* kind, const char* role, size_t index,
+                        Ort::ConstKeyValuePairs pairs) {
+  std::vector<const char*> keys;
+  std::vector<const char*> values;
+  pairs.GetKeyValuePairs(keys, values);
+  for (size_t i = 0; i < keys.size(); ++i) {
+    std::cout << kind << " role=" << role << " index=" << index
+              << " key=" << Nullable(keys[i])
+              << " value=" << Nullable(values[i]) << '\n';
+  }
+}
+
 void PrintDevice(const Ort::ConstEpDevice& device, size_t index,
                  const char* role) {
   const auto hardware = device.Device();
@@ -50,6 +63,8 @@ void PrintDevice(const Ort::ConstEpDevice& device, size_t index,
             << " vendor=" << Nullable(hardware.Vendor())
             << " vendor_id=0x" << std::hex << hardware.VendorId()
             << " device_id=0x" << hardware.DeviceId() << std::dec << '\n';
+  PrintKeyValuePairs("device_metadata", role, index, hardware.Metadata());
+  PrintKeyValuePairs("device_ep_option", role, index, device.EpOptions());
 }
 
 std::vector<Ort::ConstEpDevice> SelectCpu(
