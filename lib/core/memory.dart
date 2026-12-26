@@ -240,6 +240,68 @@ int _windowsRss() {
   }
 }
 
+/* FILETIME of the Win32 process timer. The benchmark uses the same
+   process CPU counter as the operating system, not wall-clock time. */
+final class _FileTime extends ffi.Struct {
+  @ffi.Uint32()
+  external int dwLowDateTime;
+  @ffi.Uint32()
+  external int dwHighDateTime;
+}
+
+int _windowsCpuTimeMs() {
+  final kernel32 = ffi.DynamicLibrary.open('Kernel32.dll');
+  final getCurrentProcess = kernel32.lookupFunction<
+      ffi.Pointer<ffi.Void> Function(), ffi.Pointer<ffi.Void> Function()>(
+      'GetCurrentProcess');
+  final getProcessTimes = kernel32.lookupFunction<
+      ffi.Int32 Function(ffi.Pointer<ffi.Void>, ffi.Pointer<_FileTime>,
+          ffi.Pointer<_FileTime>, ffi.Pointer<_FileTime>, ffi.Pointer<_FileTime>),
+      int Function(ffi.Pointer<ffi.Void>, ffi.Pointer<_FileTime>,
+          ffi.Pointer<_FileTime>, ffi.Pointer<_FileTime>,
+          ffi.Pointer<_FileTime>)>('GetProcessTimes');
+  final msvcrt = ffi.DynamicLibrary.open('msvcrt.dll');
+  final allocate = msvcrt.lookupFunction<
+      ffi.Pointer<ffi.Void> Function(ffi.IntPtr),
+      ffi.Pointer<ffi.Void> Function(int)>('malloc');
+  final free = msvcrt.lookupFunction<
+      ffi.Void Function(ffi.Pointer<ffi.Void>),
+      void Function(ffi.Pointer<ffi.Void>)>('free');
+  final bytes = allocate(4 * ffi.sizeOf<_FileTime>());
+  if (bytes == ffi.nullptr) return 0;
+  try {
+    final creation = bytes.cast<_FileTime>();
+    final exit = ffi.Pointer<_FileTime>.fromAddress(
+        bytes.address + ffi.sizeOf<_FileTime>());
+    final kernel = ffi.Pointer<_FileTime>.fromAddress(
+        bytes.address + 2 * ffi.sizeOf<_FileTime>());
+    final user = ffi.Pointer<_FileTime>.fromAddress(
+        bytes.address + 3 * ffi.sizeOf<_FileTime>());
+    if (getProcessTimes(getCurrentProcess(), creation, exit, kernel, user) ==
+        0) {
+      return 0;
+    }
+    int ticks(_FileTime value) =>
+        (value.dwHighDateTime << 32) | value.dwLowDateTime;
+    /* FILETIME is 100 ns; 10,000 ticks make one millisecond. */
+    return (ticks(kernel.ref) + ticks(user.ref)) ~/ 10000;
+  } finally {
+    free(bytes);
+  }
+}
+
+/// CPU time consumed by this process in milliseconds, or 0 when the
+/// platform does not expose it. It is a diagnostic counter, never a
+/// substitute for the wall-clock latency of an inference.
+int processCpuTimeMs() {
+  try {
+    if (Platform.isWindows) return _windowsCpuTimeMs();
+  } catch (_) {
+    /* this platform does not expose the process timer */
+  }
+  return 0;
+}
+
 /// The resident memory of this process, in bytes, 0 when the
 /// platform does not tell; never throws.
 int processRssBytes() {

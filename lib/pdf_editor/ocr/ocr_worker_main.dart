@@ -25,7 +25,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:image/image.dart' show decodeImage;
 import 'package:lestang_outils/core/memory.dart'
-    show processRssBytes, systemMemory;
+    show processCpuTimeMs, processRssBytes, systemMemory;
 import 'package:lestang_outils/image_convert/image_convert_client.dart'
     show ImageConvertRequest, imageConvertNative;
 
@@ -157,6 +157,18 @@ Future<void> runOcrWorker(List<String> args) async {
      the trailing space of the lot 337 ) */
   OcrEngine? engine;
   String? engineError;
+
+  /* Lot 613 benchmark engines live only in this diagnostic worker. The
+     production engine above keeps its original CPU/default behavior. */
+  String? benchmarkKey;
+  OcrEngine? benchmarkCpuEngine;
+  OcrEngine? benchmarkGpuEngine;
+  OcrWinmlRunner? benchmarkCpuRunner;
+  OcrWinmlRunner? benchmarkGpuRunner;
+  Map<String, dynamic>? benchmarkCpuInfo;
+  Map<String, dynamic>? benchmarkGpuInfo;
+  String? benchmarkError;
+
   Future<Map<String, dynamic>> buildEngine() async {
     if (engine != null) return {'ok': true};
     if (engineError != null) {
@@ -220,6 +232,230 @@ Future<void> runOcrWorker(List<String> args) async {
     }
     wlog('engine ready, ${dict.length + 1} classes');
     return {'ok': true, 'classes': dict.length + 1};
+  }
+
+  Future<Map<String, dynamic>> buildBenchmarkEngines(
+      int cpuDevice, int gpuDevice) async {
+    final key = '$cpuDevice/$gpuDevice';
+    if (benchmarkKey == key && benchmarkError != null) {
+      return {'ok': false, 'error': benchmarkError};
+    }
+    if (benchmarkKey == key &&
+        benchmarkCpuEngine != null &&
+        benchmarkGpuEngine != null) {
+      return {'ok': true};
+    }
+    if (benchmarkKey != null && benchmarkKey != key) {
+      benchmarkCpuRunner?.close();
+      benchmarkGpuRunner?.close();
+      benchmarkCpuRunner = null;
+      benchmarkGpuRunner = null;
+      benchmarkCpuEngine = null;
+      benchmarkGpuEngine = null;
+      benchmarkCpuInfo = null;
+      benchmarkGpuInfo = null;
+      benchmarkError = null;
+    }
+    benchmarkKey = key;
+    OcrWinmlRunner? cpuRunner;
+    OcrWinmlRunner? gpuRunner;
+    try {
+      final cpuDet = await _verifiedAsset(ocrDetFile);
+      final cpuRec = await _verifiedAsset(ocrBaseRecFile);
+      final gpuDet = await _verifiedAsset(ocrBenchmarkFp16DetFile);
+      final gpuRec = await _verifiedAsset(ocrBenchmarkFp16RecFile);
+      final yml = await _verifiedAsset(ocrBaseDictFile);
+      if (cpuDet == null || cpuRec == null || gpuDet == null ||
+          gpuRec == null || yml == null) {
+        throw StateError('a benchmark OCR asset failed its integrity check');
+      }
+      final ymlText = utf8.decode(yml);
+      final dict = loadRecDict(ymlText);
+      if (dict.length != ocrBaseDictChars + 1) {
+        throw StateError('the benchmark dictionary has a wrong size');
+      }
+      if (nativeRecognizeWords() == null) {
+        throw StateError('the native OCR core never resolved');
+      }
+      cpuRunner = OcrWinmlRunner.open(
+        detModel: cpuDet,
+        recModel: cpuRec,
+        recClasses: dict.length + 1,
+        providerName: 'cpu',
+        deviceIndex: cpuDevice,
+        benchmark: true,
+      );
+      gpuRunner = OcrWinmlRunner.open(
+        detModel: gpuDet,
+        recModel: gpuRec,
+        recClasses: dict.length + 1,
+        providerName: 'gpu',
+        deviceIndex: gpuDevice,
+        benchmark: true,
+      );
+      final cpuInfo = cpuRunner.providerInfo();
+      final gpuInfo = gpuRunner.providerInfo();
+      if (cpuInfo['actual_provider'] != 'cpu' ||
+          gpuInfo['actual_provider'] != 'dml') {
+        throw StateError('the benchmark provider was not actually selected');
+      }
+      benchmarkCpuRunner = cpuRunner;
+      benchmarkGpuRunner = gpuRunner;
+      benchmarkCpuEngine = OcrEngine(infer: cpuRunner, yml: ymlText);
+      benchmarkGpuEngine = OcrEngine(infer: gpuRunner, yml: ymlText);
+      benchmarkCpuInfo = cpuInfo;
+      benchmarkGpuInfo = gpuInfo;
+      benchmarkError = null;
+      wlog('benchmark engines ready cpuDevice=$cpuDevice gpuDevice=$gpuDevice '
+          'gpuDmlNodes=${gpuInfo['det_dml_nodes']}/'
+          '${gpuInfo['rec_dml_nodes']}');
+      return {'ok': true};
+    } catch (e) {
+      cpuRunner?.close();
+      gpuRunner?.close();
+      benchmarkCpuRunner = null;
+      benchmarkGpuRunner = null;
+      benchmarkCpuEngine = null;
+      benchmarkGpuEngine = null;
+      benchmarkCpuInfo = null;
+      benchmarkGpuInfo = null;
+      benchmarkError = '$e';
+      wlog('benchmark engines refused: $benchmarkError');
+      return {'ok': false, 'error': benchmarkError};
+    }
+  }
+
+  Future<Map<String, dynamic>> benchmarkPage(
+      int id, Map<String, dynamic> r) async {
+    if (r['benchmarkV'] != ocrBenchmarkProtocolVersion) {
+      return {'ok': false, 'error': 'benchmark protocol version'};
+    }
+    final rawCpuDevice = r['cpuDevice'];
+    final rawGpuDevice = r['gpuDevice'];
+    final rawWarmup = r['warmup'];
+    final rawIterations = r['iterations'];
+    if (rawCpuDevice is! int || rawGpuDevice is! int ||
+        rawCpuDevice < 0 || rawGpuDevice < 0 || rawWarmup is! int ||
+        rawIterations is! int || rawWarmup < 0 || rawWarmup > 20 ||
+        rawIterations < 1 || rawIterations > 100) {
+      return {'ok': false, 'error': 'invalid benchmark parameters'};
+    }
+    /* Keep typed locals after the dynamic channel boundary. This avoids
+       relying on flow promotion across the compound validation above. */
+    final cpuDevice = rawCpuDevice as int;
+    final gpuDevice = rawGpuDevice as int;
+    final warmup = rawWarmup as int;
+    final iterations = rawIterations as int;
+    final sidecar =
+        File('${inDir.path}/${ocrRequestPayloadName(token, id)}');
+    Uint8List? jpeg;
+    try {
+      jpeg = sidecar.readAsBytesSync();
+      sidecar.deleteSync();
+    } catch (_) {
+      /* a request without its image answers its error */
+    }
+    if (jpeg == null) return {'ok': false, 'error': 'no image'};
+    final page = decodeImage(jpeg);
+    if (page == null) return {'ok': false, 'error': 'no image'};
+    /* Both configurations receive exactly the same RGB allocation. JPEG
+       decoding and RGB conversion are outside the measured loop. */
+    final rgb = ocrImageRgb(page);
+    final built = await buildBenchmarkEngines(cpuDevice, gpuDevice);
+    if (built['ok'] != true) return built;
+    final cpuEngine = benchmarkCpuEngine!;
+    final gpuEngine = benchmarkGpuEngine!;
+    final cpuSamples = <Map<String, dynamic>>[];
+    final gpuSamples = <Map<String, dynamic>>[];
+    OcrPageResult? cpuLast;
+    OcrPageResult? gpuLast;
+
+    Future<OcrPageResult> measure(
+        String name, OcrEngine engine, int iteration,
+        {bool record = true}) async {
+      final cpuBefore = processCpuTimeMs();
+      final rssBefore = processRssBytes();
+      final watch = Stopwatch()..start();
+      final result = await engine.recognizeRgb(rgb, page.width, page.height);
+      watch.stop();
+      if (record) {
+        final sample = <String, dynamic>{
+          'iteration': iteration,
+          'timestampUnixMs': DateTime.now().millisecondsSinceEpoch,
+          'latencyMs': watch.elapsedMilliseconds,
+          'processCpuMs': processCpuTimeMs() - cpuBefore,
+          'rssBeforeBytes': rssBefore,
+          'rssAfterBytes': processRssBytes(),
+          'peakRssBytes': ProcessInfo.maxRss,
+        };
+        if (name == 'cpu') {
+          cpuSamples.add(sample);
+          cpuLast = result;
+        } else {
+          gpuSamples.add(sample);
+          gpuLast = result;
+        }
+      }
+      return result;
+    }
+
+    try {
+      for (var i = 0; i < warmup; i++) {
+        await measure('cpu', cpuEngine, -1 - i * 2, record: false);
+        await measure('gpu', gpuEngine, -1 - i * 2, record: false);
+      }
+      for (var i = 0; i < iterations; i++) {
+        /* Alternate the order so a thermal or cache bias does not always
+           favor the same configuration. */
+        if (i.isEven) {
+          await measure('cpu', cpuEngine, i);
+          await measure('gpu', gpuEngine, i);
+        } else {
+          await measure('gpu', gpuEngine, i);
+          await measure('cpu', cpuEngine, i);
+        }
+      }
+      List<Map<String, dynamic>> wordsOf(OcrPageResult? result) =>
+          result == null
+              ? <Map<String, dynamic>>[]
+              : <Map<String, dynamic>>[
+                  for (final w in result.words)
+                    OcrWorkerWord(w.text, w.score, w.box.x, w.box.y,
+                        w.box.w, w.box.h)
+                    .toMap()
+                ];
+      wlog('benchmark page id=$id iterations=$iterations '
+          'cpuSamples=${cpuSamples.length} gpuSamples=${gpuSamples.length}');
+      return {
+        'ok': true,
+        'benchmark': <String, dynamic>{
+          'width': page.width,
+          'height': page.height,
+          'rgbBytes': rgb.length,
+          'warmup': warmup,
+          'iterations': iterations,
+          'cpu': <String, dynamic>{
+            'provider': benchmarkCpuInfo,
+            'samples': cpuSamples,
+            'words': wordsOf(cpuLast),
+          },
+          'gpu': <String, dynamic>{
+            'provider': benchmarkGpuInfo,
+            'samples': gpuSamples,
+            'words': wordsOf(gpuLast),
+          },
+          'workerRssBytes': processRssBytes(),
+          'workerPeakRssBytes': ProcessInfo.maxRss,
+          'workerCpuTimeMs': processCpuTimeMs(),
+          'gpuMemoryBytes': null,
+          'gpuUtilizationPercent': null,
+          'power': 'power_not_measured',
+        },
+      };
+    } catch (e) {
+      wlog('benchmark page id=$id failed: $e');
+      return {'ok': false, 'error': 'benchmark: $e'};
+    }
   }
 
   Future<Map<String, dynamic>> realignPage(
@@ -653,6 +889,14 @@ Future<void> runOcrWorker(List<String> args) async {
       }
       /* No buildEngine here: realign measures and resamples pixels only. */
       return realignPage(id, r);
+    }
+    if (cmd == 'benchmark') {
+      try {
+        return await benchmarkPage(id, r);
+      } catch (e) {
+        wlog('benchmark id=$id failed: $e');
+        return {'ok': false, 'error': 'benchmark: $e'};
+      }
     }
     if (cmd == 'compare') {
       try {

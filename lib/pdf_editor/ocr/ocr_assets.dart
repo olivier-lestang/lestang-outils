@@ -52,6 +52,19 @@ const ocrBaseDictFile = OcrPinnedFile(
 /// The characters of the base dictionary.
 const ocrBaseDictChars = 18708;
 
+/* Lot 613 benchmark-only FP16 assets. These constants are deliberately
+   absent from ocrAllPinnedFiles: loading them is an explicit diagnostic
+   choice, never a production pin or activation. */
+const ocrBenchmarkFp16DetFile = OcrPinnedFile(
+    'assets/ocr/ppocrv6_small_det_fp16.onnx',
+    4977468,
+    'b53dc00c618e9c77d2602b815527d9c4ac74a4916b54971e4da9643bbc8364cc');
+
+const ocrBenchmarkFp16RecFile = OcrPinnedFile(
+    'assets/ocr/ppocrv6_small_rec_fp16.onnx',
+    10624362,
+    '3d994c22285b8dba95d3e92add80191640054e92c316bb04b6b303a562947743');
+
 /// One script pack beyond the base bundle: its own recognition
 /// model, its own dictionary, the languages it answers for.
 class OcrPack {
