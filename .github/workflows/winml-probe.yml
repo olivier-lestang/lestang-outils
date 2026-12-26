@@ -56,3 +56,16 @@ jobs:
           $exe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_backend_probe.exe"
           & $exe --det-model "$PWD/assets/ocr/ppocrv6_small_det.onnx" --rec-model "$PWD/assets/ocr/ppocrv6_small_rec.onnx"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Probe GPU availability without claiming acceleration
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_probe.exe"
+          & $exe --provider gpu --model "$PWD/assets/ocr/ppocrv6_small_det.onnx"
+          $code = $LASTEXITCODE
+          if ($code -eq 0) { exit 0 }
+          if ($code -eq 3 -or $code -eq 4 -or $code -eq 5) {
+            Write-Host "gpu_not_validated code=$code"
+            exit 0
+          }
+          exit $code
