@@ -165,6 +165,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $exe = Join-Path $PWD 'build/windows/x64/runner/Release/LestangPdfEditor.exe'
           if (-not (Test-Path $exe)) { throw 'missing benchmark runner' }
+          $runtimeDir = Split-Path $exe
+          foreach ($dll in @('onnxruntime.dll', 'Microsoft.Windows.AI.MachineLearning.dll', 'DirectML.dll')) {
+            if (-not (Test-Path (Join-Path $runtimeDir $dll))) { throw "missing WinML runtime DLL: $dll" }
+          }
           $exports = & dumpbin /exports $exe | Out-String
           $exports | Select-String -Pattern 'pdfo_winml_'
           if ($exports -notmatch 'pdfo_winml_create' -or

@@ -255,6 +255,17 @@ if(LESTANG_WINML_OCR)
       $<TARGET_FILE_DIR:${BINARY_NAME}>
     COMMAND_EXPAND_LISTS
     VERBATIM)
+  # The DML execution provider loads DirectML.dll dynamically. It has no
+  # import library, so TARGET_RUNTIME_DLLS does not carry it. The WinML
+  # package publishes WINML_RUNTIME_FILES for exactly this deployment.
+  if(WINML_RUNTIME_FILES)
+    add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        ${WINML_RUNTIME_FILES}
+        $<TARGET_FILE_DIR:${BINARY_NAME}>
+      COMMAND_EXPAND_LISTS
+      VERBATIM)
+  endif()
 endif()
 
 # Add preprocessor definitions for the build version.
