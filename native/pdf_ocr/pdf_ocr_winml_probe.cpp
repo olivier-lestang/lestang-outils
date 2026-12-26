@@ -261,9 +261,14 @@ size_t RunDmlInference(Ort::Session& session, int width, int height,
   }
   const auto input_info =
       session.GetInputTypeInfo(0).GetTensorTypeAndShapeInfo();
-  if (input_info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+  const auto input_type = input_info.GetElementType();
+  if ((input_type != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT &&
+       input_type != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16 &&
+       input_type != ONNX_TENSOR_ELEMENT_DATA_TYPE_INT8 &&
+       input_type != ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8) ||
       !input_info.HasShape()) {
-    throw std::runtime_error("inference probe requires a shaped float input");
+    throw std::runtime_error(
+        "inference probe requires a shaped float, float16, int8 or uint8 input");
   }
   const auto model_shape = input_info.GetShape();
   if (model_shape.size() != 4) {
@@ -294,12 +299,32 @@ size_t RunDmlInference(Ort::Session& session, int width, int height,
             << (dml_nodes > 0 ? "dml_assigned" : "unverified") << '\n';
 
   const size_t input_count = CheckedInputElementCount(width, height);
-  std::vector<float> input_data(input_count, 0.0f);
+  size_t input_element_size = 0;
+  switch (input_type) {
+    case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT:
+      input_element_size = sizeof(float);
+      break;
+    case ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16:
+      input_element_size = sizeof(Ort::Float16_t);
+      break;
+    case ONNX_TENSOR_ELEMENT_DATA_TYPE_INT8:
+    case ONNX_TENSOR_ELEMENT_DATA_TYPE_UINT8:
+      input_element_size = sizeof(uint8_t);
+      break;
+    default:
+      throw std::runtime_error("unsupported inference input type");
+  }
+  if (input_count > (std::numeric_limits<size_t>::max)() / input_element_size) {
+    throw std::overflow_error("input tensor byte count overflow");
+  }
+  std::vector<uint8_t> input_data(input_count * input_element_size, 0);
   auto memory_info =
       Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-  auto input = Ort::Value::CreateTensor<float>(
+  auto input = Ort::Value::CreateTensor(
       memory_info, input_data.data(), input_data.size(), input_shape.data(),
-      input_shape.size());
+      input_shape.size(), input_type);
+  std::cout << "dml_inference_input_type=" << static_cast<int>(input_type)
+            << '\n';
 
   const auto input_names = session.GetInputNames();
   const auto output_names = session.GetOutputNames();
@@ -326,6 +351,7 @@ size_t RunDmlInference(Ort::Session& session, int width, int height,
     }
     const auto output_info = outputs[i].GetTensorTypeAndShapeInfo();
     const auto output_shape = output_info.GetShape();
+    std::cout << " element_type=" << static_cast<int>(output_info.GetElementType());
     std::cout << " elements=" << output_info.GetElementCount() << " shape=";
     for (size_t j = 0; j < output_shape.size(); ++j) {
       if (j != 0) std::cout << 'x';
@@ -334,6 +360,10 @@ size_t RunDmlInference(Ort::Session& session, int width, int height,
     std::cout << '\n';
   }
   if (cpu_session) {
+    if (input_type != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
+      throw std::runtime_error(
+          "CPU/DML numerical comparison requires a float input");
+    }
     CompareWithCpu(*cpu_session, input, outputs, output_names, abs_tol, rel_tol,
                    comparison_ok);
   }
