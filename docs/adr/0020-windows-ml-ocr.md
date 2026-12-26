@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (Lot 613 probe)
+Proposed (Lot 613 implementation in progress)
 
 ## Context
 
@@ -43,8 +43,9 @@ availability or GPU acceleration.
 
 ## Consequences
 
-- The application still uses its current ONNX Runtime path until a later
-  unit connects the native WinML backend.
+- The application still defaults to its current ONNX Runtime path. The
+  native WinML backend is compiled only with LESTANG_WINML_OCR=ON and is
+  selected only with OCR_WINML=1; a missing backend is an explicit refusal.
 - The self-contained runtime is expected to add about 41 MB when DirectML
   is included. The final deployment unit must copy and verify every required
   DLL, including DirectML.dll for the GPU probe.
@@ -60,3 +61,14 @@ availability or GPU acceleration.
 4. CPU FP32 and GPU FP16 reports name the actual provider, device and any
    fallback. No GPU speedup is claimed without an active GPU provider.
 5. FP16 remains unpinned until numerical, OCR and Paddle parity checks pass.
+
+## Implemented Lot 613 units
+
+- The native CPU backend creates sessions from ONNX bytes and validates
+  detection and recognition tensor shapes. The backend probe executes both
+  models; it does not replace the full OCR smoke or AppContainer validation.
+- The thin Dart bridge is opt-in with OCR_WINML=1. The CMake option
+  LESTANG_WINML_OCR=ON isolates the C++20 backend from the C++17 runner.
+- The GPU probe selects an identifiable GPU EP and checks the session input
+  devices. Unavailable, ambiguous or fallback outcomes are reported honestly.
+  No FP16 model is converted, pinned or activated by these units.

@@ -53,3 +53,23 @@ The probe lives in pdf_ocr_winml_probe.cpp and is built by the separate
 windows/winml_probe CMake project. It is not linked into the application yet.
 The probe enumerates EP devices once and can create a CPU session from a
 supplied ONNX model. ADR 0020 records the deployment and validation limits.
+
+## Windows ML native backend (lot 613)
+
+The native CPU backend lives in pdf_ocr_winml.h/.cpp. It creates both
+sessions from verified ONNX bytes, runs the two inference callbacks and
+keeps output tensors borrowed until the next inference or release.
+pdf_ocr_winml_backend_probe.cpp executes detection and recognition on
+synthetic tensors; it is not the application OCR smoke test.
+
+The Dart bridge is lib/pdf_editor/ocr/ocr_winml.dart. The worker selects
+it only with OCR_WINML=1; the existing OcrOnnxRunner remains the default.
+A Windows build opts into the backend with LESTANG_WINML_OCR=ON, CMake
+3.21 or later and the pinned Windows ML package in CMAKE_PREFIX_PATH.
+The default build does not find or link the Windows ML package.
+
+The device probe also accepts --provider gpu and --ep <name>. It reports
+gpu_unavailable, gpu_ep_required or gpu_fallback instead of claiming a
+GPU speedup. It does not convert or pin an FP16 model. GPU FP16 still
+requires a separate numerical, Paddle parity and OCR accuracy gate, plus
+validation inside the existing AppContainer OCR worker.
