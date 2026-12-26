@@ -79,6 +79,8 @@ target_link_libraries(pdf_ocr_winml_appcontainer_probe PRIVATE
   userenv.lib
   onecoreuap.lib
   advapi32.lib)
+target_compile_definitions(pdf_ocr_winml_appcontainer_probe PRIVATE
+  _WIN32_WINNT=0x0A00 WINVER=0x0A00 NOMINMAX)
 
 if(MSVC)
   target_compile_options(pdf_ocr_winml_appcontainer_probe PRIVATE /W4 /WX /EHsc)

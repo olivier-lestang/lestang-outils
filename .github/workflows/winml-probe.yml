@@ -124,40 +124,45 @@ jobs:
             $lines | Select-Object -Last 120 | ForEach-Object { Write-Host $_ }
             $lines | Select-String -Pattern 'error C[0-9]+|error LNK[0-9]+|Build FAILED' | ForEach-Object { Write-Host "::error::$($_.Line)" }
           }
-      - name: List all Windows ML EP devices
+      - name: Run read-only WinML provider diagnostics
         shell: pwsh
         run: |
-          $exe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_probe.exe"
-          & $exe --list-devices
+          $ErrorActionPreference = 'Stop'
+          $diagnostics = Join-Path $env:RUNNER_TEMP 'winml-provider-diagnostics'
+          & "$PWD/windows/winml_probe/run_provider_diagnostics.ps1" `
+            -BuildDirectory (Join-Path $env:RUNNER_TEMP 'winml-probe-build/Release') `
+            -OutputDirectory $diagnostics
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Check the legacy DirectML provider API outside AppContainer
+      - name: Publish the provider diagnostics
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $exe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_dml_api_probe.exe"
-          & $exe --dml-api-check
-          $code = $LASTEXITCODE
-          Write-Host "dml_api_outside_appcontainer_exit=$code"
-          if ($code -eq 0 -or $code -eq 4) { exit 0 }
-          exit $code
-
-      - name: Record AppContainer provider diagnostics
-        shell: pwsh
-        run: |
-          $build = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release"
-          $launcher = Join-Path $build "pdf_ocr_winml_appcontainer_probe.exe"
-          $probe = Join-Path $build "pdf_ocr_winml_probe.exe"
-          $api_probe = Join-Path $build "pdf_ocr_winml_dml_api_probe.exe"
-          foreach ($mode in @('no-capability', 'packageQuery')) {
-            foreach ($check in @('--list-devices', '--dml-api-check')) {
-              $child = if ($check -eq '--list-devices') { $probe } else { $api_probe }
-              & $launcher $child $mode $check
-              $code = $LASTEXITCODE
-              Write-Host "appcontainer_diagnostic mode=$mode check=$check exit=$code"
-            }
+          $ErrorActionPreference = 'Stop'
+          $source = Join-Path $env:RUNNER_TEMP 'winml-provider-diagnostics'
+          $log = Join-Path $env:RUNNER_TEMP 'winml-ci-log'
+          New-Item -ItemType Directory -Force -Path $log | Out-Null
+          if (Test-Path $source) {
+            Copy-Item (Join-Path $source '*') $log -Recurse -Force
           }
-          # This step records diagnostics; it does not claim GPU validation.
-          exit 0
+          $buildLog = Join-Path $env:RUNNER_TEMP 'winml-probe.log'
+          if (Test-Path $buildLog) {
+            Copy-Item $buildLog (Join-Path $log 'winml-probe-build.log') -Force
+          }
+          Push-Location $log
+          try {
+            git init -q .
+            git config user.email ci@lestang.invalid
+            git config user.name ci
+            git add .
+            git commit -q -m "WinML provider diagnostics $GITHUB_RUN_ID"
+            git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/ci-log-winml-probe
+          } finally {
+            Pop-Location
+          }
 
       - name: Create a WinML CPU session
         shell: pwsh
