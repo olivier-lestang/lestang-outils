@@ -235,15 +235,20 @@ apply_standard_settings(${BINARY_NAME})
 
 # Lot 613: the WinML backend is isolated from the C++17 runner sources.
 if(LESTANG_WINML_OCR)
-  add_library(pdf_ocr_winml STATIC
+  # Dart resolves these exports dynamically. A STATIC archive can be
+  # discarded by MSVC when no native symbol references it, leaving the
+  # benchmark without pdfo_winml_* exports. OBJECT includes the objects
+  # in the runner while keeping the WinML sources isolated.
+  add_library(pdf_ocr_winml OBJECT
     "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_winml.cpp")
   target_compile_features(pdf_ocr_winml PRIVATE cxx_std_20)
   target_compile_options(pdf_ocr_winml PRIVATE /W4 /WX /EHsc)
   target_compile_definitions(pdf_ocr_winml PRIVATE _HAS_EXCEPTIONS=1 NOMINMAX)
   target_link_libraries(pdf_ocr_winml PRIVATE
     WindowsML::Api WindowsML::OnnxRuntime)
+  target_sources(${BINARY_NAME} PRIVATE $<TARGET_OBJECTS:pdf_ocr_winml>)
   target_link_libraries(${BINARY_NAME} PRIVATE
-    pdf_ocr_winml WindowsML::Api WindowsML::OnnxRuntime)
+    WindowsML::Api WindowsML::OnnxRuntime)
   add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
       $<TARGET_RUNTIME_DLLS:${BINARY_NAME}>
