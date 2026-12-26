@@ -114,3 +114,16 @@ numerical parity. Supplying both --abs-tol and --rel-tol enables a gate and
 returns exit code 8 when a value exceeds tolerance. This diagnostic does not
 replace Paddle parity, OCR accuracy validation, benchmarking or AppContainer
 validation, and it does not change the production backend.
+
+## FP16 and INT8 diagnostics
+
+The model-variant PowerShell script is restricted to FP16 and INT8 ONNX files;
+it does not select an FP32 model for GPU execution. Its default mode checks
+model hashes and CPU session creation. -Gpu adds synthetic DirectML inference
+on explicitly selected devices. The probe can create zero-filled float,
+float16, int8 and uint8 inputs for this diagnostic, while CPU/DML numerical
+comparison remains restricted to float inputs.
+
+These tests do not establish Paddle parity, OCR accuracy, performance,
+FP16/INT8 pinning, production activation or AppContainer compatibility. The
+production backend is unchanged and remains CPU-only in this unit.

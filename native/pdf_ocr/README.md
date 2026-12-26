@@ -102,3 +102,19 @@ output shapes, exact-different element counts, and maximum absolute/relative
 differences. Without tolerances it is report-only. Supplying both --abs-tol
 and --rel-tol enables a numerical gate and exits 8 on a mismatch. This does
 not establish Paddle or OCR accuracy parity.
+
+## FP16 and INT8 model probes (lot 613)
+
+windows/winml_probe/test-model-variants.ps1 enumerates only *_fp16.onnx and
+*_int8.onnx. It never selects an FP32 model for GPU execution. By default it
+computes SHA-256 hashes and creates a CPU session for every variant. With
+-Gpu it also runs --dml-inference-check on each requested device (defaults to
+1 and 2), using 64x64 inputs for detection and 320x48 inputs for recognition.
+It writes one log per run and a results.csv summary. -AllowFailures keeps the
+hosted CI report non-blocking; omit it for a failing local gate.
+
+The inference diagnostic accepts zero-filled float, float16, int8 and uint8
+inputs. CPU/DML numerical comparison remains float-only. These are synthetic
+diagnostics, not Paddle parity, OCR accuracy validation, benchmarking, model
+pinning, production activation or AppContainer validation. The application
+backend remains CPU-only in this unit.
