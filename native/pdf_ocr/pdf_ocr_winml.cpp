@@ -1,9 +1,14 @@
 #include "pdf_ocr_winml.h"
 
 #include <winml/onnxruntime_cxx_api.h>
+#include <winml/dml_provider_factory.h>
+
+#include <wrl/client.h>
 
 #include <array>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <initializer_list>
 #include <limits>
 #include <stdexcept>
@@ -17,8 +22,27 @@ thread_local std::string g_last_error;
 
 void SetError(const std::string& message) { g_last_error = message; }
 
+void ThrowOrtError(OrtStatus* status, const char* operation) {
+  if (!status) return;
+  const char* message = Ort::GetApi().GetErrorMessage(status);
+  const std::string copy = message ? message : "unknown error";
+  Ort::GetApi().ReleaseStatus(status);
+  throw std::runtime_error(std::string(operation) + ": " + copy);
+}
+
+std::string LuidKey(const LUID& luid) {
+  const uint64_t key = (static_cast<uint64_t>(luid.HighPart) << 32) |
+                       static_cast<uint64_t>(luid.LowPart);
+  return std::to_string(key);
+}
+
+std::string EpName(const Ort::ConstEpDevice& device) {
+  const char* name = device.EpName();
+  return name ? std::string(name) : std::string();
+}
+
 size_t CheckedProduct(std::initializer_list<size_t> values) {
-  const size_t limit = std::numeric_limits<size_t>::max();
+  const size_t limit = (std::numeric_limits<size_t>::max)();
   size_t result = 1;
   for (const size_t value : values) {
     if (value != 0 && result > limit / value) {
@@ -30,7 +54,7 @@ size_t CheckedProduct(std::initializer_list<size_t> values) {
 }
 
 int CheckedInt(size_t value) {
-  if (value > static_cast<size_t>(std::numeric_limits<int>::max())) {
+  if (value > static_cast<size_t>((std::numeric_limits<int>::max)())) {
     throw std::overflow_error("tensor length does not fit the C ABI");
   }
   return static_cast<int>(value);
@@ -46,6 +70,75 @@ std::vector<Ort::ConstEpDevice> SelectCpu(
     }
   }
   return selected;
+}
+
+/* The benchmark GPU path is deliberately separate from the production
+   AppendExecutionProvider_V2 path. It verifies the DXGI adapter and the
+   D3D12 queue LUID before any session is created. The queue is borrowed
+   from SessionOptions in ORT 1.30.1 and must not be released here. */
+void AppendBenchmarkDml(Ort::SessionOptions& options,
+                        const Ort::ConstEpDevice& device,
+                        std::string* actual_luid) {
+  const auto metadata = device.Device().Metadata();
+  const char* adapter_text = metadata.GetValue("DxgiAdapterNumber");
+  const char* expected_luid = metadata.GetValue("LUID");
+  if (!adapter_text || !expected_luid) {
+    throw std::runtime_error("GPU device has no DXGI adapter metadata");
+  }
+  size_t consumed = 0;
+  int adapter = 0;
+  try {
+    adapter = std::stoi(adapter_text, &consumed);
+  } catch (const std::exception&) {
+    throw std::runtime_error("GPU device has an invalid DXGI adapter");
+  }
+  if (consumed != std::strlen(adapter_text)) {
+    throw std::runtime_error("GPU device has an invalid DXGI adapter");
+  }
+
+  const void* provider_api = nullptr;
+  ThrowOrtError(
+      Ort::GetApi().GetExecutionProviderApi("DML", ORT_API_VERSION,
+                                            &provider_api),
+      "GetExecutionProviderApi");
+  const auto* dml_api = static_cast<const OrtDmlApi*>(provider_api);
+  if (!dml_api) throw std::runtime_error("DirectML API is unavailable");
+  ThrowOrtError(
+      dml_api->SessionOptionsAppendExecutionProvider_DML(options, adapter),
+      "SessionOptionsAppendExecutionProvider_DML");
+  ID3D12CommandQueue* queue = nullptr;
+  ThrowOrtError(dml_api->GetDMLCommandQueue(options, &queue),
+                "GetDMLCommandQueue");
+  if (!queue) throw std::runtime_error("DirectML queue is missing");
+  Microsoft::WRL::ComPtr<ID3D12Device> d3d_device;
+  const HRESULT hr = queue->GetDevice(IID_PPV_ARGS(&d3d_device));
+  if (FAILED(hr) || !d3d_device) {
+    throw std::runtime_error("D3D12 device query failed");
+  }
+  const std::string luid = LuidKey(d3d_device->GetAdapterLuid());
+  if (luid != expected_luid) {
+    throw std::runtime_error("DirectML queue LUID does not match the device");
+  }
+  *actual_luid = luid;
+}
+
+struct EpAssignments {
+  size_t dml = 0;
+  size_t cpu = 0;
+  size_t total = 0;
+};
+
+EpAssignments ReadAssignments(Ort::Session& session) {
+  EpAssignments result;
+  const auto assignments = session.GetEpGraphAssignmentInfo();
+  for (const auto& subgraph : assignments) {
+    const size_t count = subgraph.GetNodes().size();
+    result.total += count;
+    const std::string ep = subgraph.GetEpName();
+    if (ep == "DmlExecutionProvider") result.dml += count;
+    if (ep == "CPUExecutionProvider") result.cpu += count;
+  }
+  return result;
 }
 
 size_t FindHead(const std::vector<std::string>& names,
@@ -71,33 +164,78 @@ void CheckFloat(const Ort::Value& value) {
 struct PdfoWinmlSession {
   PdfoWinmlSession(const unsigned char* det_model, int det_model_size,
                    const unsigned char* rec_model, int rec_model_size,
-                   const char* provider, int rec_classes)
+                   const char* provider, int rec_classes,
+                   int device_index, bool benchmark)
       : env_(ORT_LOGGING_LEVEL_WARNING, "lestang-ocr-winml"),
         det_session_(nullptr),
         rec_session_(nullptr),
         det_output_(nullptr),
         rec_output_(nullptr),
-        rec_classes_(rec_classes) {
+        rec_classes_(rec_classes),
+        requested_provider_(provider ? provider : ""),
+        device_index_(device_index),
+        benchmark_(benchmark) {
     if (!det_model || det_model_size <= 0 || !rec_model ||
         rec_model_size <= 0) {
       throw std::invalid_argument("the ONNX model bytes are missing");
     }
-    if (!provider || std::string(provider) != "cpu") {
+    if (!provider) throw std::invalid_argument("the provider is missing");
+    requested_provider_ = provider;
+    if (!benchmark && requested_provider_ != "cpu") {
       throw std::invalid_argument("only the cpu provider is implemented");
+    }
+    if (benchmark && requested_provider_ != "cpu" &&
+        requested_provider_ != "gpu") {
+      throw std::invalid_argument("benchmark provider must be cpu or gpu");
     }
     if (rec_classes < 0) {
       throw std::invalid_argument("rec_classes cannot be negative");
     }
+    if (benchmark && requested_provider_ == "gpu" && device_index < 0) {
+      throw std::invalid_argument("GPU benchmark requires a device index");
+    }
 
     Ort::SessionOptions options;
     options.SetIntraOpNumThreads(1);
+    /* GetEpDevices is called once here, at session creation only. */
     const auto devices = env_.GetEpDevices();
-    const auto cpu_devices = SelectCpu(devices);
-    if (cpu_devices.empty()) {
-      throw std::runtime_error("CPUExecutionProvider is unavailable");
+    std::vector<Ort::ConstEpDevice> selected_devices;
+    if (requested_provider_ == "cpu") {
+      if (device_index >= 0) {
+        if (static_cast<size_t>(device_index) >= devices.size()) {
+          throw std::runtime_error("CPU device index is unavailable");
+        }
+        const auto& device = devices[static_cast<size_t>(device_index)];
+        if (device.Device().Type() != OrtHardwareDeviceType_CPU ||
+            EpName(device) != "CPUExecutionProvider") {
+          throw std::runtime_error("selected device is not a CPU device");
+        }
+        selected_devices.push_back(device);
+      } else {
+        selected_devices = SelectCpu(devices);
+      }
+      if (selected_devices.empty()) {
+        throw std::runtime_error("CPUExecutionProvider is unavailable");
+      }
+      if (benchmark) {
+        options.AddConfigEntry("session.record_ep_graph_assignment_info", "1");
+      }
+      Ort::KeyValuePairs ep_options;
+      options.AppendExecutionProvider_V2(env_, selected_devices, ep_options);
+      actual_provider_ = "cpu";
+    } else {
+      if (static_cast<size_t>(device_index) >= devices.size()) {
+        throw std::runtime_error("GPU device index is unavailable");
+      }
+      const auto& device = devices[static_cast<size_t>(device_index)];
+      if (device.Device().Type() != OrtHardwareDeviceType_GPU) {
+        throw std::runtime_error("selected device is not a GPU device");
+      }
+      options.AddConfigEntry("session.record_ep_graph_assignment_info", "1");
+      AppendBenchmarkDml(options, device, &actual_luid_);
+      actual_provider_ = "dml";
+      legacy_dml_ = true;
     }
-    Ort::KeyValuePairs ep_options;
-    options.AppendExecutionProvider_V2(env_, cpu_devices, ep_options);
 
     det_session_ = Ort::Session(
         env_, det_model, static_cast<size_t>(det_model_size), options);
@@ -118,6 +256,46 @@ struct PdfoWinmlSession {
     rec_head_ = FindHead(rec_outputs, "ctc");
     det_output_name_ = det_outputs[det_head_];
     rec_output_name_ = rec_outputs[rec_head_];
+
+    if (benchmark) {
+      det_assignments_ = ReadAssignments(det_session_);
+      rec_assignments_ = ReadAssignments(rec_session_);
+      if (requested_provider_ == "gpu" &&
+          (det_assignments_.dml == 0 || rec_assignments_.dml == 0)) {
+        throw std::runtime_error(
+            "GPU benchmark has no DML assignment in one OCR graph");
+      }
+      if (requested_provider_ == "cpu" &&
+          (det_assignments_.dml != 0 || rec_assignments_.dml != 0)) {
+        throw std::runtime_error("CPU benchmark unexpectedly uses DML");
+      }
+    }
+  }
+
+  std::string ProviderInfoJson() const {
+    char buffer[1024];
+    const int written = std::snprintf(
+        buffer, sizeof(buffer),
+        "{\"requested_provider\":\"%s\",\"actual_provider\":\"%s\","
+        "\"device_index\":%d,\"legacy_dml\":%d,\"adapter_luid\":\"%s\","
+        "\"det_dml_nodes\":%zu,\"rec_dml_nodes\":%zu,"
+        "\"det_cpu_nodes\":%zu,\"rec_cpu_nodes\":%zu,"
+        "\"det_total_nodes\":%zu,\"rec_total_nodes\":%zu,"
+        "\"gpu_fallback\":\"%s\"}",
+        requested_provider_.c_str(), actual_provider_.c_str(), device_index_,
+        legacy_dml_ ? 1 : 0, actual_luid_.c_str(), det_assignments_.dml,
+        rec_assignments_.dml, det_assignments_.cpu, rec_assignments_.cpu,
+        det_assignments_.total, rec_assignments_.total,
+        requested_provider_ == "gpu"
+            ? (det_assignments_.cpu + rec_assignments_.cpu > 0
+                   ? "partial_cpu"
+                   : "none")
+            : "not_applicable");
+    if (written < 0) return "{}";
+    const size_t length = static_cast<size_t>(written) < sizeof(buffer)
+                              ? static_cast<size_t>(written)
+                              : sizeof(buffer) - 1;
+    return std::string(buffer, length);
   }
 
   Ort::Value RunOne(Ort::Session& session, const std::string& input_name,
@@ -229,6 +407,14 @@ struct PdfoWinmlSession {
   size_t det_head_ = 0;
   size_t rec_head_ = 0;
   int rec_classes_ = 0;
+  std::string requested_provider_;
+  std::string actual_provider_;
+  std::string actual_luid_;
+  int device_index_ = -1;
+  bool benchmark_ = false;
+  bool legacy_dml_ = false;
+  EpAssignments det_assignments_;
+  EpAssignments rec_assignments_;
 };
 
 PDFO_WINML_EXPORT PdfoWinmlSession* pdfo_winml_create(
@@ -238,7 +424,8 @@ PDFO_WINML_EXPORT PdfoWinmlSession* pdfo_winml_create(
   g_last_error.clear();
   try {
     return new PdfoWinmlSession(det_model, det_model_size, rec_model,
-                                rec_model_size, provider, rec_classes);
+                                rec_model_size, provider, rec_classes, -1,
+                                false);
   } catch (const Ort::Exception& e) {
     SetError(std::string("onnxruntime: ") + e.what());
   } catch (const std::exception& e) {
@@ -247,6 +434,50 @@ PDFO_WINML_EXPORT PdfoWinmlSession* pdfo_winml_create(
     SetError("unknown Windows ML session creation failure");
   }
   return nullptr;
+}
+
+PDFO_WINML_EXPORT PdfoWinmlSession* pdfo_winml_create_benchmark(
+    const unsigned char* det_model, int det_model_size,
+    const unsigned char* rec_model, int rec_model_size,
+    const char* provider, int device_index, int rec_classes) {
+  g_last_error.clear();
+  try {
+    return new PdfoWinmlSession(det_model, det_model_size, rec_model,
+                                rec_model_size, provider, rec_classes,
+                                device_index, true);
+  } catch (const Ort::Exception& e) {
+    SetError(std::string("onnxruntime benchmark: ") + e.what());
+  } catch (const std::exception& e) {
+    SetError(e.what());
+  } catch (...) {
+    SetError("unknown Windows ML benchmark session creation failure");
+  }
+  return nullptr;
+}
+
+PDFO_WINML_EXPORT int pdfo_winml_provider_info(
+    PdfoWinmlSession* session, char* out, int cap) {
+  g_last_error.clear();
+  if (!session || cap < 0 || (cap > 0 && !out)) {
+    SetError("invalid provider info argument");
+    return -2;
+  }
+  try {
+    const std::string json = session->ProviderInfoJson();
+    if (out && cap > 0) {
+      const size_t count = json.size() < static_cast<size_t>(cap - 1)
+                               ? json.size()
+                               : static_cast<size_t>(cap - 1);
+      if (count > 0) std::memcpy(out, json.data(), count);
+      out[count] = '\0';
+    }
+    return static_cast<int>(json.size());
+  } catch (const std::exception& e) {
+    SetError(e.what());
+  } catch (...) {
+    SetError("unknown Windows ML provider info failure");
+  }
+  return -3;
 }
 
 PDFO_WINML_EXPORT void pdfo_winml_destroy(PdfoWinmlSession* session) {

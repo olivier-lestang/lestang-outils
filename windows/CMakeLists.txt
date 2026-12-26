@@ -4,6 +4,15 @@ project(lestang_outils LANGUAGES CXX)
 
 # Lot 613: opt-in native Windows ML OCR. The default build stays ORT-only.
 option(LESTANG_WINML_OCR "Build the native Windows ML OCR backend" OFF)
+# Lot 613 benchmark opt-in. This is a normal variable, not a forced cache
+# entry: a benchmark build never turns a later default build into a WinML
+# build. The explicit CMake option remains available for manual diagnostics.
+if(DEFINED ENV{OCR_BENCH_WINML} AND "$ENV{OCR_BENCH_WINML}" STREQUAL "1")
+  set(LESTANG_WINML_OCR ON)
+  if(DEFINED ENV{OCR_BENCH_WINML_ROOT})
+    list(APPEND CMAKE_PREFIX_PATH "$ENV{OCR_BENCH_WINML_ROOT}/build/cmake")
+  endif()
+endif()
 if(LESTANG_WINML_OCR)
   if(CMAKE_VERSION VERSION_LESS 3.21)
     message(FATAL_ERROR "Lot 613 WinML OCR requires CMake 3.21 or later")

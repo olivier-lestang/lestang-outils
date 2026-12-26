@@ -23,6 +23,22 @@ PDFO_WINML_EXPORT PdfoWinmlSession* pdfo_winml_create(
     const unsigned char* rec_model, int rec_model_size,
     const char* provider, int rec_classes);
 
+/* Benchmark-only session creation. provider is "cpu" or "gpu" and
+   device_index is the exact index printed by the device diagnostic. GPU
+   mode uses the separately verified legacy DirectML queue; it never
+   changes the production CPU/V2 entry point above. */
+PDFO_WINML_EXPORT PdfoWinmlSession* pdfo_winml_create_benchmark(
+    const unsigned char* det_model, int det_model_size,
+    const unsigned char* rec_model, int rec_model_size,
+    const char* provider, int device_index, int rec_classes);
+
+/* Writes a small JSON object with the requested and actual provider,
+   device, adapter LUID and EP graph assignment counts. No document text
+   or tensor value is included. Returns the required byte count; a short
+   buffer is NUL terminated and truncated. */
+PDFO_WINML_EXPORT int pdfo_winml_provider_info(
+    PdfoWinmlSession* session, char* out, int cap);
+
 PDFO_WINML_EXPORT void pdfo_winml_destroy(PdfoWinmlSession* session);
 
 /* Detection input is [1, 3, h, w], row major CHW BGR floats. The output is

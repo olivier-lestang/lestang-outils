@@ -239,7 +239,7 @@ if(LESTANG_WINML_OCR)
     "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_winml.cpp")
   target_compile_features(pdf_ocr_winml PRIVATE cxx_std_20)
   target_compile_options(pdf_ocr_winml PRIVATE /W4 /WX /EHsc)
-  target_compile_definitions(pdf_ocr_winml PRIVATE _HAS_EXCEPTIONS=1)
+  target_compile_definitions(pdf_ocr_winml PRIVATE _HAS_EXCEPTIONS=1 NOMINMAX)
   target_link_libraries(pdf_ocr_winml PRIVATE
     WindowsML::Api WindowsML::OnnxRuntime)
   target_link_libraries(${BINARY_NAME} PRIVATE
