@@ -97,13 +97,6 @@ jobs:
           "CMAKE_PREFIX_PATH=$root/build/cmake" | Out-File -FilePath $env:GITHUB_ENV -Append
           "OCR_BENCH_WINML_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
       - uses: ilammy/msvc-dev-cmd@v1
-      - name: Set up Flutter for the benchmark export build
-        uses: ./.github/actions/flutter
-        with:
-          channel: stable
-          flutter-version-file: .fvmrc
-          cache: true
-          pub-cache: false
       - name: Configure the C++20 probe
         shell: pwsh
         run: |
@@ -186,6 +179,13 @@ jobs:
           & $exe --det-model "$PWD/assets/ocr/ppocrv6_small_det.onnx" --rec-model "$PWD/assets/ocr/ppocrv6_small_rec.onnx"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Set up Flutter for the benchmark export build
+        uses: ./.github/actions/flutter
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          cache: true
+          pub-cache: false
       - name: Build the WinML benchmark runner and verify its exports
         shell: pwsh
         env:

@@ -2,6 +2,7 @@
 // This is a diagnostic launcher only. It does not change the application
 // sandbox or grant a capability to a production worker.
 #include <windows.h>
+#include <securitybaseapi.h>
 #include <userenv.h>
 #include <sddl.h>
 
