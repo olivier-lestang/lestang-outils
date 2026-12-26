@@ -44,3 +44,12 @@ MSVC `cl /W4`, and proves the export table with dumpbin on every
 push.
 
 
+
+      pdf_ocr_winml_probe.cpp       the opt-in Windows ML device and session probe ( lot 613 )
+
+## Windows ML probe ( lot 613 )
+
+The probe lives in pdf_ocr_winml_probe.cpp and is built by the separate
+windows/winml_probe CMake project. It is not linked into the application yet.
+The probe enumerates EP devices once and can create a CPU session from a
+supplied ONNX model. ADR 0020 records the deployment and validation limits.

@@ -1,0 +1,25 @@
+cmake_minimum_required(VERSION 3.21)
+project(pdf_ocr_winml_probe LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+find_package(microsoft.windows.ai.machinelearning CONFIG REQUIRED)
+
+add_executable(pdf_ocr_winml_probe
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../native/pdf_ocr/pdf_ocr_winml_probe.cpp")
+target_link_libraries(pdf_ocr_winml_probe PRIVATE
+  WindowsML::Api
+  WindowsML::OnnxRuntime)
+
+if(MSVC)
+  target_compile_options(pdf_ocr_winml_probe PRIVATE /W4 /EHsc)
+endif()
+
+add_custom_command(TARGET pdf_ocr_winml_probe POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    $<TARGET_RUNTIME_DLLS:pdf_ocr_winml_probe>
+    $<TARGET_FILE_DIR:pdf_ocr_winml_probe>
+  COMMAND_EXPAND_LISTS
+  VERBATIM)

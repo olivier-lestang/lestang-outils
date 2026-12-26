@@ -1,0 +1,62 @@
+# ADR 0020: Windows ML OCR backend
+
+## Status
+
+Proposed (Lot 613 probe)
+
+## Context
+
+The OCR pipeline keeps its native C++ core in native/pdf_ocr. The current
+application injects ONNX Runtime sessions through Dart callbacks. Windows
+needs a real Windows ML path so that CPU FP32 and GPU FP16 can be measured
+with the runtime that will ship in the application.
+
+The first unit does not change the application, the model catalog or the
+pinned models. It adds an opt-in native probe and records the deployment
+constraints before the backend is connected.
+
+## Decision
+
+- Use the self-contained Microsoft.Windows.AI.MachineLearning NuGet package,
+  pinned to version 2.6.93 for this probe. Its CMake package is consumed from
+  build/cmake through CMAKE_PREFIX_PATH.
+- Use the Windows ML ONNX Runtime C++ API in a separate C++20 target. The
+  probe requires CMake 3.21 or later and Visual Studio 2022 or a compatible
+  newer toolset.
+- Keep CUDA, NHWC and TensorRT out of the critical path. CPU and DirectML
+  compatibility paths are tested first when the GPU backend is added.
+- FP32 remains the reference. FP16 and INT8 are not pinned before Paddle
+  parity and OCR accuracy validation.
+- GetEpDevices is called once during probe initialization, never in an
+  inference loop.
+
+## Probe
+
+The probe enumerates the available EP devices and prints their provider,
+vendor and hardware identifiers. With --model it creates a CPU session from
+the pinned detection model and reports the EP devices selected for its
+inputs. A missing CPU provider or a session failure is an explicit error.
+
+The workflow restores the pinned NuGet package on a Windows hosted runner,
+builds the probe and creates a real CPU session. It does not claim GPU
+availability or GPU acceleration.
+
+## Consequences
+
+- The application still uses its current ONNX Runtime path until a later
+  unit connects the native WinML backend.
+- The self-contained runtime is expected to add about 41 MB when DirectML
+  is included. The final deployment unit must copy and verify every required
+  DLL, including DirectML.dll for the GPU probe.
+- The OCR worker AppContainer remains the required validation environment.
+  A standalone probe is not proof that the sandboxed worker can use WinML.
+
+## Validation gates
+
+1. The Windows probe builds and creates a CPU session.
+2. A later native backend passes the OCR smoke tests without changing the
+   existing core algorithms.
+3. The WinML probe works inside the existing OCR worker sandbox.
+4. CPU FP32 and GPU FP16 reports name the actual provider, device and any
+   fallback. No GPU speedup is claimed without an active GPU provider.
+5. FP16 remains unpinned until numerical, OCR and Paddle parity checks pass.
