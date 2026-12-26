@@ -2,6 +2,7 @@
    SPDX-License-Identifier: MIT. */
 #include "job.h"
 #include "job_callback.h"
+#include "ocr_job_params.h"
 
 #include "../pdf_crypt/pdf_crypt_native.h"
 
@@ -48,6 +49,11 @@ namespace {
 
 using lestang::worker::JobRequest;
 using lestang::worker::JobResult;
+// Lot 613: the OCR role params live in their portable header so the
+// native OCR callback of the helper target shares the very same strict
+// parser as the self-test of every platform.
+using lestang::worker::OcrJobParams;
+using lestang::worker::ParseOcrJobParams;
 
 int CurrentPid() {
 #if defined(_WIN32)
@@ -3259,100 +3265,6 @@ bool ParseImageJobParams(const std::string& text, ImageJobParams* params) {
   *params = parsed;
   return true;
 }
-
-// Lot 613: the OCR parameters of the native channel route. An OCR job
-// names exactly one page of the document to recognize and the DPI the
-// page raster is rendered at before the recognition: the page stays the
-// strict integer of the render parser ( 1...10000, default 1 ) and the
-// dpi stays the strict integer of the render parser ( 10...1200,
-// default 200, the recognition models read a denser raster than the
-// 150 of the render default ). The same strictness rides here: a compact
-// JSON object, a duplicate key, a decimal, a string or an unknown name
-// is a refusal. The parser is portable: the standalone self-test of
-// every platform pins its accepted and refused shapes, and the role
-// stays isolated ( the ocr parser refuses the kind of the read, the
-// format, quality and maxSide of the image and the annotations, crop
-// and password of the render; the page and dpi it shares with the
-// render stay strict integers alone ).
-struct OcrJobParams {
-  int page = 1;
-  int dpi = 200;
-};
-
-bool ParseOcrJobParams(const std::string& text, OcrJobParams* params) {
-  if (params == nullptr) return false;
-  OcrJobParams parsed;
-  size_t i = 0;
-  const auto skip_spaces = [&]() {
-    while (i < text.size() && (text[i] == ' ' || text[i] == '\t' ||
-                               text[i] == '\n' || text[i] == '\r')) {
-      ++i;
-    }
-  };
-  skip_spaces();
-  if (i >= text.size() || text[i] != '{') return false;
-  ++i;
-  skip_spaces();
-  bool have_page = false;
-  bool have_dpi = false;
-  if (i < text.size() && text[i] == '}') {
-    ++i;
-  } else {
-    for (;;) {
-      skip_spaces();
-      if (i >= text.size() || text[i] != '"') return false;
-      ++i;
-      const size_t key_start = i;
-      while (i < text.size() && text[i] != '"') {
-        // Escapes are not part of the accepted key alphabet.
-        if (text[i] == '\\') return false;
-        ++i;
-      }
-      if (i >= text.size()) return false;
-      const std::string key = text.substr(key_start, i - key_start);
-      ++i;
-      skip_spaces();
-      if (i >= text.size() || text[i] != ':') return false;
-      ++i;
-      skip_spaces();
-      const size_t digits_start = i;
-      if (i < text.size() && text[i] == '-') ++i;
-      const size_t number_end = i;
-      while (i < text.size() && text[i] >= '0' && text[i] <= '9') ++i;
-      if (i == number_end || i - digits_start > 6) return false;
-      const long value =
-          std::strtol(text.substr(digits_start, i - digits_start).c_str(),
-                      nullptr, 10);
-      if (key == "page") {
-        if (have_page || value < 1 || value > 10000) return false;
-        parsed.page = static_cast<int>(value);
-        have_page = true;
-      } else if (key == "dpi") {
-        if (have_dpi || value < 10 || value > 1200) return false;
-        parsed.dpi = static_cast<int>(value);
-        have_dpi = true;
-      } else {
-        return false;
-      }
-      skip_spaces();
-      if (i >= text.size()) return false;
-      if (text[i] == ',') {
-        ++i;
-        continue;
-      }
-      if (text[i] == '}') {
-        ++i;
-        break;
-      }
-      return false;
-    }
-  }
-  skip_spaces();
-  if (i != text.size()) return false;
-  *params = parsed;
-  return true;
-}
-
 
 #if defined(__APPLE__)
 // Diagnostic plumbing of the resource probe: the events ride a raw fd so
