@@ -581,17 +581,6 @@ void wipePasswordScratch() {
   _pwScratch.clear();
 }
 
-/// The 4 little-endian bytes of the 32-bit [p] ( /P rides in the key
-/// derivation ).
-List<int> _int32LE(int p) {
-  final v = p & 0xFFFFFFFF;
-  return [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
-}
-
-
-
-
-
 
 /// The answer of one password check: which side the password opens and
 /// the file key when it does. The password never rides in it.
