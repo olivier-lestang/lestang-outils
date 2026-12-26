@@ -68,7 +68,14 @@ A Windows build opts into the backend with LESTANG_WINML_OCR=ON, CMake
 3.21 or later and the pinned Windows ML package in CMAKE_PREFIX_PATH.
 The default build does not find or link the Windows ML package.
 
-The device probe also accepts --provider gpu and --ep <name>. It reports
+The device probe also accepts --provider gpu, --ep <name>, --device <index>
+and --list-devices. It prints every EP device returned by GetEpDevices,
+including multiple CPU, GPU and NPU entries, with hardware_kind and counts.
+The index is the available device index printed by the probe. Automatic
+GPU selection is logged as gpu_device_auto=1; use --device for a
+reproducible benchmark. The API does not distinguish integrated, discrete
+or external GPUs and does not prove physical CPU or NPU topology. NPU
+inference is not implemented in this lot. The probe reports
 gpu_unavailable, gpu_ep_required or gpu_fallback instead of claiming a
 GPU speedup. It does not convert or pin an FP16 model. GPU FP16 still
 requires a separate numerical, Paddle parity and OCR accuracy gate, plus

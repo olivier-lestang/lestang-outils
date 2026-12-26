@@ -1,7 +1,9 @@
 // Lot 613: a small Windows ML probe. It enumerates EP devices once and,
 // when a model is supplied, creates a session and reports the EP devices
-// selected for its inputs. GPU mode never claims acceleration without an
-// active GPU device on the session inputs. It does not change the app.
+// selected for its inputs. Every available device is printed, including
+// multiple CPUs, GPUs and NPUs returned by the runtime. GPU mode never
+// claims acceleration without an active GPU device on the session inputs.
+// It does not change the app.
 #include <winml/onnxruntime_cxx_api.h>
 
 #include <cstring>
@@ -13,6 +15,23 @@
 namespace {
 
 const char* Nullable(const char* value) { return value ? value : "null"; }
+
+const char* HardwareKind(OrtHardwareDeviceType type) {
+  switch (type) {
+    case OrtHardwareDeviceType_CPU: return "cpu";
+    case OrtHardwareDeviceType_GPU: return "gpu";
+    case OrtHardwareDeviceType_NPU: return "npu";
+    default: return "unknown";
+  }
+}
+
+bool SameHardware(const Ort::ConstEpDevice& left,
+                  const Ort::ConstEpDevice& right) {
+  const auto a = left.Device();
+  const auto b = right.Device();
+  return a.Type() == b.Type() && a.VendorId() == b.VendorId() &&
+         a.DeviceId() == b.DeviceId();
+}
 
 std::wstring EpNameW(const Ort::ConstEpDevice& device) {
   const char* name = device.EpName();
@@ -27,6 +46,7 @@ void PrintDevice(const Ort::ConstEpDevice& device, size_t index,
             << " ep=" << Nullable(device.EpName())
             << " ep_vendor=" << Nullable(device.EpVendor())
             << " hardware_type=" << static_cast<int>(hardware.Type())
+            << " hardware_kind=" << HardwareKind(hardware.Type())
             << " vendor=" << Nullable(hardware.Vendor())
             << " vendor_id=0x" << std::hex << hardware.VendorId()
             << " device_id=0x" << hardware.DeviceId() << std::dec << '\n';
@@ -89,6 +109,9 @@ int wmain(int argc, wchar_t* argv[]) {
     std::wstring provider = L"cpu";
     std::wstring ep;
     std::wstring model;
+    std::wstring device_arg;
+    bool device_requested = false;
+    bool list_devices = false;
     for (int i = 1; i < argc; ++i) {
       const std::wstring arg(argv[i]);
       if (arg == L"--provider" && i + 1 < argc) {
@@ -97,9 +120,15 @@ int wmain(int argc, wchar_t* argv[]) {
         ep = argv[++i];
       } else if (arg == L"--model" && i + 1 < argc) {
         model = argv[++i];
+      } else if (arg == L"--device" && i + 1 < argc) {
+        device_requested = true;
+        device_arg = argv[++i];
+      } else if (arg == L"--list-devices") {
+        list_devices = true;
       } else {
         std::cerr << "usage: pdf_ocr_winml_probe --provider cpu|gpu "
-                     "[--ep <name>] [--model <path.onnx>]\n";
+                     "[--ep <name>] [--device <index>] [--model <path.onnx>] "
+                     "[--list-devices]\n";
         return 64;
       }
     }
@@ -113,13 +142,62 @@ int wmain(int argc, wchar_t* argv[]) {
     std::cout << "winml_probe=ok\n";
     std::cout << "ort_version=" << Ort::GetVersionString() << '\n';
     std::cout << "ep_device_count=" << devices.size() << '\n';
+    size_t cpu_count = 0;
+    size_t gpu_count = 0;
+    size_t npu_count = 0;
+    size_t unknown_count = 0;
     for (size_t i = 0; i < devices.size(); ++i) {
       PrintDevice(devices[i], i, "available");
+      switch (devices[i].Device().Type()) {
+        case OrtHardwareDeviceType_CPU: ++cpu_count; break;
+        case OrtHardwareDeviceType_GPU: ++gpu_count; break;
+        case OrtHardwareDeviceType_NPU: ++npu_count; break;
+        default: ++unknown_count; break;
+      }
+    }
+    std::cout << "cpu_ep_device_count=" << cpu_count << "\n";
+    std::cout << "gpu_ep_device_count=" << gpu_count << "\n";
+    std::cout << "npu_ep_device_count=" << npu_count << "\n";
+    std::cout << "unknown_ep_device_count=" << unknown_count << "\n";
+    if (list_devices) {
+      std::cout << "device_list=ok\n";
+      return 0;
+    }
+
+    size_t device_index = 0;
+    if (device_requested) {
+      try {
+        size_t consumed = 0;
+        const unsigned long parsed = std::stoul(device_arg, &consumed);
+        if (consumed != device_arg.size() || parsed >= devices.size()) {
+          std::cerr << "winml_probe=error invalid_device_index\n";
+          return 64;
+        }
+        device_index = static_cast<size_t>(parsed);
+      } catch (const std::exception&) {
+        std::cerr << "winml_probe=error invalid_device_index\n";
+        return 64;
+      }
     }
 
     std::vector<Ort::ConstEpDevice> selected_devices;
     std::wstring selected_ep = ep;
-    if (provider == L"cpu") {
+    if (device_requested) {
+      const auto& selected = devices[device_index];
+      const auto type = selected.Device().Type();
+      const auto selected_name = EpNameW(selected);
+      if ((provider == L"cpu" &&
+           (type != OrtHardwareDeviceType_CPU ||
+            selected_name != L"CPUExecutionProvider" ||
+            (!ep.empty() && selected_name != ep))) ||
+          (provider == L"gpu" && type != OrtHardwareDeviceType_GPU) ||
+          (provider == L"gpu" && !ep.empty() && selected_name != ep)) {
+        std::cerr << "winml_probe=error device_selection_mismatch\n";
+        return 64;
+      }
+      selected_ep = selected_name;
+      selected_devices.push_back(selected);
+    } else if (provider == L"cpu") {
       selected_devices = SelectCpu(devices);
     } else {
       const auto gpu_ep_names = GpuEpNames(devices);
@@ -147,6 +225,23 @@ int wmain(int argc, wchar_t* argv[]) {
       return 3;
     }
 
+    size_t selected_index = device_requested ? device_index : devices.size();
+    if (provider == L"gpu" && !device_requested) {
+      for (size_t i = 0; i < devices.size(); ++i) {
+        if (devices[i].Device().Type() == OrtHardwareDeviceType_GPU &&
+            EpNameW(devices[i]) == selected_ep) {
+          selected_index = i;
+          break;
+        }
+      }
+    }
+    if (selected_index < devices.size()) {
+      std::cout << "selected_device_index=" << selected_index << "\n";
+    }
+    if (provider == L"gpu" && !device_requested) {
+      std::cout << "gpu_device_auto=1\n";
+    }
+
     if (model.empty()) {
       std::cout << "session=not_requested\n";
       return 0;
@@ -166,7 +261,8 @@ int wmain(int argc, wchar_t* argv[]) {
       PrintDevice(input_devices[i], i, "session_input");
       if (provider == L"gpu" &&
           input_devices[i].Device().Type() == OrtHardwareDeviceType_GPU &&
-          EpNameW(input_devices[i]) == selected_ep) {
+          EpNameW(input_devices[i]) == selected_ep &&
+          SameHardware(input_devices[i], selected_devices.front())) {
         gpu_active = true;
       }
     }

@@ -43,6 +43,13 @@ jobs:
             $lines = Get-Content $log | Select-Object -First 60
             foreach ($line in $lines) { Write-Host "::error::$line" }
           }
+      - name: List all Windows ML EP devices
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_probe.exe"
+          & $exe --list-devices
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Create a WinML CPU session
         shell: pwsh
         run: |

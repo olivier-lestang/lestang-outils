@@ -32,10 +32,15 @@ constraints before the backend is connected.
 
 ## Probe
 
-The probe enumerates the available EP devices and prints their provider,
-vendor and hardware identifiers. With --model it creates a CPU session from
-the pinned detection model and reports the EP devices selected for its
-inputs. A missing CPU provider or a session failure is an explicit error.
+The probe enumerates every EP device returned by GetEpDevices and prints
+its provider, vendor, hardware identifiers and hardware kind (CPU, GPU,
+NPU or unknown). --list-devices exits after this diagnostic. --device
+<index> selects an exact available device; automatic GPU selection is
+logged explicitly. With --model it creates a session from the pinned
+detection model and reports the EP devices selected for its inputs. A
+missing CPU provider or a session failure is an explicit error. The API
+does not distinguish integrated, discrete or external GPUs and does not
+prove physical CPU or NPU topology.
 
 The workflow restores the pinned NuGet package on a Windows hosted runner,
 builds the probe and creates a real CPU session. It does not claim GPU
@@ -70,5 +75,7 @@ availability or GPU acceleration.
 - The thin Dart bridge is opt-in with OCR_WINML=1. The CMake option
   LESTANG_WINML_OCR=ON isolates the C++20 backend from the C++17 runner.
 - The GPU probe selects an identifiable GPU EP and checks the session input
-  devices. Unavailable, ambiguous or fallback outcomes are reported honestly.
-  No FP16 model is converted, pinned or activated by these units.
+  devices, including vendor and device IDs when several GPUs share an EP.
+  Unavailable, ambiguous or fallback outcomes are reported honestly.
+  Every returned CPU, GPU and NPU entry is listed; NPU inference remains
+  outside this unit. No FP16 model is converted, pinned or activated.
