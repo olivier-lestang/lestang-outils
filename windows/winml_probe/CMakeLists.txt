@@ -45,8 +45,25 @@ add_custom_command(TARGET pdf_ocr_winml_backend_probe POST_BUILD
   COMMAND_EXPAND_LISTS
   VERBATIM)
 
+add_executable(pdf_ocr_winml_dml_api_probe
+  "${CMAKE_CURRENT_SOURCE_DIR}/dml_api_probe.cpp")
+target_link_libraries(pdf_ocr_winml_dml_api_probe PRIVATE
+  WindowsML::Api
+  WindowsML::OnnxRuntime)
+
+if(MSVC)
+  target_compile_options(pdf_ocr_winml_dml_api_probe PRIVATE /W4 /WX /EHsc)
+endif()
+
+add_custom_command(TARGET pdf_ocr_winml_dml_api_probe POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    $<TARGET_RUNTIME_DLLS:pdf_ocr_winml_dml_api_probe>
+    $<TARGET_FILE_DIR:pdf_ocr_winml_dml_api_probe>
+  COMMAND_EXPAND_LISTS
+  VERBATIM)
+
 if(WINML_RUNTIME_FILES)
-  foreach(probe_target IN ITEMS pdf_ocr_winml_probe pdf_ocr_winml_backend_probe)
+  foreach(probe_target IN ITEMS pdf_ocr_winml_probe pdf_ocr_winml_backend_probe pdf_ocr_winml_dml_api_probe)
     add_custom_command(TARGET ${probe_target} POST_BUILD
       COMMAND ${CMAKE_COMMAND} -E copy_if_different
         ${WINML_RUNTIME_FILES}
@@ -54,4 +71,15 @@ if(WINML_RUNTIME_FILES)
       COMMAND_EXPAND_LISTS
       VERBATIM)
   endforeach()
+endif()
+
+add_executable(pdf_ocr_winml_appcontainer_probe
+  "${CMAKE_CURRENT_SOURCE_DIR}/appcontainer_probe.cpp")
+target_link_libraries(pdf_ocr_winml_appcontainer_probe PRIVATE
+  userenv.lib
+  onecoreuap.lib
+  advapi32.lib)
+
+if(MSVC)
+  target_compile_options(pdf_ocr_winml_appcontainer_probe PRIVATE /W4 /WX /EHsc)
 endif()
