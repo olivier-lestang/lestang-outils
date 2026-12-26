@@ -40,8 +40,9 @@ jobs:
         run: |
           $log = Join-Path $env:RUNNER_TEMP 'winml-probe.log'
           if (Test-Path $log) {
-            $lines = Get-Content $log | Select-Object -First 60
-            foreach ($line in $lines) { Write-Host "::error::$line" }
+            $lines = Get-Content $log
+            $lines | Select-Object -Last 120 | ForEach-Object { Write-Host $_ }
+            $lines | Select-String -Pattern 'error C[0-9]+|error LNK[0-9]+|Build FAILED' | ForEach-Object { Write-Host "::error::$($_.Line)" }
           }
       - name: List all Windows ML EP devices
         shell: pwsh
