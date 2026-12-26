@@ -6,8 +6,15 @@ set "WINML_VERSION=2.6.93"
 set "WINML_ROOT=%USERPROFILE%\Downloads\winml-%WINML_VERSION%"
 set "WINML_ARCHIVE=%USERPROFILE%\Downloads\Microsoft.Windows.AI.MachineLearning.%WINML_VERSION%.zip"
 
+if not exist "%WINML_ARCHIVE%" (
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Invoke-WebRequest -Uri 'https://www.nuget.org/api/v2/package/Microsoft.Windows.AI.MachineLearning/%WINML_VERSION%' -OutFile '%WINML_ARCHIVE%'"
+  if errorlevel 1 exit /b 1
+)
+
+rem Windows 10 1803+ provides tar.exe with ZIP support.
 if not exist "%WINML_ROOT%\build\cmake" (
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Invoke-WebRequest -Uri 'https://www.nuget.org/api/v2/package/Microsoft.Windows.AI.MachineLearning/%WINML_VERSION%' -OutFile '%WINML_ARCHIVE%'; Expand-Archive -Path '%WINML_ARCHIVE%' -DestinationPath '%WINML_ROOT%' -Force"
+  if not exist "%WINML_ROOT%" mkdir "%WINML_ROOT%"
+  tar.exe -xf "%WINML_ARCHIVE%" -C "%WINML_ROOT%"
   if errorlevel 1 exit /b 1
 )
 
