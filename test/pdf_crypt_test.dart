@@ -12,7 +12,6 @@ import 'dart:typed_data';
 import 'package:convert/convert.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/features/pdf_crypt/pdf_crypt.dart';
-import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives_native.dart';
 import 'dart:convert';
 import 'package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives.dart';
 
