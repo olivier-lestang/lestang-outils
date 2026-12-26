@@ -42,6 +42,20 @@ missing CPU provider or a session failure is an explicit error. The API
 does not distinguish integrated, discrete or external GPUs and does not
 prove physical CPU or NPU topology.
 
+When several GPU devices share an EP name, the
+[ORT 1.30.1 GetEpDeviceForInputs implementation](https://raw.githubusercontent.com/microsoft/onnxruntime/v1.30.1/onnxruntime/core/session/inference_session.cc)
+returns the first available device with that EP name; it does not identify
+the physical adapter used by the session. In that case
+the probe prints `gpu_device_verification=unavailable_shared_ep` and
+`gpu_fallback=unknown`, then exits with code 6. It does not claim either GPU
+acceleration or fallback from that ambiguous result.
+
+The `--dml-adapter-check` diagnostic creates a separate DirectML command
+queue for the requested DXGI adapter and compares its D3D12 adapter LUID with
+the Windows ML metadata. It does not run inference and does not prove the
+adapter of a session created through `AppendExecutionProvider_V2`. Any move
+of the production backend to the legacy DML API is a separate decision.
+
 The workflow restores the pinned NuGet package on a Windows hosted runner,
 builds the probe and creates a real CPU session. It does not claim GPU
 availability or GPU acceleration.
@@ -76,6 +90,8 @@ availability or GPU acceleration.
   LESTANG_WINML_OCR=ON isolates the C++20 backend from the C++17 runner.
 - The GPU probe selects an identifiable GPU EP and checks the session input
   devices, including vendor and device IDs when several GPUs share an EP.
-  Unavailable, ambiguous or fallback outcomes are reported honestly.
+  If the EP name is shared, the result is `gpu_device_unverified` (exit 6)
+  rather than a proven fallback or acceleration. The separate DML LUID
+  diagnostic verifies only its own command queue, not the V2 session adapter.
   Every returned CPU, GPU and NPU entry is listed; NPU inference remains
   outside this unit. No FP16 model is converted, pinned or activated.

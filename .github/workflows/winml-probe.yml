@@ -71,7 +71,7 @@ jobs:
           & $exe --provider gpu --model "$PWD/assets/ocr/ppocrv6_small_det.onnx"
           $code = $LASTEXITCODE
           if ($code -eq 0) { exit 0 }
-          if ($code -eq 3 -or $code -eq 4 -or $code -eq 5) {
+          if ($code -eq 3 -or $code -eq 4 -or $code -eq 5 -or $code -eq 6) {
             Write-Host "gpu_not_validated code=$code"
             exit 0
           }

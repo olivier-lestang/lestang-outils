@@ -2,8 +2,10 @@
 // when a model is supplied, creates a session and reports the EP devices
 // selected for its inputs. Every available device is printed, including
 // multiple CPUs, GPUs and NPUs returned by the runtime. Device metadata and
-// EP options are printed to diagnose adapter selection. GPU mode never claims
-// acceleration without an active GPU device on the session inputs.
+// EP options are printed to diagnose adapter selection. When several GPUs
+// share an EP name, GetEpDeviceForInputs cannot identify the physical adapter;
+// GPU mode then reports an unverified outcome instead of claiming acceleration
+// or fallback.
 // It does not change the app.
 #include <winml/onnxruntime_cxx_api.h>
 #include <winml/dml_provider_factory.h>
@@ -184,6 +186,19 @@ std::vector<Ort::ConstEpDevice> SelectGpu(
     }
   }
   return selected;
+}
+
+size_t CountGpuDevicesForEp(
+    const std::vector<Ort::ConstEpDevice>& devices,
+    const std::wstring& ep) {
+  size_t count = 0;
+  for (const auto& device : devices) {
+    if (device.Device().Type() == OrtHardwareDeviceType_GPU &&
+        EpNameW(device) == ep) {
+      ++count;
+    }
+  }
+  return count;
 }
 
 }  // namespace
@@ -373,6 +388,15 @@ int wmain(int argc, wchar_t* argv[]) {
           SameHardware(input_devices[i], selected_devices.front())) {
         gpu_active = true;
       }
+    }
+    if (provider == L"gpu" &&
+        CountGpuDevicesForEp(devices, selected_ep) > 1) {
+      // GetEpDeviceForInputs returns the first available device with this EP
+      // name, so it cannot prove which physical adapter this session uses.
+      std::cout << "gpu_device_unverified=1\n";
+      std::cout << "gpu_device_verification=unavailable_shared_ep\n";
+      std::cout << "gpu_fallback=unknown\n";
+      return 6;
     }
     if (provider == L"gpu" && !gpu_active) {
       std::cout << "gpu_fallback=1\n";

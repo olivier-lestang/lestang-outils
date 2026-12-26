@@ -77,6 +77,11 @@ reproducible benchmark. The API does not distinguish integrated, discrete
 or external GPUs and does not prove physical CPU or NPU topology. NPU
 inference is not implemented in this lot. The probe reports
 gpu_unavailable, gpu_ep_required or gpu_fallback instead of claiming a
-GPU speedup. It does not convert or pin an FP16 model. GPU FP16 still
-requires a separate numerical, Paddle parity and OCR accuracy gate, plus
-validation inside the existing AppContainer OCR worker.
+GPU speedup. When several GPUs share an EP name, ORT's session-input EP
+lookup is ambiguous: the probe prints gpu_device_unverified=1 and
+gpu_fallback=unknown, then exits 6 rather than guessing the adapter.
+--dml-adapter-check verifies the LUID of a separate DirectML command queue;
+it does not prove the adapter of a V2 session and does not run inference.
+It does not convert or pin an FP16 model. GPU FP16 still requires a separate
+numerical, Paddle parity and OCR accuracy gate, plus validation inside the
+existing AppContainer OCR worker.
