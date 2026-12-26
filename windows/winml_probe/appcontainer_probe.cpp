@@ -60,33 +60,6 @@ int SetupError(const wchar_t* operation, unsigned long code) {
   return 70;
 }
 
-void FreeSidArray(PSID* sids, DWORD count) {
-  if (!sids) return;
-  for (DWORD i = 0; i < count; ++i) {
-    if (sids[i]) LocalFree(sids[i]);
-  }
-  LocalFree(sids);
-}
-
-bool GetCapabilitySidFromName(PCWSTR name, PSID* result) {
-  PSID* group_sids = nullptr;
-  DWORD group_count = 0;
-  PSID* capability_sids = nullptr;
-  DWORD capability_count = 0;
-  if (!DeriveCapabilitySidsFromName(name, &group_sids, &group_count,
-                                    &capability_sids, &capability_count)) {
-    return false;
-  }
-  FreeSidArray(group_sids, group_count);
-  if (capability_count != 1 || !capability_sids || !capability_sids[0]) {
-    FreeSidArray(capability_sids, capability_count);
-    return false;
-  }
-  *result = capability_sids[0];
-  LocalFree(capability_sids);
-  return true;
-}
-
 bool DuplicateStandardHandle(HANDLE source, HANDLE* destination) {
   if (!source || source == INVALID_HANDLE_VALUE) return false;
   return DuplicateHandle(GetCurrentProcess(), source, GetCurrentProcess(),
@@ -180,8 +153,12 @@ int wmain(int argc, wchar_t* argv[]) {
   SID_AND_ATTRIBUTES capability = {};
   LocalMemoryCleanup package_sid_cleanup;
   if (package_query) {
-    if (!GetCapabilitySidFromName(L"packageQuery", &package_query_sid)) {
-      return SetupError(L"DeriveCapabilitySidsFromName", GetLastError());
+    // The Windows AppSDK.ML documentation names the packageQuery SID
+    // explicitly. DeriveCapabilitySidsFromName is not needed here.
+    if (!ConvertStringSidToSidW(
+            L"S-1-15-3-1024-1962849891-688487262-3571417821-3628679630-802580238-1922556387-206211640-3335523193",
+            &package_query_sid)) {
+      return SetupError(L"ConvertStringSidToSidPackageQuery", GetLastError());
     }
     package_sid_cleanup.value = package_query_sid;
     capability.Sid = package_query_sid;
