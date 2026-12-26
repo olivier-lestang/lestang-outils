@@ -3,6 +3,7 @@
 #
 #   .\tools\ocr_bench\run.ps1 -Doc "$HOME\Downloads\invoice.pdf" -GpuDevice 1
 #   .\tools\ocr_bench\run.ps1 -Doc "a.pdf", "b.pdf" -Pages 1,2 -NoBuild
+#   .\tools\ocr_bench\run.ps1 -Doc "a.pdf" -GpuDevice 1 -GpuVariant io16 -NoBuild
 #
 # The default build is Release so the latency is meaningful. Use
 # -Configuration Debug only for a smoke test. The build is opt-in because
@@ -18,6 +19,7 @@ param(
   [int]$Cap = 4000,
   [int]$CpuDevice = 0,
   [int]$GpuDevice = 1,
+  [ValidateSet("io32", "io16")][string]$GpuVariant = "io32",
   [int]$Warmup = 3,
   [int]$Iterations = 10,
   [ValidateSet("Debug", "Release")][string]$Configuration = "Release",
@@ -86,12 +88,13 @@ for ($i = 0; $i -lt $docs.Count; $i++) {
   $env:OCR_BENCH_CAP = "$Cap"
   $env:OCR_BENCH_CPU_DEVICE = "$CpuDevice"
   $env:OCR_BENCH_GPU_DEVICE = "$GpuDevice"
+  $env:OCR_BENCH_GPU_VARIANT = $GpuVariant
   $env:OCR_BENCH_WARMUP = "$Warmup"
   $env:OCR_BENCH_ITERATIONS = "$Iterations"
   $env:OCR_BENCH_OUT = $metrics
   $env:OCR_BENCH_DIFF = $differences
   if ($Dpi -gt 0) { $env:OCR_BENCH_DPI = "$Dpi" } else { Remove-Item Env:OCR_BENCH_DPI -ErrorAction SilentlyContinue }
-  Write-Host "==> benchmarking $d (CPU device $CpuDevice, GPU device $GpuDevice)"
+  Write-Host "==> benchmarking $d (CPU device $CpuDevice, GPU device $GpuDevice, GPU variant $GpuVariant)"
   $proc = $null
   try {
     $proc = Start-Process -FilePath $exePath -ArgumentList '--ocr-bench' -PassThru
@@ -139,7 +142,8 @@ for ($i = 0; $i -lt $docs.Count; $i++) {
     }
   } finally {
     Remove-Item Env:OCR_BENCH_DOC, Env:OCR_BENCH_PAGES, Env:OCR_BENCH_CAP, `
-      Env:OCR_BENCH_CPU_DEVICE, Env:OCR_BENCH_GPU_DEVICE, Env:OCR_BENCH_WARMUP, `
+      Env:OCR_BENCH_CPU_DEVICE, Env:OCR_BENCH_GPU_DEVICE, `
+      Env:OCR_BENCH_GPU_VARIANT, Env:OCR_BENCH_WARMUP, `
       Env:OCR_BENCH_ITERATIONS, Env:OCR_BENCH_DPI, Env:OCR_BENCH_OUT, `
       Env:OCR_BENCH_DIFF -ErrorAction SilentlyContinue
     if ($null -ne $proc -and -not $proc.HasExited) { $proc.Kill() }

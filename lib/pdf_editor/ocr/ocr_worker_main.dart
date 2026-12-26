@@ -161,6 +161,12 @@ Future<void> runOcrWorker(List<String> args) async {
   /* Lot 613 benchmark engines live only in this diagnostic worker. The
      production engine above keeps its original CPU/default behavior. */
   String? benchmarkKey;
+
+/* The diagnostic GPU variant is process-wide: io32 keeps the existing
+   FP32-I/O assets, io16 selects the FP16-I/O control models. Production
+   OCR never reads this variable. */
+String get ocrBenchmarkGpuVariant =>
+    Platform.environment['OCR_BENCH_GPU_VARIANT'] == 'io16' ? 'io16' : 'io32';
   OcrEngine? benchmarkCpuEngine;
   OcrEngine? benchmarkGpuEngine;
   OcrWinmlRunner? benchmarkCpuRunner;
@@ -236,7 +242,7 @@ Future<void> runOcrWorker(List<String> args) async {
 
   Future<Map<String, dynamic>> buildBenchmarkEngines(
       int cpuDevice, int gpuDevice) async {
-    final key = '$cpuDevice/$gpuDevice';
+    final key = '$cpuDevice/$gpuDevice/${ocrBenchmarkGpuVariant}';
     if (benchmarkKey == key && benchmarkError != null) {
       return {'ok': false, 'error': benchmarkError};
     }
@@ -262,8 +268,11 @@ Future<void> runOcrWorker(List<String> args) async {
     try {
       final cpuDet = await _verifiedAsset(ocrDetFile);
       final cpuRec = await _verifiedAsset(ocrBaseRecFile);
-      final gpuDet = await _verifiedAsset(ocrBenchmarkFp16DetFile);
-      final gpuRec = await _verifiedAsset(ocrBenchmarkFp16RecFile);
+      final io16 = ocrBenchmarkGpuVariant == 'io16';
+      final gpuDet = await _verifiedAsset(
+          io16 ? ocrBenchmarkFp16Io16DetFile : ocrBenchmarkFp16DetFile);
+      final gpuRec = await _verifiedAsset(
+          io16 ? ocrBenchmarkFp16Io16RecFile : ocrBenchmarkFp16RecFile);
       final yml = await _verifiedAsset(ocrBaseDictFile);
       if (cpuDet == null || cpuRec == null || gpuDet == null ||
           gpuRec == null || yml == null) {
@@ -307,6 +316,7 @@ Future<void> runOcrWorker(List<String> args) async {
       benchmarkGpuInfo = gpuInfo;
       benchmarkError = null;
       wlog('benchmark engines ready cpuDevice=$cpuDevice gpuDevice=$gpuDevice '
+          'gpuVariant=${ocrBenchmarkGpuVariant} '
           'gpuDmlNodes=${gpuInfo['det_dml_nodes']}/'
           '${gpuInfo['rec_dml_nodes']}');
       return {'ok': true};
@@ -440,6 +450,7 @@ Future<void> runOcrWorker(List<String> args) async {
             'words': wordsOf(cpuLast),
           },
           'gpu': <String, dynamic>{
+            'variant': ocrBenchmarkGpuVariant,
             'provider': benchmarkGpuInfo,
             'samples': gpuSamples,
             'words': wordsOf(gpuLast),

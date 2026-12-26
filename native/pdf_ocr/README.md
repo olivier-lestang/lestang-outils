@@ -59,6 +59,11 @@ supplied ONNX model. ADR 0020 records the deployment and validation limits.
 The native CPU backend lives in pdf_ocr_winml.h/.cpp. It creates both
 sessions from verified ONNX bytes, runs the two inference callbacks and
 keeps output tensors borrowed until the next inference or release.
+
+The benchmark-only creation entry point also accepts FP16-I/O diagnostic
+graphs: it converts float inputs to the graph FP16 boundary and FP16 outputs
+back to float. The production entry point still requires FP32 graph I/O and
+never converts tensor elements.
 pdf_ocr_winml_backend_probe.cpp executes detection and recognition on
 synthetic tensors; it is not the application OCR smoke test.
 

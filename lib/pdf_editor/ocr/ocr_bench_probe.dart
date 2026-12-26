@@ -33,6 +33,7 @@ class OcrBenchConfig {
     required this.warmup,
     required this.iterations,
     this.dpi,
+    this.gpuVariant = 'io32',
   });
 
   final String doc;
@@ -45,6 +46,7 @@ class OcrBenchConfig {
   final int warmup;
   final int iterations;
   final double? dpi;
+  final String gpuVariant;
 
   double rasterScale(double widthPt, double heightPt) {
     final pinned = dpi;
@@ -90,6 +92,8 @@ OcrBenchConfig? ocrBenchConfig(Map<String, String> env) {
     iterations:
         _ocrBenchInt(env, 'OCR_BENCH_ITERATIONS', 10).clamp(1, 100).toInt(),
     dpi: dpi != null && dpi > 0 ? dpi : null,
+    gpuVariant:
+        env['OCR_BENCH_GPU_VARIANT'] == 'io16' ? 'io16' : 'io32',
   );
 }
 
@@ -164,6 +168,7 @@ Future<int> runOcrBenchOnce() async {
     stderr.writeln('usage: $kOcrBenchArg with OCR_BENCH_DOC=<file.pdf>');
     return 64;
   }
+  final gpuHypothesis = 'gpu_fp16_${cfg.gpuVariant}';
   WidgetsFlutterBinding.ensureInitialized();
   PdfRenderClient? renderClient;
   OcrWorkerClient? worker;
@@ -287,6 +292,7 @@ Future<int> runOcrBenchOnce() async {
           'samples': measurements.cpuSamples,
         },
         'gpu': <String, dynamic>{
+          'variant': cfg.gpuVariant,
           'provider': gpuMap['provider'],
           'summary': ocrBenchSummary(measurements.gpuSamples),
           'samples': measurements.gpuSamples,
@@ -307,7 +313,7 @@ Future<int> runOcrBenchOnce() async {
         'doc': cfg.doc,
         'page': pageNumber,
         'reference': 'cpu_fp32',
-        'hypothesis': 'gpu_fp16',
+        'hypothesis': gpuHypothesis,
         'operations': <Map<String, dynamic>>[
           for (final operation in comparison['operations'] as List)
             if (operation is Map && operation['op'] != 'equal')
@@ -327,6 +333,7 @@ Future<int> runOcrBenchOnce() async {
       'cap': cfg.cap,
       'cpuDevice': cfg.cpuDevice,
       'gpuDevice': cfg.gpuDevice,
+      'gpuVariant': cfg.gpuVariant,
       'warmup': cfg.warmup,
       'iterations': cfg.iterations,
       'pages': pageReports,
@@ -343,7 +350,7 @@ Future<int> runOcrBenchOnce() async {
         '${jsonEncode(<String, dynamic>{
           'type': 'ocr_word_differences',
           'reference': 'cpu_fp32',
-          'hypothesis': 'gpu_fp16',
+          'hypothesis': gpuHypothesis,
           'pages': differenceReports,
         })}\n',
         flush: true);

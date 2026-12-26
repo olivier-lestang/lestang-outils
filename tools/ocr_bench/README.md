@@ -85,6 +85,24 @@ python tools/ocr_bench/convert_fp16.py `
   --report (Join-Path $out 'existing_det_fp32_io.json')
 ```
 
+## Run the three configurations
+
+The A/B uses two benchmark invocations with the same CPU FP32 reference.
+The GPU variant is selected with `-GpuVariant` (default `io32`):
+
+```powershell
+.\tools\ocr_bench\run.ps1 -Doc "a.pdf" -GpuDevice 1 -GpuVariant io32
+.\tools\ocr_bench\run.ps1 -Doc "a.pdf" -GpuDevice 1 -GpuVariant io16 -NoBuild
+```
+
+OCR_BENCH_GPU_VARIANT selects the diagnostic GPU assets in the confined
+worker. io32 keeps the existing FP32-I/O assets and behavior. io16 selects
+the committed FP16-I/O control models. The native benchmark bridge converts
+float inputs to the graph FP16 boundary and FP16 outputs back to float only
+for this diagnostic variant. Reports label the hypothesis `gpu_fp16_io32` or
+`gpu_fp16_io16`, and benchmark provider JSON includes the graph I/O element
+types.
+
 ## CI artifact
 
 The `winml-probe` workflow generates the four diagnostic models and their
