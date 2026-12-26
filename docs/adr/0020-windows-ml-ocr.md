@@ -56,8 +56,12 @@ the Windows ML metadata. It does not run inference and does not prove the
 adapter of a session created through `AppendExecutionProvider_V2`.
 `--dml-session-check` requires an explicit device and model, reuses that
 verified legacy queue to create a real session, and prints its input count.
-It still does not run inference or validate the V2 production path. Any move
-of the production backend to the legacy DML API is a separate decision.
+`--dml-inference-check` additionally requires explicit input dimensions. It
+runs one synthetic inference, prints output shapes and EP graph assignments,
+and exits 7 when no DML-assigned node is reported. The legacy queue is
+borrowed from SessionOptions in ORT 1.30.1 and must not be released through
+a ComPtr. Neither diagnostic benchmarks or validates the V2 production path.
+Any move of the production backend to the legacy DML API is a separate decision.
 
 The workflow restores the pinned NuGet package on a Windows hosted runner,
 builds the probe and creates a real CPU session. It does not claim GPU

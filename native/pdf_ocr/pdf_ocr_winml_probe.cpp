@@ -7,6 +7,8 @@
 // GPU mode then reports an unverified outcome instead of claiming acceleration
 // or fallback. --dml-session-check also creates a session on the verified
 // legacy DirectML queue; it does not validate AppendExecutionProvider_V2.
+// --dml-inference-check also runs one synthetic inference on that queue and
+// reports output shapes and EP graph assignments without benchmarking.
 // It does not change the app.
 #include <winml/onnxruntime_cxx_api.h>
 #include <winml/dml_provider_factory.h>
@@ -15,6 +17,8 @@
 
 #include <cstring>
 #include <cstdint>
+#include <array>
+#include <limits>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -88,9 +92,119 @@ void ThrowOrtError(OrtStatus* status, const char* operation) {
   throw std::runtime_error(std::string(operation) + ": " + copy);
 }
 
+
+bool ParsePositiveDimension(const std::wstring& text, int* value) {
+  try {
+    size_t consumed = 0;
+    const int parsed = std::stoi(text, &consumed);
+    if (consumed != text.size() || parsed <= 0) return false;
+    *value = parsed;
+    return true;
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+
+size_t CheckedInputElementCount(int width, int height) {
+  if (width <= 0 || height <= 0) {
+    throw std::invalid_argument("input dimensions must be positive");
+  }
+  const size_t w = static_cast<size_t>(width);
+  const size_t h = static_cast<size_t>(height);
+  const size_t max = std::numeric_limits<size_t>::max();
+  if (w > max / 3 || h > max / (3 * w)) {
+    throw std::overflow_error("input tensor is too large");
+  }
+  return 3 * w * h;
+}
+
+size_t RunDmlInference(Ort::Session& session, int width, int height) {
+  if (session.GetInputCount() != 1) {
+    throw std::runtime_error("inference probe requires one model input");
+  }
+  const auto input_info =
+      session.GetInputTypeInfo(0).GetTensorTypeAndShapeInfo();
+  if (input_info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+      !input_info.HasShape()) {
+    throw std::runtime_error("inference probe requires a shaped float input");
+  }
+  const auto model_shape = input_info.GetShape();
+  if (model_shape.size() != 4) {
+    throw std::runtime_error("inference probe requires a rank-4 input");
+  }
+  std::array<int64_t, 4> input_shape = {
+      1, 3, static_cast<int64_t>(height), static_cast<int64_t>(width)};
+  for (size_t i = 0; i < input_shape.size(); ++i) {
+    if (model_shape[i] > 0 && model_shape[i] != input_shape[i]) {
+      throw std::runtime_error(
+          "model input shape does not match requested dimensions");
+    }
+  }
+
+  size_t dml_nodes = 0;
+  size_t total_nodes = 0;
+  const auto assignments = session.GetEpGraphAssignmentInfo();
+  for (const auto& subgraph : assignments) {
+    const size_t count = subgraph.GetNodes().size();
+    total_nodes += count;
+    if (subgraph.GetEpName() == "DmlExecutionProvider") dml_nodes += count;
+    std::cout << "ep_assignment ep=" << subgraph.GetEpName()
+              << " nodes=" << count << '\n';
+  }
+  std::cout << "dml_assigned_nodes=" << dml_nodes << '\n';
+  std::cout << "ep_assigned_nodes_total=" << total_nodes << '\n';
+  std::cout << "gpu_provider="
+            << (dml_nodes > 0 ? "dml_assigned" : "unverified") << '\n';
+
+  const size_t input_count = CheckedInputElementCount(width, height);
+  std::vector<float> input_data(input_count, 0.0f);
+  auto memory_info =
+      Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+  auto input = Ort::Value::CreateTensor<float>(
+      memory_info, input_data.data(), input_data.size(), input_shape.data(),
+      input_shape.size());
+
+  const auto input_names = session.GetInputNames();
+  const auto output_names = session.GetOutputNames();
+  if (input_names.size() != 1 || output_names.empty()) {
+    throw std::runtime_error("inference probe requires input and output names");
+  }
+  const char* input_name_ptrs[] = {input_names[0].c_str()};
+  std::vector<const char*> output_name_ptrs;
+  output_name_ptrs.reserve(output_names.size());
+  for (const auto& name : output_names) {
+    output_name_ptrs.push_back(name.c_str());
+  }
+  Ort::RunOptions run_options(nullptr);
+  auto outputs = session.Run(run_options, input_name_ptrs, &input, 1,
+                             output_name_ptrs.data(), output_name_ptrs.size());
+  if (outputs.size() != output_names.size()) {
+    throw std::runtime_error("inference probe returned unexpected outputs");
+  }
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    std::cout << "dml_inference_output_index=" << i;
+    if (!outputs[i].IsTensor()) {
+      std::cout << " type=non_tensor\n";
+      continue;
+    }
+    const auto output_info = outputs[i].GetTensorTypeAndShapeInfo();
+    const auto output_shape = output_info.GetShape();
+    std::cout << " elements=" << output_info.GetElementCount() << " shape=";
+    for (size_t j = 0; j < output_shape.size(); ++j) {
+      if (j != 0) std::cout << 'x';
+      std::cout << output_shape[j];
+    }
+    std::cout << '\n';
+  }
+  std::cout << "dml_inference=ok\n";
+  return dml_nodes;
+}
+
 bool CheckDmlAdapter(const Ort::ConstEpDevice& selected,
                      Ort::Env* session_env = nullptr,
-                     const std::wstring* model = nullptr) {
+                     const std::wstring* model = nullptr,
+                     bool run_inference = false, int input_width = 0,
+                     int input_height = 0, bool* inference_confirmed = nullptr) {
   const auto metadata = selected.Device().Metadata();
   const char* adapter_text = metadata.GetValue("DxgiAdapterNumber");
   const char* expected_luid = metadata.GetValue("LUID");
@@ -148,6 +262,10 @@ bool CheckDmlAdapter(const Ort::ConstEpDevice& selected,
     Ort::Session session(*session_env, model->c_str(), options);
     std::cout << "dml_session=created\n";
     std::cout << "dml_session_input_count=" << session.GetInputCount() << '\n';
+    if (run_inference) {
+      const size_t dml_nodes = RunDmlInference(session, input_width, input_height);
+      if (inference_confirmed) *inference_confirmed = dml_nodes > 0;
+    }
   }
   std::cout << "dml_adapter_check=" << (matches ? "ok" : "mismatch") << '\n';
   return matches;
@@ -228,6 +346,9 @@ int wmain(int argc, wchar_t* argv[]) {
     bool list_devices = false;
     bool dml_adapter_check = false;
     bool dml_session_check = false;
+    bool dml_inference_check = false;
+    std::wstring input_width_arg;
+    std::wstring input_height_arg;
     for (int i = 1; i < argc; ++i) {
       const std::wstring arg(argv[i]);
       if (arg == L"--provider" && i + 1 < argc) {
@@ -245,10 +366,17 @@ int wmain(int argc, wchar_t* argv[]) {
         dml_adapter_check = true;
       } else if (arg == L"--dml-session-check") {
         dml_session_check = true;
+      } else if (arg == L"--dml-inference-check") {
+        dml_inference_check = true;
+      } else if (arg == L"--input-width" && i + 1 < argc) {
+        input_width_arg = argv[++i];
+      } else if (arg == L"--input-height" && i + 1 < argc) {
+        input_height_arg = argv[++i];
       } else {
         std::cerr << "usage: pdf_ocr_winml_probe --provider cpu|gpu "
                      "[--ep <name>] [--device <index>] [--model <path.onnx>] "
-                     "[--list-devices] [--dml-adapter-check] [--dml-session-check]\n";
+                     "[--list-devices] [--dml-adapter-check] [--dml-session-check] "
+                     "[--dml-inference-check --input-width <n> --input-height <n>]\n";
         return 64;
       }
     }
@@ -345,9 +473,33 @@ int wmain(int argc, wchar_t* argv[]) {
       return 3;
     }
 
-    if (dml_adapter_check && dml_session_check) {
+    const int dml_check_count =
+        (dml_adapter_check ? 1 : 0) + (dml_session_check ? 1 : 0) +
+        (dml_inference_check ? 1 : 0);
+    if (dml_check_count > 1) {
       std::cerr << "winml_probe=error dml_checks_are_exclusive\n";
       return 64;
+    }
+    if (!dml_inference_check &&
+        (!input_width_arg.empty() || !input_height_arg.empty())) {
+      std::cerr << "winml_probe=error dimensions_require_inference_check\n";
+      return 64;
+    }
+    if (dml_inference_check) {
+      int input_width = 0;
+      int input_height = 0;
+      if (provider != L"gpu" || !device_requested || model.empty() ||
+          !ParsePositiveDimension(input_width_arg, &input_width) ||
+          !ParsePositiveDimension(input_height_arg, &input_height)) {
+        std::cerr << "winml_probe=error dml_inference_requires_gpu_device_model_and_dimensions\n";
+        return 64;
+      }
+      bool inference_confirmed = false;
+      const bool adapter_ok = CheckDmlAdapter(
+          selected_devices.front(), &env, &model, true, input_width,
+          input_height, &inference_confirmed);
+      if (!adapter_ok) return 4;
+      return inference_confirmed ? 0 : 7;
     }
     if (dml_session_check) {
       if (provider != L"gpu" || !device_requested || model.empty()) {

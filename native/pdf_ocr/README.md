@@ -84,7 +84,12 @@ gpu_fallback=unknown, then exits 6 rather than guessing the adapter.
 it does not prove the adapter of a V2 session and does not run inference.
 --dml-session-check requires --device and --model. It reuses that verified
 legacy DirectML queue to create a real session and prints its input count.
-It still does not run inference or validate the V2 production path.
+--dml-inference-check additionally requires --input-width and --input-height.
+It runs one zero-filled float inference, prints output shapes and EP graph
+assignments, and exits 7 when no DmlExecutionProvider node is assigned.
+It does not benchmark or validate the V2 production path. The legacy queue
+is borrowed from SessionOptions in ORT 1.30.1 and must not be released
+through a ComPtr.
 It does not convert or pin an FP16 model. GPU FP16 still requires a separate
 numerical, Paddle parity and OCR accuracy gate, plus validation inside the
 existing AppContainer OCR worker.
