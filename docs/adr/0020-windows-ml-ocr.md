@@ -128,6 +128,17 @@ These tests do not establish Paddle parity, OCR accuracy, performance,
 FP16/INT8 pinning, production activation or AppContainer compatibility. The
 production backend is unchanged and remains CPU-only in this unit.
 
+## FP16 benchmark graph interface
+
+The ppocrv6_small_det_fp16.onnx and ppocrv6_small_rec_fp16.onnx graph
+metadata were inspected directly. Their input x and output fetch_name_0
+both use ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT (elem_type 1). Internal
+value_info tensors use FP16 (elem_type 10), with explicit casts at the
+FP32 boundaries. The float C ABI used by the benchmark is therefore
+correct for these two assets; an Ort::Float16_t I/O conversion is not
+required. This finding is limited to these two FP16 assets and is not a
+Paddle parity, OCR accuracy, INT8 or production activation result.
+
 ## Real-page benchmark decision
 
 The diagnostic benchmark is an additional, opt-in path. It does not alter the

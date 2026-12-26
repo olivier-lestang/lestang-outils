@@ -11,7 +11,7 @@ permissions:
 jobs:
   probe:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - name: Restore Windows ML 2.6.93
@@ -24,6 +24,15 @@ jobs:
           Invoke-WebRequest -Uri "https://www.nuget.org/api/v2/package/Microsoft.Windows.AI.MachineLearning/$version" -OutFile $archive
           Expand-Archive -Path $archive -DestinationPath $root -Force
           "CMAKE_PREFIX_PATH=$root/build/cmake" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "OCR_BENCH_WINML_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Set up Flutter for the benchmark export build
+        uses: ./.github/actions/flutter
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          cache: true
+          pub-cache: false
       - name: Configure the C++20 probe
         shell: pwsh
         run: |
@@ -72,6 +81,27 @@ jobs:
           $exe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_backend_probe.exe"
           & $exe --det-model "$PWD/assets/ocr/ppocrv6_small_det.onnx" --rec-model "$PWD/assets/ocr/ppocrv6_small_rec.onnx"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build the WinML benchmark runner and verify its exports
+        shell: pwsh
+        env:
+          OCR_BENCH_WINML: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          flutter pub get
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter build windows --release --no-pub
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = Join-Path $PWD 'build/windows/x64/runner/Release/LestangPdfEditor.exe'
+          if (-not (Test-Path $exe)) { throw 'missing benchmark runner' }
+          $exports = & dumpbin /exports $exe | Out-String
+          $exports | Select-String -Pattern 'pdfo_winml_'
+          if ($exports -notmatch 'pdfo_winml_create' -or
+              $exports -notmatch 'pdfo_winml_create_benchmark' -or
+              $exports -notmatch 'pdfo_winml_det' -or
+              $exports -notmatch 'pdfo_winml_rec') {
+            throw 'WinML benchmark exports are missing'
+          }
 
       - name: Probe GPU availability without claiming acceleration
         shell: pwsh
