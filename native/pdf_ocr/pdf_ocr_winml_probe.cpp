@@ -1,4 +1,4 @@
-# Lot 613: a small Windows ML probe. It enumerates EP devices once and,
+// Lot 613: a small Windows ML probe. It enumerates EP devices once and,
 // when a model is supplied, creates a CPU session and reports the EP devices
 // selected for its inputs. It does not run OCR and does not change the app.
 #include <winml/onnxruntime_cxx_api.h>
