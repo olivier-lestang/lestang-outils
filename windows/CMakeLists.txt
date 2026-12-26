@@ -131,10 +131,17 @@ endif()
 # runner, it reads the folder of the executable and nothing of the
 # repository above. The onnxruntime.dll of the project root rides
 # beside the exe, the loader of the child finds it there.
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../onnxruntime.dll")
-  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../onnxruntime.dll"
-    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
-    COMPONENT Runtime)
+# Lot 613: a WinML build deploys its own onnxruntime.dll from the pinned
+# Microsoft.Windows.AI.MachineLearning package. Installing the repository
+# copy as well would overwrite it beside the exe and the loader would then
+# bind to a runtime without the DML provider. The benchmark worker does not
+# open the legacy ORT library, so the WinML build keeps a single runtime.
+if(NOT LESTANG_WINML_OCR)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../onnxruntime.dll")
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../onnxruntime.dll"
+      DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+      COMPONENT Runtime)
+  endif()
 endif()
 
 # Copy the native assets provided by the hook/build.dart from all packages.
