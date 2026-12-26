@@ -121,9 +121,16 @@ bool CheckDmlAdapter(const Ort::ConstEpDevice& selected,
   Ort::SessionOptions options;
   ThrowOrtError(dml_api->SessionOptionsAppendExecutionProvider_DML(options, adapter),
                 "SessionOptionsAppendExecutionProvider_DML");
-  Microsoft::WRL::ComPtr<ID3D12CommandQueue> queue;
-  ThrowOrtError(dml_api->GetDMLCommandQueue(options, queue.GetAddressOf()),
+  // ORT 1.30.1 returns a borrowed queue pointer without AddRef. The
+  // SessionOptions owner keeps it alive; releasing it through ComPtr would
+  // drop the factory's reference and can crash during DML teardown.
+  ID3D12CommandQueue* queue = nullptr;
+  ThrowOrtError(dml_api->GetDMLCommandQueue(options, &queue),
                 "GetDMLCommandQueue");
+  if (!queue) {
+    std::cout << "dml_adapter_check=error missing_command_queue\n";
+    return false;
+  }
   Microsoft::WRL::ComPtr<ID3D12Device> d3d_device;
   const HRESULT hr = queue->GetDevice(IID_PPV_ARGS(&d3d_device));
   if (FAILED(hr)) {
