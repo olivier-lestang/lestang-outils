@@ -93,3 +93,12 @@ through a ComPtr.
 It does not convert or pin an FP16 model. GPU FP16 still requires a separate
 numerical, Paddle parity and OCR accuracy gate, plus validation inside the
 existing AppContainer OCR worker.
+
+## CPU/DML comparison (lot 613)
+
+The --dml-compare-check diagnostic runs the same zero-filled synthetic input
+on an explicit CPU session and the verified legacy DirectML session. It reports
+output shapes, exact-different element counts, and maximum absolute/relative
+differences. Without tolerances it is report-only. Supplying both --abs-tol
+and --rel-tol enables a numerical gate and exits 8 on a mismatch. This does
+not establish Paddle or OCR accuracy parity.

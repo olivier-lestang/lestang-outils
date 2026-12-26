@@ -102,3 +102,15 @@ availability or GPU acceleration.
   diagnostic verifies only its own command queue, not the V2 session adapter.
   Every returned CPU, GPU and NPU entry is listed; NPU inference remains
   outside this unit. No FP16 model is converted, pinned or activated.
+
+## CPU/DML comparison diagnostic
+
+The opt-in --dml-compare-check mode runs one zero-filled synthetic input on
+an explicit CPU FP32 session and the verified legacy DirectML FP32 session.
+It compares model interfaces, output shapes, tensor types and values, and
+reports exact-different element counts plus maximum absolute and relative
+differences. Without explicit tolerances it is report-only and does not claim
+numerical parity. Supplying both --abs-tol and --rel-tol enables a gate and
+returns exit code 8 when a value exceeds tolerance. This diagnostic does not
+replace Paddle parity, OCR accuracy validation, benchmarking or AppContainer
+validation, and it does not change the production backend.

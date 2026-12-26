@@ -9,6 +9,8 @@
 // legacy DirectML queue; it does not validate AppendExecutionProvider_V2.
 // --dml-inference-check also runs one synthetic inference on that queue and
 // reports output shapes and EP graph assignments without benchmarking.
+// --dml-compare-check runs the same synthetic input on CPU and DML and
+// reports numerical differences without assuming a parity tolerance.
 // It does not change the app.
 #include <winml/onnxruntime_cxx_api.h>
 #include <winml/dml_provider_factory.h>
@@ -18,6 +20,7 @@
 #include <cstring>
 #include <cstdint>
 #include <array>
+#include <cmath>
 #include <limits>
 #include <iostream>
 #include <stdexcept>
@@ -105,6 +108,20 @@ bool ParsePositiveDimension(const std::wstring& text, int* value) {
   }
 }
 
+bool ParseNonnegativeFloat(const std::wstring& text, float* value) {
+  try {
+    size_t consumed = 0;
+    const float parsed = std::stof(text, &consumed);
+    if (consumed != text.size() || !std::isfinite(parsed) || parsed < 0) {
+      return false;
+    }
+    *value = parsed;
+    return true;
+  } catch (const std::exception&) {
+    return false;
+  }
+}
+
 size_t CheckedInputElementCount(int width, int height) {
   if (width <= 0 || height <= 0) {
     throw std::invalid_argument("input dimensions must be positive");
@@ -118,7 +135,127 @@ size_t CheckedInputElementCount(int width, int height) {
   return 3 * w * h;
 }
 
-size_t RunDmlInference(Ort::Session& session, int width, int height) {
+
+void CompareWithCpu(Ort::Session& cpu_session, const Ort::Value& input,
+                    const std::vector<Ort::Value>& dml_outputs,
+                    const std::vector<std::string>& output_names,
+                    float abs_tol, float rel_tol, bool* comparison_ok) {
+  const auto cpu_input_names = cpu_session.GetInputNames();
+  const auto cpu_output_names = cpu_session.GetOutputNames();
+  if (cpu_input_names.size() != 1 || cpu_output_names != output_names) {
+    throw std::runtime_error("CPU and DML model interfaces differ");
+  }
+  if (dml_outputs.size() != output_names.size()) {
+    throw std::runtime_error("DML output count differs from model metadata");
+  }
+
+  const char* cpu_input_name_ptrs[] = {cpu_input_names[0].c_str()};
+  std::vector<const char*> cpu_output_name_ptrs;
+  cpu_output_name_ptrs.reserve(cpu_output_names.size());
+  for (const auto& name : cpu_output_names) {
+    cpu_output_name_ptrs.push_back(name.c_str());
+  }
+  Ort::RunOptions run_options(nullptr);
+  auto cpu_outputs = cpu_session.Run(
+      run_options, cpu_input_name_ptrs, &input, 1,
+      cpu_output_name_ptrs.data(), cpu_output_name_ptrs.size());
+  if (cpu_outputs.size() != dml_outputs.size()) {
+    throw std::runtime_error("CPU and DML output counts differ");
+  }
+
+  const bool has_tolerance = abs_tol >= 0 || rel_tol >= 0;
+  if (has_tolerance && (abs_tol < 0 || rel_tol < 0)) {
+    throw std::invalid_argument("both comparison tolerances are required");
+  }
+  bool all_within_tolerance = true;
+  size_t different_elements = 0;
+  size_t tolerance_mismatches = 0;
+  float max_abs_diff = 0.0f;
+  float max_rel_diff = 0.0f;
+
+  for (size_t i = 0; i < cpu_outputs.size(); ++i) {
+    if (!cpu_outputs[i].IsTensor() || !dml_outputs[i].IsTensor()) {
+      throw std::runtime_error("comparison requires tensor outputs");
+    }
+    const auto cpu_info = cpu_outputs[i].GetTensorTypeAndShapeInfo();
+    const auto dml_info = dml_outputs[i].GetTensorTypeAndShapeInfo();
+    if (cpu_info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+        dml_info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+        cpu_info.GetShape() != dml_info.GetShape() ||
+        cpu_info.GetElementCount() != dml_info.GetElementCount()) {
+      throw std::runtime_error("CPU and DML output shapes or types differ");
+    }
+    const size_t count = dml_info.GetElementCount();
+    const float* cpu_data = cpu_outputs[i].GetTensorData<float>();
+    const float* dml_data = dml_outputs[i].GetTensorData<float>();
+    if (!cpu_data || !dml_data) {
+      throw std::runtime_error("comparison output data is null");
+    }
+    size_t output_different = 0;
+    float output_max_abs = 0.0f;
+    float output_max_rel = 0.0f;
+    for (size_t j = 0; j < count; ++j) {
+      const float cpu_value = cpu_data[j];
+      const float dml_value = dml_data[j];
+      if (cpu_value == dml_value) continue;
+      ++different_elements;
+      ++output_different;
+      if (!std::isfinite(cpu_value) || !std::isfinite(dml_value)) {
+        if (has_tolerance) {
+          ++tolerance_mismatches;
+          all_within_tolerance = false;
+        }
+        output_max_abs = std::numeric_limits<float>::infinity();
+        output_max_rel = std::numeric_limits<float>::infinity();
+        max_abs_diff = std::numeric_limits<float>::infinity();
+        max_rel_diff = std::numeric_limits<float>::infinity();
+        continue;
+      }
+      const float diff = std::fabs(cpu_value - dml_value);
+      const float cpu_abs = std::fabs(cpu_value);
+      const float dml_abs = std::fabs(dml_value);
+      const float scale = cpu_abs > dml_abs ? cpu_abs : dml_abs;
+      const float rel_diff = diff / (scale > 1.0f ? scale : 1.0f);
+      if (diff > output_max_abs) output_max_abs = diff;
+      if (rel_diff > output_max_rel) output_max_rel = rel_diff;
+      if (diff > max_abs_diff) max_abs_diff = diff;
+      if (rel_diff > max_rel_diff) max_rel_diff = rel_diff;
+      if (has_tolerance) {
+        const float allowed = abs_tol + rel_tol * scale;
+        if (!(diff <= allowed)) {
+          ++tolerance_mismatches;
+          all_within_tolerance = false;
+        }
+      }
+    }
+    std::cout << "compare_output_index=" << i
+              << " elements=" << count
+              << " different_elements=" << output_different
+              << " max_abs_diff=" << output_max_abs
+              << " max_rel_diff=" << output_max_rel << '\n';
+  }
+  std::cout << "compare_exact=" << (different_elements == 0 ? 1 : 0) << '\n';
+  std::cout << "compare_different_elements=" << different_elements << '\n';
+  std::cout << "compare_max_abs_diff=" << max_abs_diff << '\n';
+  std::cout << "compare_max_rel_diff=" << max_rel_diff << '\n';
+  if (has_tolerance) {
+    std::cout << "compare_tolerance_abs=" << abs_tol << '\n';
+    std::cout << "compare_tolerance_rel=" << rel_tol << '\n';
+    std::cout << "compare_tolerance_mismatches=" << tolerance_mismatches << '\n';
+    std::cout << "compare_within_tolerance="
+              << (all_within_tolerance ? 1 : 0) << '\n';
+  } else {
+    std::cout << "compare_within_tolerance=unknown\n";
+  }
+  std::cout << "compare=completed\n";
+  if (comparison_ok) {
+    *comparison_ok = !has_tolerance || all_within_tolerance;
+  }
+}
+
+size_t RunDmlInference(Ort::Session& session, int width, int height,
+                       Ort::Session* cpu_session = nullptr, float abs_tol = -1.0f,
+                       float rel_tol = -1.0f, bool* comparison_ok = nullptr) {
   if (session.GetInputCount() != 1) {
     throw std::runtime_error("inference probe requires one model input");
   }
@@ -196,6 +333,10 @@ size_t RunDmlInference(Ort::Session& session, int width, int height) {
     }
     std::cout << '\n';
   }
+  if (cpu_session) {
+    CompareWithCpu(*cpu_session, input, outputs, output_names, abs_tol, rel_tol,
+                   comparison_ok);
+  }
   std::cout << "dml_inference=ok\n";
   return dml_nodes;
 }
@@ -204,7 +345,9 @@ bool CheckDmlAdapter(const Ort::ConstEpDevice& selected,
                      Ort::Env* session_env = nullptr,
                      const std::wstring* model = nullptr,
                      bool run_inference = false, int input_width = 0,
-                     int input_height = 0, bool* inference_confirmed = nullptr) {
+                     int input_height = 0, bool* inference_confirmed = nullptr,
+                     bool compare_cpu = false, float abs_tol = -1.0f,
+                     float rel_tol = -1.0f, bool* comparison_ok = nullptr) {
   const auto metadata = selected.Device().Metadata();
   const char* adapter_text = metadata.GetValue("DxgiAdapterNumber");
   const char* expected_luid = metadata.GetValue("LUID");
@@ -267,8 +410,20 @@ bool CheckDmlAdapter(const Ort::ConstEpDevice& selected,
     std::cout << "dml_session=created\n";
     std::cout << "dml_session_input_count=" << session.GetInputCount() << '\n';
     if (run_inference) {
-      const size_t dml_nodes = RunDmlInference(session, input_width, input_height);
-      if (inference_confirmed) *inference_confirmed = dml_nodes > 0;
+      if (compare_cpu) {
+        Ort::SessionOptions cpu_options;
+        cpu_options.SetIntraOpNumThreads(1);
+        cpu_options.AppendExecutionProvider_CPU(1);
+        Ort::Session cpu_session(*session_env, model->c_str(), cpu_options);
+        const size_t dml_nodes = RunDmlInference(
+            session, input_width, input_height, &cpu_session, abs_tol, rel_tol,
+            comparison_ok);
+        if (inference_confirmed) *inference_confirmed = dml_nodes > 0;
+      } else {
+        const size_t dml_nodes =
+            RunDmlInference(session, input_width, input_height);
+        if (inference_confirmed) *inference_confirmed = dml_nodes > 0;
+      }
     }
   }
   std::cout << "dml_adapter_check=" << (matches ? "ok" : "mismatch") << '\n';
@@ -351,8 +506,11 @@ int wmain(int argc, wchar_t* argv[]) {
     bool dml_adapter_check = false;
     bool dml_session_check = false;
     bool dml_inference_check = false;
+    bool dml_compare_check = false;
     std::wstring input_width_arg;
     std::wstring input_height_arg;
+    std::wstring abs_tol_arg;
+    std::wstring rel_tol_arg;
     for (int i = 1; i < argc; ++i) {
       const std::wstring arg(argv[i]);
       if (arg == L"--provider" && i + 1 < argc) {
@@ -372,6 +530,12 @@ int wmain(int argc, wchar_t* argv[]) {
         dml_session_check = true;
       } else if (arg == L"--dml-inference-check") {
         dml_inference_check = true;
+      } else if (arg == L"--dml-compare-check") {
+        dml_compare_check = true;
+      } else if (arg == L"--abs-tol" && i + 1 < argc) {
+        abs_tol_arg = argv[++i];
+      } else if (arg == L"--rel-tol" && i + 1 < argc) {
+        rel_tol_arg = argv[++i];
       } else if (arg == L"--input-width" && i + 1 < argc) {
         input_width_arg = argv[++i];
       } else if (arg == L"--input-height" && i + 1 < argc) {
@@ -380,7 +544,9 @@ int wmain(int argc, wchar_t* argv[]) {
         std::cerr << "usage: pdf_ocr_winml_probe --provider cpu|gpu "
                      "[--ep <name>] [--device <index>] [--model <path.onnx>] "
                      "[--list-devices] [--dml-adapter-check] [--dml-session-check] "
-                     "[--dml-inference-check --input-width <n> --input-height <n>]\n";
+                     "[--dml-inference-check --input-width <n> --input-height <n>] "
+                     "[--dml-compare-check --input-width <n> --input-height <n> "
+                     "[--abs-tol <x> --rel-tol <x>]]\n";
         return 64;
       }
     }
@@ -479,15 +645,51 @@ int wmain(int argc, wchar_t* argv[]) {
 
     const int dml_check_count =
         (dml_adapter_check ? 1 : 0) + (dml_session_check ? 1 : 0) +
-        (dml_inference_check ? 1 : 0);
+        (dml_inference_check ? 1 : 0) + (dml_compare_check ? 1 : 0);
     if (dml_check_count > 1) {
       std::cerr << "winml_probe=error dml_checks_are_exclusive\n";
       return 64;
     }
-    if (!dml_inference_check &&
+    if (!(dml_inference_check || dml_compare_check) &&
         (!input_width_arg.empty() || !input_height_arg.empty())) {
-      std::cerr << "winml_probe=error dimensions_require_inference_check\n";
+      std::cerr << "winml_probe=error dimensions_require_inference_or_compare_check\n";
       return 64;
+    }
+    if (!dml_compare_check &&
+        (!abs_tol_arg.empty() || !rel_tol_arg.empty())) {
+      std::cerr << "winml_probe=error tolerances_require_compare_check\n";
+      return 64;
+    }
+    if (dml_compare_check) {
+      int input_width = 0;
+      int input_height = 0;
+      float abs_tol = -1.0f;
+      float rel_tol = -1.0f;
+      if (provider != L"gpu" || !device_requested || model.empty() ||
+          !ParsePositiveDimension(input_width_arg, &input_width) ||
+          !ParsePositiveDimension(input_height_arg, &input_height)) {
+        std::cerr << "winml_probe=error dml_compare_requires_gpu_device_model_and_dimensions\n";
+        return 64;
+      }
+      if (abs_tol_arg.empty() != rel_tol_arg.empty()) {
+        std::cerr << "winml_probe=error compare_tolerances_require_both_values\n";
+        return 64;
+      }
+      if (!abs_tol_arg.empty() &&
+          (!ParseNonnegativeFloat(abs_tol_arg, &abs_tol) ||
+           !ParseNonnegativeFloat(rel_tol_arg, &rel_tol))) {
+        std::cerr << "winml_probe=error invalid_compare_tolerance\n";
+        return 64;
+      }
+      bool inference_confirmed = false;
+      bool comparison_ok = false;
+      const bool adapter_ok = CheckDmlAdapter(
+          selected_devices.front(), &env, &model, true, input_width,
+          input_height, &inference_confirmed, true, abs_tol, rel_tol,
+          &comparison_ok);
+      if (!adapter_ok) return 4;
+      if (!inference_confirmed) return 7;
+      return comparison_ok ? 0 : 8;
     }
     if (dml_inference_check) {
       int input_width = 0;
