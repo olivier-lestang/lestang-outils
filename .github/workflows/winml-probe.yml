@@ -1,0 +1,225 @@
+name: winml-probe
+on:
+  push:
+    branches:
+      - lot-613-winml-ocr
+  workflow_dispatch:
+
+permissions:
+  # The diagnostic commit step publishes the FP16-I/O control models.
+  contents: write
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the pinned ONNX FP16 converter
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install onnx==1.19.0 onnxconverter-common==1.16.0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Convert and verify the FP16 diagnostic variants
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = Join-Path $env:RUNNER_TEMP 'ocr-fp16-variants'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          foreach ($kind in @('det', 'rec')) {
+            $source = Join-Path $PWD "assets/ocr/ppocrv6_small_${kind}.onnx"
+            $existing = Join-Path $PWD "assets/ocr/ppocrv6_small_${kind}_fp16.onnx"
+            $fp32io = Join-Path $out "ppocrv6_small_${kind}_fp16.onnx"
+            $fp16io = Join-Path $out "ppocrv6_small_${kind}_fp16_io16.onnx"
+            & python tools/ocr_bench/convert_fp16.py $source $fp32io --io-types fp32 --report "$fp32io.json"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & python tools/ocr_bench/convert_fp16.py $source $fp16io --io-types fp16 --report "$fp16io.json"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & python tools/ocr_bench/convert_fp16.py $existing --inspect-only --expect-io-types fp32 --report "$out/${kind}_existing_fp16.json"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Get-ChildItem $out -Filter '*.json' | ForEach-Object {
+            Write-Host "--- $($_.Name)"
+            Get-Content $_.FullName
+          }
+      - name: Commit the FP16-I/O diagnostic models
+        shell: pwsh
+        env:
+          VARIANTS: ${{ runner.temp }}/ocr-fp16-variants
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          foreach ($kind in @('det', 'rec')) {
+            $model = "ppocrv6_small_${kind}_fp16_io16.onnx"
+            Copy-Item (Join-Path $env:VARIANTS $model) (Join-Path $PWD "assets/ocr/$model") -Force
+          }
+          $reports = Join-Path $PWD 'tools/ocr_bench/reports'
+          New-Item -ItemType Directory -Force -Path $reports | Out-Null
+          Copy-Item (Join-Path $env:VARIANTS '*.json') $reports -Force
+          git config user.name 'github-actions[bot]'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git add -- assets/ocr/ppocrv6_small_det_fp16_io16.onnx assets/ocr/ppocrv6_small_rec_fp16_io16.onnx tools/ocr_bench/reports
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git diff --cached --quiet
+          $staged = $LASTEXITCODE
+          if ($staged -eq 0) {
+            Write-Host 'FP16-I/O diagnostic models are already committed'
+            exit 0
+          }
+          if ($staged -ne 1) { exit $staged }
+          git commit -m 'add FP16-I/O diagnostic models [skip ci]'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git push origin 'HEAD:lot-613-winml-ocr'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ocr-fp16-variants
+          path: ${{ runner.temp }}/ocr-fp16-variants
+          if-no-files-found: error
+          retention-days: 7
+      - name: Restore Windows ML 2.6.93
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '2.6.93'
+          $root = Join-Path $env:RUNNER_TEMP "winml-$version"
+          $archive = Join-Path $env:RUNNER_TEMP "Microsoft.Windows.AI.MachineLearning.$version.zip"
+          Invoke-WebRequest -Uri "https://www.nuget.org/api/v2/package/Microsoft.Windows.AI.MachineLearning/$version" -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $root -Force
+          "CMAKE_PREFIX_PATH=$root/build/cmake" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "OCR_BENCH_WINML_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Configure the C++20 probe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = Join-Path $env:RUNNER_TEMP 'winml-probe.log'
+          $build = Join-Path $env:RUNNER_TEMP 'winml-probe-build'
+          & cmake -S windows/winml_probe -B $build -DCMAKE_PREFIX_PATH=$env:CMAKE_PREFIX_PATH 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & cmake --build $build --config Release 2>&1 | Tee-Object -FilePath $log -Append
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Report the WinML probe log
+        if: failure()
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'winml-probe.log'
+          if (Test-Path $log) {
+            $lines = Get-Content $log
+            $lines | Select-Object -Last 120 | ForEach-Object { Write-Host $_ }
+            $lines | Select-String -Pattern 'error C[0-9]+|error LNK[0-9]+|Build FAILED' | ForEach-Object { Write-Host "::error::$($_.Line)" }
+          }
+      - name: Run read-only WinML provider diagnostics
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $diagnostics = Join-Path $env:RUNNER_TEMP 'winml-provider-diagnostics'
+          & "$PWD/windows/winml_probe/run_provider_diagnostics.ps1" `
+            -BuildDirectory (Join-Path $env:RUNNER_TEMP 'winml-probe-build/Release') `
+            -OutputDirectory $diagnostics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish the provider diagnostics
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = Join-Path $env:RUNNER_TEMP 'winml-provider-diagnostics'
+          $log = Join-Path $env:RUNNER_TEMP 'winml-ci-log'
+          New-Item -ItemType Directory -Force -Path $log | Out-Null
+          if (Test-Path $source) {
+            Copy-Item (Join-Path $source '*') $log -Recurse -Force
+          }
+          $buildLog = Join-Path $env:RUNNER_TEMP 'winml-probe.log'
+          if (Test-Path $buildLog) {
+            Copy-Item $buildLog (Join-Path $log 'winml-probe-build.log') -Force
+          }
+          Push-Location $log
+          try {
+            git init -q .
+            git config user.email ci@lestang.invalid
+            git config user.name ci
+            git add .
+            git commit -q -m "WinML provider diagnostics $GITHUB_RUN_ID"
+            git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/ci-log-winml-probe
+          } finally {
+            Pop-Location
+          }
+
+      - name: Create a WinML CPU session
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_probe.exe"
+          & $exe --provider cpu --model "$PWD/assets/ocr/ppocrv6_small_det.onnx"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Report OCR model variant sessions
+        shell: pwsh
+        run: |
+          if (Test-Path "$PWD/assets/ocr/ppocrv6_small_det_fp16.onnx") {
+            $probe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_probe.exe"
+            & "$PWD/windows/winml_probe/test-model-variants.ps1" -ProbePath $probe -OutputDirectory (Join-Path $env:RUNNER_TEMP "model-variants") -AllowFailures
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Execute the native WinML inference probe
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_backend_probe.exe"
+          & $exe --det-model "$PWD/assets/ocr/ppocrv6_small_det.onnx" --rec-model "$PWD/assets/ocr/ppocrv6_small_rec.onnx"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Set up Flutter for the benchmark export build
+        uses: ./.github/actions/flutter
+        with:
+          channel: stable
+          flutter-version-file: .fvmrc
+          cache: true
+          pub-cache: false
+      - name: Build the WinML benchmark runner and verify its exports
+        shell: pwsh
+        env:
+          OCR_BENCH_WINML: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          flutter pub get
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          flutter build windows --release --no-pub
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = Join-Path $PWD 'build/windows/x64/runner/Release/LestangPdfEditor.exe'
+          if (-not (Test-Path $exe)) { throw 'missing benchmark runner' }
+          $runtimeDir = Split-Path $exe
+          foreach ($dll in @('onnxruntime.dll', 'Microsoft.Windows.AI.MachineLearning.dll', 'DirectML.dll')) {
+            if (-not (Test-Path (Join-Path $runtimeDir $dll))) { throw "missing WinML runtime DLL: $dll" }
+          }
+          $exports = & dumpbin /exports $exe | Out-String
+          $exports | Select-String -Pattern 'pdfo_winml_'
+          if ($exports -notmatch 'pdfo_winml_create' -or
+              $exports -notmatch 'pdfo_winml_create_benchmark' -or
+              $exports -notmatch 'pdfo_winml_det' -or
+              $exports -notmatch 'pdfo_winml_rec') {
+            throw 'WinML benchmark exports are missing'
+          }
+
+      - name: Probe GPU availability without claiming acceleration
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_probe.exe"
+          & $exe --provider gpu --model "$PWD/assets/ocr/ppocrv6_small_det.onnx"
+          $code = $LASTEXITCODE
+          if ($code -eq 0) { exit 0 }
+          if ($code -eq 3 -or $code -eq 4 -or $code -eq 5 -or $code -eq 6) {
+            Write-Host "gpu_not_validated code=$code"
+            exit 0
+          }
+          exit $code

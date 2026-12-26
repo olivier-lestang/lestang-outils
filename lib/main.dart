@@ -47,6 +47,8 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_probe.dart'
     show ocrProbeWanted, runOcrProbe;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_compare_probe.dart'
     show ocrCompareWanted, runOcrCompare;
+import 'package:lestang_outils/pdf_editor/ocr/ocr_bench_probe.dart'
+    show ocrBenchWanted, runOcrBench;
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
 import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
@@ -148,6 +150,13 @@ Future<void> main(List<String> args) async {
 
   if (args.contains('--pdf-worker')) {
     await runPdfWorker(args);
+    return;
+  }
+
+  /* Lot 613: real-page CPU FP32/GPU FP16 measurement, still a
+     boot-time diagnostic and never a production model selection. */
+  if (ocrBenchWanted(args, Platform.environment)) {
+    await runOcrBench();
     return;
   }
 
