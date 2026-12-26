@@ -8,9 +8,48 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($PSVersionTable.PSVersion.Major -ge 7) {
-    # Native warnings on stderr are log data, not PowerShell terminating errors.
-    $PSNativeCommandUseErrorActionPreference = $false
+
+# Keep native stdout/stderr out of the PowerShell pipeline. Redirecting native
+# stderr into the pipeline creates ErrorRecords and can abort the collection
+# before the probe output or its real exit code is captured.
+function Invoke-ProbeProcess {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments,
+        [string]$LogPath
+    )
+
+    $stdoutPath = $LogPath + '.stdout.tmp'
+    $stderrPath = $LogPath + '.stderr.tmp'
+    $quotedArguments = @($Arguments | ForEach-Object {
+        '"' + $_.Replace('"', '\"') + '"'
+    })
+    $null = Remove-Item -LiteralPath $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
+
+    try {
+        $process = Start-Process -FilePath $FilePath -ArgumentList $quotedArguments `
+            -Wait -PassThru -NoNewWindow `
+            -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+        $exitCode = $process.ExitCode
+        $process.Dispose()
+
+        $stdout = if (Test-Path -LiteralPath $stdoutPath) {
+            [System.IO.File]::ReadAllText($stdoutPath)
+        } else { '' }
+        $stderr = if (Test-Path -LiteralPath $stderrPath) {
+            [System.IO.File]::ReadAllText($stderrPath)
+        } else { '' }
+        $log = $stdout
+        if ($stderr.Length -gt 0) {
+            if ($log.Length -gt 0 -and -not $log.EndsWith("`n")) { $log += "`r`n" }
+            $log += "--- stderr ---`r`n" + $stderr
+        }
+        [System.IO.File]::WriteAllText(
+            $LogPath, $log, [System.Text.UTF8Encoding]::new($false))
+        return $exitCode
+    } finally {
+        $null = Remove-Item -LiteralPath $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
+    }
 }
 
 $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../'))
@@ -72,11 +111,11 @@ foreach ($model in $models) {
         }
         $logPath = Join-Path $OutputDirectory $logName
         try {
-            & $ProbePath @arguments *>&1 | Out-File -FilePath $logPath -Encoding utf8
-            $exitCode = $LASTEXITCODE
+            $exitCode = Invoke-ProbeProcess -FilePath $ProbePath -Arguments $arguments -LogPath $logPath
         } catch {
-            $exitCode = if ($null -ne $LASTEXITCODE) { $LASTEXITCODE } else { 1 }
-            $_.Exception.Message | Out-File -FilePath $logPath -Append -Encoding utf8
+            $exitCode = 1
+            [System.IO.File]::WriteAllText(
+                $logPath, $_.Exception.ToString(), [System.Text.UTF8Encoding]::new($false))
         }
         $results.Add([pscustomobject]@{
             Model = $model.Name
