@@ -9,19 +9,19 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '....'))
+$repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../'))
 if (-not $ProbePath) {
-    $ProbePath = Join-Path $repoRoot 'buildwinml-probeReleasepdf_ocr_winml_probe.exe'
+    $ProbePath = Join-Path $repoRoot 'build/winml-probe/Release/pdf_ocr_winml_probe.exe'
 }
 if (-not $OutputDirectory) {
-    $OutputDirectory = Join-Path $repoRoot 'buildwinml-probemodel-variants'
+    $OutputDirectory = Join-Path $repoRoot 'build/winml-probe/model-variants'
 }
 if (-not (Test-Path -LiteralPath $ProbePath -PathType Leaf)) {
     throw "Probe executable not found: $ProbePath. Build windows/winml_probe first."
 }
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 
-$modelDirectory = Join-Path $repoRoot 'assetsocr'
+$modelDirectory = Join-Path $repoRoot 'assets/ocr'
 $models = @(Get-ChildItem -LiteralPath $modelDirectory -File -Filter '*.onnx' |
     Where-Object { $_.Name -match '_(fp16|int8).onnx$' } |
     Sort-Object Name)
