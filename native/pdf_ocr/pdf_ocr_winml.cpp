@@ -5,6 +5,9 @@
 
 #include <wrl/client.h>
 
+#include <d3d12.h>
+#include <dxgi1_6.h>
+
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -85,17 +88,8 @@ std::vector<Ort::ConstEpDevice> SelectCpu(
   return selected;
 }
 
-/* The benchmark GPU path is deliberately separate from the production
-   AppendExecutionProvider_V2 path. It verifies the DXGI adapter and the
-   D3D12 queue LUID before any session is created. The queue is borrowed
-   from SessionOptions in ORT 1.30.1 and must not be released here. */
-void AppendBenchmarkDml(Ort::SessionOptions& options,
-                        const Ort::ConstEpDevice& device,
-                        std::string* actual_luid) {
-  const auto metadata = device.Device().Metadata();
-  const char* adapter_text = metadata.GetValue("DxgiAdapterNumber");
-  const char* expected_luid = metadata.GetValue("LUID");
-  if (!adapter_text || !expected_luid) {
+int ParseDxgiAdapter(const char* adapter_text) {
+  if (!adapter_text) {
     throw std::runtime_error("GPU device has no DXGI adapter metadata");
   }
   size_t consumed = 0;
@@ -108,7 +102,62 @@ void AppendBenchmarkDml(Ort::SessionOptions& options,
   if (consumed != std::strlen(adapter_text)) {
     throw std::runtime_error("GPU device has an invalid DXGI adapter");
   }
+  return adapter;
+}
 
+struct DxgiAdapterSelection {
+  int index = -1;
+  std::string luid;
+};
+
+/* LowIL AppContainer processes can hide catalog GPU devices while DXGI
+   still enumerates the adapters. This diagnostic fallback keeps the same
+   index and LUID checks without changing the production provider path. */
+DxgiAdapterSelection SelectDxgiAdapter(int requested) {
+  Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
+  const HRESULT factory_hr = CreateDXGIFactory1(IID_PPV_ARGS(&factory));
+  if (FAILED(factory_hr) || !factory) {
+    throw std::runtime_error("CreateDXGIFactory1 failed with code " +
+                             std::to_string(static_cast<long>(factory_hr)));
+  }
+  std::string available;
+  for (UINT index = 0;; ++index) {
+    Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
+    const HRESULT enum_hr = factory->EnumAdapters1(index, &adapter);
+    if (enum_hr == DXGI_ERROR_NOT_FOUND) break;
+    if (FAILED(enum_hr) || !adapter) {
+      throw std::runtime_error("EnumAdapters1 failed with code " +
+                               std::to_string(static_cast<long>(enum_hr)));
+    }
+    DXGI_ADAPTER_DESC1 desc = {};
+    const HRESULT desc_hr = adapter->GetDesc1(&desc);
+    if (FAILED(desc_hr)) {
+      throw std::runtime_error("GetDesc1 failed with code " +
+                               std::to_string(static_cast<long>(desc_hr)));
+    }
+    available += " [" + std::to_string(index) + ":LUID:" +
+                 LuidKey(desc.AdapterLuid) +
+                 ((desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)
+                      ? ":software]"
+                      : ":hardware]");
+    if (static_cast<int>(index) == requested) {
+      if (desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) {
+        throw std::runtime_error("the requested DXGI adapter is software");
+      }
+      return DxgiAdapterSelection{static_cast<int>(index),
+                                  LuidKey(desc.AdapterLuid)};
+    }
+  }
+  throw std::runtime_error("DXGI adapter index is unavailable; " + available);
+}
+
+/* The benchmark GPU path is deliberately separate from the production
+   AppendExecutionProvider_V2 path. It verifies the DXGI adapter and the
+   D3D12 queue LUID before any session is created. The queue is borrowed
+   from SessionOptions in ORT 1.30.1 and must not be released here. */
+void AppendBenchmarkDml(Ort::SessionOptions& options, int adapter,
+                        const std::string& expected_luid,
+                        std::string* actual_luid) {
   const void* provider_api = nullptr;
   ThrowOrtError(
       Ort::GetApi().GetExecutionProviderApi("DML", ORT_API_VERSION,
@@ -126,10 +175,11 @@ void AppendBenchmarkDml(Ort::SessionOptions& options,
   Microsoft::WRL::ComPtr<ID3D12Device> d3d_device;
   const HRESULT hr = queue->GetDevice(IID_PPV_ARGS(&d3d_device));
   if (FAILED(hr) || !d3d_device) {
-    throw std::runtime_error("D3D12 device query failed");
+    throw std::runtime_error("D3D12 device query failed with code " +
+                             std::to_string(static_cast<long>(hr)));
   }
   const std::string luid = LuidKey(d3d_device->GetAdapterLuid());
-  if (luid != expected_luid) {
+  if (!expected_luid.empty() && luid != expected_luid) {
     throw std::runtime_error("DirectML queue LUID does not match the device");
   }
   *actual_luid = luid;
@@ -333,16 +383,31 @@ struct PdfoWinmlSession {
       options.AppendExecutionProvider_V2(env_, selected_devices, ep_options);
       actual_provider_ = "cpu";
     } else {
-      if (static_cast<size_t>(device_index) >= devices.size()) {
-        throw std::runtime_error("GPU device index is unavailable; " +
-                                 DeviceListDescription(devices));
-      }
-      const auto& device = devices[static_cast<size_t>(device_index)];
-      if (device.Device().Type() != OrtHardwareDeviceType_GPU) {
-        throw std::runtime_error("selected device is not a GPU device");
+      int adapter = device_index;
+      std::string expected_luid;
+      bool dxgi_fallback = false;
+      if (static_cast<size_t>(device_index) < devices.size() &&
+          devices[static_cast<size_t>(device_index)].Device().Type() ==
+              OrtHardwareDeviceType_GPU) {
+        const auto& device = devices[static_cast<size_t>(device_index)];
+        const auto metadata = device.Device().Metadata();
+        const char* adapter_text = metadata.GetValue("DxgiAdapterNumber");
+        const char* expected_luid_text = metadata.GetValue("LUID");
+        if (!expected_luid_text) {
+          throw std::runtime_error("GPU device has no DXGI adapter metadata");
+        }
+        adapter = ParseDxgiAdapter(adapter_text);
+        expected_luid = expected_luid_text;
+      } else {
+        const auto selected = SelectDxgiAdapter(device_index);
+        adapter = selected.index;
+        expected_luid = selected.luid;
+        dxgi_fallback = true;
       }
       options.AddConfigEntry("session.record_ep_graph_assignment_info", "1");
-      AppendBenchmarkDml(options, device, &actual_luid_);
+      AppendBenchmarkDml(options, adapter, expected_luid, &actual_luid_);
+      dxgi_adapter_ = adapter;
+      dxgi_fallback_ = dxgi_fallback;
       actual_provider_ = "dml";
       legacy_dml_ = true;
     }
@@ -410,12 +475,17 @@ struct PdfoWinmlSession {
     const int written = std::snprintf(
         buffer, sizeof(buffer),
         "{\"requested_provider\":\"%s\",\"actual_provider\":\"%s\","
-        "\"device_index\":%d,\"legacy_dml\":%d,\"adapter_luid\":\"%s\","
+        "\"device_index\":%d,\"dxgi_adapter\":%d,"
+        "\"gpu_device_source\":\"%s\",\"legacy_dml\":%d,"
+        "\"adapter_luid\":\"%s\","
         "\"det_dml_nodes\":%zu,\"rec_dml_nodes\":%zu,"
         "\"det_cpu_nodes\":%zu,\"rec_cpu_nodes\":%zu,"
         "\"det_total_nodes\":%zu,\"rec_total_nodes\":%zu,"
         "\"gpu_fallback\":\"%s\"",
         requested_provider_.c_str(), actual_provider_.c_str(), device_index_,
+        dxgi_adapter_, requested_provider_ == "gpu"
+            ? (dxgi_fallback_ ? "dxgi_fallback" : "ep_device")
+            : "not_applicable",
         legacy_dml_ ? 1 : 0, actual_luid_.c_str(), det_assignments_.dml,
         rec_assignments_.dml, det_assignments_.cpu, rec_assignments_.cpu,
         det_assignments_.total, rec_assignments_.total,
@@ -615,6 +685,8 @@ struct PdfoWinmlSession {
   std::string actual_provider_;
   std::string actual_luid_;
   int device_index_ = -1;
+  int dxgi_adapter_ = -1;
+  bool dxgi_fallback_ = false;
   bool benchmark_ = false;
   bool legacy_dml_ = false;
   EpAssignments det_assignments_;

@@ -248,7 +248,7 @@ if(LESTANG_WINML_OCR)
     WindowsML::Api WindowsML::OnnxRuntime)
   target_sources(${BINARY_NAME} PRIVATE $<TARGET_OBJECTS:pdf_ocr_winml>)
   target_link_libraries(${BINARY_NAME} PRIVATE
-    WindowsML::Api WindowsML::OnnxRuntime)
+    WindowsML::Api WindowsML::OnnxRuntime dxgi.lib)
   add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
       $<TARGET_RUNTIME_DLLS:${BINARY_NAME}>

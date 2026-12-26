@@ -137,8 +137,12 @@ confined OCR worker. The worker decodes it once and runs CPU FP32 and GPU FP16
 on the same RGB buffer, with three warmups and ten interleaved measurements by
 default. CPU device 0 and GPU device 1 are the defaults on the reference
 machine; GPU device 2 is the AMD device in the earlier diagnostics. `-Pages 0`
-selects every page. The production provider and the production model pins are
-not changed.
+selects every page. When a confined LowIL AppContainer hides catalog GPU
+devices, the benchmark-only GPU path can fall back to DXGI adapter
+enumeration at the same index and verifies the DirectML queue LUID. The
+provider report records `dxgi_adapter` and `gpu_device_source`; production
+never uses this fallback.
+The production provider and the production model pins are not changed.
 
 The launcher writes a timestamped report directory containing:
 
