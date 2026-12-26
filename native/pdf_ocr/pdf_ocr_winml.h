@@ -26,7 +26,9 @@ PDFO_WINML_EXPORT PdfoWinmlSession* pdfo_winml_create(
 /* Benchmark-only session creation. provider is "cpu" or "gpu" and
    device_index is the exact index printed by the device diagnostic. GPU
    mode uses the separately verified legacy DirectML queue; it never
-   changes the production CPU/V2 entry point above. */
+   changes the production CPU/V2 entry point above. FP16-I/O diagnostic
+   graphs are accepted only here: float inputs are converted to the graph
+   FP16 boundary and FP16 outputs are converted back to float. */
 PDFO_WINML_EXPORT PdfoWinmlSession* pdfo_winml_create_benchmark(
     const unsigned char* det_model, int det_model_size,
     const unsigned char* rec_model, int rec_model_size,

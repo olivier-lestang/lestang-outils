@@ -152,11 +152,105 @@ size_t FindHead(const std::vector<std::string>& names,
   return 0;
 }
 
-void CheckFloat(const Ort::Value& value) {
+void CheckOutputType(const Ort::Value& value, int64_t expected) {
   const auto info = value.GetTensorTypeAndShapeInfo();
-  if (info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
-    throw std::runtime_error("the graph output is not a float tensor");
+  if (info.GetElementType() != expected) {
+    throw std::runtime_error("the graph output type does not match the session");
   }
+}
+
+const char* ElementTypeName(int64_t type) {
+  if (type == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) return "float";
+  if (type == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16) return "float16";
+  return "other";
+}
+
+/* Benchmark-only IEEE 754 binary16 conversion. The production entry point
+   never calls these helpers: its float C ABI and its FP32 graph I/O stay
+   unchanged. */
+uint16_t FloatToFloat16Bits(float value) {
+  uint32_t bits = 0;
+  std::memcpy(&bits, &value, sizeof(bits));
+  const uint32_t sign = (bits >> 16) & 0x8000u;
+  const uint32_t exponent = (bits >> 23) & 0xffu;
+  const uint32_t mantissa = bits & 0x007fffffu;
+  if (exponent == 0xffu) {
+    if (mantissa == 0) {
+      return static_cast<uint16_t>(sign | 0x7c00u);
+    }
+    uint32_t payload = mantissa >> 13;
+    if (payload == 0) payload = 1;
+    return static_cast<uint16_t>(sign | 0x7c00u | payload);
+  }
+  int half_exponent = static_cast<int>(exponent) - 127 + 15;
+  if (half_exponent >= 0x1f) {
+    return static_cast<uint16_t>(sign | 0x7c00u);
+  }
+  if (half_exponent <= 0) {
+    if (half_exponent < -10) {
+      return static_cast<uint16_t>(sign);
+    }
+    const uint32_t full_mantissa = mantissa | 0x00800000u;
+    const int shift = 14 - half_exponent;
+    uint32_t half_mantissa = full_mantissa >> shift;
+    const uint32_t remainder = full_mantissa & ((1u << shift) - 1u);
+    const uint32_t halfway = 1u << (shift - 1);
+    if (remainder > halfway ||
+        (remainder == halfway && (half_mantissa & 1u) != 0)) {
+      half_mantissa += 1;
+    }
+    if (half_mantissa >= 0x400u) {
+      return static_cast<uint16_t>(sign | 0x0400u);
+    }
+    return static_cast<uint16_t>(sign | half_mantissa);
+  }
+  uint32_t half_mantissa = mantissa >> 13;
+  const uint32_t remainder = mantissa & 0x1fffu;
+  if (remainder > 0x1000u ||
+      (remainder == 0x1000u && (half_mantissa & 1u) != 0)) {
+    half_mantissa += 1;
+    if (half_mantissa == 0x400u) {
+      half_mantissa = 0;
+      half_exponent += 1;
+      if (half_exponent >= 0x1f) {
+        return static_cast<uint16_t>(sign | 0x7c00u);
+      }
+    }
+  }
+  return static_cast<uint16_t>(
+      sign | (static_cast<uint32_t>(half_exponent) << 10) | half_mantissa);
+}
+
+float Float16BitsToFloat(uint16_t bits) {
+  const uint32_t sign = (static_cast<uint32_t>(bits) & 0x8000u) << 16;
+  const uint32_t exponent = (bits >> 10) & 0x1fu;
+  const uint32_t mantissa = bits & 0x03ffu;
+  uint32_t output = 0;
+  if (exponent == 0) {
+    if (mantissa == 0) {
+      output = sign;
+    } else {
+      int exp = -14;
+      uint32_t normalized = mantissa;
+      while ((normalized & 0x0400u) == 0) {
+        normalized <<= 1;
+        --exp;
+      }
+      normalized &= 0x03ffu;
+      output = sign | (static_cast<uint32_t>(exp + 127) << 23) |
+               (normalized << 13);
+    }
+  } else if (exponent == 0x1fu) {
+    output = sign | 0x7f800000u | (mantissa << 13);
+  } else {
+    output = sign |
+             (static_cast<uint32_t>(static_cast<int>(exponent) - 15 + 127)
+              << 23) |
+             (mantissa << 13);
+  }
+  float value = 0.0f;
+  std::memcpy(&value, &output, sizeof(value));
+  return value;
 }
 
 }  // namespace
@@ -257,6 +351,29 @@ struct PdfoWinmlSession {
     det_output_name_ = det_outputs[det_head_];
     rec_output_name_ = rec_outputs[rec_head_];
 
+    det_input_type_ = det_session_.GetInputTypeInfo(0)
+                          .GetTensorTypeAndShapeInfo()
+                          .GetElementType();
+    rec_input_type_ = rec_session_.GetInputTypeInfo(0)
+                          .GetTensorTypeAndShapeInfo()
+                          .GetElementType();
+    det_output_type_ = det_session_.GetOutputTypeInfo(det_head_)
+                           .GetTensorTypeAndShapeInfo()
+                           .GetElementType();
+    rec_output_type_ = rec_session_.GetOutputTypeInfo(rec_head_)
+                           .GetTensorTypeAndShapeInfo()
+                           .GetElementType();
+    const auto supported_io = [benchmark](int64_t type) {
+      return type == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+             (benchmark && type == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16);
+    };
+    if (!supported_io(det_input_type_) || !supported_io(rec_input_type_) ||
+        !supported_io(det_output_type_) || !supported_io(rec_output_type_)) {
+      throw std::runtime_error(
+          benchmark ? "benchmark graphs must have float or float16 I/O"
+                    : "production graphs must have float I/O");
+    }
+
     if (benchmark) {
       det_assignments_ = ReadAssignments(det_session_);
       rec_assignments_ = ReadAssignments(rec_session_);
@@ -281,7 +398,7 @@ struct PdfoWinmlSession {
         "\"det_dml_nodes\":%zu,\"rec_dml_nodes\":%zu,"
         "\"det_cpu_nodes\":%zu,\"rec_cpu_nodes\":%zu,"
         "\"det_total_nodes\":%zu,\"rec_total_nodes\":%zu,"
-        "\"gpu_fallback\":\"%s\"}",
+        "\"gpu_fallback\":\"%s\"",
         requested_provider_.c_str(), actual_provider_.c_str(), device_index_,
         legacy_dml_ ? 1 : 0, actual_luid_.c_str(), det_assignments_.dml,
         rec_assignments_.dml, det_assignments_.cpu, rec_assignments_.cpu,
@@ -295,12 +412,30 @@ struct PdfoWinmlSession {
     const size_t length = static_cast<size_t>(written) < sizeof(buffer)
                               ? static_cast<size_t>(written)
                               : sizeof(buffer) - 1;
-    return std::string(buffer, length);
+    std::string json(buffer, length);
+    if (benchmark_) {
+      char io[512];
+      const int io_written = std::snprintf(
+          io, sizeof(io),
+          ",\"det_input_type\":\"%s\",\"det_output_type\":\"%s\","
+          "\"rec_input_type\":\"%s\",\"rec_output_type\":\"%s\"",
+          ElementTypeName(det_input_type_), ElementTypeName(det_output_type_),
+          ElementTypeName(rec_input_type_), ElementTypeName(rec_output_type_));
+      if (io_written > 0) {
+        const size_t io_length =
+            static_cast<size_t>(io_written) < sizeof(io)
+                ? static_cast<size_t>(io_written)
+                : sizeof(io) - 1;
+        json.append(io, io_length);
+      }
+    }
+    json.push_back('}');
+    return json;
   }
 
   Ort::Value RunOne(Ort::Session& session, const std::string& input_name,
-                    const std::string& output_name, const float* chw,
-                    int w, int h) {
+                    const std::string& output_name, int64_t input_type,
+                    const float* chw, int w, int h) {
     if (!chw || w <= 0 || h <= 0) {
       throw std::invalid_argument("the inference input is invalid");
     }
@@ -310,9 +445,28 @@ struct PdfoWinmlSession {
         1, 3, static_cast<int64_t>(h), static_cast<int64_t>(w)};
     auto memory_info =
         Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-    auto input = Ort::Value::CreateTensor<float>(
-        memory_info, const_cast<float*>(chw), input_count,
-        input_shape.data(), input_shape.size());
+    Ort::Value input(nullptr);
+    std::vector<uint16_t> fp16_input;
+    if (input_type == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
+      input = Ort::Value::CreateTensor<float>(
+          memory_info, const_cast<float*>(chw), input_count,
+          input_shape.data(), input_shape.size());
+    } else if (input_type == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16 &&
+               benchmark_) {
+      /* Diagnostic control only: the C ABI stays float, this benchmark
+         session converts its input to the graph FP16 boundary. */
+      fp16_input.resize(input_count);
+      for (size_t i = 0; i < input_count; ++i) {
+        fp16_input[i] = FloatToFloat16Bits(chw[i]);
+      }
+      input = Ort::Value::CreateTensor(
+          memory_info, fp16_input.data(),
+          fp16_input.size() * sizeof(uint16_t), input_shape.data(),
+          input_shape.size(), ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT16);
+    } else {
+      throw std::runtime_error(
+          "the graph input type is not supported by this session");
+    }
     const char* input_names[] = {input_name.c_str()};
     const char* output_names[] = {output_name.c_str()};
     Ort::RunOptions run_options(nullptr);
@@ -327,9 +481,10 @@ struct PdfoWinmlSession {
   void Detect(const float* chw, int w, int h, const float** out,
               int* out_length, int* out_w, int* out_h) {
     det_output_ = Ort::Value(nullptr);
+    det_output_float_.clear();
     det_output_ = RunOne(det_session_, det_input_name_, det_output_name_,
-                         chw, w, h);
-    CheckFloat(det_output_);
+                         det_input_type_, chw, w, h);
+    CheckOutputType(det_output_, det_output_type_);
     const auto info = det_output_.GetTensorTypeAndShapeInfo();
     const auto shape = info.GetShape();
     if (shape.size() != 4 || shape[0] != 1 || shape[1] != 1 ||
@@ -343,7 +498,19 @@ struct PdfoWinmlSession {
     if (info.GetElementCount() != expected) {
       throw std::runtime_error("the detection map has a wrong length");
     }
-    const float* data = det_output_.GetTensorMutableData<float>();
+    const float* data = nullptr;
+    if (det_output_type_ == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
+      data = det_output_.GetTensorMutableData<float>();
+    } else {
+      const uint16_t* raw = static_cast<const uint16_t*>(
+          det_output_.GetTensorMutableRawData());
+      if (!raw) throw std::runtime_error("the detection map is null");
+      det_output_float_.resize(expected);
+      for (size_t i = 0; i < expected; ++i) {
+        det_output_float_[i] = Float16BitsToFloat(raw[i]);
+      }
+      data = det_output_float_.data();
+    }
     if (!data) throw std::runtime_error("the detection map is null");
     *out = data;
     *out_length = CheckedInt(expected);
@@ -354,9 +521,10 @@ struct PdfoWinmlSession {
   void Recognize(const float* chw, int w, int h, const float** out,
                  int* out_length, int* steps, int* classes) {
     rec_output_ = Ort::Value(nullptr);
+    rec_output_float_.clear();
     rec_output_ = RunOne(rec_session_, rec_input_name_, rec_output_name_,
-                         chw, w, h);
-    CheckFloat(rec_output_);
+                         rec_input_type_, chw, w, h);
+    CheckOutputType(rec_output_, rec_output_type_);
     const auto info = rec_output_.GetTensorTypeAndShapeInfo();
     const auto shape = info.GetShape();
     int64_t step_count = 0;
@@ -382,7 +550,19 @@ struct PdfoWinmlSession {
     if (info.GetElementCount() != expected) {
       throw std::runtime_error("the recognition head has a wrong length");
     }
-    const float* data = rec_output_.GetTensorMutableData<float>();
+    const float* data = nullptr;
+    if (rec_output_type_ == ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT) {
+      data = rec_output_.GetTensorMutableData<float>();
+    } else {
+      const uint16_t* raw = static_cast<const uint16_t*>(
+          rec_output_.GetTensorMutableRawData());
+      if (!raw) throw std::runtime_error("the recognition logits are null");
+      rec_output_float_.resize(expected);
+      for (size_t i = 0; i < expected; ++i) {
+        rec_output_float_[i] = Float16BitsToFloat(raw[i]);
+      }
+      data = rec_output_float_.data();
+    }
     if (!data) throw std::runtime_error("the recognition logits are null");
     *out = data;
     *out_length = CheckedInt(expected);
@@ -393,6 +573,8 @@ struct PdfoWinmlSession {
   void ReleaseOutputs() {
     det_output_ = Ort::Value(nullptr);
     rec_output_ = Ort::Value(nullptr);
+    det_output_float_.clear();
+    rec_output_float_.clear();
   }
 
   Ort::Env env_;
@@ -400,6 +582,12 @@ struct PdfoWinmlSession {
   Ort::Session rec_session_;
   Ort::Value det_output_;
   Ort::Value rec_output_;
+  std::vector<float> det_output_float_;
+  std::vector<float> rec_output_float_;
+  int64_t det_input_type_ = ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
+  int64_t rec_input_type_ = ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
+  int64_t det_output_type_ = ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
+  int64_t rec_output_type_ = ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT;
   std::string det_input_name_;
   std::string rec_input_name_;
   std::string det_output_name_;
