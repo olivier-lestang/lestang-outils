@@ -3260,6 +3260,99 @@ bool ParseImageJobParams(const std::string& text, ImageJobParams* params) {
   return true;
 }
 
+// Lot 613: the OCR parameters of the native channel route. An OCR job
+// names exactly one page of the document to recognize and the DPI the
+// page raster is rendered at before the recognition: the page stays the
+// strict integer of the render parser ( 1...10000, default 1 ) and the
+// dpi stays the strict integer of the render parser ( 10...1200,
+// default 200, the recognition models read a denser raster than the
+// 150 of the render default ). The same strictness rides here: a compact
+// JSON object, a duplicate key, a decimal, a string or an unknown name
+// is a refusal. The parser is portable: the standalone self-test of
+// every platform pins its accepted and refused shapes, and the role
+// stays isolated ( the ocr parser refuses the kind of the read, the
+// format, quality and maxSide of the image and the annotations, crop
+// and password of the render; the page and dpi it shares with the
+// render stay strict integers alone ).
+struct OcrJobParams {
+  int page = 1;
+  int dpi = 200;
+};
+
+bool ParseOcrJobParams(const std::string& text, OcrJobParams* params) {
+  if (params == nullptr) return false;
+  OcrJobParams parsed;
+  size_t i = 0;
+  const auto skip_spaces = [&]() {
+    while (i < text.size() && (text[i] == ' ' || text[i] == '\t' ||
+                               text[i] == '\n' || text[i] == '\r')) {
+      ++i;
+    }
+  };
+  skip_spaces();
+  if (i >= text.size() || text[i] != '{') return false;
+  ++i;
+  skip_spaces();
+  bool have_page = false;
+  bool have_dpi = false;
+  if (i < text.size() && text[i] == '}') {
+    ++i;
+  } else {
+    for (;;) {
+      skip_spaces();
+      if (i >= text.size() || text[i] != '"') return false;
+      ++i;
+      const size_t key_start = i;
+      while (i < text.size() && text[i] != '"') {
+        // Escapes are not part of the accepted key alphabet.
+        if (text[i] == '\\') return false;
+        ++i;
+      }
+      if (i >= text.size()) return false;
+      const std::string key = text.substr(key_start, i - key_start);
+      ++i;
+      skip_spaces();
+      if (i >= text.size() || text[i] != ':') return false;
+      ++i;
+      skip_spaces();
+      const size_t digits_start = i;
+      if (i < text.size() && text[i] == '-') ++i;
+      const size_t number_end = i;
+      while (i < text.size() && text[i] >= '0' && text[i] <= '9') ++i;
+      if (i == number_end || i - digits_start > 6) return false;
+      const long value =
+          std::strtol(text.substr(digits_start, i - digits_start).c_str(),
+                      nullptr, 10);
+      if (key == "page") {
+        if (have_page || value < 1 || value > 10000) return false;
+        parsed.page = static_cast<int>(value);
+        have_page = true;
+      } else if (key == "dpi") {
+        if (have_dpi || value < 10 || value > 1200) return false;
+        parsed.dpi = static_cast<int>(value);
+        have_dpi = true;
+      } else {
+        return false;
+      }
+      skip_spaces();
+      if (i >= text.size()) return false;
+      if (text[i] == ',') {
+        ++i;
+        continue;
+      }
+      if (text[i] == '}') {
+        ++i;
+        break;
+      }
+      return false;
+    }
+  }
+  skip_spaces();
+  if (i != text.size()) return false;
+  *params = parsed;
+  return true;
+}
+
 
 #if defined(__APPLE__)
 // Diagnostic plumbing of the resource probe: the events ride a raw fd so
@@ -6144,6 +6237,51 @@ int main(int argc, char** argv) {
     const bool image_params_ok =
         image_params_defaults_ok && image_params_full_ok &&
         image_params_order_ok && image_params_refused;
+    // Lot 613: the strict OCR params parser answers its accepted and
+    // refused shapes on every platform: the defaults keep page one at
+    // 200 DPI, the page and the dpi ride their pinned ranges in any
+    // order, and a duplicate, a decimal, a string or an unknown key is
+    // a refusal. The ocr parser keeps the roles isolated: the kind of
+    // the read, the format, quality and maxSide of the image, the
+    // annotations, crop and password of the render refuse it, and the
+    // page and dpi it shares with the render stay integers alone.
+    OcrJobParams accepted_ocr_params;
+    const bool ocr_params_defaults_ok =
+        ParseOcrJobParams("{}", &accepted_ocr_params) &&
+        accepted_ocr_params.page == 1 && accepted_ocr_params.dpi == 200;
+    const bool ocr_params_full_ok =
+        ParseOcrJobParams("{\"page\":3,\"dpi\":300}",
+                          &accepted_ocr_params) &&
+        accepted_ocr_params.page == 3 && accepted_ocr_params.dpi == 300;
+    const bool ocr_params_order_ok =
+        ParseOcrJobParams("{\"dpi\":72,\"page\":2}",
+                          &accepted_ocr_params) &&
+        accepted_ocr_params.page == 2 && accepted_ocr_params.dpi == 72;
+    const bool ocr_params_refused =
+        !ParseOcrJobParams("{\"page\":0}", &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"page\":10001}", &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"dpi\":9}", &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"dpi\":1201}", &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"page\":1,\"dpi\":150,\"extra\":1}",
+                           &accepted_ocr_params) &&
+        !ParseOcrJobParams("not json", &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"page\":1.5}", &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"page\":\"2\"}", &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"page\":1,\"page\":2}",
+                           &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"kind\":\"text\"}", &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"format\":\"png\"}", &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"quality\":90}", &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"annotations\":true}",
+                           &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"crop\":[0,0,595,842]}",
+                           &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"query\":\"a\"}", &accepted_ocr_params) &&
+        !ParseOcrJobParams("{\"password\":\"secret\"}",
+                           &accepted_ocr_params);
+    const bool ocr_params_ok =
+        ocr_params_defaults_ok && ocr_params_full_ok &&
+        ocr_params_order_ok && ocr_params_refused;
     // Lot 603: the trust scan pins its parity on every platform: the
     // Info fields ( the last dictionary wins, the octal and the hex
     // escapes, the strict UTF-8 pass of the naive producers ), the
@@ -6500,9 +6638,10 @@ int main(int argc, char** argv) {
     const bool ok =
         md5_ok && cli_ok && limits_ok && callbacks_ok && network_ok &&
         render_params_ok && read_params_ok && image_params_ok &&
-        docinfo_scan_ok && signature_scan_ok && image_scan_ok;
+        ocr_params_ok && docinfo_scan_ok && signature_scan_ok &&
+        image_scan_ok;
     std::fprintf(stderr,
-                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"role_params":%s,"read_params":%s,"image_params":%s,"docinfo_scan":%s,"signature_scan":%s,"image_scan":%s,"network_handler":%s,"ok":%s}
+                 R"json({"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":%s,"resource_limits":%s,"role_handlers":%s,"role_params":%s,"read_params":%s,"image_params":%s,"ocr_params":%s,"docinfo_scan":%s,"signature_scan":%s,"image_scan":%s,"network_handler":%s,"ok":%s}
 )json",
                  cli_ok ? "true" : "false",
                  limits_ok ? "true" : "false",
@@ -6510,6 +6649,7 @@ int main(int argc, char** argv) {
                  render_params_ok ? "true" : "false",
                  read_params_ok ? "true" : "false",
                  image_params_ok ? "true" : "false",
+                 ocr_params_ok ? "true" : "false",
                  docinfo_scan_ok ? "true" : "false",
                  signature_scan_ok ? "true" : "false",
                  image_scan_ok ? "true" : "false",
