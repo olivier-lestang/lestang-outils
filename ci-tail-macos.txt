@@ -1,0 +1,100 @@
+===== clang.txt ( le troisieme dialecte )
+native/image_convert/internal/imgc_stb.cpp:23:32: warning: unknown warning group '-Wmaybe-uninitialized', ignored [-Wunknown-warning-option]
+   23 | #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+      |                                ^
+native/image_convert/internal/imgc_stb.cpp:25:32: warning: unknown warning group '-Wclass-memaccess', ignored [-Wunknown-warning-option]
+   25 | #pragma GCC diagnostic ignored "-Wclass-memaccess"
+      |                                ^
+2 warnings generated.
+===== macos.txt ( tail )
+89 |     }
+
+/Users/olivierlestang/Library/Caches/lestang-outils/pub-cache/MacBook-2/hosted/pub.dev/local_notifier-0.1.6/macos/Classes/LocalNotifierPlugin.swift:12:9: warning: 'NSUserNotificationCenter' was deprecated in macOS 11.0: All NSUserNotifications API should be replaced with UserNotifications.frameworks API [#DeprecatedDeclaration]
+10 |     public override init() {
+11 |         super.init()
+12 |         NSUserNotificationCenter.default.delegate = self
+   |         `- warning: 'NSUserNotificationCenter' was deprecated in macOS 11.0: All NSUserNotifications API should be replaced with UserNotifications.frameworks API [#DeprecatedDeclaration]
+13 |     }
+14 |     
+
+/Users/olivierlestang/Library/Caches/lestang-outils/pub-cache/MacBook-2/hosted/pub.dev/local_notifier-0.1.6/macos/Classes/LocalNotifierPlugin.swift:43:28: warning: 'NSUserNotification' was deprecated in macOS 11.0: All NSUserNotifications API should be replaced with UserNotifications.frameworks API [#DeprecatedDeclaration]
+41 |         let body: String? = args["body"] as? String
+42 |         
+43 |         let notification = NSUserNotification()
+   |                            `- warning: 'NSUserNotification' was deprecated in macOS 11.0: All NSUserNotifications API should be replaced with UserNotifications.frameworks API [#DeprecatedDeclaration]
+44 |         notification.identifier = identifier
+45 |         notification.title = title
+
+/Users/olivierlestang/Library/Caches/lestang-outils/pub-cache/MacBook-2/hosted/pub.dev/local_notifier-0.1.6/macos/Classes/LocalNotifierPlugin.swift:48:34: warning: 'NSUserNotificationDefaultSoundName' was deprecated in macOS 11.0: All NSUserNotifications API should be replaced with UserNotifications.frameworks API [#DeprecatedDeclaration]
+46 |         notification.subtitle = subtitle
+47 |         notification.informativeText = body
+48 |         notification.soundName = NSUserNotificationDefaultSoundName
+   |                                  `- warning: 'NSUserNotificationDefaultSoundName' was deprecated in macOS 11.0: All NSUserNotifications API should be replaced with UserNotifications.frameworks API [#DeprecatedDeclaration]
+49 |         
+50 |         let actions: [NSDictionary]? = args["actions"] as? [NSDictionary];
+
+/Users/olivierlestang/Library/Caches/lestang-outils/pub-cache/MacBook-2/hosted/pub.dev/local_notifier-0.1.6/macos/Classes/LocalNotifierPlugin.swift:58:9: warning: 'NSUserNotificationCenter' was deprecated in macOS 11.0: All NSUserNotifications API should be replaced with UserNotifications.frameworks API [#DeprecatedDeclaration]
+56 |         }
+57 |         
+58 |         NSUserNotificationCenter.default.deliver(notification)
+   |         `- warning: 'NSUserNotificationCenter' was deprecated in macOS 11.0: All NSUserNotifications API should be replaced with UserNotifications.frameworks API [#DeprecatedDeclaration]
+59 |         self.notificationDict[identifier] = notification
+60 |         
+
+/Users/olivierlestang/Library/Caches/lestang-outils/pub-cache/MacBook-2/hosted/pub.dev/local_notifier-0.1.6/macos/Classes/LocalNotifierPlugin.swift:68:27: warning: 'NSUserNotification' was deprecated in macOS 11.0: All NSUserNotifications API should be replaced with UserNotifications.frameworks API [#DeprecatedDeclaration]
+66 |         let identifier: String = args["identifier"] as! String
+67 |         
+68 |         let notification: NSUserNotification? = self.notificationDict[identifier]
+   |                           `- warning: 'NSUserNotification' was deprecated in macOS 11.0: All NSUserNotifications API should be replaced with UserNotifications.frameworks API [#DeprecatedDeclaration]
+69 |         
+70 |         if (notification != nil) {
+
+/Users/olivierlestang/Library/Caches/lestang-outils/pub-cache/MacBook-2/hosted/pub.dev/local_notifier-0.1.6/macos/Classes/LocalNotifierPlugin.swift:71:13: warning: 'NSUserNotificationCenter' was deprecated in macOS 11.0: All NSUserNotifications API should be replaced with UserNotifications.frameworks API [#DeprecatedDeclaration]
+69 |         
+70 |         if (notification != nil) {
+71 |             NSUserNotificationCenter.default.removeDeliveredNotification(notification!)
+   |             `- warning: 'NSUserNotificationCenter' was deprecated in macOS 11.0: All NSUserNotifications API should be replaced with UserNotifications.frameworks API [#DeprecatedDeclaration]
+72 |             self.notificationDict[identifier] = nil
+73 |             
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+/Users/olivierlestang/Library/Caches/lestang-outils/pub-cache/MacBook-2/hosted/pub.dev/flutter_tts-4.2.5/macos/Classes/FlutterTtsPlugin.swift:388:9: warning: switch covers known cases, but 'AVSpeechSynthesisVoiceQuality' may have additional unknown values, possibly added in future versions; this is an error in the Swift 6 language mode
+386 | extension AVSpeechSynthesisVoiceQuality {
+387 |     var stringValue: String {
+388 |         switch self {
+    |         |- warning: switch covers known cases, but 'AVSpeechSynthesisVoiceQuality' may have additional unknown values, possibly added in future versions; this is an error in the Swift 6 language mode
+389 |         case .default:
+390 |             return "default"
+
+/Users/olivierlestang/Library/Caches/lestang-outils/pub-cache/MacBook-2/hosted/pub.dev/flutter_tts-4.2.5/macos/Classes/FlutterTtsPlugin.swift:402:9: warning: switch covers known cases, but 'AVSpeechSynthesisVoiceGender' may have additional unknown values, possibly added in future versions; this is an error in the Swift 6 language mode
+400 | extension AVSpeechSynthesisVoiceGender {
+401 |     var stringValue: String {
+402 |         switch self {
+    |         |- warning: switch covers known cases, but 'AVSpeechSynthesisVoiceGender' may have additional unknown values, possibly added in future versions; this is an error in the Swift 6 language mode
+403 |         case .male:
+404 |             return "male"
+lib/pdf_editor/ocr/ocr_worker_main.dart:168:8: Error: Expected ';' after this.
+String get ocrBenchmarkGpuVariant =>
+       ^^^
+lib/pdf_editor/ocr/ocr_worker_main.dart:168:35: Error: A function declaration needs an explicit list of parameters.
+Try adding a parameter list to the function declaration.
+String get ocrBenchmarkGpuVariant =>
+                                  ^^
+Target kernel_snapshot_program failed: Exception
+Failed to package /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils.
+Command PhaseScriptExecution failed with a nonzero exit code
+warning: Run script build phase 'Run Script' will be run during every build because it does not specify any outputs. To address this issue, either add output dependencies to the script phase, or configure it to run in every build by unchecking "Based on dependency analysis" in the script phase. (in target 'Flutter Assemble' from project 'Runner')
+** BUILD FAILED **
+
+Build process failed
+===== native worker self-test
+===== native XPC probe (tail)
+===== XPC PowerBox persist probe (tail)
+===== XPC PowerBox persist open (tail)
+===== XPC PowerBox persistent probe (tail)
+===== XPC PowerBox persistent open (tail)
+===== pdfium install (tail)
+===== XPC pdfium render probe (tail)
+===== XPC pdfium render open (tail)
+===== XPC production refusal (tail)
+===== Xcode build (tail)
