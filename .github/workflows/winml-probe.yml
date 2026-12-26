@@ -129,14 +129,14 @@ jobs:
 
       - name: Publish the provider diagnostics
         if: always()
-        continue-on-error: true
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $source = Join-Path $env:RUNNER_TEMP 'winml-provider-diagnostics'
           $log = Join-Path $env:RUNNER_TEMP 'winml-ci-log'
+          if (Test-Path $log) { Remove-Item -Recurse -Force $log }
           New-Item -ItemType Directory -Force -Path $log | Out-Null
           if (Test-Path $source) {
             Copy-Item (Join-Path $source '*') $log -Recurse -Force
@@ -145,14 +145,17 @@ jobs:
           if (Test-Path $buildLog) {
             Copy-Item $buildLog (Join-Path $log 'winml-probe-build.log') -Force
           }
+          if (-not (Get-ChildItem $log -File)) {
+            Set-Content (Join-Path $log 'publish-error.txt') 'No diagnostic files were produced'
+          }
           Push-Location $log
           try {
             git init -q .
-            git config user.email ci@lestang.invalid
-            git config user.name ci
-            git add .
-            git commit -q -m "WinML provider diagnostics $GITHUB_RUN_ID"
-            git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/ci-log-winml-probe
+            git config user.email 'ci@lestang.invalid'
+            git config user.name 'ci'
+            git add -f .
+            git commit -q -m "WinML provider diagnostics $env:GITHUB_RUN_ID"
+            git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-winml-probe
           } finally {
             Pop-Location
           }
@@ -210,6 +213,23 @@ jobs:
               $exports -notmatch 'pdfo_winml_rec') {
             throw 'WinML benchmark exports are missing'
           }
+
+      - name: Verify the pinned WinML runtime hash
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Join-Path $PWD 'build/windows/x64/runner/Release/LestangPdfEditor.exe'
+          $runtimeDir = Split-Path $exe
+          $actual = Join-Path $runtimeDir 'onnxruntime.dll'
+          $expectedHashes = @(Get-ChildItem $env:OCR_BENCH_WINML_ROOT -Filter 'onnxruntime.dll' -Recurse |
+            ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash } |
+            Sort-Object -Unique)
+          if ($expectedHashes.Count -eq 0) { throw 'missing pinned onnxruntime.dll in the WinML package' }
+          $actualHash = (Get-FileHash $actual -Algorithm SHA256).Hash
+          if ($expectedHashes -notcontains $actualHash) {
+            throw "onnxruntime.dll hash mismatch expected=$($expectedHashes -join ',') actual=$actualHash"
+          }
+          Write-Host "onnxruntime_sha256=$actualHash"
 
       - name: Probe GPU availability without claiming acceleration
         shell: pwsh

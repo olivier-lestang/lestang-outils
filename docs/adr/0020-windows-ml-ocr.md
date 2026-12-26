@@ -166,3 +166,19 @@ existing `OcrOnnxRunner` is not a Paddle installation. Real-PDF OCR validation
 and AppContainer validation are physical gates. FP16 and INT8 assets remain
 diagnostic-only and are excluded from `ocrAllPinnedFiles`; no variant is
 pinned or activated before those gates pass.
+
+## Runtime deployment and sandbox bundle
+
+The default Windows CMake build can install the repository-root
+`onnxruntime.dll` beside the executable. In a WinML build that copy must
+not be installed: it can overwrite the DirectML-capable runtime from the
+pinned Microsoft.Windows.AI.MachineLearning package. The CMake install rule
+is therefore skipped when LESTANG_WINML_OCR=ON, and the probe workflow
+compares the deployed runtime hash with the hashes in the pinned package.
+
+The confined OCR worker keys its bundle on the executable, the Dart image
+and every top-level native DLL size and modification time. A DLL-only
+rebuild therefore cannot reuse a stale confined runtime. The diagnostic
+launcher compares an outside process with AppContainer modes with and
+without the packageQuery capability. Production sandbox capabilities are
+unchanged.
