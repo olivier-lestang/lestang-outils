@@ -340,12 +340,12 @@ Future<void> runOcrWorker(List<String> args) async {
         rawIterations < 1 || rawIterations > 100) {
       return {'ok': false, 'error': 'invalid benchmark parameters'};
     }
-    /* Keep typed locals after the dynamic channel boundary. This avoids
-       relying on flow promotion across the compound validation above. */
-    final cpuDevice = rawCpuDevice as int;
-    final gpuDevice = rawGpuDevice as int;
-    final warmup = rawWarmup as int;
-    final iterations = rawIterations as int;
+    /* The compound validation promotes these dynamic values to int;
+       keep the typed locals explicit at the channel boundary. */
+    final cpuDevice = rawCpuDevice;
+    final gpuDevice = rawGpuDevice;
+    final warmup = rawWarmup;
+    final iterations = rawIterations;
     final sidecar =
         File('${inDir.path}/${ocrRequestPayloadName(token, id)}');
     Uint8List? jpeg;

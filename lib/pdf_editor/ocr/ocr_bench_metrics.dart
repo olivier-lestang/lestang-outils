@@ -69,26 +69,6 @@ Map<String, dynamic> ocrBenchSummary(List<Map<String, dynamic>> samples) {
   };
 }
 
-int _levenshteinDistance(List<String> a, List<String> b) {
-  var previous = List<int>.generate(b.length + 1, (i) => i);
-  var current = List<int>.filled(b.length + 1, 0);
-  for (var i = 1; i <= a.length; i++) {
-    current[0] = i;
-    for (var j = 1; j <= b.length; j++) {
-      final substitution = previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1);
-      final deletion = previous[j] + 1;
-      final insertion = current[j - 1] + 1;
-      current[j] = substitution < deletion
-          ? (substitution < insertion ? substitution : insertion)
-          : (deletion < insertion ? deletion : insertion);
-    }
-    final swap = previous;
-    previous = current;
-    current = swap;
-  }
-  return previous[b.length];
-}
-
 int _characterDistance(String a, String b) {
   final left = a.runes.toList();
   final right = b.runes.toList();
