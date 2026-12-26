@@ -5,7 +5,8 @@
 // EP options are printed to diagnose adapter selection. When several GPUs
 // share an EP name, GetEpDeviceForInputs cannot identify the physical adapter;
 // GPU mode then reports an unverified outcome instead of claiming acceleration
-// or fallback.
+// or fallback. --dml-session-check also creates a session on the verified
+// legacy DirectML queue; it does not validate AppendExecutionProvider_V2.
 // It does not change the app.
 #include <winml/onnxruntime_cxx_api.h>
 #include <winml/dml_provider_factory.h>
@@ -87,7 +88,9 @@ void ThrowOrtError(OrtStatus* status, const char* operation) {
   throw std::runtime_error(std::string(operation) + ": " + copy);
 }
 
-bool CheckDmlAdapter(const Ort::ConstEpDevice& selected) {
+bool CheckDmlAdapter(const Ort::ConstEpDevice& selected,
+                     Ort::Env* session_env = nullptr,
+                     const std::wstring* model = nullptr) {
   const auto metadata = selected.Device().Metadata();
   const char* adapter_text = metadata.GetValue("DxgiAdapterNumber");
   const char* expected_luid = metadata.GetValue("LUID");
@@ -134,6 +137,11 @@ bool CheckDmlAdapter(const Ort::ConstEpDevice& selected) {
   std::cout << "dml_actual_luid=" << actual_luid << '\n';
   const bool matches = actual_luid == expected_luid;
   std::cout << "dml_adapter_match=" << (matches ? 1 : 0) << '\n';
+  if (matches && session_env && model) {
+    Ort::Session session(*session_env, model->c_str(), options);
+    std::cout << "dml_session=created\n";
+    std::cout << "dml_session_input_count=" << session.GetInputCount() << '\n';
+  }
   std::cout << "dml_adapter_check=" << (matches ? "ok" : "mismatch") << '\n';
   return matches;
 }
@@ -212,6 +220,7 @@ int wmain(int argc, wchar_t* argv[]) {
     bool device_requested = false;
     bool list_devices = false;
     bool dml_adapter_check = false;
+    bool dml_session_check = false;
     for (int i = 1; i < argc; ++i) {
       const std::wstring arg(argv[i]);
       if (arg == L"--provider" && i + 1 < argc) {
@@ -227,10 +236,12 @@ int wmain(int argc, wchar_t* argv[]) {
         list_devices = true;
       } else if (arg == L"--dml-adapter-check") {
         dml_adapter_check = true;
+      } else if (arg == L"--dml-session-check") {
+        dml_session_check = true;
       } else {
         std::cerr << "usage: pdf_ocr_winml_probe --provider cpu|gpu "
                      "[--ep <name>] [--device <index>] [--model <path.onnx>] "
-                     "[--list-devices] [--dml-adapter-check]\n";
+                     "[--list-devices] [--dml-adapter-check] [--dml-session-check]\n";
         return 64;
       }
     }
@@ -327,6 +338,17 @@ int wmain(int argc, wchar_t* argv[]) {
       return 3;
     }
 
+    if (dml_adapter_check && dml_session_check) {
+      std::cerr << "winml_probe=error dml_checks_are_exclusive\n";
+      return 64;
+    }
+    if (dml_session_check) {
+      if (provider != L"gpu" || !device_requested || model.empty()) {
+        std::cerr << "winml_probe=error dml_session_requires_gpu_device_and_model\n";
+        return 64;
+      }
+      return CheckDmlAdapter(selected_devices.front(), &env, &model) ? 0 : 4;
+    }
     if (dml_adapter_check) {
       if (provider != L"gpu") {
         std::cerr << "winml_probe=error dml_check_requires_gpu\n";

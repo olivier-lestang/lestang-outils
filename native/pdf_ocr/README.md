@@ -82,6 +82,9 @@ lookup is ambiguous: the probe prints gpu_device_unverified=1 and
 gpu_fallback=unknown, then exits 6 rather than guessing the adapter.
 --dml-adapter-check verifies the LUID of a separate DirectML command queue;
 it does not prove the adapter of a V2 session and does not run inference.
+--dml-session-check requires --device and --model. It reuses that verified
+legacy DirectML queue to create a real session and prints its input count.
+It still does not run inference or validate the V2 production path.
 It does not convert or pin an FP16 model. GPU FP16 still requires a separate
 numerical, Paddle parity and OCR accuracy gate, plus validation inside the
 existing AppContainer OCR worker.

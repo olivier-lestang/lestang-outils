@@ -53,7 +53,10 @@ acceleration or fallback from that ambiguous result.
 The `--dml-adapter-check` diagnostic creates a separate DirectML command
 queue for the requested DXGI adapter and compares its D3D12 adapter LUID with
 the Windows ML metadata. It does not run inference and does not prove the
-adapter of a session created through `AppendExecutionProvider_V2`. Any move
+adapter of a session created through `AppendExecutionProvider_V2`.
+`--dml-session-check` requires an explicit device and model, reuses that
+verified legacy queue to create a real session, and prints its input count.
+It still does not run inference or validate the V2 production path. Any move
 of the production backend to the legacy DML API is a separate decision.
 
 The workflow restores the pinned NuGet package on a Windows hosted runner,
