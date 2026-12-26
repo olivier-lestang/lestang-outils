@@ -41,6 +41,19 @@ std::string EpName(const Ort::ConstEpDevice& device) {
   return name ? std::string(name) : std::string();
 }
 
+std::string DeviceListDescription(
+    const std::vector<Ort::ConstEpDevice>& devices) {
+  std::string result = std::to_string(devices.size()) + " device(s)";
+  for (size_t i = 0; i < devices.size(); ++i) {
+    const char* kind = "other";
+    if (devices[i].Device().Type() == OrtHardwareDeviceType_CPU) kind = "cpu";
+    if (devices[i].Device().Type() == OrtHardwareDeviceType_GPU) kind = "gpu";
+    result += " [" + std::to_string(i) + ":" + EpName(devices[i]) + "/" +
+              kind + "]";
+  }
+  return result;
+}
+
 size_t CheckedProduct(std::initializer_list<size_t> values) {
   const size_t limit = (std::numeric_limits<size_t>::max)();
   size_t result = 1;
@@ -297,7 +310,8 @@ struct PdfoWinmlSession {
     if (requested_provider_ == "cpu") {
       if (device_index >= 0) {
         if (static_cast<size_t>(device_index) >= devices.size()) {
-          throw std::runtime_error("CPU device index is unavailable");
+          throw std::runtime_error("CPU device index is unavailable; " +
+                                   DeviceListDescription(devices));
         }
         const auto& device = devices[static_cast<size_t>(device_index)];
         if (device.Device().Type() != OrtHardwareDeviceType_CPU ||
@@ -309,7 +323,8 @@ struct PdfoWinmlSession {
         selected_devices = SelectCpu(devices);
       }
       if (selected_devices.empty()) {
-        throw std::runtime_error("CPUExecutionProvider is unavailable");
+        throw std::runtime_error("CPUExecutionProvider is unavailable; " +
+                                 DeviceListDescription(devices));
       }
       if (benchmark) {
         options.AddConfigEntry("session.record_ep_graph_assignment_info", "1");
@@ -319,7 +334,8 @@ struct PdfoWinmlSession {
       actual_provider_ = "cpu";
     } else {
       if (static_cast<size_t>(device_index) >= devices.size()) {
-        throw std::runtime_error("GPU device index is unavailable");
+        throw std::runtime_error("GPU device index is unavailable; " +
+                                 DeviceListDescription(devices));
       }
       const auto& device = devices[static_cast<size_t>(device_index)];
       if (device.Device().Type() != OrtHardwareDeviceType_GPU) {
