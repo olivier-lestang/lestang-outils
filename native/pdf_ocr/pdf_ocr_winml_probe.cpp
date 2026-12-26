@@ -265,6 +265,19 @@ int wmain(int argc, wchar_t* argv[]) {
     Ort::SessionOptions options;
     options.SetIntraOpNumThreads(1);
     Ort::KeyValuePairs ep_options;
+    if (provider == L"gpu") {
+      const auto& selected = selected_devices.front();
+      const char* adapter = selected.Device().Metadata().GetValue("DxgiAdapterNumber");
+      if (!adapter || !*adapter) {
+        adapter = selected.EpOptions().GetValue("device_id");
+      }
+      if (adapter && *adapter) {
+        ep_options.Add("device_id", adapter);
+        std::cout << "selected_dxgi_adapter=" << adapter << '\n';
+      } else {
+        std::cout << "selected_dxgi_adapter=missing\n";
+      }
+    }
     options.AppendExecutionProvider_V2(env, selected_devices, ep_options);
 
     Ort::Session session(env, model.c_str(), options);
