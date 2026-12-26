@@ -1,0 +1,97 @@
+===== test.txt ( les suites en echec )
+1530-01:19 +1523: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1531-01:19 +1524: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1532-01:19 +1525: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1533-01:19 +1526: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1534-01:19 +1527: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1535-01:19 +1528: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1536-01:19 +1529: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1537-01:19 +1530: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1538-01:19 +1531: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1539-01:20 +1532: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1540-01:20 +1533: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1541-01:20 +1534: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1542-01:20 +1535: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1543-01:20 +1536: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1544-01:20 +1537: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1545-01:20 +1538: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1546-01:20 +1539: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1547-01:20 +1540: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1548-01:20 +1541: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1549-01:20 +1542: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1550-01:20 +1543: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1551-01:20 +1544: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1552-01:20 +1545: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1553-01:20 +1546: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1554-01:20 +1547: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1555-01:20 +1548: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1556-01:20 +1549: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1557-01:20 +1550: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1558-01:20 +1551: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1559-01:20 +1551 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+1560:01:20 +1551 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/ci_contract_test.dart: Lot 584 the committed plan covers every test file exactly once [E]
+1561-  Expected: [
+1562-              'app_integrity_test.dart',
+1563-              'browser_import_test.dart',
+1564-              'browser_test.dart',
+1565-              'category_registry_test.dart',
+1566-              'ci_contract_test.dart',
+1567-              'client_start_gate_test.dart',
+1568-              'conj_test.dart',
+1569-              'db_versions_test.dart',
+1570-              'diagnostics_test.dart',
+1571-              'dialog_style_test.dart',
+1572-              'dialogs_test.dart',
+1573-              'dictionary_badges_test.dart',
+1574-              'disk_test.dart',
+1575-              'editor_language_menu_test.dart',
+1576-              'editor_launcher_test.dart',
+1577-              'favicon_test.dart',
+1578-              'fit_text_test.dart',
+1579-              'frame_time_test.dart',
+1580-              'hsk_db_test.dart',
+1581-              'image_convert_lots_test.dart',
+1582-              'image_edge_test.dart',
+1583-              'l10n_keys_test.dart',
+1584-              'launch_modes_test.dart',
+===== test.txt ( les lignes Expected / Actual )
+1561:  Expected: [
+1562-              'app_integrity_test.dart',
+1563-              'browser_import_test.dart',
+1564-              'browser_test.dart',
+--
+1588:    Actual: [
+1589-              'app_integrity_test.dart',
+1590-              'browser_import_test.dart',
+1591-              'browser_test.dart',
+--
+2008:02:44 +1939 -1: Some tests failed.
+2009-
+2010-Failing tests:
+2011-  /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/ci_contract_test.dart: Lot 584 the committed plan covers every test file exactly once
+===== test.txt ( tail )
+01:27 +1918 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1919 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1920 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1921 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1922 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1923 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1924 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1925 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1926 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1927 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1928 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1929 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1930 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1931 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1932 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1933 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1934 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1935 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1936 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+01:27 +1937 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: every cell is clean
+02:43 +1938 -1: /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/conj_test.dart: the verb lands in a PDF
+02:44 +1939 -1: Some tests failed.
+
+Failing tests:
+  /Users/olivierlestang/actions-runner/_work/lestang-outils/lestang-outils/test/ci_contract_test.dart: Lot 584 the committed plan covers every test file exactly once
