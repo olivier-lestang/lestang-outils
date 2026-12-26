@@ -162,11 +162,11 @@ Future<void> runOcrWorker(List<String> args) async {
      production engine above keeps its original CPU/default behavior. */
   String? benchmarkKey;
 
-/* The diagnostic GPU variant is process-wide: io32 keeps the existing
-   FP32-I/O assets, io16 selects the FP16-I/O control models. Production
-   OCR never reads this variable. */
-String get ocrBenchmarkGpuVariant =>
-    Platform.environment['OCR_BENCH_GPU_VARIANT'] == 'io16' ? 'io16' : 'io32';
+  /* The diagnostic GPU variant is process-wide: io32 keeps the existing
+     FP32-I/O assets, io16 selects the FP16-I/O control models. Production
+     OCR never reads this variable. */
+  final ocrBenchmarkGpuVariant =
+      Platform.environment['OCR_BENCH_GPU_VARIANT'] == 'io16' ? 'io16' : 'io32';
   OcrEngine? benchmarkCpuEngine;
   OcrEngine? benchmarkGpuEngine;
   OcrWinmlRunner? benchmarkCpuRunner;
