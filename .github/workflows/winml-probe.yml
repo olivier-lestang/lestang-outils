@@ -58,6 +58,14 @@ jobs:
           & $exe --provider cpu --model "$PWD/assets/ocr/ppocrv6_small_det.onnx"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Report OCR model variant sessions
+        shell: pwsh
+        run: |
+          if (Test-Path "$PWD/assets/ocr/ppocrv6_small_det_fp16.onnx") {
+            $probe = Join-Path $env:RUNNER_TEMP "winml-probe-build/Release/pdf_ocr_winml_probe.exe"
+            & "$PWD/windows/winml_probe/test-model-variants.ps1" -ProbePath $probe -OutputDirectory (Join-Path $env:RUNNER_TEMP "model-variants") -AllowFailures
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Execute the native WinML inference probe
         shell: pwsh
         run: |
