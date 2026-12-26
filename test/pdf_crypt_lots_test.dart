@@ -1299,10 +1299,11 @@ void main() {
         final raw = <Map<String, dynamic>>[
           <String, dynamic>{'num': 3, 'gen': 0, 'contents': '00112233'},
         ];
-        final out = decryptSignatureContents(raw, info(), null);
+        final out = decryptSignatureContents(raw,
+            viaCore: (int objNum, int genNum, Uint8List c) => null);
         expect(out.first['contents'], '00112233',
-            reason: 'the caller that holds no key gets the ciphertext back, '
-                'it never gets a half decrypted string');
+            reason: 'the caller that holds no session gets the ciphertext '
+                'back, it never gets a half decrypted string');
       });
 
       test('lot 411: the /Contents decryption asks the core, never a key', () {
@@ -1313,7 +1314,7 @@ void main() {
           <String, dynamic>{'num': 7, 'gen': 2, 'contents': '00112233'},
           <String, dynamic>{'num': 9, 'gen': 0, 'contents': 'not hex'},
         ];
-        final out = decryptSignatureContents(raw, info(), null,
+        final out = decryptSignatureContents(raw,
             viaCore: (int objNum, int genNum, Uint8List c) {
           calls++;
           seenObj = objNum;
