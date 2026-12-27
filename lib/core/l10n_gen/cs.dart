@@ -221,7 +221,6 @@ const Map<String, String> l10nGenCs = {
     'hsk-search': 'Hledat slovo…',
     'hsk-words': '{n} slov',
     'no-word': 'Žádná odpovídající slova.',
-    'hsk-without-base': 'Vestavěná databáze neobsahuje čínské tabulky: spusťte tools/hsk_to_db.py a zkuste to znovu.',
     'hsk-strokes': 'Pořadí tahů',
     'hsk-replay': 'Přehrát znovu',
     'hsk-listen': 'Poslechnout',

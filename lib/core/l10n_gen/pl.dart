@@ -221,7 +221,6 @@ const Map<String, String> l10nGenPl = {
     'hsk-search': 'Szukaj słowa…',
     'hsk-words': '{n} słów',
     'no-word': 'Brak pasujących słów.',
-    'hsk-without-base': 'Wbudowana baza nie zawiera tabel chińskich: uruchom tools/hsk_to_db.py i spróbuj ponownie.',
     'hsk-strokes': 'Kolejność kresek',
     'hsk-replay': 'Odtwórz ponownie',
     'hsk-listen': 'Odsłuchaj',

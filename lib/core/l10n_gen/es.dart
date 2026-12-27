@@ -207,7 +207,6 @@ const Map<String, String> l10nGenEs = {
     'hsk-search': 'Buscar una palabra…',
     'hsk-words': '{n} palabras',
     'no-word': 'Ninguna palabra coincide.',
-    'hsk-without-base': 'La base integrada no contiene el chino: ejecute tools/hsk_to_db.py y vuelva a iniciar.',
     'hsk-strokes': 'Orden de los trazos',
     'hsk-replay': 'Repetir',
     'hsk-listen': 'Escuchar',

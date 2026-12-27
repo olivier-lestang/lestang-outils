@@ -221,7 +221,6 @@ const Map<String, String> l10nGenDa = {
     'hsk-search': 'Søg efter et ord…',
     'hsk-words': '{n} ord',
     'no-word': 'Ingen matchende ord.',
-    'hsk-without-base': 'Den indbyggede database indeholder ingen kinesiske tabeller: kør tools/hsk_to_db.py og prøv igen.',
     'hsk-strokes': 'Stregrækkefølge',
     'hsk-replay': 'Afspil igen',
     'hsk-listen': 'Lyt',

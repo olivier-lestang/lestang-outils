@@ -221,7 +221,6 @@ const Map<String, String> l10nGenSv = {
     'hsk-search': 'Sök ett ord…',
     'hsk-words': '{n} ord',
     'no-word': 'Inga matchande ord.',
-    'hsk-without-base': 'Den inbyggda databasen innehåller inga kinesiska tabeller: kör tools/hsk_to_db.py och försök igen.',
     'hsk-strokes': 'Streckordning',
     'hsk-replay': 'Spela upp igen',
     'hsk-listen': 'Lyssna',

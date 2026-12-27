@@ -221,7 +221,6 @@ const Map<String, String> l10nGenFr = {
     'hsk-search': 'Chercher un mot…',
     'hsk-words': '{n} mots',
     'no-word': 'Aucun mot ne correspond.',
-    'hsk-without-base': 'La base embarquée ne contient pas le chinois : lancez tools/hsk_to_db.py puis relancez.',
     'hsk-strokes': 'Ordre des traits',
     'hsk-replay': 'Rejouer',
     'hsk-listen': 'Écouter',

@@ -221,7 +221,6 @@ const Map<String, String> l10nGenEn = {
     'hsk-search': 'Search a word…',
     'hsk-words': '{n} words',
     'no-word': 'No word matches.',
-    'hsk-without-base': 'The embedded database lacks the Chinese tables: run tools/hsk_to_db.py and start again.',
     'hsk-strokes': 'Stroke order',
     'hsk-replay': 'Replay',
     'hsk-listen': 'Listen',

@@ -221,7 +221,6 @@ const Map<String, String> l10nGenFi = {
     'hsk-search': 'Etsi sanaa…',
     'hsk-words': '{n} sanaa',
     'no-word': 'Ei vastaavia sanoja.',
-    'hsk-without-base': 'Sisäänrakennettu tietokanta ei sisällä kiinalaisia tauluja: aja tools/hsk_to_db.py ja yritä uudelleen.',
     'hsk-strokes': 'Piirtämisjärjestys',
     'hsk-replay': 'Toista uudelleen',
     'hsk-listen': 'Kuuntele',

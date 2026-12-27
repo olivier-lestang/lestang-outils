@@ -221,7 +221,6 @@ const Map<String, String> l10nGenEl = {
     'hsk-search': 'Αναζήτηση λέξης…',
     'hsk-words': '{n} λέξεις',
     'no-word': 'Καμία λέξη δεν ταιριάζει.',
-    'hsk-without-base': 'Η ενσωματωμένη βάση δεν έχει τους κινεζικούς πίνακες: εκτελέστε tools/hsk_to_db.py και ξαναπροσπαθήστε.',
     'hsk-strokes': 'Σειρά πινελιών',
     'hsk-replay': 'Επανάληψη',
     'hsk-listen': 'Ακρόαση',

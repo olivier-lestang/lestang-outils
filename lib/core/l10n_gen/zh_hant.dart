@@ -221,7 +221,6 @@ const Map<String, String> l10nGenZhHant = {
     'hsk-search': '搜索詞語…',
     'hsk-words': '{n} 個詞',
     'no-word': '沒有匹配的詞。',
-    'hsk-without-base': '內建資料庫缺少中文資料：請執行 tools/hsk_to_db.py 後重新啟動。',
     'hsk-strokes': '筆順',
     'hsk-replay': '重播',
     'hsk-listen': '發音',

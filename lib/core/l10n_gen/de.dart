@@ -207,7 +207,6 @@ const Map<String, String> l10nGenDe = {
     'hsk-search': 'Ein Wort suchen…',
     'hsk-words': '{n} Wörter',
     'no-word': 'Kein Wort stimmt überein.',
-    'hsk-without-base': 'Die eingebettete Datenbank enthält kein Chinesisch: tools/hsk_to_db.py ausführen und neu starten.',
     'hsk-strokes': 'Strichfolge',
     'hsk-replay': 'Wiederholen',
     'hsk-listen': 'Anhören',

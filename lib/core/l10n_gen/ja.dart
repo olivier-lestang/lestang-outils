@@ -221,7 +221,6 @@ const Map<String, String> l10nGenJa = {
     'hsk-search': '単語を検索…',
     'hsk-words': '{n}語',
     'no-word': '一致する単語はありません。',
-    'hsk-without-base': '内蔵データベースに中国語がありません：tools/hsk_to_db.pyを実行してから、再起動してください。',
     'hsk-strokes': '筆順',
     'hsk-replay': '再生',
     'hsk-listen': '聞く',
