@@ -57,7 +57,6 @@ import 'package:lestang_outils/core/numerals.dart' show kLatinFont, kFontFallbac
 import 'package:lestang_outils/features/taskbar/taskbar_install.dart';
 import 'package:lestang_outils/features/tools/info.dart';
 import 'package:lestang_outils/features/tools/image_convert.dart';
-import 'package:lestang_outils/features/tools/qr.dart';
 import 'package:lestang_outils/features/tools/pdf.dart';
 import 'package:lestang_outils/pdf_editor/screen.dart'
     show PdfEditorScreen;
@@ -817,8 +816,6 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
         return translator('app-pdf');
       case 'pdf-pages':
         return translator('app-pdf-pages');
-      case 'qr':
-        return translator('app-qr');
       case 'settings':
         return translator('parameters');
     }
@@ -1056,8 +1053,6 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
             initialThemeMode: _modeOf(_theme));
       case 'search':
         return SearchScreen(translator);
-      case 'qr':
-        return QrScreen(translator);
       case 'image-convert':
         return ImageConvertScreen(translator);
       case 'settings':
@@ -1151,7 +1146,6 @@ class SidePanel extends StatelessWidget {
               height: 30, fit: BoxFit.contain),
           'pdf' => pdfIcon(),
           'pdf-pages' => const Icon(Icons.pages),
-          'qr' => const Icon(Icons.qr_code_2),
           'search' => const Icon(Icons.search),
           'image-convert' => const Icon(Icons.image),
           'settings' => settingsIcon(),
@@ -1168,7 +1162,6 @@ class SidePanel extends StatelessWidget {
           'home' => ('', 'home'),
           'pdf' => ('short-pdf', 'app-pdf'),
           'pdf-pages' => ('short-organizer', 'app-pdf-pages'),
-          'qr' => ('short-qr', 'app-qr'),
           'settings' => ('parameters', 'parameters'),
           'info' => ('short-info', 'info'),
           'licenses' => ('licenses', 'app-licenses'),

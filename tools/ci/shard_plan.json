@@ -91,7 +91,6 @@
     "editor_language_menu_test.dart",
     "pdf_ocr_winml_config_test.dart",
     "respawn_policy_test.dart",
-    "qr_test.dart",
     "disk_test.dart",
     "numerals_test.dart",
     "pdf_selection_test.dart"

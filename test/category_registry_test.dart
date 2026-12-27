@@ -38,7 +38,6 @@ void main() {
     expect(categoryOfCard('search'), 'cat-internet');
     expect(categoryOfCard('pdf-pages'), 'cat-tools');
     expect(categoryOfCard('pdf'), 'cat-tools');
-    expect(categoryOfCard('qr'), 'cat-tools');
     expect(categoryOfCard('image-convert'), 'cat-tools');
     expect(categoryOfCard('settings'), 'settings');
     expect(categoryOfCard('inconnu'), isNull);

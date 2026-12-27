@@ -10,7 +10,6 @@ const cardKeys = <String>[
   'home',
   'pdf',
   'pdf-pages',
-  'qr',
   'search',
   'image-convert',
   'settings',
@@ -37,7 +36,7 @@ const categoryKeys = <String>[
 const categoryCards = <String, List<String>>{
   'home': ['home'],
   'cat-internet': ['search'],
-  'cat-tools': ['pdf', 'pdf-pages', 'qr', 'image-convert'],
+  'cat-tools': ['pdf', 'pdf-pages', 'image-convert'],
   'settings': ['settings', 'info', 'licenses'],
 };
 
