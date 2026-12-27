@@ -3,7 +3,8 @@
    coordinates ( y up, /Rect order [ left bottom right top ] ), the
    parsing of a parsed dictionary and the small syntax helpers
    ( numbers, strings, names, rotations ). Pure Dart, shared by the
-   render worker and the editor. Standard(s): ISO 32000 ( PDF ), the
+   render worker and the editor. The appearance streams live in
+   pdf_annot_appearance.dart. Standard(s): ISO 32000 ( PDF ), the
    /Annots arrays of pages. */
 import 'dart:convert';
 import 'dart:math' as math;
