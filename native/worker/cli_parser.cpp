@@ -422,5 +422,192 @@ bool ParseImageJobParams(const std::string& text, ImageJobParams* params) {
   return true;
 }
 
+
+// Parse command-line arguments into a JobRequest.
+// Returns 0 on success, exit code on failure.
+int ParseCommandLine(int argc, char** argv,
+                     JobRequest* request,
+                     JobResult* result,
+                     std::string* result_json_path) {
+  if (request == nullptr || result == nullptr) {
+    return kExitInvalidRequest;
+  }
+  if (result_json_path != nullptr) {
+    result_json_path->clear();
+  }
+
+  *request = JobRequest();
+  bool have_role = false;
+  *result = JobResult{kExitInvalidRequest, "invalid_request", "missing arguments"};
+
+  for (int i = 1; i < argc; ++i) {
+    const std::string argument = argv[i];
+    if (i + 1 >= argc && argument != "--help") {
+      *result = JobResult{kExitInvalidRequest, "invalid_request",
+                          "option requires a value"};
+      return kExitInvalidRequest;
+    }
+    const std::string value = (i + 1 < argc) ? argv[++i] : "";
+
+    if (argument == "--job-id") {
+      request->job_id = value;
+    } else if (argument == "--role") {
+      if (value == "render") {
+        request->role = lestang::sandbox::WorkerRole::kRender;
+      } else if (value == "read") {
+        request->role = lestang::sandbox::WorkerRole::kRead;
+      } else if (value == "ocr") {
+        request->role = lestang::sandbox::WorkerRole::kOcr;
+      } else if (value == "image") {
+        request->role = lestang::sandbox::WorkerRole::kImage;
+      } else if (value == "network") {
+        request->role = lestang::sandbox::WorkerRole::kNetwork;
+      } else {
+        *result = JobResult{kExitInvalidRequest, "invalid_request",
+                            "unknown role"};
+        return kExitInvalidRequest;
+      }
+      have_role = true;
+    } else if (argument == "--input") {
+      request->input_path = value;
+    } else if (argument == "--output") {
+      request->output_path = value;
+    } else if (argument == "--memory-mib") {
+      std::int64_t parsed = 0;
+      if (!ParseNonNegative(value, &parsed)) {
+        *result = JobResult{kExitInvalidRequest, "invalid_request",
+                            "memory-mib must be a non-negative integer"};
+        return kExitInvalidRequest;
+      }
+      request->memory_mib = parsed;
+    } else if (argument == "--cpu-seconds") {
+      std::int64_t parsed = 0;
+      if (!ParseNonNegative(value, &parsed)) {
+        *result = JobResult{kExitInvalidRequest, "invalid_request",
+                            "cpu-seconds must be a non-negative integer"};
+        return kExitInvalidRequest;
+      }
+      request->cpu_seconds = parsed;
+    } else if (argument == "--max-input-bytes") {
+      std::int64_t parsed = 0;
+      if (!ParseNonNegative(value, &parsed)) {
+        *result = JobResult{kExitInvalidRequest, "invalid_request",
+                            "max-input-bytes must be a non-negative integer"};
+        return kExitInvalidRequest;
+      }
+      request->max_input_bytes = parsed;
+    } else if (argument == "--max-output-bytes") {
+      std::int64_t parsed = 0;
+      if (!ParseNonNegative(value, &parsed)) {
+        *result = JobResult{kExitInvalidRequest, "invalid_request",
+                            "max-output-bytes must be a non-negative integer"};
+        return kExitInvalidRequest;
+      }
+      request->max_output_bytes = parsed;
+    } else if (argument == "--max-processes") {
+      std::int64_t parsed = 0;
+      if (!ParseNonNegative(value, &parsed)) {
+        *result = JobResult{kExitInvalidRequest, "invalid_request",
+                            "max-processes must be a non-negative integer"};
+        return kExitInvalidRequest;
+      }
+      request->max_processes = parsed;
+    } else if (argument == "--wall-clock-seconds") {
+      std::int64_t parsed = 0;
+      if (!ParseNonNegative(value, &parsed)) {
+        *result = JobResult{kExitInvalidRequest, "invalid_request",
+                            "wall-clock-seconds must be a non-negative integer"};
+        return kExitInvalidRequest;
+      }
+      request->wall_clock_seconds = parsed;
+    } else if (argument == "--build-mode") {
+      if (value == "debug") {
+        request->build_mode = lestang::sandbox::BuildMode::kDebug;
+      } else if (value == "profile") {
+        request->build_mode = lestang::sandbox::BuildMode::kProfile;
+      } else if (value == "release") {
+        request->build_mode = lestang::sandbox::BuildMode::kRelease;
+      } else {
+        *result = JobResult{kExitInvalidRequest, "invalid_request",
+                            "unknown build mode"};
+        return kExitInvalidRequest;
+      }
+    } else if (argument == "--total-ram-mib") {
+      std::int64_t parsed = 0;
+      if (!ParseNonNegative(value, &parsed)) {
+        *result = JobResult{kExitInvalidRequest, "invalid_request",
+                            "total-ram-mib must be a non-negative integer"};
+        return kExitInvalidRequest;
+      }
+      request->total_ram_mib = parsed;
+    } else if (argument == "--password-file") {
+      std::ifstream secret(value, std::ios::binary);
+      if (!secret) {
+        *result = JobResult{kExitInvalidRequest, "invalid_request",
+                            "the password file cannot be read"};
+        return kExitInvalidRequest;
+      }
+      secret.seekg(0, std::ios::end);
+      const std::streamoff secret_size = secret.tellg();
+      if (secret_size < 0 || secret_size > 1024) {
+        *result = JobResult{kExitInvalidRequest, "invalid_request",
+                            "the password file exceeds the accepted size"};
+        return kExitInvalidRequest;
+      }
+      secret.seekg(0, std::ios::beg);
+      std::string secret_text(static_cast<size_t>(secret_size), '\0');
+      secret.read(&secret_text[0], secret_size);
+      if (!secret) {
+        *result = JobResult{kExitInvalidRequest, "invalid_request",
+                            "the password file cannot be read"};
+        return kExitInvalidRequest;
+      }
+      request->password = secret_text;
+    } else if (argument == "--role-params") {
+      if (request->role == lestang::sandbox::WorkerRole::kRead) {
+        ReadJobParams parsed_read_params;
+        if (value[0] != '\0' &&
+            !ParseReadJobParams(value, &parsed_read_params)) {
+          *result = JobResult{kExitInvalidRequest, "invalid_request",
+                              "role params must be a compact JSON object of kind"};
+          return kExitInvalidRequest;
+        }
+      } else if (request->role == lestang::sandbox::WorkerRole::kImage) {
+        ImageJobParams parsed_image_params;
+        if (value[0] != '\0' &&
+            !ParseImageJobParams(value, &parsed_image_params)) {
+          *result = JobResult{kExitInvalidRequest, "invalid_request",
+                              "role params must be a compact JSON object of format, quality and maxSide"};
+          return kExitInvalidRequest;
+        }
+      } else {
+        RenderJobParams parsed_params;
+        if (value[0] != '\0' &&
+            !ParseRenderJobParams(value, &parsed_params)) {
+          *result = JobResult{kExitInvalidRequest, "invalid_request",
+                              "role params must be a compact JSON object of page, dpi and crop"};
+          return kExitInvalidRequest;
+        }
+      }
+      request->role_params = value;
+    } else if (argument == "--result-json") {
+      if (result_json_path != nullptr) {
+        *result_json_path = value;
+      }
+    } else {
+      *result = JobResult{kExitInvalidRequest, "invalid_request",
+                          "unknown command-line option"};
+      return kExitInvalidRequest;
+    }
+  }
+
+  if (!have_role) {
+    *result = JobResult{kExitInvalidRequest, "invalid_request", "role is required"};
+    return kExitInvalidRequest;
+  }
+
+  return 0;
+}
+
 }  // namespace worker
 }  // namespace lestang
