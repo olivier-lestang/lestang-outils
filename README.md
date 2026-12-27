@@ -48,7 +48,9 @@ On desktop, the native dialog box is used (`file_selector`).
 ## Architecture
 
 - `lib/main.dart`: the entry point of the two windows (tools and
-  editor, two processes on the desktop).
+  editor, two processes on the desktop); `main_app.dart`,
+  `main_side_panel.dart` and `main_status_bar.dart` are its shared-library
+  parts for the root widget, the tools panel and the status bar.
 - `lib/core/`: the foundations, SQLite databases copied from the
   assets on first use (database.dart), union of the preferences
   between the two windows (prefs_union.dart: the file on disk

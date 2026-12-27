@@ -485,6 +485,9 @@ void main() {
           .readAsStringSync();
       final registry = File('lib/core/card_registry.dart').readAsStringSync();
       final maind = File('lib/main.dart').readAsStringSync();
+      final mainApp = File('lib/main_app.dart').readAsStringSync();
+      final mainSidePanel =
+          File('lib/main_side_panel.dart').readAsStringSync();
       final frArb = File('lib/core/l10n/fr.arb').readAsStringSync();
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
@@ -553,9 +556,10 @@ void main() {
         expect(registry, contains("'image-convert',"));
         expect(registry, contains("'image-convert']"));
         expect(maind, contains("import 'package:lestang_outils/features/tools/image_convert.dart';"));
-        expect(maind, contains("case 'image-convert':"));
-        expect(maind, contains('return ImageConvertScreen(translator);'));
-        expect(maind, contains("'image-convert' => const Icon(Icons.image),"));
+        expect(mainApp, contains("case 'image-convert':"));
+        expect(mainApp, contains('return ImageConvertScreen(translator);'));
+        expect(mainSidePanel,
+            contains("'image-convert' => const Icon(Icons.image),"));
       });
 
       test('the glossary carries the words of the tool', () {
