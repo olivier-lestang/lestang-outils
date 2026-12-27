@@ -8,9 +8,13 @@ arrays by the tests.
 ## Layout
 
     lib/pdf_format/
-      pdf_stamper.dart    the parser and the writer ( xref tables, xref
-                          streams, object streams, page tree, incremental
-                          update, complete rewrite, compression, realign )
+      pdf_stamper.dart             the entry point for the parts below
+      pdf_stamper_core.dart        public values, xref and page-tree reader
+      pdf_stamper_tokenizer.dart   the PDF lexical tokenizer
+      pdf_stamper_stamp.dart       page/annotation readers and stamp writers
+      pdf_stamper_write.dart       font objects, value writer, isolate tasks
+      pdf_stamper_save.dart        Info/XMP save, signatures, full rewrite
+      pdf_stamper_realign.dart     scan inspection and JPEG page replacement
       pdf_fonts.dart      the entry point, re-exports the font modules below
       pdf_font_base.dart  the shared font types ( refusal, ANSI page,
                           resource name, embedded subset )
