@@ -11,7 +11,12 @@ arrays by the tests.
       pdf_stamper.dart    the parser and the writer ( xref tables, xref
                           streams, object streams, page tree, incremental
                           update, complete rewrite, compression, realign )
-      pdf_fonts.dart      the embedded TrueType subsets, Type0 fonts
+      pdf_fonts.dart      the entry point, re-exports the font modules below
+      pdf_font_base.dart  the shared font types ( refusal, ANSI page,
+                          resource name, embedded subset )
+      pdf_ttf_font.dart   the TrueType parser and the sparse subsets
+      pdf_text_encoder.dart the text encoder, the bidi walk and the
+                          Arabic shaping tables, Type0 fonts
       pdf_annots.dart     the native annotations, appearance streams
       pdf_image_page.dart the image pages of the realign and the export
       pdf_names.dart      the name tree of the destinations
