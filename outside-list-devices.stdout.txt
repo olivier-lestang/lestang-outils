@@ -1,0 +1,10 @@
+winml_probe=ok
+ort_version=1.30.1
+ep_device_count=1
+device role=available index=0 ep=CPUExecutionProvider ep_vendor=Microsoft hardware_type=0 hardware_kind=cpu vendor=AMD vendor_id=0x1022 device_id=0x7
+device_metadata role=available index=0 key=Description value=AMD EPYC 9V74 80-Core Processor                
+cpu_ep_device_count=1
+gpu_ep_device_count=0
+npu_ep_device_count=0
+unknown_ep_device_count=0
+device_list=ok

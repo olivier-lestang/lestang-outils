@@ -1,0 +1,26 @@
+CMake is re-running because D:/a/_temp/winml-probe-build/CMakeFiles/generate.stamp is out-of-date.
+  the file 'D:/a/lestang-outils/lestang-outils/windows/winml_probe/CMakeLists.txt'
+  is newer than 'D:/a/_temp/winml-probe-build/CMakeFiles/generate.stamp.depend'
+  result='-1'
+-- Configuring done (0.2s)
+-- Generating done (0.2s)
+-- Build files have been written to: D:/a/_temp/winml-probe-build
+MSBuild version 18.13.1-1.26561.2+ed0dd0e9b for .NET Framework
+
+  1>Checking Build System
+  Building Custom Rule D:/a/lestang-outils/lestang-outils/windows/winml_probe/CMakeLists.txt
+  appcontainer_probe.cpp
+  pdf_ocr_winml_appcontainer_probe.vcxproj -> D:\a\_temp\winml-probe-build\Release\pdf_ocr_winml_appcontainer_probe.exe
+  Building Custom Rule D:/a/lestang-outils/lestang-outils/windows/winml_probe/CMakeLists.txt
+  pdf_ocr_winml.cpp
+  pdf_ocr_winml_backend_probe.cpp
+  Generating Code...
+     Creating library D:/a/_temp/winml-probe-build/Release/pdf_ocr_winml_backend_probe.lib and object D:/a/_temp/winml-probe-build/Release/pdf_ocr_winml_backend_probe.exp
+  pdf_ocr_winml_backend_probe.vcxproj -> D:\a\_temp\winml-probe-build\Release\pdf_ocr_winml_backend_probe.exe
+  Building Custom Rule D:/a/lestang-outils/lestang-outils/windows/winml_probe/CMakeLists.txt
+  dml_api_probe.cpp
+  pdf_ocr_winml_dml_api_probe.vcxproj -> D:\a\_temp\winml-probe-build\Release\pdf_ocr_winml_dml_api_probe.exe
+  Building Custom Rule D:/a/lestang-outils/lestang-outils/windows/winml_probe/CMakeLists.txt
+  pdf_ocr_winml_probe.cpp
+  pdf_ocr_winml_probe.vcxproj -> D:\a\_temp\winml-probe-build\Release\pdf_ocr_winml_probe.exe
+  Building Custom Rule D:/a/lestang-outils/lestang-outils/windows/winml_probe/CMakeLists.txt

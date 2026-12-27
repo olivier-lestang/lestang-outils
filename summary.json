@@ -1,0 +1,38 @@
+[
+  {
+    "name": "outside-list-devices",
+    "exit_code": 0,
+    "stdout_file": "D:\\a\\_temp\\winml-provider-diagnostics\\outside-list-devices.stdout.txt",
+    "stderr_file": "D:\\a\\_temp\\winml-provider-diagnostics\\outside-list-devices.stderr.txt"
+  },
+  {
+    "name": "outside-dml-api",
+    "exit_code": 0,
+    "stdout_file": "D:\\a\\_temp\\winml-provider-diagnostics\\outside-dml-api.stdout.txt",
+    "stderr_file": "D:\\a\\_temp\\winml-provider-diagnostics\\outside-dml-api.stderr.txt"
+  },
+  {
+    "name": "appcontainer-no-capability-list-devices",
+    "exit_code": 0,
+    "stdout_file": "D:\\a\\_temp\\winml-provider-diagnostics\\appcontainer-no-capability-list-devices.stdout.txt",
+    "stderr_file": "D:\\a\\_temp\\winml-provider-diagnostics\\appcontainer-no-capability-list-devices.stderr.txt"
+  },
+  {
+    "name": "appcontainer-no-capability-dml-api",
+    "exit_code": 0,
+    "stdout_file": "D:\\a\\_temp\\winml-provider-diagnostics\\appcontainer-no-capability-dml-api.stdout.txt",
+    "stderr_file": "D:\\a\\_temp\\winml-provider-diagnostics\\appcontainer-no-capability-dml-api.stderr.txt"
+  },
+  {
+    "name": "appcontainer-packageQuery-list-devices",
+    "exit_code": 0,
+    "stdout_file": "D:\\a\\_temp\\winml-provider-diagnostics\\appcontainer-packageQuery-list-devices.stdout.txt",
+    "stderr_file": "D:\\a\\_temp\\winml-provider-diagnostics\\appcontainer-packageQuery-list-devices.stderr.txt"
+  },
+  {
+    "name": "appcontainer-packageQuery-dml-api",
+    "exit_code": 0,
+    "stdout_file": "D:\\a\\_temp\\winml-provider-diagnostics\\appcontainer-packageQuery-dml-api.stdout.txt",
+    "stderr_file": "D:\\a\\_temp\\winml-provider-diagnostics\\appcontainer-packageQuery-dml-api.stderr.txt"
+  }
+]
