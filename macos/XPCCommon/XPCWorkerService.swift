@@ -343,13 +343,19 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
         // worker output bound already caps the file, the response carries
         // at most the same bytes.
         let includeOutput = dictionary["includeOutput"] as? Bool ?? false
-        let memoryMiB = limit("memoryMiB") ?? 1024
+        let buildMode = (dictionary["buildMode"] as? String) ?? "debug"
+        // OCR in Release and Profile uses the fixed 2734 MiB budget when
+        // the caller does not provide an explicit memory limit. Debug is
+        // unchanged.
+        let ocrNonDebug = roleName == "ocr" &&
+            (buildMode == "release" || buildMode == "profile")
+        let memoryMiB = limit("memoryMiB") ??
+            (ocrNonDebug ? 2734 : 1024)
         let cpuSeconds = limit("cpuSeconds") ?? 120
         let wallClockSeconds = limit("wallClockSeconds") ?? 90
         let maxProcesses = limit("maxProcesses") ?? 1
         let maxInputBytes = limit("maxInputBytes") ?? 0
         let maxOutputBytes = limit("maxOutputBytes") ?? 0
-        let buildMode = (dictionary["buildMode"] as? String) ?? "debug"
         let totalRAMMiB = limit("totalRAMMiB") ?? 0
         // The file bound of the trampoline caps the writes of the job: the
         // requested output bound when present, otherwise the 128 MiB the

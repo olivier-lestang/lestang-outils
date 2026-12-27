@@ -13,6 +13,7 @@ constexpr std::int64_t kMinMemoryMiB = 64;
 constexpr std::int64_t kMaxMemoryMiB = 65536;
 constexpr std::int64_t kWindowsReleaseFallbackMiB = 512;
 constexpr std::int64_t kWindowsDebugFallbackMiB = 1024;
+constexpr std::int64_t kOcrNonDebugMemoryCeilingMiB = 2734;
 
 enum class BuildMode {
   kDebug,
@@ -119,7 +120,12 @@ inline std::int64_t WindowsReferenceMemoryMiB(BuildMode mode,
     return eighth;
   }
 
-  // Profile and release use the normal-mode reference.
+  // OCR in Release and Profile uses a fixed budget on every platform.
+  if (role == WorkerRole::kOcr &&
+      (mode == BuildMode::kProfile || mode == BuildMode::kRelease)) {
+    return kOcrNonDebugMemoryCeilingMiB;
+  }
+  // Other roles in Profile and release use the normal-mode reference.
   if (total_ram_mib <= 0) return kWindowsReleaseFallbackMiB;
   const std::int64_t eighth = total_ram_mib / 8;
   if (eighth < 256) return 256;
@@ -141,8 +147,10 @@ inline bool IsMemoryCompatibilityOk(BuildMode mode,
 
 /* Linux enforces an address-space rlimit, not an RSS cgroup. The rlimit keeps
    headroom for the runtime, thread stacks and allocator arenas, so it is
-   deliberately larger than the Windows compatibility reference. An explicit
-   request below that reference is refused instead of being silently raised. */
+   deliberately larger than the Windows compatibility reference. OCR in
+   Release and Profile starts from the fixed 2734 MiB budget before that
+   headroom is added. An explicit request below the reference is refused
+   instead of being silently raised. */
 inline bool ResolveLinuxAddressSpaceMiB(BuildMode mode, WorkerRole role,
                                         std::int64_t total_ram_mib,
                                         std::int64_t requested_memory_mib,
