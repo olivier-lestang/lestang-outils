@@ -3068,7 +3068,10 @@ void main() {
         expect(
             client,
             contains('final argv = [kOcrWorkerArg, workDir.path, token];'));
-        expect(client, contains('Platform.resolvedExecutable, argv);'));
+        expect(
+            client,
+            contains(
+                'Platform.resolvedExecutable, argv, memoryMb: memoryMb);'));
       });
   });
 
@@ -3371,6 +3374,48 @@ void main() {
           expect(header, contains(pin));
         }
       });
+  });
+
+  group('OCR non-Debug memory ceiling', () {
+    final native = File('windows/runner/os_sandbox.cpp').readAsStringSync();
+    final policy =
+        File('native/common/resource_limits.h').readAsStringSync();
+    final smoke =
+        File('native/common/resource_limits_smoke.cpp').readAsStringSync();
+    final macos =
+        File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
+
+    test('OCR Release and Profile get the 2734 MiB ceiling on Windows', () {
+      final makeAt =
+          native.indexOf('HANDLE MakeJob(bool ocr, uint32_t requestedMb) {');
+      final makeEnd = native.indexOf('// Reads the display name', makeAt);
+      final makeJob = makeAt >= 0 && makeEnd > makeAt
+          ? native.substring(makeAt, makeEnd)
+          : '';
+      expect(makeJob, contains('if (ocr) capMb = 2734ull;'));
+      expect(makeJob,
+          contains('#ifdef NDEBUG\n  /* OCR in Release and Profile'));
+      expect(makeJob, isNot(contains('LESTANG_WINDOWS_RELEASE')));
+      expect(makeJob, isNot(contains('eighth < 2734ull')));
+      expect(makeJob, contains('if (requestedMb != 0) capMb = requestedMb;'));
+    });
+
+    test('Linux keeps its address-space headroom around the same budget', () {
+      expect(policy, contains('kOcrNonDebugMemoryCeilingMiB = 2734'));
+      expect(policy,
+          contains('mode == BuildMode::kProfile || mode == BuildMode::kRelease'));
+      expect(smoke, contains('Linux OCR release fixed budget'));
+      expect(smoke, contains('address_space_mib == 6492'));
+      expect(smoke, contains('Linux OCR debug keeps existing budget'));
+      expect(smoke, contains('address_space_mib == 9216'));
+    });
+
+    test('macOS applies the same default only to OCR Release and Profile', () {
+      expect(macos, contains('let ocrNonDebug = roleName == "ocr"'));
+      expect(
+          macos, contains('buildMode == "release" || buildMode == "profile"'));
+      expect(macos, contains('(ocrNonDebug ? 2734 : 1024)'));
+    });
   });
 
   group('Lot 492', () {

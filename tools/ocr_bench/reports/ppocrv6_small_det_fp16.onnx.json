@@ -1,0 +1,25 @@
+{
+  "converter": "onnxconverter_common.float16.convert_float_to_float16",
+  "input": "D:\\a\\lestang-outils\\lestang-outils\\assets\\ocr\\ppocrv6_small_det.onnx",
+  "input_sha256": "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e",
+  "io_types": [
+    {
+      "elem_type": 1,
+      "kind": "input",
+      "name": "x",
+      "type": "FLOAT"
+    },
+    {
+      "elem_type": 1,
+      "kind": "output",
+      "name": "fetch_name_0",
+      "type": "FLOAT"
+    }
+  ],
+  "keep_io_types": true,
+  "mode": "convert",
+  "output": "D:\\a\\_temp\\ocr-fp16-variants\\ppocrv6_small_det_fp16.onnx",
+  "output_bytes": 4977468,
+  "output_sha256": "b53dc00c618e9c77d2602b815527d9c4ac74a4916b54971e4da9643bbc8364cc",
+  "paddleslim": "not_used"
+}

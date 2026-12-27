@@ -40,6 +40,12 @@ const Duration kOcrRealignCallTimeout = Duration(seconds: 300);
 /// a longer watchdog than one ordinary recognition call.
 const Duration kOcrCompareCallTimeout = Duration(seconds: 600);
 
+/// A real-page benchmark runs warmup plus two interleaved configurations
+/// for every measured iteration. Dense pages can legitimately exceed the
+/// comparison probe's ten-minute watchdog, so this diagnostic gets its own
+/// longer bound instead of being killed halfway through a report.
+const Duration kOcrBenchmarkCallTimeout = Duration(minutes: 30);
+
 class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
   OcrWorkerClient._(this.process, this.workDir, this.token) {
     Directory('$workDir/in').createSync(recursive: true);
@@ -90,6 +96,10 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
   String? _lastRealignError;
 
   String? _lastCompareError;
+  String? _lastBenchmarkError;
+
+  /// The cause of the latest real-page benchmark refusal.
+  String? get lastBenchmarkError => _lastBenchmarkError;
 
   /// The cause of the latest diagnostic comparison refusal.
   String? get lastCompareError => _lastCompareError;
@@ -103,7 +113,8 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
   /// in the UI process. Lot 350: [pack] names a pinned pack, its
   /// id rides the argv and the worker walks its models, a null
   /// pack answers the socle of the fifty languages.
-  static Future<OcrWorkerClient> start({String? pack, int? detCap}) async {
+  static Future<OcrWorkerClient> start(
+      {String? pack, int? detCap, int? memoryMb}) async {
     /* the working folder lives inside the profile folder of the
        confinement container when the platform offers one, the
        system temp answers the rest */
@@ -126,7 +137,7 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
       argv.add('$kOcrDetCapFlag$detCap');
     }
     final proc = await SandboxedProcess.start(profile,
-        Platform.resolvedExecutable, argv);
+        Platform.resolvedExecutable, argv, memoryMb: memoryMb);
     final client = OcrWorkerClient._(proc, workDir.path, token);
     /* the status bar counts the worker processes ( lot 293 ) */
     AppWorkers.processes++;
@@ -540,6 +551,64 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
         if (sidecar.existsSync()) sidecar.deleteSync();
       } catch (_) {}
       _lastCompareError = '$e';
+      return null;
+    }
+  }
+
+  /// Runs the interleaved CPU FP32/GPU FP16 benchmark in the confined
+  /// worker. The response contains samples and words for the dedicated
+  /// comparison report; ordinary logs receive counts only.
+  Future<Map<String, dynamic>?> benchmark(
+    Uint8List jpeg, {
+    required int cpuDevice,
+    required int gpuDevice,
+    int warmup = 3,
+    int iterations = 10,
+  }) async {
+    _lastBenchmarkError = null;
+    if (_dead) {
+      _lastBenchmarkError = 'worker died';
+      return null;
+    }
+    final id = ++_id;
+    final sidecar = File('$workDir/in/${ocrRequestPayloadName(token, id)}');
+    final c = Completer<Map<String, dynamic>>();
+    try {
+      final r = ocrBenchmarkCmd(
+        cpuDevice: cpuDevice,
+        gpuDevice: gpuDevice,
+        warmup: warmup,
+        iterations: iterations,
+      );
+      r['id'] = id;
+      r['token'] = token;
+      r['v'] = channelProtocolVersion;
+      sidecar.writeAsBytesSync(jpeg);
+      _pending[id] = c;
+      File('$workDir/in/${requestFileName(token, id)}')
+          .writeAsStringSync(encodeRequest(r));
+      _schedule();
+      final res = await c.future.timeout(kOcrBenchmarkCallTimeout);
+      if (res['ok'] != true) {
+        _lastBenchmarkError = res['error']?.toString() ?? 'refused';
+        return null;
+      }
+      final raw = res['benchmark'];
+      if (raw is! Map<String, dynamic>) {
+        _lastBenchmarkError = 'malformed benchmark response';
+        return null;
+      }
+      return Map<String, dynamic>.from(raw);
+    } on TimeoutException {
+      _lastBenchmarkError = 'benchmark timeout';
+      await _die('benchmark timeout');
+      return null;
+    } catch (e) {
+      _pending.remove(id);
+      try {
+        if (sidecar.existsSync()) sidecar.deleteSync();
+      } catch (_) {}
+      _lastBenchmarkError = '$e';
       return null;
     }
   }

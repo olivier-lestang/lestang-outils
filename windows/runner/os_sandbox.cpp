@@ -175,13 +175,14 @@ HANDLE MakeJob(bool ocr, uint32_t requestedMb) {
       JOB_OBJECT_LIMIT_JOB_MEMORY;
   /* the memory cap lives on the extended struct itself, not on
      its BasicLimitInformation member */
-  /* lot 206bis: the cap walks with the machine instead of a fixed
+  /* lot 206bis: ordinary caps walk with the machine instead of a fixed
      number: an eighth of its physical ram, 256 MB on the floor,
-     1024 MB on the ceiling. The cap is a ceiling the peaks never
-     touch, the worker allocates only what its tiles ask ( and the
-     tiles walk their own budget with the ram, the Dart side asks
-     machineRam ), a small machine never pays the headroom of a
-     big one */
+     1024 MB on the ordinary ceiling. OCR in Release and Profile uses a fixed
+     2734 MB ceiling instead, independent of physical RAM. The cap is
+     a ceiling the peaks never touch, the worker allocates only what
+     its tiles ask ( and the tiles walk their own budget with the ram,
+     the Dart side asks machineRam ), a small machine never pays the
+     headroom of a big one */
   /* lot 268: the cap of the lot 206bis walked with the machine
      but its floor dressed the worker of a RELEASE build: the
      debug worker IS the whole exe ( the jit vm and the engine
@@ -192,21 +193,25 @@ HANDLE MakeJob(bool ocr, uint32_t requestedMb) {
      deaths, the run log of the 6/12 shows three sessions of it ).
      The cap counts the COMMIT of the job, not its working set.
      The release keeps the lean walls ( the eighth of the ram,
-     256-1024 ), the debug asks the headroom its vm needs */
+     256-1024 ) for ordinary roles, the debug asks the headroom
+     its vm needs */
   ULONGLONG capMb = 512ull;
   MEMORYSTATUSEX mem = {};
   mem.dwLength = sizeof(mem);
   if (GlobalMemoryStatusEx(&mem)) {
     const ULONGLONG eighth = mem.ullTotalPhys / (8ull * 1024 * 1024);
 #ifdef NDEBUG
+    /* Ordinary Release and Profile roles keep the machine-scaled clamp.
+       OCR is overridden with its fixed ceiling after the probe. */
     capMb = eighth < 256ull ? 256ull
         : (eighth > 1024ull ? 1024ull : eighth);
 #else
     capMb = eighth < 1024ull ? 1024ull
         : (eighth > 2048ull ? 2048ull : eighth);
-    /* lot 489: only the OCR Debug worker keeps the machine-scaled
-       eighth above the old ceiling. The 1024 MB floor and the
-       GlobalMemoryStatusEx failure fallback stay unchanged. */
+    /* lot 489: the OCR Debug worker keeps the machine-scaled
+       eighth above the old ceiling. The Debug 1024 MB floor and
+       its GlobalMemoryStatusEx failure fallback stay unchanged.
+       Release and Profile OCR use the same fixed ceiling. */
     if (ocr && eighth > 2048ull) capMb = eighth;
 #endif
   } else {
@@ -214,6 +219,12 @@ HANDLE MakeJob(bool ocr, uint32_t requestedMb) {
     capMb = 1024ull;
 #endif
   }
+#ifdef NDEBUG
+  /* OCR in Release and Profile has a fixed ceiling, including when the RAM
+     probe fails. It is deliberately not bounded by one eighth of RAM.
+     Debug keeps its existing policy. */
+  if (ocr) capMb = 2734ull;
+#endif
   if (requestedMb != 0) capMb = requestedMb;
   ext.JobMemoryLimit = capMb * 1024 * 1024;
   /* lot 259: the return of the limits is READ. The lot 191 never

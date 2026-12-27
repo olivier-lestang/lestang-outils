@@ -52,6 +52,32 @@ const ocrBaseDictFile = OcrPinnedFile(
 /// The characters of the base dictionary.
 const ocrBaseDictChars = 18708;
 
+/* Lot 613 benchmark-only FP16 assets. These constants are deliberately
+   absent from ocrAllPinnedFiles: loading them is an explicit diagnostic
+   choice, never a production pin or activation. */
+const ocrBenchmarkFp16DetFile = OcrPinnedFile(
+    'assets/ocr/ppocrv6_small_det_fp16.onnx',
+    4977468,
+    'b53dc00c618e9c77d2602b815527d9c4ac74a4916b54971e4da9643bbc8364cc');
+
+const ocrBenchmarkFp16RecFile = OcrPinnedFile(
+    'assets/ocr/ppocrv6_small_rec_fp16.onnx',
+    10624362,
+    '3d994c22285b8dba95d3e92add80191640054e92c316bb04b6b303a562947743');
+
+/* Lot 613 diagnostic FP16-I/O control assets. These models have FP16
+   graph inputs and outputs and are used only by the explicit io16
+   benchmark variant. They stay absent from ocrAllPinnedFiles. */
+const ocrBenchmarkFp16Io16DetFile = OcrPinnedFile(
+    'assets/ocr/ppocrv6_small_det_fp16_io16.onnx',
+    4977051,
+    'fd712b173d218e00a8b164c2ed3468ddb9a8762a58f4e28f66a3886c7a8274a5');
+
+const ocrBenchmarkFp16Io16RecFile = OcrPinnedFile(
+    'assets/ocr/ppocrv6_small_rec_fp16_io16.onnx',
+    10624002,
+    '2b9174494c1825d853349b9b6da251afbbebe469fdcdbe74addb0b5ca742ba49');
+
 /// One script pack beyond the base bundle: its own recognition
 /// model, its own dictionary, the languages it answers for.
 class OcrPack {

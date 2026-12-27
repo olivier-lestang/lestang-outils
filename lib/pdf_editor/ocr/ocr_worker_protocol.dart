@@ -76,6 +76,21 @@ Map<String, dynamic> ocrCompareCmd(
      'pageWidthPt': pageWidthPt, 'pageHeightPt': pageHeightPt,
      'grayLevels': grayLevels, 'threshold': threshold};
 
+/// Lot 613 real-page benchmark request. The worker decodes the JPEG once,
+/// then runs the same RGB buffer through CPU FP32 and GPU FP16. The
+/// request never carries document text and the response keeps recognized
+/// words only for the dedicated comparison report.
+const int ocrBenchmarkProtocolVersion = 1;
+Map<String, dynamic> ocrBenchmarkCmd({
+  required int cpuDevice,
+  required int gpuDevice,
+  int warmup = 3,
+  int iterations = 10,
+}) =>
+    {'cmd': 'benchmark', 'benchmarkV': ocrBenchmarkProtocolVersion,
+     'cpuDevice': cpuDevice, 'gpuDevice': gpuDevice,
+     'warmup': warmup, 'iterations': iterations};
+
 /// Lot 503: the deskew request and its own protocol version. The image uses
 /// the same sidecar as recognize; intermediate progress uses separate files.
 const int deskewProtocolVersion = 2;

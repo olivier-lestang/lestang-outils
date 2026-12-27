@@ -77,6 +77,7 @@
     "pdf_comment_test.dart",
     "pdf_marks_test.dart",
     "pdf_ocr_test.dart",
+    "pdf_ocr_bench_test.dart",
     "pdf_pool_policy_test.dart",
     "shortcuts_test.dart",
     "pdf_text_strings_test.dart",

@@ -1,0 +1,22 @@
+{
+  "expected_io_types": "fp32",
+  "input": "D:\\a\\lestang-outils\\lestang-outils\\assets\\ocr\\ppocrv6_small_rec_fp16.onnx",
+  "input_bytes": 10624362,
+  "input_sha256": "3d994c22285b8dba95d3e92add80191640054e92c316bb04b6b303a562947743",
+  "io_types": [
+    {
+      "elem_type": 1,
+      "kind": "input",
+      "name": "x",
+      "type": "FLOAT"
+    },
+    {
+      "elem_type": 1,
+      "kind": "output",
+      "name": "fetch_name_0",
+      "type": "FLOAT"
+    }
+  ],
+  "mode": "inspect",
+  "paddleslim": "not_used"
+}

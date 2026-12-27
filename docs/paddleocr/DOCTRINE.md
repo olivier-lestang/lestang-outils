@@ -1758,6 +1758,11 @@ Sur cette machine, `eighth=3974`, donc le plafond OCR Debug attendu passe de
 OCR. `(void)ocr;` sous `NDEBUG` évite l'avertissement C4100 traité en erreur par
 `/W4 /WX`.
 
+> Update (2026-12-27): this historical paragraph is superseded for OCR.
+> Release and Profile now use a fixed 2734 MiB budget on Windows, Linux and
+> macOS; Debug is unchanged. Existing explicit memory overrides are unchanged,
+> and Linux keeps its address-space headroom on top of the budget.
+
 Le job privé, l'AppContainer, `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`,
 `JOB_OBJECT_LIMIT_JOB_MEMORY`, l'assignation du processus au job et les
 diagnostics du lot 488 sont conservés. Le timeout de 120 s,

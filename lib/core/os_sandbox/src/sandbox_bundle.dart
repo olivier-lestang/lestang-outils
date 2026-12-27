@@ -63,6 +63,30 @@ String _nameOf(String path) => path.split(RegExp(r'[\\/]')).last;
 /// side refuses the path: the run of the 206dixneufier traced a
 /// bundle nested under ...\flutter_assets\kernel_blob.bin-... and
 /// a spawn that answered 0 without a word ).
+/// Lot 613: the WinML backend adds native runtime DLLs beside the exe.
+/// Their state joins the bundle key so a rebuild that only changes a DLL
+/// cannot leave a confined child on the previous onnxruntime or DirectML
+/// copy. Every top-level DLL is stat'ed, never read.
+String _nativeRuntimeKey(Directory exeDir) {
+  try {
+    final dlls = exeDir
+        .listSync(followLinks: false)
+        .whereType<File>()
+        .where((f) => f.path.toLowerCase().endsWith('.dll'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    final parts = <String>[];
+    for (final f in dlls) {
+      final st = f.statSync();
+      parts.add('${_nameOf(f.path)}-${st.size}-'
+          '${st.modified.millisecondsSinceEpoch}');
+    }
+    return parts.join('_');
+  } catch (_) {
+    return 'unavailable';
+  }
+}
+
 String _dartImageKey(Directory exeDir) {
   for (final name in const ['flutter_assets/kernel_blob.bin', 'app.so']) {
     try {
@@ -185,8 +209,10 @@ Future<String?> containerBundleExe() async {
     containerBundleFailure = 'stat of $exe failed: $e';
     return null;
   }
+  final exeDir = File(exe).parent;
   final key = 'bundle-${st.size}-${st.modified.millisecondsSinceEpoch}'
-      '-${_dartImageKey(File(exe).parent)}';
+      '-${_dartImageKey(exeDir)}'
+      '-native-${_nativeRuntimeKey(exeDir)}';
   if (_memoKey == key && _memoExe != null) return _memoExe;
   final task = _chain.then((_) => _prepare(base, exe, key));
   _chain = task.then((_) => null, onError: (_) => null);
