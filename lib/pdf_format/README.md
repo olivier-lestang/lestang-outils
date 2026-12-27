@@ -17,7 +17,11 @@ arrays by the tests.
       pdf_ttf_font.dart   the TrueType parser and the sparse subsets
       pdf_text_encoder.dart the text encoder, the bidi walk and the
                           Arabic shaping tables, Type0 fonts
-      pdf_annots.dart     the native annotations, appearance streams
+      pdf_annots.dart     the entry point, re-exports the annotation modules
+      pdf_annot_model.dart the subtypes, the annotation model, the parsing
+                          and the syntax helpers ( numbers, strings )
+      pdf_annot_appearance.dart the object body, the appearance streams,
+                          the image objects and the free text layout
       pdf_image_page.dart the image pages of the realign and the export
       pdf_names.dart      the name tree of the destinations
       pdf_pages_model.dart the pages as the organiser reads them
