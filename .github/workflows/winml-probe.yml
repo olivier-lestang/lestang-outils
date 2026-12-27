@@ -185,30 +185,45 @@ jobs:
           channel: stable
           flutter-version-file: .fvmrc
           cache: true
-          pub-cache: true
-          pub-cache-key: winml-windows-pub
+          pub-cache: false
+      - name: Restore Dart packages for the benchmark export build
+        shell: pwsh
+        env:
+          OCR_BENCH_WINML: '1'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = Join-Path $env:RUNNER_TEMP 'benchmark-export.log'
+          flutter pub get 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build the WinML benchmark runner and verify its exports
         shell: pwsh
         env:
           OCR_BENCH_WINML: '1'
         run: |
           $ErrorActionPreference = 'Stop'
-          flutter pub get
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          flutter build windows --release --no-pub
+          $log = Join-Path $env:RUNNER_TEMP 'benchmark-export.log'
+          flutter build windows --release --no-pub 2>&1 | Tee-Object -FilePath $log -Append
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $exe = Join-Path $PWD 'build/windows/x64/runner/Release/LestangPdfEditor.exe'
-          if (-not (Test-Path $exe)) { throw 'missing benchmark runner' }
+          if (-not (Test-Path $exe)) {
+            Add-Content -Path $log -Value 'missing benchmark runner'
+            throw 'missing benchmark runner'
+          }
           $runtimeDir = Split-Path $exe
           foreach ($dll in @('onnxruntime.dll', 'Microsoft.Windows.AI.MachineLearning.dll', 'DirectML.dll')) {
-            if (-not (Test-Path (Join-Path $runtimeDir $dll))) { throw "missing WinML runtime DLL: $dll" }
+            if (-not (Test-Path (Join-Path $runtimeDir $dll))) {
+              Add-Content -Path $log -Value "missing WinML runtime DLL: $dll"
+              throw "missing WinML runtime DLL: $dll"
+            }
           }
           $exports = & dumpbin /exports $exe | Out-String
-          $exports | Select-String -Pattern 'pdfo_winml_'
+          $exports | Select-String -Pattern 'pdfo_winml_' | Tee-Object -FilePath $log -Append
           if ($exports -notmatch 'pdfo_winml_create' -or
               $exports -notmatch 'pdfo_winml_create_benchmark' -or
               $exports -notmatch 'pdfo_winml_det' -or
               $exports -notmatch 'pdfo_winml_rec') {
+            Add-Content -Path $log -Value 'WinML benchmark exports are missing'
             throw 'WinML benchmark exports are missing'
           }
 
@@ -229,6 +244,34 @@ jobs:
           }
           Write-Host "onnxruntime_sha256=$actualHash"
 
+
+      - name: Publish benchmark export logs
+        if: failure()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = Join-Path $env:RUNNER_TEMP 'benchmark-export-logs'
+          if (Test-Path $log) { Remove-Item -Recurse -Force $log }
+          New-Item -ItemType Directory -Force -Path $log | Out-Null
+          $source = Join-Path $env:RUNNER_TEMP 'benchmark-export.log'
+          if (Test-Path $source) {
+            Copy-Item $source (Join-Path $log 'benchmark-export.log') -Force
+          } else {
+            Set-Content (Join-Path $log 'publish-error.txt') 'No benchmark export log was produced'
+          }
+          Push-Location $log
+          try {
+            git init -q .
+            git config user.email 'ci@lestang.invalid'
+            git config user.name 'ci'
+            git add -f .
+            git commit -q -m "Benchmark export logs $env:GITHUB_RUN_ID"
+            git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-benchmark-export
+          } finally {
+            Pop-Location
+          }
 
   models:
     if: github.event_name == 'workflow_dispatch' && inputs.regenerate-models == true
