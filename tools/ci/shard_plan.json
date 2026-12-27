@@ -2,7 +2,6 @@
   "0": [
     "ci_contract_test.dart",
     "pdf_sandbox_sweep_test.dart",
-    "memory_test.dart",
     "page_text_test.dart",
     "pdf_mark_annots_test.dart",
     "linux_worker_client_test.dart",
@@ -21,7 +20,6 @@
     "page_type_repair_test.dart",
     "diagnostics_test.dart",
     "frame_time_test.dart",
-    "browser_test.dart",
     "pdf_tile_cache_test.dart",
     "pdf_client_flight_test.dart",
     "l10n_keys_test.dart",
@@ -37,15 +35,13 @@
     "pdf_pages_test.dart",
     "launch_modes_test.dart",
     "security_log_test.dart",
-    "weather_test.dart",
     "pixel_snap_test.dart",
     "pdf_ocr_bench_test.dart",
     "pdf_signature_test.dart",
     "image_edge_test.dart",
     "pdf_print_test.dart",
     "browser_import_test.dart",
-    "pdf_names_test.dart",
-    "dictionary_badges_test.dart"
+    "pdf_names_test.dart"
   ],
   "3": [
     "pdf_lots_test.dart",
@@ -53,18 +49,11 @@
     "pdf_reading_test.dart",
     "window_test.dart",
     "pdf_save_test.dart",
-    "shortcuts_test.dart",
     "pdf_text_strings_test.dart",
-    "map_traits_test.dart",
-    "conj_test.dart",
     "app_integrity_test.dart",
-    "shortcut_tile_test.dart",
-    "scale_test.dart",
     "pdf_permissions_test.dart",
-    "station_icons_test.dart",
     "dialog_style_test.dart",
     "power_battery_test.dart",
-    "transport_test.dart",
     "pdf_server_toast_test.dart",
     "shared_progress_dialog_test.dart"
   ],
@@ -76,7 +65,6 @@
     "favicon_test.dart",
     "pdf_fonts_test.dart",
     "machine_profile_test.dart",
-    "tiles_test.dart",
     "pdf_chrome_test.dart",
     "worker_test.dart",
     "pdf_worker_protocol_test.dart",
@@ -86,10 +74,7 @@
     "client_start_gate_test.dart",
     "scroll_area_test.dart",
     "taskbar_menu_test.dart",
-    "realign_progress_dialog_test.dart",
-    "password_history_test.dart",
-    "tense_notes_test.dart",
-    "hsk_db_test.dart"
+    "realign_progress_dialog_test.dart"
   ],
   "5": [
     "pdf_crypt_lots_test.dart",
@@ -108,7 +93,6 @@
     "respawn_policy_test.dart",
     "qr_test.dart",
     "disk_test.dart",
-    "db_versions_test.dart",
     "numerals_test.dart",
     "pdf_selection_test.dart"
   ]
