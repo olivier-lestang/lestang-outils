@@ -3989,11 +3989,15 @@ void main() {
             contains("imageHasDecode: raw['imageHasDecode'] == true,"));
         final stamper =
             File('lib/pdf_format/pdf_stamper.dart').readAsStringSync();
-        expect(stamper,
+        final stamperRealign = File(
+            'lib/pdf_format/pdf_stamper_realign.dart').readAsStringSync();
+        final stamperSave =
+            File('lib/pdf_format/pdf_stamper_save.dart').readAsStringSync();
+        expect(stamperRealign,
             contains("imageHasDecode = image.dict['Decode'] != null;"));
         /* the flow the reader hands over is already decoded: the flate
            of the filter never cooks twice */
-        expect(stamper, contains('final flow = meta.data;'));
+        expect(stamperSave, contains('final flow = meta.data;'));
         expect(stamper,
             contains("import 'package:lestang_outils/pdf_format/pdf_xmp.dart'"));
         final ci = File('.github/workflows/ci.yml').readAsStringSync();

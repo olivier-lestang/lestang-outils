@@ -4859,11 +4859,16 @@ void main() {
       });
 
       test('the sources keep the contract of the lot', () {
-        final stamper = File('lib/pdf_format/pdf_stamper.dart').readAsStringSync();
-        expect(stamper, contains('Uint8List? realignDirectJpegTask('));
-        expect(stamper, contains('bool realignDirectJpegValid('));
-        expect(stamper, contains('Set<int>? _rewriteReachable(_Pdf pdf)'));
-        expect(stamper,
+        final stamperRealign = File(
+            'lib/pdf_format/pdf_stamper_realign.dart').readAsStringSync();
+        final stamperSave =
+            File('lib/pdf_format/pdf_stamper_save.dart').readAsStringSync();
+        expect(
+            stamperRealign, contains('Uint8List? realignDirectJpegTask('));
+        expect(stamperRealign, contains('bool realignDirectJpegValid('));
+        expect(
+            stamperSave, contains('Set<int>? _rewriteReachable(_Pdf pdf)'));
+        expect(stamperRealign,
             contains(r"pdfNameOf(image.dict['Filter']) == 'DCTDecode'"));
         final screen = File('lib/pdf_editor/screen_ocr.dart').readAsStringSync();
         expect(screen, contains('realignDirectJpegTask'));
