@@ -1,0 +1,78 @@
+Resolving dependencies...
+Downloading packages...
+  archive 4.7.1 (4.8.3 available)
+  bidi 2.0.13 (3.0.1 available)
+  cnativeapi 0.6.3 (0.6.4 available)
+  cross_file 0.3.5+5 (0.4.1 available)
+  cupertino_ui 1.1.7 (1.1.8 available)
+  file_selector_android 0.5.2+11 (0.5.2+13 available)
+  flutter_svg 2.5.1 (2.6.0 available)
+  http 1.6.0 (1.7.0 available)
+  http_parser 4.1.2 (4.1.3 available)
+  image 4.13.1 (4.15.1 available)
+  jni 1.2.1 (1.3.0 available)
+  jni_flutter 1.1.0 (1.1.1 available)
+  jni_util 1.0.0 (1.0.1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.12.0 (1.14.0 available)
+  native_toolchain_c 0.19.6 (0.19.7 available)
+  nativeapi 0.6.3 (0.6.4 available)
+  nativeapi_flutter 0.6.3 (0.6.4 available)
+  path_provider 2.1.6 (2.1.7 available)
+  path_provider_android 2.3.1 (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  pdf 3.13.1 (3.14.0 available)
+  pdf_widget_wrapper 1.0.4 (1.0.5 available)
+  pdfium_dart 0.4.4 (0.4.5 available)
+  pdfrx 3.2.0 (3.9.1 available)
+  pdfrx_engine 0.10.0 (0.11.1 available)
+  petitparser 7.1.0 (7.4.0 available)
+  printing 5.15.1 (6.0.0 available)
+  qr 3.0.3 (4.0.1 available)
+  screen_retriever 0.4.1 (0.4.2 available)
+  sqlite3 3.9.2 (3.9.4 available)
+  synchronized 3.6.1+1 (3.6.1+3 available)
+  test_api 0.7.14 (0.7.16 available)
+  url_launcher_windows 3.1.6 (3.1.7 available)
+  uuid 4.6.0 (4.7.0 available)
+  vector_graphics_compiler 1.3.8 (1.3.10 available)
+  window_manager 0.7.1 (0.7.2 available)
+  xml 7.0.1 (7.4.0 available)
+Got dependencies!
+40 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Building Windows application...                                 
+--- aom_configure: Detected CPU: generic
+Running C compiler test: pie_check
+C Compiler test pie_check failed.
+Checking C compiler flag support for: -D_WIN32_WINNT=0x0601
+Checking C++ compiler flag support for: -D_WIN32_WINNT=0x0601
+Checking C compiler flag support for: -D_CRT_SECURE_NO_WARNINGS
+Checking C++ compiler flag support for: -D_CRT_SECURE_NO_WARNINGS
+Running C compiler test: unistd_check
+C Compiler test unistd_check failed.
+Running CXX compiler test: unistd_check
+CXX Compiler test unistd_check failed.
+Checking C compiler flag support for: /std:c11
+Checking C++ compiler flag support for: /std:c++17
+Checking C compiler flag support for: /W3
+Checking C++ compiler flag support for: /W3
+Checking C compiler flag support for: /wd4996
+Checking C++ compiler flag support for: /wd4996
+Checking C compiler flag support for: /MP
+Checking C++ compiler flag support for: /MP
+CMake Deprecation Warning at D:/a/lestang-outils/lestang-outils/native/image_convert/vendor/libjxl/third_party/highway/CMakeLists.txt:28 (cmake_policy):
+  The OLD behavior for policy CMP0111 will be removed from a future version
+  of CMake.
+
+  The cmake-policies(7) manual explains that the OLD behaviors of all
+  policies are deprecated and that a policy should be set to OLD only under
+  specific short-term circumstances.  Projects should be ported to the NEW
+  behavior and not rely on setting a policy to OLD.
+
+
+-- Compiler is not EMSCRIPTEN
+Building Windows application...                                   647.5s
+√ Built build\windows\x64\runner\Release\LestangPdfEditor.exe
