@@ -254,7 +254,6 @@
   },
   "hsk-words": "{n} 个词",
   "no-word": "没有匹配的词。",
-  "hsk-without-base": "内置数据库缺少中文数据：请运行 tools/hsk_to_db.py 后重新启动。",
   "hsk-strokes": "笔顺",
   "hsk-replay": "重播",
   "hsk-listen": "发音",
