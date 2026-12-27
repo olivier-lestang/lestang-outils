@@ -113,7 +113,8 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
   /// in the UI process. Lot 350: [pack] names a pinned pack, its
   /// id rides the argv and the worker walks its models, a null
   /// pack answers the socle of the fifty languages.
-  static Future<OcrWorkerClient> start({String? pack, int? detCap}) async {
+  static Future<OcrWorkerClient> start(
+      {String? pack, int? detCap, int? memoryMb}) async {
     /* the working folder lives inside the profile folder of the
        confinement container when the platform offers one, the
        system temp answers the rest */
@@ -136,7 +137,7 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
       argv.add('$kOcrDetCapFlag$detCap');
     }
     final proc = await SandboxedProcess.start(profile,
-        Platform.resolvedExecutable, argv);
+        Platform.resolvedExecutable, argv, memoryMb: memoryMb);
     final client = OcrWorkerClient._(proc, workDir.path, token);
     /* the status bar counts the worker processes ( lot 293 ) */
     AppWorkers.processes++;
