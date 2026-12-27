@@ -1,5 +1,5 @@
 name: lestang_outils
-description: Lestang Outils, multiplateformes, conjugaisons et cartes au quotidien. Lestang Outils License.
+description: Lestang Outils, éditeur de PDF et outils de conversion. Lestang Outils License.
 publish_to: 'none'
 version: 1.7.27+305
 
@@ -58,12 +58,7 @@ flutter:
   assets:
     - assets/db/
     - assets/icon/
-    # lot 206vingtseptier: a folder of the assets never covers its
-    # sub-folders, the 37 svg of the sky sat out of the bundle.
-    - assets/icon/meteo/
     - assets/fonts/
     # lot 337: the pinned PP-OCR assets of the OCR button, the onnx
     # weights and the yml dictionaries ride assets/ocr/
     - assets/ocr/
-    # lot 294: the station icons are vector svg assets, rendered by station_icons.dart
-    - tools/maps/station-icons/

@@ -1,0 +1,3 @@
+Building Windows application...                                 
+Building Windows application...                                    56,2s
+ÔêÜ Built build\windows\x64\runner\Release\LestangPdfEditor.exe

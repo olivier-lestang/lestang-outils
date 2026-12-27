@@ -58,7 +58,8 @@ int main() {
       error.find("memory_mib") != std::string::npos);
 
   // Windows release reference: one eighth of RAM, floor 256, ceiling 1024,
-  // fallback 512 when the RAM probe fails.
+  // fallback 512 when the RAM probe fails. OCR Release and Profile instead
+  // use the fixed 2734 MiB budget; Debug keeps its existing policy.
   Pin("release fallback", WindowsReferenceMemoryMiB(BuildMode::kRelease,
                                                      WorkerRole::kRender, 0) == 512);
   Pin("release floor",
@@ -67,6 +68,12 @@ int main() {
       WindowsReferenceMemoryMiB(BuildMode::kRelease, WorkerRole::kRender, 8192) == 1024);
   Pin("release ceiling",
       WindowsReferenceMemoryMiB(BuildMode::kRelease, WorkerRole::kRender, 65536) == 1024);
+  Pin("OCR release fixed ceiling",
+      WindowsReferenceMemoryMiB(BuildMode::kRelease, WorkerRole::kOcr, 65536) == 2734);
+  Pin("OCR profile fixed ceiling",
+      WindowsReferenceMemoryMiB(BuildMode::kProfile, WorkerRole::kOcr, 1024) == 2734);
+  Pin("OCR release unknown RAM stays fixed",
+      WindowsReferenceMemoryMiB(BuildMode::kRelease, WorkerRole::kOcr, 0) == 2734);
   Pin("profile uses release reference",
       WindowsReferenceMemoryMiB(BuildMode::kProfile, WorkerRole::kRender, 4096) == 512);
 
@@ -114,6 +121,22 @@ int main() {
       ResolveLinuxAddressSpaceMiB(BuildMode::kDebug, WorkerRole::kRender, 0, 0,
                                   &address_space_mib, &error) &&
           address_space_mib == 3072);
+  Pin("Linux OCR release fixed budget",
+      ResolveLinuxAddressSpaceMiB(BuildMode::kRelease, WorkerRole::kOcr, 8192,
+                                  0, &address_space_mib, &error) &&
+          address_space_mib == 6492);
+  Pin("Linux OCR profile fixed budget",
+      ResolveLinuxAddressSpaceMiB(BuildMode::kProfile, WorkerRole::kOcr, 1024,
+                                  0, &address_space_mib, &error) &&
+          address_space_mib == 6492);
+  Pin("Linux OCR debug keeps existing budget",
+      ResolveLinuxAddressSpaceMiB(BuildMode::kDebug, WorkerRole::kOcr, 32768,
+                                  0, &address_space_mib, &error) &&
+          address_space_mib == 9216);
+  Pin("Linux OCR release below fixed budget is refused",
+      !ResolveLinuxAddressSpaceMiB(BuildMode::kRelease, WorkerRole::kOcr, 8192,
+                                   1024, &address_space_mib, &error) &&
+          error.find("Windows compatibility reference") != std::string::npos);
   Pin("Linux invalid build mode is refused",
       !ResolveLinuxAddressSpaceMiB(static_cast<BuildMode>(99),
                                    WorkerRole::kRender, 8192, 0,

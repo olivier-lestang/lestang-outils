@@ -1,0 +1,2 @@
+[0;93m2026-12-27 13:02:55.6337461 [W:onnxruntime:, session_state.cc:1397 onnxruntime::VerifyEachNodeIsAssignedToAnEp] Some nodes were not assigned to the preferred execution providers which may or may not have an negative impact on performance. e.g. ORT explicitly assigns shape related ops to CPU to improve perf.[m
+[0;93m2026-12-27 13:02:56.8679117 [W:onnxruntime:, session_state.cc:1399 onnxruntime::VerifyEachNodeIsAssignedToAnEp] Rerunning with verbose output on a non-minimal build will show node assignments.[m

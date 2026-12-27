@@ -1,0 +1,30 @@
+{
+  "generated_utc": "2026-12-27T13:15:59.3425221Z",
+  "mode": "grouped_squeeze_benchmark_only",
+  "production_modified": false,
+  "production_activation_allowed": false,
+  "paddle_parity": "not_run",
+  "ocr_accuracy_validated": false,
+  "all_diagnostic_cases_ok": true,
+  "diagnostics": {
+    "ab": {
+      "script": "C:\\Users\\olivl\\projects\\lestang-outils\\tools\\ocr_bench\\validate_shape_squeeze_ab.ps1",
+      "exit_code": 0
+    },
+    "worker": {
+      "script": "C:\\Users\\olivl\\projects\\lestang-outils\\tools\\ocr_bench\\validate_shape_squeeze_worker.ps1",
+      "exit_code": 0
+    },
+    "dml": {
+      "script": "C:\\Users\\olivl\\projects\\lestang-outils\\tools\\ocr_bench\\validate_shape_squeeze_dml.ps1",
+      "exit_code": 0
+    }
+  },
+  "reports": {
+    "ab": "C:\\Users\\olivl\\projects\\lestang-outils\\tools\\ocr_bench\\reports\\shape-squeeze-probe\\final\\ab-compare\\summary.json",
+    "dml": "C:\\Users\\olivl\\projects\\lestang-outils\\tools\\ocr_bench\\reports\\shape-squeeze-probe\\final\\grouped-dml\\summary.json",
+    "worker": "C:\\Users\\olivl\\projects\\lestang-outils\\tools\\ocr_bench\\reports\\shape-squeeze-probe\\final\\worker-squeeze\\summary.json"
+  },
+  "latency_comparison_basis": "separate_runs_same_pdf_page_and_settings",
+  "note": "Diagnostic only. Paddle parity and real-PDF OCR exactness remain required before any production model pinning or activation."
+}

@@ -1,0 +1,546 @@
+00:00 +0: loading C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart
+00:00 +0: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +1: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +2: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +3: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +4: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +5: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +6: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +7: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +8: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +9: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +10: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +11: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +12: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +13: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +14: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +15: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +16: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +17: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +18: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +19: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +20: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +21: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +22: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +23: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +24: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +25: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +26: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +27: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +28: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +29: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +30: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +30 -1: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +30 -1: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the user password validates, a wrong one does not [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 624:5  validateUserPassword
+  test\pdf_crypt_test.dart 124:16                                        main.<fn>.<fn>.<fn>
+  
+00:00 +30 -2: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +30 -2: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the owner password validates [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 628:5  validateOwnerPassword
+  test\pdf_crypt_test.dart 129:16                                        main.<fn>.<fn>.<fn>
+  
+00:00 +30 -3: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +30 -3: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the file key carries 5 bytes, the same on both sides [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 633:5  fileKeyOf
+  test\pdf_crypt_test.dart 134:24                                        main.<fn>.<fn>.<fn>
+  
+00:00 +30 -4: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +30 -4: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R4 ( algorithm 2.A ) the user password validates, a wrong one does not [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 624:5  validateUserPassword
+  test\pdf_crypt_test.dart 155:16                                        main.<fn>.<fn>.<fn>
+  
+00:00 +30 -5: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +30 -5: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R4 ( algorithm 2.A ) the owner password validates [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 628:5  validateOwnerPassword
+  test\pdf_crypt_test.dart 160:16                                        main.<fn>.<fn>.<fn>
+  
+00:00 +30 -6: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +30 -6: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R4 ( algorithm 2.A ) the file key of the user and of the owner match [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 633:5  fileKeyOf
+  test\pdf_crypt_test.dart 165:24                                        main.<fn>.<fn>.<fn>
+  
+00:00 +31 -6: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +31 -7: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +31 -7: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R5 ( the simple SHA-256 of Acrobat 9 ) the user and owner passwords validate [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 624:5  validateUserPassword
+  test\pdf_crypt_test.dart 189:16                                        main.<fn>.<fn>.<fn>
+  
+00:00 +32 -7: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +33 -7: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +34 -7: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +35 -7: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +35 -8: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +35 -8: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R5 ( the simple SHA-256 of Acrobat 9 ) the file key decrypts /UE and /OE to the same key [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 633:5  fileKeyOf
+  test\pdf_crypt_test.dart 196:20                                        main.<fn>.<fn>.<fn>
+  
+00:00 +36 -8: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +37 -8: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +38 -8: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +38 -9: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +38 -9: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R5 ( the simple SHA-256 of Acrobat 9 ) the /Perms proof decodes P and the metadata flag [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 633:5  fileKeyOf
+  test\pdf_crypt_test.dart 202:31                                        main.<fn>.<fn>.<fn>
+  
+00:00 +39 -9: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +40 -9: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +41 -9: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +42 -9: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +42 -10: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +42 -10: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R6 ( algorithm 2.B ) the user and owner passwords validate [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 624:5  validateUserPassword
+  test\pdf_crypt_test.dart 225:16                                        main.<fn>.<fn>.<fn>
+  
+00:00 +43 -10: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +44 -10: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +45 -10: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +45 -11: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +45 -11: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R6 ( algorithm 2.B ) the file key decrypts /UE and the /Perms proof decodes [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 633:5  fileKeyOf
+  test\pdf_crypt_test.dart 232:20                                        main.<fn>.<fn>.<fn>
+  
+00:00 +46 -11: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +47 -11: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +48 -11: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +49 -11: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +50 -11: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +51 -11: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +51 -12: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +51 -12: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R7 ( AES-GCM ) an /Encrypt dictionary of V6 / R7 / AESV4 parses [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 624:5  validateUserPassword
+  test\pdf_crypt_test.dart 287:16                                        main.<fn>.<fn>.<fn>
+  
+00:00 +51 -13: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +51 -13: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R7 ( AES-GCM ) the user and owner passwords validate with the R6 algorithms [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 624:5  validateUserPassword
+  test\pdf_crypt_test.dart 291:16                                        main.<fn>.<fn>.<fn>
+  
+00:00 +52 -13: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +53 -13: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +54 -13: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +55 -13: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +55 -14: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +55 -14: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R7 ( AES-GCM ) the file key unwraps /UE and the /Perms proof decodes [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 633:5  fileKeyOf
+  test\pdf_crypt_test.dart 298:20                                        main.<fn>.<fn>.<fn>
+  
+00:00 +56 -14: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +57 -14: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +58 -14: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +59 -14: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +60 -14: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +61 -14: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +62 -14: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +63 -14: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +63 -15: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +63 -15: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt parser a referenced /Encrypt object parses, /EncryptMetadata survives [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 624:5  validateUserPassword
+  test\pdf_crypt_test.dart 356:16                                        main.<fn>.<fn>.<fn>
+  
+00:00 +64 -15: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +65 -15: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +65 -16: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +65 -16: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt report the report carries no password and answers the open mode [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5   _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5   checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 724:24  cryptReport
+  test\pdf_crypt_test.dart 383:19                                         main.<fn>.<fn>.<fn>
+  
+00:00 +66 -16: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +67 -16: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +67 -17: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +67 -17: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt primitives the active primitives answer through the core the active primitives answer the standard vectors [E]
+  Bad state: the native crypt core is not available: the crypt primitives are refused
+  package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives.dart 48:10  cryptPrimitives
+  test\pdf_crypt_test.dart 502:27                                                       main.<fn>.<fn>.<fn>
+  
+00:00 +67 -18: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +67 -18: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt primitives the active primitives validate the real R5 file the empty user password validates, a wrong one does not [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 624:5  validateUserPassword
+  test\pdf_crypt_test.dart 532:16                                        main.<fn>.<fn>.<fn>
+  
+00:00 +67 -19: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 423 ribbon strip a double click folds the strip, Deplier brings it back
+00:00 +67 -19: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt primitives the active primitives validate the real R5 file the file key decrypts /UE and the /Perms proof decodes [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 633:5  fileKeyOf
+  test\pdf_crypt_test.dart 537:20                                        main.<fn>.<fn>.<fn>
+  
+00:00 +68 -19: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +68 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +68 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt primitives the active primitives validate the real R5 file the report lists the permissions and never the password [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5   _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5   checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 724:24  cryptReport
+  test\pdf_crypt_test.dart 548:19                                         main.<fn>.<fn>.<fn>
+  
+00:00 +68 -21: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +68 -21: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy clears the streams, rewrites /Length, blanks /Encrypt, appends a fresh xref [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 614:21                                              main.<fn>.<fn>.<fn>
+  
+00:00 +68 -22: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +68 -22: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy AES-GCM: the stream reads in the clear, /Length and xref follow [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 650:21                                              main.<fn>.<fn>.<fn>
+  
+00:00 +68 -23: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +68 -23: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy a fake stream inside a plain string changes nothing [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 678:21                                              main.<fn>.<fn>.<fn>
+  
+00:00 +68 -24: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +68 -24: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy an indirect /Length is resolved, the reference becomes a number [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 707:21                                              main.<fn>.<fn>.<fn>
+  
+00:00 +69 -24: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +69 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +69 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy EncryptMetadata false: the metadata stream is copied verbatim [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 743:21                                              main.<fn>.<fn>.<fn>
+  
+00:00 +69 -26: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +69 -26: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S5: a double object header, the last one wins the xref [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 768:19                                              main.<fn>.<fn>.<fn>
+  
+00:00 +69 -27: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +69 -27: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S6: an empty stream (/Length 0) is copied verbatim, no veto [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 798:19                                              main.<fn>.<fn>.<fn>
+  
+00:00 +69 -28: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +69 -28: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S7: /Encrypt inside a decrypted stream content survives [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 817:19                                              main.<fn>.<fn>.<fn>
+  
+00:00 +69 -29: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +69 -29: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S8: a previous xref STREAM, the appended trailer carries /XRefStm [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 842:19                                              main.<fn>.<fn>.<fn>
+  
+00:00 +69 -30: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +69 -30: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S10: /CFM /None routes the streams plain, copied verbatim [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 865:19                                              main.<fn>.<fn>.<fn>
+  
+00:00 +69 -31: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +69 -31: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S11: a /Length that counts the EOL before endstream still decrypts [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 885:19                                              main.<fn>.<fn>.<fn>
+  
+00:00 +69 -32: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +69 -32: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S12: an object stream (/ObjStm) refuses the whole-file copy [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 905:19                                              main.<fn>.<fn>.<fn>
+  
+00:00 +69 -33: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +69 -33: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S16: a /Length of 1000..1016 keeps its width, a giant /Gen clamps [E]
+  Bad state: the native crypt core is not available: the crypt primitives are refused
+  package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives.dart 48:10  cryptPrimitives
+  test\pdf_crypt_test.dart 921:20                                                       main.<fn>.<fn>.<fn>
+  
+00:00 +69 -34: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +69 -34: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S13: a /ID in literal strings survives in the appended trailer [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_test.dart 974:19                                              main.<fn>.<fn>.<fn>
+  
+00:00 +69 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +69 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S14: a certificate-locked signed file answers its flags [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5   _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5   checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 724:24  cryptReport
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 765:18  cryptReportOf
+  test\pdf_crypt_test.dart 990:21                                         main.<fn>.<fn>.<fn>
+  
+00:00 +70 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +71 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +72 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +73 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +74 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +75 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +76 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +77 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +78 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +79 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +80 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +81 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +82 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +83 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +84 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +85 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +86 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +87 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +88 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +89 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +90 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +91 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +92 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +93 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +94 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +95 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +96 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +97 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +98 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +99 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +100 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +101 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +102 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +103 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +104 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +105 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +106 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +107 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +108 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +109 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +110 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +111 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +112 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +113 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +114 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +115 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +116 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +117 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +118 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +119 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +120 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:00 +121 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+00:01 +122 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the bar wears its three separators and no app name
+00:01 +123 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the chevron folds the thread, the wheel answers the panel
+00:01 +124 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the chevron folds the thread, the wheel answers the panel
+00:01 +125 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the chevron folds the thread, the wheel answers the panel
+00:01 +126 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the chevron folds the thread, the wheel answers the panel
+00:01 +127 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +128 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +129 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +130 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +131 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +132 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +133 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +134 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +135 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +136 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +137 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +138 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +139 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +140 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +141 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +142 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +143 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +144 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +145 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the chevron of the undo opens the steps of the stack
+00:01 +146 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads a reply stands ONCE under its message
+00:01 +147 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads a reply stands ONCE under its message
+00:01 +148 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 425 chrome the active tab of the ribbon wears the red seat
+00:01 +149 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +150 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +151 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +152 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +153 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +154 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +155 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +156 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +157 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +158 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +159 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +160 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +161 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+00:01 +162 -35: C:/Users/olivl/projects/lestang-outils/test/misc_lots_test.dart: Lot 524 policy the /P refuses the content it locks
+00:01 +163 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +164 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +165 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +166 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +167 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +168 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +169 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +170 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +171 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +172 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +173 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +174 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +175 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +176 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +177 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +178 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +179 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +180 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +181 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +182 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +183 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +184 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +185 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +186 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +187 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +188 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +189 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +190 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +191 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +192 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +193 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +194 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +195 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +196 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +197 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +198 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +199 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +200 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +201 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +202 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +203 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+00:01 +204 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the empty stage speaks its message
+00:01 +205 -35: C:/Users/olivl/projects/lestang-outils/test/tiles_test.dart: the level follows the zoom, a tile stays around its target
+00:01 +206 -35: C:/Users/olivl/projects/lestang-outils/test/tiles_test.dart: a tile of the flat world maps to its plane rectangle
+00:01 +207 -35: C:/Users/olivl/projects/lestang-outils/test/tiles_test.dart: a tile crossing the seam unfolds in two plane rectangles
+00:01 +208 -35: C:/Users/olivl/projects/lestang-outils/test/tiles_test.dart: the Equal Earth tiles stay inside the oval
+00:01 +209 -35: C:/Users/olivl/projects/lestang-outils/test/tiles_test.dart: the visible window picks its tiles, the outside picks none
+00:01 +210 -35: C:/Users/olivl/projects/lestang-outils/test/tiles_test.dart: a geometry blob decodes in lon/lat pairs
+00:01 +211 -35: C:/Users/olivl/projects/lestang-outils/test/tiles_test.dart: the store stays inactive without tiles.db and still builds
+00:01 +212 -35: C:/Users/olivl/projects/lestang-outils/test/tiles_test.dart: the warm cache keeps a bounded number of tiles
+00:02 +213 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +214 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +215 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +216 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +217 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +218 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +219 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +220 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +221 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +222 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +223 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +224 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +225 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +226 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +227 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +228 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +229 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +230 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +231 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +232 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +233 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +234 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +235 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +236 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +237 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +238 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +239 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +240 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +241 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +242 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +243 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +244 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +245 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +246 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +247 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the title bar wears the logo, the doc name and the QAT
+00:02 +248 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: a drag from a button never moves the window
+00:03 +249 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: a drag from a button never moves the window
+00:03 +250 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: a drag from a button never moves the window
+00:03 +251 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: a drag from a button never moves the window
+00:03 +252 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: a drag from a button never moves the window
+00:03 +253 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: a drag from a button never moves the window
+00:03 +254 -35: C:/Users/olivl/projects/lestang-outils/test/editor_launcher_test.dart: the red icns asset decodes into a well formed icns
+00:03 +255 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: a double click on the empty bar maximizes the window
+00:03 +256 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: a double click on the empty bar maximizes the window
+00:03 +257 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the status bar walks the pages, the layout and the zoom
+00:03 +258 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_chrome_test.dart: the busy status bar leaves progress to the modal gate
+00:03 +259 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_image_test.dart: pdf image mark the image mark converts to and from a Stamp
+00:03 +260 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_image_test.dart: pdf image mark the appearance and the image object stay linked
+00:03 +261 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_image_test.dart: pdf image mark the incremental reader rebuilds the JPEG without the appearance
+00:03 +262 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_image_test.dart: pdf image mark the annotation map keeps the image fields
+00:03 +263 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_image_test.dart: pdf image page A4 fit preserves the image ratio
+00:03 +264 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_image_test.dart: pdf image page one page PDF embeds the JPEG as DCTDecode
+00:03 +265 -35: C:/Users/olivl/projects/lestang-outils/test/pdf_image_test.dart: pdf image page invalid dimensions are refused
+00:03 +266 -35: C:/Users/olivl/projects/lestang-outils/test/client_start_gate_test.dart: the startup gate blocks, wears the mockup red and lands
+00:03 +267 -35: C:/Users/olivl/projects/lestang-outils/test/client_start_gate_test.dart: the startup gate blocks, wears the mockup red and lands
+00:03 +268 -35: C:/Users/olivl/projects/lestang-outils/test/client_start_gate_test.dart: the startup gate blocks, wears the mockup red and lands
+00:03 +269 -35: C:/Users/olivl/projects/lestang-outils/test/client_start_gate_test.dart: the startup gate blocks, wears the mockup red and lands
+00:03 +270 -35: C:/Users/olivl/projects/lestang-outils/test/client_start_gate_test.dart: the startup gate blocks, wears the mockup red and lands
+00:03 +271 -35: C:/Users/olivl/projects/lestang-outils/test/client_start_gate_test.dart: the startup gate blocks, wears the mockup red and lands
+00:03 +272 -35: C:/Users/olivl/projects/lestang-outils/test/scroll_area_test.dart: a turn of the wheel glides to its delta
+00:03 +273 -35: C:/Users/olivl/projects/lestang-outils/test/scroll_area_test.dart: a turn of the wheel glides to its delta
+00:03 +274 -35: C:/Users/olivl/projects/lestang-outils/test/scroll_area_test.dart: a turn of the wheel glides to its delta
+00:04 +275 -35: C:/Users/olivl/projects/lestang-outils/test/scroll_area_test.dart: the wheel never walks past the end of the content
+00:04 +276 -35: C:/Users/olivl/projects/lestang-outils/test/scroll_area_test.dart: a screen that wants the native jumps keeps them
+00:04 +277 -35: C:/Users/olivl/projects/lestang-outils/test/password_history_test.dart: the pruning keeps twenty records of seven days
+00:04 +278 -35: C:/Users/olivl/projects/lestang-outils/test/realign_progress_dialog_test.dart: global and worker bars follow the measured notifier
+00:04 +279 -35: C:/Users/olivl/projects/lestang-outils/test/realign_progress_dialog_test.dart: global and worker bars follow the measured notifier
+00:04 +280 -35: C:/Users/olivl/projects/lestang-outils/test/realign_progress_dialog_test.dart: global and worker bars follow the measured notifier
+00:04 +281 -35: C:/Users/olivl/projects/lestang-outils/test/realign_progress_dialog_test.dart: global and worker bars follow the measured notifier
+00:04 +282 -35: C:/Users/olivl/projects/lestang-outils/test/tense_notes_test.dart: every rendered tense carries a note
+00:04 +283 -35: C:/Users/olivl/projects/lestang-outils/test/tense_notes_test.dart: every rendered tense carries a note
+00:04 +284 -35: C:/Users/olivl/projects/lestang-outils/test/tense_notes_test.dart: every rendered tense carries a note
+00:06 +285 -35: C:/Users/olivl/projects/lestang-outils/test/tense_notes_test.dart: the unknown tense answers with no note
+00:06 +286 -35: Some tests failed.
+
+Failing tests:
+  C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the file key carries 5 bytes, the same on both sides
+  C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the owner password validates
+  C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the user password validates, a wrong one does not
+  C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R4 ( algorithm 2.A ) the file key of the user and of the owner match
+  ... and 31 more

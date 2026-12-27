@@ -24,6 +24,8 @@ import 'package:lestang_outils/core/os_sandbox/sandbox_lifecycle.dart'
 import 'package:lestang_outils/core/workers.dart' show AppWorkers;
 
 import 'ocr_realign_plan.dart' show kRealignJpegQuality;
+import 'ocr_winml_config.dart'
+    show ocrProductionAbMemoryOverrideAllowed;
 import 'ocr_worker_protocol.dart';
 
 /// The timeout of one recognize call: the engine builds on the
@@ -46,14 +48,23 @@ const Duration kOcrCompareCallTimeout = Duration(seconds: 600);
 /// longer bound instead of being killed halfway through a report.
 const Duration kOcrBenchmarkCallTimeout = Duration(minutes: 30);
 
+/// Production A/B uses the same generous bound as the real-page benchmark,
+/// but keeps its own timeout and error channel.
+const Duration kOcrProductionAbCallTimeout = Duration(minutes: 30);
+
 class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
-  OcrWorkerClient._(this.process, this.workDir, this.token) {
+  OcrWorkerClient._(this.process, this.workDir, this.token,
+      {this.memoryMb}) {
     Directory('$workDir/in').createSync(recursive: true);
     Directory('$workDir/out').createSync(recursive: true);
   }
 
   final SandboxedProcess process;
   final String workDir;
+
+  /// The benchmark-only Job Object override. Production A/B refuses to use a
+  /// worker started with this diagnostic override.
+  final int? memoryMb;
 
   /// The session token, rides in every file name and is
   /// validated in every response.
@@ -97,9 +108,17 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
 
   String? _lastCompareError;
   String? _lastBenchmarkError;
+  String? _lastProductionAbError;
+  String? _lastProductionAbWordsError;
 
   /// The cause of the latest real-page benchmark refusal.
   String? get lastBenchmarkError => _lastBenchmarkError;
+
+  /// The cause of the latest production A/B measurement refusal.
+  String? get lastProductionAbError => _lastProductionAbError;
+
+  /// The cause of the latest local word-difference diagnostic refusal.
+  String? get lastProductionAbWordsError => _lastProductionAbWordsError;
 
   /// The cause of the latest diagnostic comparison refusal.
   String? get lastCompareError => _lastCompareError;
@@ -112,14 +131,27 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
   /// ): the caller answers its dialog and never walks the models
   /// in the UI process. Lot 350: [pack] names a pinned pack, its
   /// id rides the argv and the worker walks its models, a null
-  /// pack answers the socle of the fifty languages.
-  static Future<OcrWorkerClient> start({String? pack, int? detCap}) async {
+  /// pack answers the socle of the fifty languages. [memoryMb] is an
+  /// optional diagnostic Job Object override; null keeps the platform
+  /// default.
+  static Future<OcrWorkerClient> start(
+      {String? pack,
+      int? detCap,
+      int? memoryMb,
+      String? benchmarkRecModel}) async {
     /* the working folder lives inside the profile folder of the
        confinement container when the platform offers one, the
        system temp answers the rest */
     final basePath = await containerWorkDir() ?? Directory.systemTemp.path;
     final workDir = await Directory(basePath).createTemp('lestang-ocr-');
     final token = newSessionToken();
+    if (benchmarkRecModel != null && benchmarkRecModel.isNotEmpty) {
+      /* Benchmark-only diagnostic weights ride in the one folder the
+         confined worker can read. Production callers never pass this
+         argument, and the worker verifies the copied bytes before use. */
+      File(benchmarkRecModel)
+          .copySync('${workDir.path}/benchmark-rec.onnx');
+    }
     await hardenSandboxDir(workDir.path);
     /* lot 430: the folder of a live run carries a stamp from its
        birth, the sweep of the pool tells it from the folder of a run
@@ -136,8 +168,9 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
       argv.add('$kOcrDetCapFlag$detCap');
     }
     final proc = await SandboxedProcess.start(profile,
-        Platform.resolvedExecutable, argv);
-    final client = OcrWorkerClient._(proc, workDir.path, token);
+        Platform.resolvedExecutable, argv, memoryMb: memoryMb);
+    final client =
+        OcrWorkerClient._(proc, workDir.path, token, memoryMb: memoryMb);
     /* the status bar counts the worker processes ( lot 293 ) */
     AppWorkers.processes++;
     client._startWatch();
@@ -611,6 +644,103 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
       return null;
     }
   }
+
+  /// Sends one production A/B request. The measurement response contains
+  /// samples and technical counters only; recognized words stay in the
+  /// separate, explicitly gated diagnostic response.
+  Future<Map<String, dynamic>?> _sendProductionAb(
+    Uint8List jpeg,
+    Map<String, dynamic> request, {
+    required bool wordsDiagnostic,
+  }) async {
+    if (wordsDiagnostic) {
+      _lastProductionAbWordsError = null;
+    } else {
+      _lastProductionAbError = null;
+    }
+    void setError(String error) {
+      if (wordsDiagnostic) {
+        _lastProductionAbWordsError = error;
+      } else {
+        _lastProductionAbError = error;
+      }
+    }
+
+    if (!ocrProductionAbMemoryOverrideAllowed(memoryMb)) {
+      setError('productionAb does not allow a memory override');
+      return null;
+    }
+    if (_dead) {
+      setError('worker died');
+      return null;
+    }
+    final id = ++_id;
+    final sidecar = File('$workDir/in/${ocrRequestPayloadName(token, id)}');
+    final c = Completer<Map<String, dynamic>>();
+    try {
+      request['id'] = id;
+      request['token'] = token;
+      request['v'] = channelProtocolVersion;
+      sidecar.writeAsBytesSync(jpeg);
+      _pending[id] = c;
+      File('$workDir/in/${requestFileName(token, id)}')
+          .writeAsStringSync(encodeRequest(request));
+      _schedule();
+      final res = await c.future.timeout(kOcrProductionAbCallTimeout);
+      if (res['ok'] != true) {
+        setError(res['error']?.toString() ?? 'refused');
+        try {
+          if (sidecar.existsSync()) sidecar.deleteSync();
+        } catch (_) {}
+        return null;
+      }
+      final raw = res[
+          wordsDiagnostic ? 'productionAbWords' : 'productionAb'];
+      if (raw is! Map<String, dynamic>) {
+        setError(wordsDiagnostic
+            ? 'malformed productionAb words response'
+            : 'malformed productionAb response');
+        return null;
+      }
+      return Map<String, dynamic>.from(raw);
+    } on TimeoutException {
+      final error = wordsDiagnostic
+          ? 'productionAb words timeout'
+          : 'productionAb timeout';
+      setError(error);
+      await _die(error);
+      return null;
+    } catch (e) {
+      _pending.remove(id);
+      try {
+        if (sidecar.existsSync()) sidecar.deleteSync();
+      } catch (_) {}
+      setError('$e');
+      return null;
+    }
+  }
+
+  /// Measures the explicit WinML CPU FP32 reference against the opt-in
+  /// production GPU FP16 io32 engine on the same RGB buffer.
+  Future<Map<String, dynamic>?> productionAb(
+    Uint8List jpeg, {
+    int warmup = 3,
+    int iterations = 10,
+  }) =>
+      _sendProductionAb(
+        jpeg,
+        ocrProductionAbCmd(warmup: warmup, iterations: iterations),
+        wordsDiagnostic: false,
+      );
+
+  /// Runs the separate local word-difference diagnostic. The worker refuses
+  /// this call unless OCR_WINML_DIAGNOSTIC_WORDS=1 was explicitly supplied.
+  Future<Map<String, dynamic>?> productionAbWords(Uint8List jpeg) =>
+      _sendProductionAb(
+        jpeg,
+        ocrProductionAbWordsCmd(),
+        wordsDiagnostic: true,
+      );
 
   @override
   Future<OcrRealignResult?> realign(Uint8List jpeg,

@@ -1,0 +1,3 @@
+ocr bench: page 1 cpuWords=322 gpuWords=323 differentWords=5 cer=0.004373974849644614
+ocr bench: C:\Users\olivl\projects\lestang-outils\tools\ocr_bench\reports\shape-squeeze-probe\worker-squeeze\runs\20261227-140240-5581fea8\doc1\metrics.json
+ocr bench differences: C:\Users\olivl\projects\lestang-outils\tools\ocr_bench\reports\shape-squeeze-probe\worker-squeeze\runs\20261227-140240-5581fea8\doc1\word-differences.json

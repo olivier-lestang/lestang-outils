@@ -11,6 +11,8 @@
 // reports output shapes and EP graph assignments without benchmarking.
 // --dml-compare-check runs the same synthetic input on CPU and DML and
 // reports numerical differences without assuming a parity tolerance.
+// --ab-compare-check runs two models on CPU with the same deterministic
+// synthetic input and requires exact output equality.
 // It does not change the app.
 #include <winml/onnxruntime_cxx_api.h>
 #include <winml/dml_provider_factory.h>
@@ -136,6 +138,13 @@ size_t CheckedInputElementCount(int width, int height) {
 }
 
 
+void PrintShape(const std::vector<int64_t>& shape) {
+  for (size_t i = 0; i < shape.size(); ++i) {
+    if (i != 0) std::cout << 'x';
+    std::cout << shape[i];
+  }
+}
+
 void CompareWithCpu(Ort::Session& cpu_session, const Ort::Value& input,
                     const std::vector<Ort::Value>& dml_outputs,
                     const std::vector<std::string>& output_names,
@@ -185,6 +194,11 @@ void CompareWithCpu(Ort::Session& cpu_session, const Ort::Value& input,
         cpu_info.GetElementCount() != dml_info.GetElementCount()) {
       throw std::runtime_error("CPU and DML output shapes or types differ");
     }
+    std::cout << "compare_output_index=" << i << " cpu_shape=";
+    PrintShape(cpu_info.GetShape());
+    std::cout << " comparison_shape=";
+    PrintShape(dml_info.GetShape());
+    std::cout << '\n';
     const size_t count = dml_info.GetElementCount();
     const float* cpu_data = cpu_outputs[i].GetTensorData<float>();
     const float* dml_data = dml_outputs[i].GetTensorData<float>();
@@ -253,6 +267,108 @@ void CompareWithCpu(Ort::Session& cpu_session, const Ort::Value& input,
   }
 }
 
+int RunCpuAbComparison(Ort::Env& env,
+                       const std::vector<Ort::ConstEpDevice>& cpu_devices,
+                       const std::wstring& original_model,
+                       const std::wstring& rewritten_model,
+                       int input_width, int input_height) {
+  if (cpu_devices.empty()) {
+    throw std::runtime_error("A/B comparison requires a CPU execution provider");
+  }
+
+  Ort::SessionOptions original_options;
+  original_options.SetIntraOpNumThreads(1);
+  Ort::KeyValuePairs original_ep_options;
+  original_options.AppendExecutionProvider_V2(env, cpu_devices,
+                                              original_ep_options);
+  Ort::Session original_session(env, original_model.c_str(),
+                                original_options);
+
+  Ort::SessionOptions rewritten_options;
+  rewritten_options.SetIntraOpNumThreads(1);
+  Ort::KeyValuePairs rewritten_ep_options;
+  rewritten_options.AppendExecutionProvider_V2(env, cpu_devices,
+                                               rewritten_ep_options);
+  Ort::Session rewritten_session(env, rewritten_model.c_str(),
+                                 rewritten_options);
+
+  const std::array<int64_t, 4> input_shape = {
+      1, 3, static_cast<int64_t>(input_height),
+      static_cast<int64_t>(input_width)};
+  const auto validate_model = [&input_shape](Ort::Session& session) {
+    if (session.GetInputCount() != 1) {
+      throw std::runtime_error("A/B comparison requires one model input");
+    }
+    const auto input_info =
+        session.GetInputTypeInfo(0).GetTensorTypeAndShapeInfo();
+    if (input_info.GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+        !input_info.HasShape()) {
+      throw std::runtime_error("A/B comparison requires shaped float inputs");
+    }
+    const auto model_shape = input_info.GetShape();
+    if (model_shape.size() != input_shape.size()) {
+      throw std::runtime_error("A/B comparison requires rank-4 inputs");
+    }
+    for (size_t i = 0; i < input_shape.size(); ++i) {
+      if (model_shape[i] > 0 && model_shape[i] != input_shape[i]) {
+        throw std::runtime_error(
+            "A/B model input shape does not match requested dimensions");
+      }
+    }
+  };
+  validate_model(original_session);
+  validate_model(rewritten_session);
+
+  const auto original_output_names = original_session.GetOutputNames();
+  const auto rewritten_output_names = rewritten_session.GetOutputNames();
+  if (original_output_names.empty() ||
+      original_output_names != rewritten_output_names) {
+    throw std::runtime_error("A/B model output interfaces differ");
+  }
+  const auto rewritten_input_names = rewritten_session.GetInputNames();
+  if (rewritten_input_names.size() != 1) {
+    throw std::runtime_error("A/B comparison requires one rewritten model input");
+  }
+
+  const size_t input_count = CheckedInputElementCount(input_width, input_height);
+  if (input_count > (std::numeric_limits<size_t>::max)() / sizeof(float)) {
+    throw std::overflow_error("A/B input tensor is too large");
+  }
+  std::vector<float> input_data(input_count);
+  for (size_t i = 0; i < input_count; ++i) {
+    input_data[i] =
+        static_cast<float>(static_cast<int>(i % 257) - 128) / 128.0f;
+  }
+  auto memory_info =
+      Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+  auto input = Ort::Value::CreateTensor(
+      memory_info, input_data.data(), input_data.size() * sizeof(float),
+      input_shape.data(), input_shape.size(),
+      ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT);
+
+  const char* rewritten_input_name_ptrs[] = {
+      rewritten_input_names[0].c_str()};
+  std::vector<const char*> rewritten_output_name_ptrs;
+  rewritten_output_name_ptrs.reserve(rewritten_output_names.size());
+  for (const auto& name : rewritten_output_names) {
+    rewritten_output_name_ptrs.push_back(name.c_str());
+  }
+  Ort::RunOptions run_options(nullptr);
+  auto rewritten_outputs = rewritten_session.Run(
+      run_options, rewritten_input_name_ptrs, &input, 1,
+      rewritten_output_name_ptrs.data(), rewritten_output_name_ptrs.size());
+  if (rewritten_outputs.size() != rewritten_output_names.size()) {
+    throw std::runtime_error("A/B rewritten inference returned unexpected outputs");
+  }
+
+  bool comparison_ok = false;
+  CompareWithCpu(original_session, input, rewritten_outputs,
+                 rewritten_output_names, 0.0f, 0.0f, &comparison_ok);
+  std::cout << "ab_compare_exact=" << (comparison_ok ? 1 : 0) << '\n';
+  std::cout << "ab_compare=completed\n";
+  return comparison_ok ? 0 : 8;
+}
+
 size_t RunDmlInference(Ort::Session& session, int width, int height,
                        Ort::Session* cpu_session = nullptr, float abs_tol = -1.0f,
                        float rel_tol = -1.0f, bool* comparison_ok = nullptr) {
@@ -287,11 +403,18 @@ size_t RunDmlInference(Ort::Session& session, int width, int height,
   size_t total_nodes = 0;
   const auto assignments = session.GetEpGraphAssignmentInfo();
   for (const auto& subgraph : assignments) {
-    const size_t count = subgraph.GetNodes().size();
+    const auto nodes = subgraph.GetNodes();
+    const size_t count = nodes.size();
     total_nodes += count;
     if (subgraph.GetEpName() == "DmlExecutionProvider") dml_nodes += count;
     std::cout << "ep_assignment ep=" << subgraph.GetEpName()
               << " nodes=" << count << '\n';
+    for (const auto& node : nodes) {
+      std::cout << "ep_node ep=" << subgraph.GetEpName()
+                << " name=" << node.GetName()
+                << " domain=" << node.GetDomain()
+                << " op=" << node.GetOperatorType() << '\n';
+    }
   }
   std::cout << "dml_assigned_nodes=" << dml_nodes << '\n';
   std::cout << "ep_assigned_nodes_total=" << total_nodes << '\n';
@@ -539,6 +662,7 @@ int wmain(int argc, wchar_t* argv[]) {
     std::wstring provider = L"cpu";
     std::wstring ep;
     std::wstring model;
+    std::wstring ab_model;
     std::wstring device_arg;
     bool device_requested = false;
     bool list_devices = false;
@@ -546,6 +670,7 @@ int wmain(int argc, wchar_t* argv[]) {
     bool dml_session_check = false;
     bool dml_inference_check = false;
     bool dml_compare_check = false;
+    bool ab_compare_check = false;
     std::wstring input_width_arg;
     std::wstring input_height_arg;
     std::wstring abs_tol_arg;
@@ -558,6 +683,8 @@ int wmain(int argc, wchar_t* argv[]) {
         ep = argv[++i];
       } else if (arg == L"--model" && i + 1 < argc) {
         model = argv[++i];
+      } else if (arg == L"--ab-model" && i + 1 < argc) {
+        ab_model = argv[++i];
       } else if (arg == L"--device" && i + 1 < argc) {
         device_requested = true;
         device_arg = argv[++i];
@@ -571,6 +698,8 @@ int wmain(int argc, wchar_t* argv[]) {
         dml_inference_check = true;
       } else if (arg == L"--dml-compare-check") {
         dml_compare_check = true;
+      } else if (arg == L"--ab-compare-check") {
+        ab_compare_check = true;
       } else if (arg == L"--abs-tol" && i + 1 < argc) {
         abs_tol_arg = argv[++i];
       } else if (arg == L"--rel-tol" && i + 1 < argc) {
@@ -585,7 +714,9 @@ int wmain(int argc, wchar_t* argv[]) {
                      "[--list-devices] [--dml-adapter-check] [--dml-session-check] "
                      "[--dml-inference-check --input-width <n> --input-height <n>] "
                      "[--dml-compare-check --input-width <n> --input-height <n> "
-                     "[--abs-tol <x> --rel-tol <x>]]\n";
+                     "[--abs-tol <x> --rel-tol <x>]] "
+                     "[--ab-compare-check --ab-model <path.onnx> "
+                     "--input-width <n> --input-height <n>]\n";
         return 64;
       }
     }
@@ -685,19 +816,41 @@ int wmain(int argc, wchar_t* argv[]) {
     const int dml_check_count =
         (dml_adapter_check ? 1 : 0) + (dml_session_check ? 1 : 0) +
         (dml_inference_check ? 1 : 0) + (dml_compare_check ? 1 : 0);
-    if (dml_check_count > 1) {
-      std::cerr << "winml_probe=error dml_checks_are_exclusive\n";
+    const int check_count = dml_check_count + (ab_compare_check ? 1 : 0);
+    if (check_count > 1) {
+      std::cerr << "winml_probe=error checks_are_exclusive\n";
       return 64;
     }
-    if (!(dml_inference_check || dml_compare_check) &&
+    if (!ab_model.empty() && !ab_compare_check) {
+      std::cerr << "winml_probe=error ab_model_requires_ab_compare_check\n";
+      return 64;
+    }
+    if (!(dml_inference_check || dml_compare_check || ab_compare_check) &&
         (!input_width_arg.empty() || !input_height_arg.empty())) {
       std::cerr << "winml_probe=error dimensions_require_inference_or_compare_check\n";
       return 64;
     }
-    if (!dml_compare_check &&
+    if (!dml_compare_check && !ab_compare_check &&
         (!abs_tol_arg.empty() || !rel_tol_arg.empty())) {
       std::cerr << "winml_probe=error tolerances_require_compare_check\n";
       return 64;
+    }
+    if (ab_compare_check) {
+      int input_width = 0;
+      int input_height = 0;
+      if (provider != L"cpu" || !device_requested || model.empty() ||
+          ab_model.empty() || model == ab_model ||
+          !ParsePositiveDimension(input_width_arg, &input_width) ||
+          !ParsePositiveDimension(input_height_arg, &input_height)) {
+        std::cerr << "winml_probe=error ab_compare_requires_cpu_device_two_models_and_dimensions\n";
+        return 64;
+      }
+      if (!abs_tol_arg.empty() || !rel_tol_arg.empty()) {
+        std::cerr << "winml_probe=error ab_compare_requires_exact_equality\n";
+        return 64;
+      }
+      return RunCpuAbComparison(
+          env, selected_devices, model, ab_model, input_width, input_height);
     }
     if (dml_compare_check) {
       int input_width = 0;

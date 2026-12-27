@@ -52,18 +52,23 @@ const ocrBaseDictFile = OcrPinnedFile(
 /// The characters of the base dictionary.
 const ocrBaseDictChars = 18708;
 
-/* Lot 613 benchmark-only FP16 assets. These constants are deliberately
-   absent from ocrAllPinnedFiles: loading them is an explicit diagnostic
-   choice, never a production pin or activation. */
-const ocrBenchmarkFp16DetFile = OcrPinnedFile(
+/* Lot 613 GPU FP16 opt-in assets. These graphs use FP16 weights and
+   computation with FP32 graph inputs and outputs, so the float C ABI stays
+   unchanged. They are pinned for the explicit GPU opt-in and the io32
+   benchmark, but the default CPU path never loads them. */
+const ocrGpuFp16DetFile = OcrPinnedFile(
     'assets/ocr/ppocrv6_small_det_fp16.onnx',
     4977468,
     'b53dc00c618e9c77d2602b815527d9c4ac74a4916b54971e4da9643bbc8364cc');
 
-const ocrBenchmarkFp16RecFile = OcrPinnedFile(
+const ocrGpuFp16RecFile = OcrPinnedFile(
     'assets/ocr/ppocrv6_small_rec_fp16.onnx',
     10624362,
     '3d994c22285b8dba95d3e92add80191640054e92c316bb04b6b303a562947743');
+
+/* Keep the benchmark names as aliases of the same verified io32 assets. */
+const ocrBenchmarkFp16DetFile = ocrGpuFp16DetFile;
+const ocrBenchmarkFp16RecFile = ocrGpuFp16RecFile;
 
 /* Lot 613 diagnostic FP16-I/O control assets. These models have FP16
    graph inputs and outputs and are used only by the explicit io16
@@ -176,6 +181,8 @@ List<OcrPinnedFile> get ocrAllPinnedFiles => <OcrPinnedFile>[
       ocrDetConfigFile,
       ocrBaseRecFile,
       ocrBaseDictFile,
+      ocrGpuFp16DetFile,
+      ocrGpuFp16RecFile,
       for (final p in ocrPacks) ...[p.model, p.dict],
     ];
 

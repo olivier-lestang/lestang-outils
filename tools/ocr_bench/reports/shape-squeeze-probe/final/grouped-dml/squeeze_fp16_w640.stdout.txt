@@ -1,0 +1,610 @@
+winml_probe=ok
+ort_version=1.30.1
+ep_device_count=3
+device role=available index=0 ep=CPUExecutionProvider ep_vendor=Microsoft hardware_type=0 hardware_kind=cpu vendor=AMD vendor_id=0x1022 device_id=0x7
+device_metadata role=available index=0 key=Description value=AMD Ryzen 7 9800X3D 8-Core Processor           
+device role=available index=1 ep=DmlExecutionProvider ep_vendor=Microsoft hardware_type=1 hardware_kind=gpu vendor=NVIDIA vendor_id=0x10de device_id=0x2f04
+device_metadata role=available index=1 key=Description value=NVIDIA GeForce RTX 5070
+device_metadata role=available index=1 key=LUID value=1692082847
+device_metadata role=available index=1 key=DxgiAdapterNumber value=0
+device_metadata role=available index=1 key=DxgiHighPerformanceIndex value=0
+device_metadata role=available index=1 key=DxgiVideoMemory value=11943 MB
+device_metadata role=available index=1 key=Discrete value=1
+device_ep_option role=available index=1 key=device_id value=0
+device role=available index=2 ep=DmlExecutionProvider ep_vendor=Microsoft hardware_type=1 hardware_kind=gpu vendor=Advanced Micro Devices, Inc. vendor_id=0x1002 device_id=0x13c0
+device_metadata role=available index=2 key=Description value=AMD Radeon(TM) Graphics
+device_metadata role=available index=2 key=LUID value=95990
+device_metadata role=available index=2 key=DxgiAdapterNumber value=1
+device_metadata role=available index=2 key=DxgiHighPerformanceIndex value=1
+device_metadata role=available index=2 key=DxgiVideoMemory value=485 MB
+device_metadata role=available index=2 key=Discrete value=0
+device_ep_option role=available index=2 key=device_id value=1
+cpu_ep_device_count=1
+gpu_ep_device_count=2
+npu_ep_device_count=0
+unknown_ep_device_count=0
+selected_dxgi_adapter=0
+selected_luid=1692082847
+dml_actual_luid=1692082847
+dml_adapter_match=1
+dml_session=created
+dml_session_input_count=1
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=x_cast_to_Conv.0 domain= op=Cast
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.0 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Relu.0 domain= op=Relu
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MaxPool.0 domain= op=MaxPool
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.1 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Relu.1 domain= op=Relu
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.2 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Relu.2 domain= op=Relu
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Concat.0 domain= op=Concat
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.3 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Relu.3 domain= op=Relu
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.4 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Relu.4 domain= op=Relu
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.5 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.0 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.6 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Relu.5 domain= op=Relu
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.7 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=HardSigmoid.0 domain= op=HardSigmoid
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.0 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.8 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.0 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.0 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.18 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.2 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.4 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.9 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.22 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.10 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.11 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.2 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.2 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.28 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.5 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.7 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.12 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.32 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.13 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.14 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.4 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.4 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.38 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.8 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.10 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.15 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.42 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.16 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.17 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.6 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.6 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.48 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.11 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.13 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.18 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.19 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.2 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.20 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Relu.6 domain= op=Relu
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.21 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=HardSigmoid.1 domain= op=HardSigmoid
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.14 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.22 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.8 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.8 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.60 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.16 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.18 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.23 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.64 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.24 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.25 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.10 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.10 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.70 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.19 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.21 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.26 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.74 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.27 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.4 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.28 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Relu.7 domain= op=Relu
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.29 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=HardSigmoid.2 domain= op=HardSigmoid
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.22 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.30 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.12 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.12 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.84 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.24 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.26 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.31 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.88 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.32 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.33 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.14 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.14 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.94 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.27 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.29 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.34 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.98 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.35 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.6 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.36 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Relu.8 domain= op=Relu
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.37 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=HardSigmoid.3 domain= op=HardSigmoid
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.30 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.38 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.16 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.16 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.108 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.32 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.34 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.39 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.112 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.40 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.41 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.18 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.18 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.118 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.35 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.37 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.42 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.122 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.43 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.44 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.20 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.20 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.128 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.38 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.40 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.45 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.46 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.8 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.47 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Relu.9 domain= op=Relu
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.48 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=HardSigmoid.4 domain= op=HardSigmoid
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.41 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.49 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.22 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.22 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.140 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.43 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.45 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.50 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.144 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.51 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.52 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.24 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Erf.24 domain= op=Erf
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.150 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.46 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.48 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.53 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.154 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=AveragePool.0 domain= op=AveragePool
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.55 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sigmoid.2 domain= op=Sigmoid
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.50 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.56 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sigmoid.4 domain= op=Sigmoid
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.51 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.156 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Squeeze.diagnostic domain= op=Squeeze
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.10 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sub.0 domain= op=Sub
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Transpose_token_0 domain= op=Transpose
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Pow.0 domain= op=Pow
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.12 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.158 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sqrt.0 domain= op=Sqrt
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.26 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.52 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.160 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.0 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.162 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Reshape.57 domain= op=Reshape
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Slice.6 domain= op=Slice
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Squeeze.2 domain= op=Squeeze
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Transpose.2 domain= op=Transpose
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Slice.4 domain= op=Slice
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Transpose_token_4 domain= op=Transpose
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Squeeze.1 domain= op=Squeeze
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Shape.6 domain= op=Shape
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.54 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Reshape.58 domain= op=Reshape
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.1 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Softmax.0 domain= op=Softmax
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Slice.8 domain= op=Slice
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Transpose_token_6 domain= op=Transpose
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Squeeze.3 domain= op=Squeeze
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.2 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Transpose.3 domain= op=Transpose
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Reshape.60 domain= op=Reshape
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.3 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.164 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Transpose.0 domain= op=Transpose
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.166 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.14 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sub.2 domain= op=Sub
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Pow.2 domain= op=Pow
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.16 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.168 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sqrt.2 domain= op=Sqrt
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.28 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.56 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.170 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.4 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.172 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sigmoid.6 domain= op=Sigmoid
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.58 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.5 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.174 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.176 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.18 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sub.4 domain= op=Sub
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Pow.4 domain= op=Pow
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.20 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.178 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sqrt.4 domain= op=Sqrt
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.30 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.59 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.180 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.6 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.182 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Reshape.65 domain= op=Reshape
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Slice.14 domain= op=Slice
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Squeeze.5 domain= op=Squeeze
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Transpose.5 domain= op=Transpose
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Slice.12 domain= op=Slice
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Transpose_token_11 domain= op=Transpose
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Squeeze.4 domain= op=Squeeze
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Shape.12 domain= op=Shape
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.61 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Reshape.66 domain= op=Reshape
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.7 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Softmax.1 domain= op=Softmax
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Slice.16 domain= op=Slice
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Transpose_token_13 domain= op=Transpose
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Squeeze.6 domain= op=Squeeze
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.8 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Transpose.6 domain= op=Transpose
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Reshape.68 domain= op=Reshape
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.9 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.184 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.186 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.22 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sub.6 domain= op=Sub
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Pow.6 domain= op=Pow
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.24 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.188 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sqrt.6 domain= op=Sqrt
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.32 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.63 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.190 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.10 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.192 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sigmoid.8 domain= op=Sigmoid
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.65 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.11 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.194 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.196 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.26 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sub.8 domain= op=Sub
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Pow.8 domain= op=Pow
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=ReduceMean.28 domain= op=ReduceMean
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.198 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sqrt.8 domain= op=Sqrt
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Div.34 domain= op=Div
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.66 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.200 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Reshape.73 domain= op=Reshape
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Transpose.7 domain= op=Transpose
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Conv.54 domain= op=Conv
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Sigmoid.0 domain= op=Sigmoid
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Mul.49 domain= op=Mul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.202 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Squeeze.7 domain= op=Squeeze
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Transpose.8 domain= op=Transpose
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=MatMul.12 domain= op=MatMul
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Add.204 domain= op=Add
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Softmax.2 domain= op=Softmax
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Softmax.2_cast_to_fetch_name_0 domain= op=Cast
+dml_assigned_nodes=286
+ep_assigned_nodes_total=286
+gpu_provider=dml_assigned
+dml_inference_input_type=1
+dml_inference_output_index=0 element_type=1 elements=1496800 shape=1x80x18710
+dml_inference=ok
+dml_adapter_check=ok

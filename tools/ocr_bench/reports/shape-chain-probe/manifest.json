@@ -1,0 +1,28 @@
+{
+  "models": [
+    {
+      "name": "shape_chain_baseline",
+      "path": "tools\\ocr_bench\\reports\\shape-chain-probe\\shape_chain_baseline.onnx",
+      "sha256": "cc9dd3d1fed31fdaea13f6ef02135337cbafb98fc989d86477e04c7b0928f0b8",
+      "description": "Shape -> Slice -> Concat -> Reshape"
+    },
+    {
+      "name": "shape_identity_chain",
+      "path": "tools\\ocr_bench\\reports\\shape-chain-probe\\shape_identity_chain.onnx",
+      "sha256": "6b4d5efdd577e8f2abb5ba833f245aeb2f23056ae01e177bd1031186da2a8916",
+      "description": "Shape -> Identity -> Slice -> Concat -> Reshape"
+    },
+    {
+      "name": "shape_cast_roundtrip_chain",
+      "path": "tools\\ocr_bench\\reports\\shape-chain-probe\\shape_cast_roundtrip_chain.onnx",
+      "sha256": "5a60a0d97e7f575885b00ce542595de5e87d13824eb264c3cf963807de2dc997",
+      "description": "Shape -> Cast(FLOAT) -> Cast(INT64) -> Slice -> Concat -> Reshape"
+    },
+    {
+      "name": "constant_chain_control",
+      "path": "tools\\ocr_bench\\reports\\shape-chain-probe\\constant_chain_control.onnx",
+      "sha256": "26661db0fccfd763a6df3f48ca60443f6f5b3786429b08c8488ecb6ce1047906",
+      "description": "Constant INT64 shape -> Slice -> Concat -> Reshape (no Shape)"
+    }
+  ]
+}

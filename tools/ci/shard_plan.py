@@ -64,7 +64,8 @@ def weights_of(root, durations):
     root = Path(root)
     weights = {}
     for p in sorted(root.glob('*.dart')):
-        weights[p.name] = complexity_of(*score_text(p.read_text()))
+        weights[p.name] = complexity_of(
+            *score_text(p.read_text(encoding='utf-8')))
     return weights
 
 

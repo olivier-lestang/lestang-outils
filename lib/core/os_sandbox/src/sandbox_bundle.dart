@@ -20,7 +20,10 @@
    renames, the rename keeps a single winner and a half written
    bundle never bears the final name.
     */
+import 'dart:convert' show utf8;
 import 'dart:io';
+
+import 'package:crypto/crypto.dart' show sha256;
 
 import 'sandbox_channel.dart';
 
@@ -66,7 +69,9 @@ String _nameOf(String path) => path.split(RegExp(r'[\\/]')).last;
 /// Lot 613: the WinML backend adds native runtime DLLs beside the exe.
 /// Their state joins the bundle key so a rebuild that only changes a DLL
 /// cannot leave a confined child on the previous onnxruntime or DirectML
-/// copy. Every top-level DLL is stat'ed, never read.
+/// copy. Every top-level DLL is stat'ed, never read. A SHA-256 prefix keeps
+/// the key bounded: concatenating every DLL name, size and timestamp can
+/// exceed the Windows path limit.
 String _nativeRuntimeKey(Directory exeDir) {
   try {
     final dlls = exeDir
@@ -81,7 +86,10 @@ String _nativeRuntimeKey(Directory exeDir) {
       parts.add('${_nameOf(f.path)}-${st.size}-'
           '${st.modified.millisecondsSinceEpoch}');
     }
-    return parts.join('_');
+    if (parts.isEmpty) return 'none';
+    final digest =
+        sha256.convert(utf8.encode(parts.join('\n'))).toString();
+    return digest.substring(0, 16);
   } catch (_) {
     return 'unavailable';
   }

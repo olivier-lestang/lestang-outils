@@ -1,0 +1,280 @@
+{
+  "models": [
+    {
+      "model": "assets\\ocr\\ppocrv6_small_rec.onnx",
+      "sha256": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+      "opset_imports": [
+        {
+          "domain": "",
+          "version": 11
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Reshape.54",
+          "status": "found",
+          "domain": "",
+          "op_type": "Reshape",
+          "inputs": [
+            {
+              "name": "p2o.pd_op.add.65.0",
+              "tensor": {
+                "name": "p2o.pd_op.add.65.0",
+                "type": "FLOAT",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  1,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            },
+            {
+              "name": "Concat.3",
+              "tensor": {
+                "name": "Concat.3",
+                "type": "INT64",
+                "shape": [
+                  3
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "p2o.pd_op.flatten.0.0",
+              "tensor": {
+                "name": "p2o.pd_op.flatten.0.0",
+                "type": "FLOAT",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            }
+          ],
+          "attributes": {}
+        },
+        {
+          "name": "Shape.2",
+          "status": "found",
+          "domain": "",
+          "op_type": "Shape",
+          "inputs": [
+            {
+              "name": "p2o.pd_op.add.65.0",
+              "tensor": {
+                "name": "p2o.pd_op.add.65.0",
+                "type": "FLOAT",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  1,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Shape.3",
+              "tensor": {
+                "name": "Shape.3",
+                "type": "INT64",
+                "shape": [
+                  4
+                ]
+              }
+            }
+          ],
+          "attributes": {}
+        }
+      ]
+    },
+    {
+      "model": "assets\\ocr\\ppocrv6_small_rec_fp16.onnx",
+      "sha256": "3d994c22285b8dba95d3e92add80191640054e92c316bb04b6b303a562947743",
+      "opset_imports": [
+        {
+          "domain": "",
+          "version": 11
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Reshape.54",
+          "status": "found",
+          "domain": "",
+          "op_type": "Reshape",
+          "inputs": [
+            {
+              "name": "p2o.pd_op.add.65.0",
+              "tensor": {
+                "name": "p2o.pd_op.add.65.0",
+                "type": "FLOAT16",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  1,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            },
+            {
+              "name": "Concat.3",
+              "tensor": {
+                "name": "Concat.3",
+                "type": "INT64",
+                "shape": [
+                  3
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "p2o.pd_op.flatten.0.0",
+              "tensor": {
+                "name": "p2o.pd_op.flatten.0.0",
+                "type": "FLOAT16",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            }
+          ],
+          "attributes": {}
+        },
+        {
+          "name": "Shape.2",
+          "status": "found",
+          "domain": "",
+          "op_type": "Shape",
+          "inputs": [
+            {
+              "name": "p2o.pd_op.add.65.0",
+              "tensor": {
+                "name": "p2o.pd_op.add.65.0",
+                "type": "FLOAT16",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  1,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Shape.3",
+              "tensor": {
+                "name": "Shape.3",
+                "type": "INT64",
+                "shape": [
+                  4
+                ]
+              }
+            }
+          ],
+          "attributes": {}
+        }
+      ]
+    },
+    {
+      "model": "assets\\ocr\\ppocrv6_small_rec_fp16_io16.onnx",
+      "sha256": "2b9174494c1825d853349b9b6da251afbbebe469fdcdbe74addb0b5ca742ba49",
+      "opset_imports": [
+        {
+          "domain": "",
+          "version": 11
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Reshape.54",
+          "status": "found",
+          "domain": "",
+          "op_type": "Reshape",
+          "inputs": [
+            {
+              "name": "p2o.pd_op.add.65.0",
+              "tensor": {
+                "name": "p2o.pd_op.add.65.0",
+                "type": "FLOAT16",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  1,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            },
+            {
+              "name": "Concat.3",
+              "tensor": {
+                "name": "Concat.3",
+                "type": "INT64",
+                "shape": [
+                  3
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "p2o.pd_op.flatten.0.0",
+              "tensor": {
+                "name": "p2o.pd_op.flatten.0.0",
+                "type": "FLOAT16",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            }
+          ],
+          "attributes": {}
+        },
+        {
+          "name": "Shape.2",
+          "status": "found",
+          "domain": "",
+          "op_type": "Shape",
+          "inputs": [
+            {
+              "name": "p2o.pd_op.add.65.0",
+              "tensor": {
+                "name": "p2o.pd_op.add.65.0",
+                "type": "FLOAT16",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  1,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Shape.3",
+              "tensor": {
+                "name": "Shape.3",
+                "type": "INT64",
+                "shape": [
+                  4
+                ]
+              }
+            }
+          ],
+          "attributes": {}
+        }
+      ]
+    }
+  ]
+}

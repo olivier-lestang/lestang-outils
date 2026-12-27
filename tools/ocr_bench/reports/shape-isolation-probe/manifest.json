@@ -1,0 +1,52 @@
+{
+  "models": [
+    {
+      "name": "shape_slice_int64",
+      "path": "tools\\ocr_bench\\reports\\shape-isolation-probe\\shape_slice_int64.onnx",
+      "sha256": "8a74f798a403ee3427a9a3f57b918aec9518ecee284bf128f19e205f37c21543",
+      "description": "Shape followed by Slice INT64"
+    },
+    {
+      "name": "shape_concat_int64",
+      "path": "tools\\ocr_bench\\reports\\shape-isolation-probe\\shape_concat_int64.onnx",
+      "sha256": "423ecf269beac9d640da00ecea1128054f3d7543c49679f959776e819b16c584",
+      "description": "Shape followed by Concat INT64"
+    },
+    {
+      "name": "shape_cast_int32",
+      "path": "tools\\ocr_bench\\reports\\shape-isolation-probe\\shape_cast_int32.onnx",
+      "sha256": "35e5e368ad7e5700248c333c46f286a57c5b646975f721306b298615d76e53d4",
+      "description": "Shape followed by Cast to int32"
+    },
+    {
+      "name": "shape_cast_float32",
+      "path": "tools\\ocr_bench\\reports\\shape-isolation-probe\\shape_cast_float32.onnx",
+      "sha256": "20e74826e27d0105fd7c6dc1fd580909316fe73dd7d9616b3098626f25c24777",
+      "description": "Shape followed by Cast to float32"
+    },
+    {
+      "name": "cast_int64_slice_int64",
+      "path": "tools\\ocr_bench\\reports\\shape-isolation-probe\\cast_int64_slice_int64.onnx",
+      "sha256": "df98559a391f12c99c2e3c22ef7abf580aae1d809fa54896fcd7ed291adb2775",
+      "description": "Cast to INT64 followed by Slice INT64"
+    },
+    {
+      "name": "cast_int64_concat_int64",
+      "path": "tools\\ocr_bench\\reports\\shape-isolation-probe\\cast_int64_concat_int64.onnx",
+      "sha256": "4f6cb69d74fa1b98fdfc98ca6c77e4f211911db9c8a0019115c182c5c93e3c4d",
+      "description": "Cast to INT64 followed by Concat INT64"
+    },
+    {
+      "name": "cast_int64_cast_int32",
+      "path": "tools\\ocr_bench\\reports\\shape-isolation-probe\\cast_int64_cast_int32.onnx",
+      "sha256": "b03b3918d20f8af7056448d14137916544762ec427d08c27ef2a987b5afb2430",
+      "description": "Cast INT64 followed by Cast to int32"
+    },
+    {
+      "name": "cast_int64_cast_float32",
+      "path": "tools\\ocr_bench\\reports\\shape-isolation-probe\\cast_int64_cast_float32.onnx",
+      "sha256": "9851eca9fe0d453c6adbc50b570b3bdae962086b955efb830b1c962d9b808189",
+      "description": "Cast INT64 followed by Cast to float32"
+    }
+  ]
+}

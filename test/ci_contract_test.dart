@@ -983,7 +983,6 @@ void main() {
       final debug = File('macos/Runner/DebugProfile.entitlements').readAsStringSync();
       final release = File('macos/Runner/Release.entitlements').readAsStringSync();
       final backup = File('lib/core/backup.dart').readAsStringSync();
-      final passwords = File('lib/core/password_history.dart').readAsStringSync();
 
       test('the macOS runner accepts user-selected read-write targets', () {
         for (final entitlements in [debug, release]) {
@@ -1004,13 +1003,6 @@ void main() {
         expect(backup, contains('writeFileAtomic: rename landed on macOS'));
         expect(backup, contains('writeFileAtomic: rename refused on macOS'));
         expect(backup, contains('direct write fallback'));
-      });
-
-      test('the macOS password history uses the legacy keychain', () {
-        expect(passwords, contains('Platform.isMacOS'));
-        expect(passwords, contains('mOptions: MacOsOptions'));
-        expect(passwords, contains('usesDataProtectionKeychain: false'));
-        expect(passwords, isNot(contains('keychain-access-groups')));
       });
 
       test('the branch and ceiling of the lot answer on every push', () {

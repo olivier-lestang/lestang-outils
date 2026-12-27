@@ -1,6 +1,8 @@
 /* Lot 613: the thin Dart bridge of the native Windows ML backend.
-   The OCR core and its preprocessing stay unchanged. The worker opts in
-   with OCR_WINML=1; without it, OcrOnnxRunner remains the default. */
+   The OCR core and its preprocessing stay unchanged. OCR_WINML=1 selects
+   the CPU WinML path; OCR_WINML_GPU_FP16=1 additionally requires the explicit
+   GPU FP16 configuration. Without either opt-in, OcrOnnxRunner remains the
+   default. */
 import 'dart:convert' show jsonDecode, utf8;
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' show Uint8List;
@@ -57,12 +59,29 @@ class _WinmlApi {
     try {
       createBenchmark = library.lookupFunction<_CreateBenchmarkC,
           _CreateBenchmarkD>('pdfo_winml_create_benchmark');
+    } catch (_) {
+      /* Older libraries keep the production CPU entry point. */
+      createBenchmark = null;
+    }
+    try {
+      createGpuFp16 = library.lookupFunction<_CreateBenchmarkC,
+          _CreateBenchmarkD>('pdfo_winml_create_gpu_fp16');
+    } catch (_) {
+      /* The explicit GPU FP16 entry point is optional on old libraries. */
+      createGpuFp16 = null;
+    }
+    try {
       providerInfo = library.lookupFunction<_ProviderInfoC, _ProviderInfoD>(
           'pdfo_winml_provider_info');
     } catch (_) {
-      /* Older diagnostic libraries keep the production CPU entry point. */
-      createBenchmark = null;
       providerInfo = null;
+    }
+    try {
+      vramInfo = library.lookupFunction<_ProviderInfoC, _ProviderInfoD>(
+          'pdfo_winml_vram_info');
+    } catch (_) {
+      /* VRAM diagnostics are optional on older benchmark libraries. */
+      vramInfo = null;
     }
     destroy =
         library.lookupFunction<_DestroyC, _DestroyD>('pdfo_winml_destroy');
@@ -77,7 +96,9 @@ class _WinmlApi {
 
   late final _CreateD create;
   _CreateBenchmarkD? createBenchmark;
+  _CreateBenchmarkD? createGpuFp16;
   _ProviderInfoD? providerInfo;
+  _ProviderInfoD? vramInfo;
   late final _DestroyD destroy;
   late final _DetD det;
   late final _RecD rec;
@@ -94,7 +115,39 @@ String _errorOf(_WinmlApi api) {
     length++;
   }
   if (length == 0) return 'unknown Windows ML error';
-  return utf8.decode(nativeView(bytes, length, 1024));
+  return utf8.decode(nativeView(bytes, length, 1024),
+      allowMalformed: true);
+}
+
+Map<String, dynamic> _readWinmlJsonInfo(
+    _WinmlApi api,
+    ffi.Pointer<ffi.Void> session,
+    _ProviderInfoD info) {
+  var cap = 4096;
+  for (var attempt = 0; attempt < 4; attempt++) {
+    final scope = NativeBufferScope();
+    try {
+      final buffer = scope.allocate<ffi.Char>(cap);
+      final written = info(session, buffer, cap);
+      if (written < 0) {
+        throw StateError('Windows ML: ${_errorOf(api)}');
+      }
+      if (written >= cap) {
+        /* VRAM values can change between calls. Retry with the exact
+           required size instead of assuming a stable JSON length. */
+        cap = written + 1;
+        continue;
+      }
+      if (written == 0) {
+        throw StateError('Windows ML returned an empty diagnostics object');
+      }
+      final bytes = buffer.cast<ffi.Uint8>().asTypedList(written);
+      return Map<String, dynamic>.from(jsonDecode(utf8.decode(bytes)));
+    } finally {
+      scope.close();
+    }
+  }
+  throw StateError('Windows ML diagnostics are too large or keep changing');
 }
 
 /// The OcrNativeInference backed by the native Windows ML sessions.
@@ -111,15 +164,23 @@ class OcrWinmlRunner implements OcrNativeInference {
       required int recClasses,
       String providerName = 'cpu',
       int deviceIndex = -1,
-      bool benchmark = false}) {
+      bool benchmark = false,
+      bool gpuFp16OptIn = false}) {
     if (detModel.isEmpty || recModel.isEmpty) {
       throw ArgumentError('the ONNX model bytes are missing');
     }
     if (recClasses <= 0) {
       throw ArgumentError('recClasses must be positive');
     }
-    if (benchmark && providerName == 'gpu' && deviceIndex < 0) {
-      throw ArgumentError('a GPU benchmark needs an explicit device index');
+    if (benchmark && gpuFp16OptIn) {
+      throw ArgumentError('benchmark and GPU FP16 opt-in are exclusive');
+    }
+    if (gpuFp16OptIn && providerName != 'gpu') {
+      throw ArgumentError('GPU FP16 opt-in requires the gpu provider');
+    }
+    if ((benchmark || gpuFp16OptIn) && providerName == 'gpu' &&
+        deviceIndex < 0) {
+      throw ArgumentError('GPU mode needs an explicit device index');
     }
     final api = _WinmlApi._(ffi.DynamicLibrary.process());
     final scope = NativeBufferScope();
@@ -133,7 +194,14 @@ class OcrWinmlRunner implements OcrNativeInference {
       provider.asTypedList(providerBytes.length + 1).setAll(0, providerBytes);
       provider[providerBytes.length] = 0;
       final ffi.Pointer<ffi.Void> session;
-      if (benchmark) {
+      if (gpuFp16OptIn) {
+        final create = api.createGpuFp16;
+        if (create == null || api.providerInfo == null) {
+          throw StateError('Windows ML GPU FP16 exports are unavailable');
+        }
+        session = create(det, detModel.length, rec, recModel.length, provider,
+            deviceIndex, recClasses);
+      } else if (benchmark) {
         final create = api.createBenchmark;
         if (create == null || api.providerInfo == null) {
           throw StateError('Windows ML benchmark exports are unavailable');
@@ -153,6 +221,51 @@ class OcrWinmlRunner implements OcrNativeInference {
     }
   }
 
+  /// Opens the explicit production GPU FP16 path with FP32 graph I/O.
+  /// The caller supplies the pinned FP16-weight base models and the exact
+  /// DXGI target. The native diagnostics must report that same adapter and
+  /// LUID; any mismatch closes the session instead of falling back.
+  factory OcrWinmlRunner.openGpuFp16(
+      {required Uint8List detModel,
+      required Uint8List recModel,
+      required int recClasses,
+      required int deviceIndex,
+      required int dxgiAdapterIndex,
+      required String luid}) {
+    final runner = OcrWinmlRunner.open(
+      detModel: detModel,
+      recModel: recModel,
+      recClasses: recClasses,
+      providerName: 'gpu',
+      deviceIndex: deviceIndex,
+      gpuFp16OptIn: true,
+    );
+    try {
+      final info = runner.providerInfo();
+      final detDmlNodes = info['det_dml_nodes'];
+      final recDmlNodes = info['rec_dml_nodes'];
+      final verified = info['gpu_fp16_opt_in'] == 1 &&
+          info['requested_provider'] == 'gpu' &&
+          info['actual_provider'] == 'dml' &&
+          info['device_index'] == deviceIndex &&
+          info['gpu_device_source'] == 'dxgi_explicit' &&
+          info['dxgi_adapter'] == dxgiAdapterIndex &&
+          info['adapter_luid'] == luid &&
+          detDmlNodes is int &&
+          detDmlNodes > 0 &&
+          recDmlNodes is int &&
+          recDmlNodes > 0;
+      if (!verified) {
+        throw StateError(
+            'Windows ML GPU FP16 provider, device or LUID verification failed');
+      }
+      return runner;
+    } catch (e) {
+      runner.close();
+      rethrow;
+    }
+  }
+
   /// Provider and EP assignment diagnostics for the benchmark report.
   Map<String, dynamic> providerInfo() {
     _checkOpen();
@@ -160,21 +273,24 @@ class OcrWinmlRunner implements OcrNativeInference {
     if (info == null) {
       throw StateError('Windows ML provider diagnostics are unavailable');
     }
-    final scope = NativeBufferScope();
-    try {
-      final buffer = scope.allocate<ffi.Char>(4096);
-      final needed = info(_session, buffer, 4096);
-      if (needed < 0) {
-        throw StateError('Windows ML: ${_errorOf(_api)}');
-      }
-      if (needed >= 4096) {
-        throw StateError('Windows ML provider diagnostics are too large');
-      }
-      final bytes = buffer.cast<ffi.Uint8>().asTypedList(needed);
-      return Map<String, dynamic>.from(jsonDecode(utf8.decode(bytes)));
-    } finally {
-      scope.close();
+    return _readWinmlJsonInfo(_api, _session, info);
+  }
+
+  /// Process-scoped DXGI memory diagnostics for the selected adapter node.
+  Map<String, dynamic> vramInfo() {
+    _checkOpen();
+    final info = _api.vramInfo;
+    if (info == null) {
+      return <String, dynamic>{
+        'status': 'unavailable',
+        'scope': 'process_adapter_node',
+        'attribution': 'process',
+        'nodeIndex': -1,
+        'nodeIndexStatus': 'unavailable',
+        'error': 'Windows ML VRAM diagnostics are unavailable',
+      };
     }
+    return _readWinmlJsonInfo(_api, _session, info);
   }
 
   void _checkOpen() {

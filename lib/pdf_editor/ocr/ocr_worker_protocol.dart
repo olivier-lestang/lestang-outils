@@ -91,6 +91,63 @@ Map<String, dynamic> ocrBenchmarkCmd({
      'cpuDevice': cpuDevice, 'gpuDevice': gpuDevice,
      'warmup': warmup, 'iterations': iterations};
 
+/// Lot 613 production A/B request. Unlike the benchmark command, this
+/// command builds the two production WinML engines explicitly: a CPU FP32
+/// reference and the opt-in GPU FP16 io32 graphs. The GPU target comes only
+/// from the five OCR_WINML_* values; no OCR_BENCH_* setting is consulted.
+const int ocrProductionAbProtocolVersion = 1;
+Map<String, dynamic> ocrProductionAbCmd(
+    {int warmup = 3, int iterations = 10}) =>
+    {'cmd': 'productionAb', 'productionAbV': ocrProductionAbProtocolVersion,
+     'warmup': warmup, 'iterations': iterations};
+
+/// A separate local diagnostic request for word differences. It has its own
+/// version and is refused unless OCR_WINML_DIAGNOSTIC_WORDS=1 is explicit.
+/// The ordinary productionAb response never carries recognized words.
+const int ocrProductionAbWordsProtocolVersion = 1;
+Map<String, dynamic> ocrProductionAbWordsCmd() =>
+    {'cmd': 'productionAbWords',
+     'productionAbWordsV': ocrProductionAbWordsProtocolVersion};
+
+bool isOcrProductionAbCommand(Map<String, dynamic> request) =>
+    request['cmd'] == 'productionAb';
+
+bool isOcrProductionAbWordsCommand(Map<String, dynamic> request) =>
+    request['cmd'] == 'productionAbWords';
+
+/// Validates the versioned production A/B request without touching the
+/// worker. Null means valid; the returned string is a stable refusal reason.
+String? ocrProductionAbRequestError(Map<String, dynamic> request,
+    {required bool wordsDiagnostic}) {
+  final versionField = wordsDiagnostic
+      ? 'productionAbWordsV'
+      : 'productionAbV';
+  final expectedCommand = wordsDiagnostic ? 'productionAbWords' : 'productionAb';
+  if (request['cmd'] != expectedCommand) {
+    return 'productionAb command';
+  }
+  final expectedVersion = wordsDiagnostic
+      ? ocrProductionAbWordsProtocolVersion
+      : ocrProductionAbProtocolVersion;
+  final version = request[versionField];
+  if (version is! int || version != expectedVersion) {
+    return 'productionAb protocol version';
+  }
+  if (wordsDiagnostic) {
+    return request.containsKey('warmup') ||
+            request.containsKey('iterations')
+        ? 'invalid productionAb words parameters'
+        : null;
+  }
+  final warmup = request['warmup'];
+  final iterations = request['iterations'];
+  if (warmup is! int || iterations is! int || warmup < 0 || warmup > 20 ||
+      iterations < 1 || iterations > 100) {
+    return 'invalid productionAb parameters';
+  }
+  return null;
+}
+
 /// Lot 503: the deskew request and its own protocol version. The image uses
 /// the same sidecar as recognize; intermediate progress uses separate files.
 const int deskewProtocolVersion = 2;

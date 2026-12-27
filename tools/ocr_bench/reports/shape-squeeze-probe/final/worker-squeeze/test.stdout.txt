@@ -1,0 +1,8 @@
+00:00 +0: loading C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_bench_test.dart
+00:00 +0: lot 613 benchmark configuration existing variants stay unchanged and squeeze is explicit
+00:00 +1: lot 613 benchmark metrics median and p95 use the raw samples
+00:00 +2: lot 613 benchmark metrics GPU VRAM summary reports unavailable without snapshots
+00:00 +3: lot 613 benchmark metrics adapter VRAM summary uses paired local snapshots
+00:00 +4: lot 613 benchmark metrics word differences and CER use the FP32 reference
+00:00 +5: lot 613 benchmark metrics insertions and deletions stay in the dedicated operations
+00:00 +6: All tests passed!

@@ -1,0 +1,34 @@
+{
+  "models": [
+    {
+      "name": "slice_float32",
+      "path": "tools\\ocr_bench\\reports\\operator-probe\\slice_float32.onnx",
+      "sha256": "73fcd6a43fceea5b78389502db90ac6e17b5415feb346694ffb1c7319ebc91e2",
+      "operator": "Slice"
+    },
+    {
+      "name": "concat_float32",
+      "path": "tools\\ocr_bench\\reports\\operator-probe\\concat_float32.onnx",
+      "sha256": "cfd639ad6411abcf833c87e51ff087421792b8f0740fce3e6ed597b44da00025",
+      "operator": "Concat"
+    },
+    {
+      "name": "cast_float32_to_int32",
+      "path": "tools\\ocr_bench\\reports\\operator-probe\\cast_float32_to_int32.onnx",
+      "sha256": "7fa3f4fed2e9a6d42133873f69ff4622d8ca88723901fc8d7fe6de9ae04082f5",
+      "operator": "Cast"
+    },
+    {
+      "name": "cast_float32_to_int64",
+      "path": "tools\\ocr_bench\\reports\\operator-probe\\cast_float32_to_int64.onnx",
+      "sha256": "8083f06ff24b8b66c2030b60e63d41edd6581033d483ff58908cd4bba76a8779",
+      "operator": "Cast"
+    },
+    {
+      "name": "cast_float32_to_float16",
+      "path": "tools\\ocr_bench\\reports\\operator-probe\\cast_float32_to_float16.onnx",
+      "sha256": "a94c043800e726a59e9f95502713ea1346be8bda157c901083572261f5a88536",
+      "operator": "Cast"
+    }
+  ]
+}

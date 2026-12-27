@@ -224,12 +224,13 @@ jobs:
             exit $LASTEXITCODE
           }
           $exports | Select-String -Pattern 'pdfo_winml_' | Tee-Object -FilePath $log -Append
-          if ($exports -notmatch 'pdfo_winml_create' -or
-              $exports -notmatch 'pdfo_winml_create_benchmark' -or
+          if ($exports -notmatch 'pdfo_winml_create\s' -or
+              $exports -notmatch 'pdfo_winml_create_benchmark\s' -or
+              $exports -notmatch 'pdfo_winml_create_gpu_fp16\s' -or
               $exports -notmatch 'pdfo_winml_det' -or
               $exports -notmatch 'pdfo_winml_rec') {
-            Add-Content -Path $log -Value 'WinML benchmark exports are missing'
-            throw 'WinML benchmark exports are missing'
+            Add-Content -Path $log -Value 'WinML exports are missing'
+            throw 'WinML exports are missing'
           }
 
       - name: Verify the pinned WinML runtime hash

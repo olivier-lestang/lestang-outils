@@ -1,0 +1,51 @@
+{
+  "generated_utc": "2026-12-27T13:06:23.4167712Z",
+  "mode": "synthetic_fp32_ab_exact_comparison",
+  "production_modified": false,
+  "paddle_parity": "not_run",
+  "ocr_accuracy_validated": false,
+  "probe": "C:\\Users\\olivl\\projects\\lestang-outils\\build\\winml-probe\\Release\\pdf_ocr_winml_probe.exe",
+  "cpu_device": 0,
+  "input_height": 48,
+  "widths": [
+    320,
+    640
+  ],
+  "original_model": "C:\\Users\\olivl\\projects\\lestang-outils\\assets\\ocr\\ppocrv6_small_rec.onnx",
+  "squeeze_model": "C:\\Users\\olivl\\projects\\lestang-outils\\tools\\ocr_bench\\reports\\shape-squeeze-probe\\ppocrv6_small_rec_squeeze.onnx",
+  "original_sha256": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+  "squeeze_sha256": "08385afb4d98b9ee69eab47f403c1d10983b4439476dadca1aad7b5e0689e7c2",
+  "all_cases_ok": true,
+  "cases": [
+    {
+      "width": 320,
+      "height": 48,
+      "cpu_device": 0,
+      "exit_code": 0,
+      "status": "ok",
+      "ab_compare_exact": "1",
+      "compare_different_elements": "0",
+      "compare_max_abs_diff": "0",
+      "compare_max_rel_diff": "0",
+      "compare": "completed",
+      "stdout": "ab_w320.stdout.txt",
+      "stderr": "ab_w320.stderr.txt",
+      "launch_error": null
+    },
+    {
+      "width": 640,
+      "height": 48,
+      "cpu_device": 0,
+      "exit_code": 0,
+      "status": "ok",
+      "ab_compare_exact": "1",
+      "compare_different_elements": "0",
+      "compare_max_abs_diff": "0",
+      "compare_max_rel_diff": "0",
+      "compare": "completed",
+      "stdout": "ab_w640.stdout.txt",
+      "stderr": "ab_w640.stderr.txt",
+      "launch_error": null
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "converter": "onnxconverter_common.float16.convert_float_to_float16",
+  "input": "tools\\ocr_bench\\reports\\shape-squeeze-probe\\ppocrv6_small_rec_squeeze.onnx",
+  "input_sha256": "08385afb4d98b9ee69eab47f403c1d10983b4439476dadca1aad7b5e0689e7c2",
+  "io_types": [
+    {
+      "elem_type": 1,
+      "kind": "input",
+      "name": "x",
+      "type": "FLOAT"
+    },
+    {
+      "elem_type": 1,
+      "kind": "output",
+      "name": "fetch_name_0",
+      "type": "FLOAT"
+    }
+  ],
+  "keep_io_types": true,
+  "mode": "convert",
+  "output": "tools\\ocr_bench\\reports\\shape-squeeze-probe\\ppocrv6_small_rec_squeeze_fp16_diagnostic.onnx",
+  "output_bytes": 10624144,
+  "output_sha256": "817de73338c6ac01ec8e6731863969a16f42fdbdb4eeb77417afa6f8d4e8f5d7",
+  "paddleslim": "not_used"
+}

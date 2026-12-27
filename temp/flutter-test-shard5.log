@@ -1,0 +1,467 @@
+00:00 +0: loading C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart
+00:00 +0: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P1: a nested inline /Encrypt dictionary is blanked whole
+00:00 +0 -1: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P1: a nested inline /Encrypt dictionary is blanked whole [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 123:23                                         main.<fn>.<fn>.<fn>
+  
+00:00 +0 -1: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P2: the fresh trailer keeps the /Info of the last revision
+00:00 +0 -2: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P2: the fresh trailer keeps the /Info of the last revision [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 145:23                                         main.<fn>.<fn>.<fn>
+  
+00:00 +0 -2: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P3: the xref entry carries the real generation
+00:00 +0 -3: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P3: the xref entry carries the real generation [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 164:23                                         main.<fn>.<fn>.<fn>
+  
+00:00 +0 -3: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P4: a /ObjStm inside a clear stream content does not veto
+00:00 +0 -4: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P4: a /ObjStm inside a clear stream content does not veto [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 183:23                                         main.<fn>.<fn>.<fn>
+  
+00:00 +0 -4: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P5: a double /Length rewrites the LAST one, the decoy survives
+00:00 +0 -5: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P5: a double /Length rewrites the LAST one, the decoy survives [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 201:23                                         main.<fn>.<fn>.<fn>
+  
+00:00 +0 -5: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P6: an escaped parenthesis in a literal /ID survives whole
+00:00 +0 -6: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P6: an escaped parenthesis in a literal /ID survives whole [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 222:23                                         main.<fn>.<fn>.<fn>
+  
+00:00 +0 -6: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P7: an absurd /Size vetoes the pass, original bytes back
+00:00 +0 -7: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P7: an absurd /Size vetoes the pass, original bytes back [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 240:23                                         main.<fn>.<fn>.<fn>
+  
+00:00 +0 -7: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 password encodings PDFDocEncoding: Latin-1 one byte, the WinAnsi high range, ? else
+00:00 +1 -7: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 password encodings saslprepLight folds the decomposed Latin forms
+00:00 +2 -7: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 unresolved /Encrypt reference a reference without its object answers encrypted + unknown
+00:00 +3 -7: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 signatures of an encrypted file a session decrypts the /Contents of the right object
+00:00 +4 -7: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 signatures of an encrypted file a session that refuses answers the original hex unchanged
+00:00 +5 -7: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 389 pieges a /Length1 font stream survives the whole-file pass
+00:00 +5 -8: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 389 pieges a /Length1 font stream survives the whole-file pass [E]
+  Bad state: the native crypt core is not available: the crypt primitives are refused
+  package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives.dart 48:10  cryptPrimitives
+  test\pdf_crypt_lots_test.dart 370:21                                                  main.<fn>.<fn>
+  
+00:00 +5 -8: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 389 pieges the PDFDocEncoding table of Annex D
+00:00 +6 -8: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 390 a decoy header in a /Producer string never owns a stream
+00:00 +6 -9: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 390 a decoy header in a /Producer string never owns a stream [E]
+  Bad state: the native crypt core is not available: the crypt primitives are refused
+  package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives.dart 48:10  cryptPrimitives
+  test\pdf_crypt_lots_test.dart 480:21                                                  main.<fn>.<fn>
+  
+00:00 +6 -9: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 390 a /Size past the objects of the file keeps every object found
+00:00 +6 -10: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 390 a /Size past the objects of the file keeps every object found [E]
+  Bad state: the native crypt core is not available: the crypt primitives are refused
+  package:lestang_outils/features/pdf_crypt/infrastructure/crypt_primitives.dart 48:10  cryptPrimitives
+  test\pdf_crypt_lots_test.dart 511:21                                                  main.<fn>.<fn>
+  
+00:00 +6 -10: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 390 an /U or /O past 4096 bytes refuses like the native core
+00:00 +6 -11: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 390 an /U or /O past 4096 bytes refuses like the native core [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 624:5  validateUserPassword
+  test\pdf_crypt_lots_test.dart 548:16                                   main.<fn>.<fn>
+  
+00:00 +6 -11: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 390 a password buffer of the caller survives a check
+00:00 +6 -12: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 390 a password buffer of the caller survives a check [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 624:5  validateUserPassword
+  test\pdf_crypt_lots_test.dart 560:16                                   main.<fn>.<fn>
+  
+00:00 +6 -12: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 390 the wipe covers the buffers of one entry point
+00:00 +7 -12: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 390 wipeBytes zeroes the buffer in place
+00:00 +8 -12: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 404 lot 404: a /Producer string that spells /Metadata hides nothing
+00:00 +8 -13: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 404 lot 404: a /Producer string that spells /Metadata hides nothing [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 651:19                                         main.<fn>.<fn>
+  
+00:00 +8 -13: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 404 lot 404: the real /Type /Metadata stream is still copied verbatim
+00:00 +8 -14: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 404 lot 404: the real /Type /Metadata stream is still copied verbatim [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 679:19                                         main.<fn>.<fn>
+  
+00:00 +8 -14: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 404 lot 404: a decoy header the core rejects never wins the fresh table
+00:00 +8 -15: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 404 lot 404: a decoy header the core rejects never wins the fresh table [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 706:19                                         main.<fn>.<fn>
+  
+00:00 +8 -15: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 405 lot 405: the file pass marshals the paths and keeps the input
+00:00 +9 -15: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 407 lot 407: /Length 12 0 R is resolved and becomes a direct number
+00:00 +9 -16: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 407 lot 407: /Length 12 0 R is resolved and becomes a direct number [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 874:19                                         main.<fn>.<fn>
+  
+00:00 +9 -16: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 407 lot 407: a reference the file does not hold keeps the veto
+00:00 +9 -17: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 407 lot 407: a reference the file does not hold keeps the veto [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 906:19                                         main.<fn>.<fn>
+  
+00:00 +9 -17: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 407 lot 407: the LAST header of the named object wins
+00:00 +9 -18: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 407 lot 407: the LAST header of the named object wins [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 924:19                                         main.<fn>.<fn>
+  
+00:00 +9 -18: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 408 lot 408: the sweep drops the ciphertext leaves, keeps the rest
+00:00 +10 -18: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 408 lot 408: the suffix reads in either case, and only as a suffix
+00:00 +11 -18: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 408 lot 408: a folder that does not exist answers zero, never throws
+00:00 +12 -18: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 409 lot 409: an /ObjStm is described by the type 2 rows of an xref stream
+00:00 +12 -19: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 512 the ABI answers the export macro and the minimal surface
+00:00 +12 -19: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 409 lot 409: an /ObjStm is described by the type 2 rows of an xref stream [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 1066:19                                        main.<fn>.<fn>
+  
+00:00 +12 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 512 the ABI answers the export macro and the minimal surface
+00:00 +12 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 409 lot 409: an object stream the pass cannot read keeps the veto [E]
+  Bad state: the native crypt core is not available: the decrypted copy is refused
+  package:lestang_outils/features/pdf_crypt/domain/src/stream_crypt.dart 48:5  decryptPdfBytes
+  test\pdf_crypt_lots_test.dart 1115:19                                        main.<fn>.<fn>
+  
+00:00 +12 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 410 the C++/Dart frontier waits for the shared library of the CI
+  Skip: PDFC_LIB is not set: this runner carries no native core
+00:00 +12 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 512 the ABI answers the export macro and the minimal surface
+00:00 +13 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 512 the ABI answers the export macro and the minimal surface
+00:00 +14 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 411 lot 411: the binding resolves exactly the exports of the core
+00:00 +15 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 512 the bomb guards stay pinned
+00:00 +16 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 411 lot 411: a password that opens nothing answers no session
+00:00 +17 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 512 the HEIC refusal and the honest refusals stay pinned
+00:00 +18 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 411 lot 411: no key and no core leaves the /Contents untouched
+00:00 +19 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 512 the JPEG walk keeps the EOI measurement
+00:00 +20 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 411 lot 411: the /Contents decryption asks the core, never a key
+00:00 +21 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 512 the plan never upscales
+00:00 +22 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the opens that ask nothing of pdfium a protected file with no password: the refusal rides at once
+00:00 +23 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 512 the codec registry stays extensible
+00:00 +24 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the opens that ask nothing of pdfium the empty user password keeps its pdfium attempt
+00:00 +25 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 512 the smoke and the CI keep proving the core
+00:00 +26 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 512 the smoke and the CI keep proving the core
+00:00 +27 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the opens that ask nothing of pdfium an AES-GCM file whose password validates: the core opens it
+00:00 +28 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 513 the vendored stb stays public domain and pinned
+00:00 +29 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the opens that ask nothing of pdfium a validated AES-GCM file is the only scheme skipped
+00:00 +30 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 513 the probe answers the ICC and the EXIF flags
+00:00 +31 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the opens that ask nothing of pdfium a certificate lock keeps its pdfium attempt
+00:00 +32 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 513 the EXIF orientation bakes into the pixels
+00:00 +33 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the opens that ask nothing of pdfium an unresolved /Encrypt or an unknown scheme: pdfium speaks
+00:00 +34 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/image_convert_lots_test.dart: Lot 513 the plan resamples through the box filter
+00:00 +35 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +36 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +37 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +38 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +39 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +40 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +41 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +42 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +43 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +44 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +45 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +46 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +47 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +48 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +49 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +50 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +51 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +52 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +53 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +54 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +55 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +56 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +57 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +58 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +59 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +60 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +61 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +62 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +63 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +64 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +65 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +66 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +67 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +68 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +69 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +70 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +71 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +72 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +73 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +74 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +75 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +76 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +77 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +78 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +79 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +80 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +81 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +82 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +83 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +84 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +85 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +86 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +87 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +88 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +89 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +90 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +91 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +92 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +93 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +94 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +95 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +96 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +97 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +98 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +99 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +100 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +101 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +102 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +103 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +104 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +105 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +106 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +107 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +108 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +109 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 412 lot 412: the tab answers its whole path on hover
+00:00 +110 ~1 -20: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +110 ~1 -21: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +110 ~1 -21: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 413 lot 413: the report reads ONE check a handed check answers the very same report [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  test\pdf_crypt_lots_test.dart 1511:25                                  main.<fn>.<fn>.<fn>
+  
+00:00 +110 ~1 -22: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +110 ~1 -22: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 413 lot 413: the report reads ONE check a refused password answers the same report both ways [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  test\pdf_crypt_lots_test.dart 1526:25                                  main.<fn>.<fn>.<fn>
+  
+00:00 +110 ~1 -23: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +110 ~1 -23: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 413 lot 413: the report reads ONE check no password: the empty check answers the whole report [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  test\pdf_crypt_lots_test.dart 1537:25                                  main.<fn>.<fn>.<fn>
+  
+00:00 +110 ~1 -24: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +110 ~1 -24: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 413 lot 413: the report reads ONE check the R6 file walks the same surface, 2.B or not [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5  _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5  checkPasswordOf
+  test\pdf_crypt_lots_test.dart 1545:25                                  main.<fn>.<fn>.<fn>
+  
+00:00 +110 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +110 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 413 lot 413: the report reads ONE check cryptReportOf keeps the signature mark of the skeleton [E]
+  Bad state: the native crypt core is not available: the password check is refused
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 603:5   _checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 594:5   checkPasswordOf
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 724:24  cryptReport
+  package:lestang_outils/features/pdf_crypt/domain/pdf_crypt.dart 765:18  cryptReportOf
+  test\pdf_crypt_lots_test.dart 1558:21                                   main.<fn>.<fn>.<fn>
+  
+00:00 +111 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +112 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +113 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +114 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +115 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +116 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +117 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +118 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +119 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +120 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +121 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +122 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +123 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +124 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +125 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +126 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +127 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +128 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +129 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +130 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +131 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +132 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_doc_test.dart: pdf doc tabs a strip of ten tabs scrolls and never overflows
+00:00 +133 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/dialogs_test.dart: the message box closes on OK
+00:00 +134 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +135 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +136 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +137 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +138 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +139 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +140 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +141 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +142 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +143 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +144 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +145 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +146 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +147 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +148 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +149 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +150 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +151 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +152 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +153 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +154 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +155 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +156 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +157 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +158 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +159 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +160 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +161 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +162 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +163 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +164 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +165 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +166 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +167 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +168 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +169 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +170 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +171 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +172 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +173 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +174 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +175 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +176 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +177 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +178 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +179 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +180 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +181 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +182 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +183 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +184 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +185 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +186 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +187 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +188 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +189 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_test.dart: pdf ocr languages dialog the open seats the socle of the french user
+00:01 +190 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/dialogs_test.dart: the input box keeps OK grey while the field is empty
+00:01 +191 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/dialogs_test.dart: the input box keeps OK grey while the field is empty
+00:01 +192 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/dialogs_test.dart: the input box keeps OK grey while the field is empty
+00:01 +193 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/dialogs_test.dart: the input box keeps OK grey while the field is empty
+00:01 +194 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +195 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +196 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +197 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +198 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +199 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +200 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +201 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +202 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +203 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +204 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +205 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +206 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +207 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +208 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:01 +209 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +210 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +211 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +212 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +213 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +214 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +215 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +216 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +217 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +218 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +219 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +220 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +221 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +222 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +223 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +224 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +225 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +226 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +227 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +228 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +229 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +230 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +231 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +232 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +233 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +234 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_default_test.dart: pdf default the first run claims the lock, the second one hands over
+00:02 +235 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +236 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +237 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +238 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +239 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +240 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +241 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +242 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +243 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +244 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +245 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +246 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +247 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +248 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +249 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +250 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +251 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +252 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +253 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the two-button layout keeps a lone button on the left
+00:02 +254 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/editor_language_menu_test.dart: the groups follow the site map
+00:02 +255 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the centred layout hugs its button
+00:02 +256 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the centred layout hugs its button
+00:02 +257 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the centred layout hugs its button
+00:02 +258 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/editor_language_menu_test.dart: the items of the dropdown read the site map
+00:02 +259 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/side_panel_test.dart: the labels of a row read at one level
+00:02 +260 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/editor_language_menu_test.dart: the header band spans its row, the hidden road stays flat
+00:03 +261 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/editor_language_menu_test.dart: the header band spans its row, the hidden road stays flat
+00:03 +262 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/editor_language_menu_test.dart: the header band spans its row, the hidden road stays flat
+00:03 +263 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/editor_language_menu_test.dart: the header band spans its row, the hidden road stays flat
+00:03 +264 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/editor_language_menu_test.dart: the header band spans its row, the hidden road stays flat
+00:03 +265 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/editor_language_menu_test.dart: the header band spans its row, the hidden road stays flat
+00:03 +266 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/editor_language_menu_test.dart: the header band spans its row, the hidden road stays flat
+00:03 +267 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/editor_language_menu_test.dart: the header band spans its row, the hidden road stays flat
+00:03 +268 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/editor_language_menu_test.dart: the button carries the grouped items and the change
+00:03 +269 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/respawn_policy_test.dart: RespawnPolicy a fresh policy spawns at once
+00:03 +270 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/respawn_policy_test.dart: RespawnPolicy the backoff walks its schedule from the last incident
+00:03 +271 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/respawn_policy_test.dart: RespawnPolicy the last step covers every count above
+00:03 +272 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/respawn_policy_test.dart: RespawnPolicy the window forgets an old incident, the clock decays
+00:03 +273 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/respawn_policy_test.dart: RespawnPolicy a success never clears the clock, a flapping worker waits
+00:03 +274 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/respawn_policy_test.dart: RespawnPolicy the cap gives up and the wait turns into a year
+00:03 +275 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/respawn_policy_test.dart: RespawnPolicy the window prunes before the cap counts, an old flood dies
+00:03 +276 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/qr_test.dart: the capacities of the showcase: 271 bytes in L, 119 in H
+00:03 +277 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/qr_test.dart: the automatic version choice
+00:03 +278 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/qr_test.dart: the round trip with the reader of the maquette
+00:03 +279 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/qr_test.dart: a text too long stays too long
+00:03 +280 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/disk_test.dart: parseDfAvailKb the last line of df -k carries the available kilobytes
+00:03 +281 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/disk_test.dart: parseDfAvailKb a broken output answers null
+00:03 +282 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/disk_test.dart: parseWinFreeSpace a bare byte count walks
+00:03 +283 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/disk_test.dart: dirSizeBytes and pruneStaleFiles the size walks the tree, the prune frees the stale files
+00:03 +284 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/db_versions_test.dart: every bundled database matches versions.json
+00:03 +285 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/db_versions_test.dart: the historic pool of the random draw is never empty
+00:03 +286 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/db_versions_test.dart: the Czech pool of the draw reads the Kott attestations
+00:03 +287 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/numerals_test.dart: the thousands follow the display language
+00:03 +288 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/numerals_test.dart: the years read without the separator
+00:03 +289 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/numerals_test.dart: the temperature welds its degree and its unit
+00:03 +290 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/numerals_test.dart: the clock reads two digits whatever the hour
+00:03 +291 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_selection_test.dart: the display to pdf conversion round trips for every turn
+00:03 +292 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_selection_test.dart: the hit test picks the nearest word and grows of the slop
+00:03 +293 ~1 -25: C:/Users/olivl/projects/lestang-outils/test/pdf_selection_test.dart: the span reads in order with its text and its line rects
+00:03 +294 ~1 -25: Some tests failed.
+
+Failing tests:
+  C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P1: a nested inline /Encrypt dictionary is blanked whole
+  C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P2: the fresh trailer keeps the /Info of the last revision
+  C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P3: the xref entry carries the real generation
+  C:/Users/olivl/projects/lestang-outils/test/pdf_crypt_lots_test.dart: Lot 372 pieges lot 372 whole-file pitfalls P4: a /ObjStm inside a clear stream content does not veto
+  ... and 21 more

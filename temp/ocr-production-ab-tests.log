@@ -1,0 +1,17 @@
+00:00 +0: loading C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_production_ab_test.dart
+00:00 +0: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_production_ab_test.dart: productionAb protocol and routing measurement and benchmark commands stay distinct
+00:00 +1: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_production_ab_test.dart: productionAb protocol and routing word differences have a separate versioned command
+00:00 +2: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_production_ab_test.dart: productionAb protocol and routing request validation refuses wrong versions and unsafe counts
+00:00 +3: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_production_ab_test.dart: productionAb protocol and routing the word diagnostic rejects measurement parameters
+00:00 +4: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_production_ab_test.dart: productionAb probe routing the words route cannot be confused with measurement
+00:00 +5: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_production_ab_test.dart: productionAb probe routing memory override is never allowed for production A/B
+00:00 +6: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_production_ab_test.dart: productionAb fail-closed gates word diagnostics require the exact explicit opt-in
+00:00 +7: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_production_ab_test.dart: productionAb fail-closed gates all five GPU target variables remain mandatory
+00:00 +8: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_winml_config_test.dart: Windows ML GPU FP16 opt-in configuration CPU and disabled configurations stay inactive
+00:00 +9: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_winml_config_test.dart: Windows ML GPU FP16 opt-in configuration a partial GPU target cannot silently select CPU
+00:00 +10: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_winml_config_test.dart: Windows ML GPU FP16 opt-in configuration a complete explicit target is returned without guessing
+00:00 +11: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_winml_config_test.dart: Windows ML GPU FP16 opt-in configuration the WinML backend must also be explicitly selected
+00:00 +12: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_winml_config_test.dart: Windows ML GPU FP16 opt-in configuration missing device, DXGI adapter or LUID refuses the request
+00:00 +13: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_winml_config_test.dart: Windows ML GPU FP16 opt-in configuration invalid values never fall back to an automatic GPU
+00:00 +14: C:/Users/olivl/projects/lestang-outils/test/pdf_ocr_winml_config_test.dart: Windows ML GPU FP16 runner arguments invalid provider, benchmark or device combinations are refused
+00:00 +15: All tests passed!

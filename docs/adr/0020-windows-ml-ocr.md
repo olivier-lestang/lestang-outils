@@ -25,8 +25,10 @@ constraints before the backend is connected.
   newer toolset.
 - Keep CUDA, NHWC and TensorRT out of the critical path. CPU and DirectML
   compatibility paths are tested first when the GPU backend is added.
-- FP32 remains the reference. FP16 and INT8 are not pinned before Paddle
-  parity and OCR accuracy validation.
+- FP32 remains the default reference. GPU FP16 is available only through an
+  explicit opt-in with pinned io32 assets; it is not a default activation and
+  does not claim Paddle parity or OCR accuracy before those gates pass.
+  INT8 and FP16-I/O diagnostic graphs remain outside the production pins.
 - GetEpDevices is called once during probe initialization, never in an
   inference loop.
 
@@ -61,7 +63,9 @@ runs one synthetic inference, prints output shapes and EP graph assignments,
 and exits 7 when no DML-assigned node is reported. The legacy queue is
 borrowed from SessionOptions in ORT 1.30.1 and must not be released through
 a ComPtr. Neither diagnostic benchmarks or validates the V2 production path.
-Any move of the production backend to the legacy DML API is a separate decision.
+The default production CPU/V2 entry point is not migrated. The later explicit
+GPU FP16 opt-in is a separate C ABI decision: it uses the verified legacy DML
+queue only when its own OCR_WINML_* target and LUID are supplied.
 
 The workflow restores the pinned NuGet package on a Windows hosted runner,
 builds the probe and creates a real CPU session. It does not claim GPU
@@ -72,6 +76,10 @@ availability or GPU acceleration.
 - The application still defaults to its current ONNX Runtime path. The
   native WinML backend is compiled only with LESTANG_WINML_OCR=ON and is
   selected only with OCR_WINML=1; a missing backend is an explicit refusal.
+  GPU FP16 additionally requires OCR_WINML_GPU_FP16=1,
+  OCR_WINML_GPU_DEVICE_INDEX, OCR_WINML_DXGI_ADAPTER and OCR_WINML_GPU_LUID.
+  Without that complete explicit target, the worker refuses rather than
+  guessing a GPU or silently remaining on CPU.
 - The self-contained runtime is expected to add about 41 MB when DirectML
   is included. The final deployment unit must copy and verify every required
   DLL, including DirectML.dll for the GPU probe.
@@ -86,7 +94,8 @@ availability or GPU acceleration.
 3. The WinML probe works inside the existing OCR worker sandbox.
 4. CPU FP32 and GPU FP16 reports name the actual provider, device and any
    fallback. No GPU speedup is claimed without an active GPU provider.
-5. FP16 remains unpinned until numerical, OCR and Paddle parity checks pass.
+5. The pinned io32 FP16 opt-in still requires numerical, OCR and Paddle
+   parity checks before any parity claim or default-GPU deployment decision.
 
 ## Implemented Lot 613 units
 
@@ -101,7 +110,8 @@ availability or GPU acceleration.
   rather than a proven fallback or acceleration. The separate DML LUID
   diagnostic verifies only its own command queue, not the V2 session adapter.
   Every returned CPU, GPU and NPU entry is listed; NPU inference remains
-  outside this unit. No FP16 model is converted, pinned or activated.
+  outside this unit. The io32 FP16 models are pinned for the separate explicit
+  GPU opt-in; io16 and INT8 are not production pins.
 
 ## CPU/DML comparison diagnostic
 
@@ -125,8 +135,8 @@ float16, int8 and uint8 inputs for this diagnostic, while CPU/DML numerical
 comparison remains restricted to float inputs.
 
 These tests do not establish Paddle parity, OCR accuracy, performance,
-FP16/INT8 pinning, production activation or AppContainer compatibility. The
-production backend is unchanged and remains CPU-only in this unit.
+INT8 pinning or AppContainer compatibility. The default production backend
+remains CPU FP32; only the separate explicit GPU FP16 opt-in can activate DML.
 
 ## FP16 benchmark graph interface
 
@@ -139,13 +149,37 @@ correct for these two assets; an Ort::Float16_t I/O conversion is not
 required. This finding is limited to these two FP16 assets and is not a
 Paddle parity, OCR accuracy, INT8 or production activation result.
 
+## Explicit GPU FP16 production opt-in
+
+The worker's normal engine remains CPU FP32 unless the caller supplies the
+complete GPU FP16 opt-in. The dedicated `pdfo_winml_create_gpu_fp16` export
+and `OcrWinmlRunner.openGpuFp16` bridge are separate from the benchmark export.
+The base bundle's `ppocrv6_small_det_fp16.onnx` and
+`ppocrv6_small_rec_fp16.onnx` assets are SHA-256 pinned with FP32 graph I/O;
+the FP16-I/O io16 controls and script-pack FP16 models are not production
+pins. A script pack therefore refuses this opt-in instead of mixing an FP32
+recognition model with an FP16 detector.
+
+The native side checks the opt-in flags and device index at the C ABI
+boundary, selects the explicit DXGI adapter, verifies its decimal LUID
+against the DirectML command queue, checks the requested EP device when the
+catalog is visible, and requires DML assignments in both graphs. The Dart
+side checks `actual_provider=dml`, `device_index`, `gpu_device_source=dxgi_explicit`, the
+exact requested DXGI adapter and canonical decimal LUID, and nonzero DML
+counts before returning the runner. Any missing or contradictory value is an
+explicit engine refusal. This implementation
+does not claim numerical parity, OCR accuracy, performance or AppContainer
+compatibility; those remain physical validation gates.
+
 ## Real-page benchmark decision
 
 The diagnostic benchmark is an additional, opt-in path. It does not alter the
-production `pdfo_winml_create` CPU/V2 entry point and does not migrate the
-production backend to the legacy DirectML API. The benchmark-only GPU path
-uses the separately verified legacy DirectML queue, checks its D3D12 adapter
-LUID and requires DML graph assignments before reporting a GPU configuration.
+default production `pdfo_winml_create` CPU/V2 entry point. The benchmark-only
+GPU path uses the separately verified legacy DirectML queue, checks its D3D12
+adapter LUID and requires DML graph assignments before reporting a GPU
+configuration. The separate GPU FP16 production opt-in uses the same verified
+queue checks but its own OCR_WINML_* variables and pinned io32 assets; it does
+not reuse OCR_BENCH_* settings or activate automatically.
 
 The launcher builds a Release executable by default and runs the existing
 confined OCR worker. A page is rendered and decoded once; CPU FP32 and GPU
@@ -163,9 +197,10 @@ measurement. Electrical power is `power_not_measured`.
 The benchmark does not establish Paddle parity. Paddle parity remains
 `not_run` until an actual PaddlePaddle inference comparison is supplied; the
 existing `OcrOnnxRunner` is not a Paddle installation. Real-PDF OCR validation
-and AppContainer validation are physical gates. FP16 and INT8 assets remain
-diagnostic-only and are excluded from `ocrAllPinnedFiles`; no variant is
-pinned or activated before those gates pass.
+and AppContainer validation are physical gates. The io32 FP16 assets are
+pinned only for the explicit opt-in and benchmark; io16 and INT8 remain
+diagnostic-only and excluded from `ocrAllPinnedFiles`. No parity or accuracy
+claim is made before those gates pass.
 
 ## Runtime deployment and sandbox bundle
 
@@ -191,3 +226,34 @@ shows that AppContainer did not block the DML API or CPU enumeration in this
 setup; the earlier provider error is consistent with the CPU-only runtime
 DLL collision fixed above. Real-PDF GPU benchmarking and AppContainer OCR
 validation remain physical gates on a GPU machine.
+
+## Production A/B measurement mode
+
+The versioned `productionAb` worker command is a separate production
+measurement path. It does not change the existing `benchmark` command,
+its protocol version, its `OCR_BENCH_*` settings or its diagnostic model
+selection. The production engines are built by one shared helper: the
+reference is explicitly named `winml_cpu_fp32`, and the hypothesis is
+`winml_gpu_fp16_io32` through `OcrWinmlRunner.openGpuFp16`.
+
+The A/B request requires the complete production GPU target: `OCR_WINML=1`,
+`OCR_WINML_GPU_FP16=1`, `OCR_WINML_GPU_DEVICE_INDEX`,
+`OCR_WINML_DXGI_ADAPTER` and `OCR_WINML_GPU_LUID`. The worker verifies the
+CPU provider, the DML provider, the EP device, the DXGI adapter and LUID,
+and nonzero DML assignments in both detection and recognition graphs. A
+missing or contradictory value refuses the request without an automatic
+CPU or GPU fallback. The client refuses a benchmark memory override, and
+the launcher does not set any `OCR_BENCH_*` variable.
+
+The ordinary A/B response contains samples, provider diagnostics and word
+counts only. It does not contain recognized words or word operations. The
+separate versioned `productionAbWords` command is a local diagnostic and
+is refused unless `OCR_WINML_DIAGNOSTIC_WORDS=1` is explicitly present.
+Only that diagnostic can write the dedicated word-difference report. It is
+not part of the Release A/B measurement run.
+
+The Release launcher is `tools/ocr_bench/run_production_ab.ps1`. It uses
+the pinned base io32 assets, reports `assetPolicy=base_io32_pinned`, keeps
+`paddleParity=not_run`, and does not modify the production sandbox. The
+real-PDF A/B run remains gated on Flutter analysis, targeted and full
+tests, a Release Windows build and a fresh device/LUID probe.

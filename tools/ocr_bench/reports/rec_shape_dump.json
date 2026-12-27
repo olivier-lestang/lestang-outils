@@ -1,0 +1,658 @@
+{
+  "models": [
+    {
+      "model": "assets\\ocr\\ppocrv6_small_rec.onnx",
+      "sha256": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+      "opset_imports": [
+        {
+          "domain": "",
+          "version": 11
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Shape.3",
+          "status": "not_found"
+        },
+        {
+          "name": "Slice.2",
+          "status": "found",
+          "domain": "",
+          "op_type": "Slice",
+          "inputs": [
+            {
+              "name": "Shape.3",
+              "tensor": {
+                "name": "Shape.3",
+                "type": "INT64",
+                "shape": [
+                  4
+                ]
+              }
+            },
+            {
+              "name": "helper.constant.43",
+              "tensor": {
+                "name": "helper.constant.43",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  0
+                ]
+              },
+              "initializer": {
+                "name": "helper.constant.43",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  0
+                ]
+              }
+            },
+            {
+              "name": "helper.constant.44",
+              "tensor": {
+                "name": "helper.constant.44",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  2
+                ]
+              },
+              "initializer": {
+                "name": "helper.constant.44",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  2
+                ]
+              }
+            },
+            {
+              "name": "helper.constant.42",
+              "tensor": {
+                "name": "helper.constant.42",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  0
+                ]
+              },
+              "initializer": {
+                "name": "helper.constant.42",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  0
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "helper.slice.0",
+              "tensor": {
+                "name": "helper.slice.0",
+                "type": "INT64",
+                "shape": [
+                  2
+                ]
+              }
+            }
+          ],
+          "attributes": {}
+        },
+        {
+          "name": "Concat.2",
+          "status": "found",
+          "domain": "",
+          "op_type": "Concat",
+          "inputs": [
+            {
+              "name": "helper.slice.0",
+              "tensor": {
+                "name": "helper.slice.0",
+                "type": "INT64",
+                "shape": [
+                  2
+                ]
+              }
+            },
+            {
+              "name": "helper.constant.41",
+              "tensor": {
+                "name": "helper.constant.41",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  -1
+                ]
+              },
+              "initializer": {
+                "name": "helper.constant.41",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  -1
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Concat.3",
+              "tensor": {
+                "name": "Concat.3",
+                "type": "INT64",
+                "shape": [
+                  3
+                ]
+              }
+            }
+          ],
+          "attributes": {
+            "axis": 0
+          }
+        },
+        {
+          "name": "Reshape.54",
+          "status": "found",
+          "domain": "",
+          "op_type": "Reshape",
+          "inputs": [
+            {
+              "name": "p2o.pd_op.add.65.0",
+              "tensor": {
+                "name": "p2o.pd_op.add.65.0",
+                "type": "FLOAT",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  1,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            },
+            {
+              "name": "Concat.3",
+              "tensor": {
+                "name": "Concat.3",
+                "type": "INT64",
+                "shape": [
+                  3
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "p2o.pd_op.flatten.0.0",
+              "tensor": {
+                "name": "p2o.pd_op.flatten.0.0",
+                "type": "FLOAT",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            }
+          ],
+          "attributes": {}
+        }
+      ]
+    },
+    {
+      "model": "assets\\ocr\\ppocrv6_small_rec_fp16.onnx",
+      "sha256": "3d994c22285b8dba95d3e92add80191640054e92c316bb04b6b303a562947743",
+      "opset_imports": [
+        {
+          "domain": "",
+          "version": 11
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Shape.3",
+          "status": "not_found"
+        },
+        {
+          "name": "Slice.2",
+          "status": "found",
+          "domain": "",
+          "op_type": "Slice",
+          "inputs": [
+            {
+              "name": "Shape.3",
+              "tensor": {
+                "name": "Shape.3",
+                "type": "INT64",
+                "shape": [
+                  4
+                ]
+              }
+            },
+            {
+              "name": "helper.constant.43",
+              "tensor": {
+                "name": "helper.constant.43",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  0
+                ]
+              },
+              "initializer": {
+                "name": "helper.constant.43",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  0
+                ]
+              }
+            },
+            {
+              "name": "helper.constant.44",
+              "tensor": {
+                "name": "helper.constant.44",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  2
+                ]
+              },
+              "initializer": {
+                "name": "helper.constant.44",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  2
+                ]
+              }
+            },
+            {
+              "name": "helper.constant.42",
+              "tensor": {
+                "name": "helper.constant.42",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  0
+                ]
+              },
+              "initializer": {
+                "name": "helper.constant.42",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  0
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "helper.slice.0",
+              "tensor": {
+                "name": "helper.slice.0",
+                "type": "INT64",
+                "shape": [
+                  2
+                ]
+              }
+            }
+          ],
+          "attributes": {}
+        },
+        {
+          "name": "Concat.2",
+          "status": "found",
+          "domain": "",
+          "op_type": "Concat",
+          "inputs": [
+            {
+              "name": "helper.slice.0",
+              "tensor": {
+                "name": "helper.slice.0",
+                "type": "INT64",
+                "shape": [
+                  2
+                ]
+              }
+            },
+            {
+              "name": "helper.constant.41",
+              "tensor": {
+                "name": "helper.constant.41",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  -1
+                ]
+              },
+              "initializer": {
+                "name": "helper.constant.41",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  -1
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Concat.3",
+              "tensor": {
+                "name": "Concat.3",
+                "type": "INT64",
+                "shape": [
+                  3
+                ]
+              }
+            }
+          ],
+          "attributes": {
+            "axis": 0
+          }
+        },
+        {
+          "name": "Reshape.54",
+          "status": "found",
+          "domain": "",
+          "op_type": "Reshape",
+          "inputs": [
+            {
+              "name": "p2o.pd_op.add.65.0",
+              "tensor": {
+                "name": "p2o.pd_op.add.65.0",
+                "type": "FLOAT16",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  1,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            },
+            {
+              "name": "Concat.3",
+              "tensor": {
+                "name": "Concat.3",
+                "type": "INT64",
+                "shape": [
+                  3
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "p2o.pd_op.flatten.0.0",
+              "tensor": {
+                "name": "p2o.pd_op.flatten.0.0",
+                "type": "FLOAT16",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            }
+          ],
+          "attributes": {}
+        }
+      ]
+    },
+    {
+      "model": "assets\\ocr\\ppocrv6_small_rec_fp16_io16.onnx",
+      "sha256": "2b9174494c1825d853349b9b6da251afbbebe469fdcdbe74addb0b5ca742ba49",
+      "opset_imports": [
+        {
+          "domain": "",
+          "version": 11
+        }
+      ],
+      "nodes": [
+        {
+          "name": "Shape.3",
+          "status": "not_found"
+        },
+        {
+          "name": "Slice.2",
+          "status": "found",
+          "domain": "",
+          "op_type": "Slice",
+          "inputs": [
+            {
+              "name": "Shape.3",
+              "tensor": {
+                "name": "Shape.3",
+                "type": "INT64",
+                "shape": [
+                  4
+                ]
+              }
+            },
+            {
+              "name": "helper.constant.43",
+              "tensor": {
+                "name": "helper.constant.43",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  0
+                ]
+              },
+              "initializer": {
+                "name": "helper.constant.43",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  0
+                ]
+              }
+            },
+            {
+              "name": "helper.constant.44",
+              "tensor": {
+                "name": "helper.constant.44",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  2
+                ]
+              },
+              "initializer": {
+                "name": "helper.constant.44",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  2
+                ]
+              }
+            },
+            {
+              "name": "helper.constant.42",
+              "tensor": {
+                "name": "helper.constant.42",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  0
+                ]
+              },
+              "initializer": {
+                "name": "helper.constant.42",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  0
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "helper.slice.0",
+              "tensor": {
+                "name": "helper.slice.0",
+                "type": "INT64",
+                "shape": [
+                  2
+                ]
+              }
+            }
+          ],
+          "attributes": {}
+        },
+        {
+          "name": "Concat.2",
+          "status": "found",
+          "domain": "",
+          "op_type": "Concat",
+          "inputs": [
+            {
+              "name": "helper.slice.0",
+              "tensor": {
+                "name": "helper.slice.0",
+                "type": "INT64",
+                "shape": [
+                  2
+                ]
+              }
+            },
+            {
+              "name": "helper.constant.41",
+              "tensor": {
+                "name": "helper.constant.41",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  -1
+                ]
+              },
+              "initializer": {
+                "name": "helper.constant.41",
+                "type": "INT64",
+                "shape": [
+                  1
+                ],
+                "values": [
+                  -1
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "Concat.3",
+              "tensor": {
+                "name": "Concat.3",
+                "type": "INT64",
+                "shape": [
+                  3
+                ]
+              }
+            }
+          ],
+          "attributes": {
+            "axis": 0
+          }
+        },
+        {
+          "name": "Reshape.54",
+          "status": "found",
+          "domain": "",
+          "op_type": "Reshape",
+          "inputs": [
+            {
+              "name": "p2o.pd_op.add.65.0",
+              "tensor": {
+                "name": "p2o.pd_op.add.65.0",
+                "type": "FLOAT16",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  1,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            },
+            {
+              "name": "Concat.3",
+              "tensor": {
+                "name": "Concat.3",
+                "type": "INT64",
+                "shape": [
+                  3
+                ]
+              }
+            }
+          ],
+          "outputs": [
+            {
+              "name": "p2o.pd_op.flatten.0.0",
+              "tensor": {
+                "name": "p2o.pd_op.flatten.0.0",
+                "type": "FLOAT16",
+                "shape": [
+                  "DynamicDimension.0",
+                  120,
+                  "Reshape_471_o0__d2"
+                ]
+              }
+            }
+          ],
+          "attributes": {}
+        }
+      ]
+    }
+  ]
+}

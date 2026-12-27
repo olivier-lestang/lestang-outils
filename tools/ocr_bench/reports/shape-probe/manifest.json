@@ -1,0 +1,22 @@
+{
+  "models": [
+    {
+      "variant": "int64",
+      "path": "tools\\ocr_bench\\reports\\shape-probe\\shape_int64.onnx",
+      "sha256": "13aec17ef67c341871386c4081bbcd5367298e17d67d0ddf862df8bd3d8e8250",
+      "shape_tensor_type": "INT64"
+    },
+    {
+      "variant": "int32",
+      "path": "tools\\ocr_bench\\reports\\shape-probe\\shape_int32.onnx",
+      "sha256": "81e3a157f8550d8aaf10a2abc18dd2a25a490140ecfc2c1adc39d9cb10b51576",
+      "shape_tensor_type": "INT32"
+    },
+    {
+      "variant": "float32",
+      "path": "tools\\ocr_bench\\reports\\shape-probe\\shape_float32.onnx",
+      "sha256": "d35132e27e4b87b77e52e90f9f973da224bdb4b17a961fed45a7fe8a0e18dac3",
+      "shape_tensor_type": "FLOAT"
+    }
+  ]
+}

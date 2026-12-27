@@ -11,6 +11,8 @@ import 'dart:typed_data' show Uint8List;
 import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:lestang_outils/core/machine_profile.dart'
     show overviewScaleOf;
+import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
+    show checkSpawnedConfined;
 import 'package:lestang_outils/render_worker/pdf_render_client.dart';
 
 import 'ocr_client.dart';
@@ -33,7 +35,9 @@ class OcrBenchConfig {
     required this.warmup,
     required this.iterations,
     this.dpi,
+    this.memoryMb,
     this.gpuVariant = 'io32',
+    this.gpuRecModel,
   });
 
   final String doc;
@@ -46,7 +50,9 @@ class OcrBenchConfig {
   final int warmup;
   final int iterations;
   final double? dpi;
+  final int? memoryMb;
   final String gpuVariant;
+  final String? gpuRecModel;
 
   double rasterScale(double widthPt, double heightPt) {
     final pinned = dpi;
@@ -64,7 +70,7 @@ String _ocrBenchExeDir() {
 
 int _ocrBenchInt(Map<String, String> env, String name, int fallback) {
   final value = int.tryParse(env[name] ?? '');
-  return value == null ? fallback : value;
+  return value ?? fallback;
 }
 
 OcrBenchConfig? ocrBenchConfig(Map<String, String> env) {
@@ -72,9 +78,20 @@ OcrBenchConfig? ocrBenchConfig(Map<String, String> env) {
   if (doc == null || doc.trim().isEmpty) return null;
   final exeDir = _ocrBenchExeDir();
   final dpi = double.tryParse(env['OCR_BENCH_DPI'] ?? '');
-  final parsedCap = _ocrBenchInt(env, 'OCR_BENCH_CAP', 4000);
+  final parsedCap = _ocrBenchInt(env, 'OCR_BENCH_CAP', 1568);
+  /* Keep the report aligned with the native detector contract. */
+  final effectiveCap =
+      (parsedCap > 0 ? parsedCap : 1568).clamp(1568, 4000).toInt();
   final parsedCpuDevice = _ocrBenchInt(env, 'OCR_BENCH_CPU_DEVICE', 0);
   final parsedGpuDevice = _ocrBenchInt(env, 'OCR_BENCH_GPU_DEVICE', 1);
+  final parsedMemoryMb = _ocrBenchInt(env, 'OCR_BENCH_MEMORY_MB', 0);
+  final requestedGpuVariant = env['OCR_BENCH_GPU_VARIANT'];
+  final gpuVariant = requestedGpuVariant == 'io16'
+      ? 'io16'
+      : requestedGpuVariant == 'squeeze'
+          ? 'squeeze'
+          : 'io32';
+  final requestedGpuRecModel = env['OCR_BENCH_REC_MODEL']?.trim();
   return OcrBenchConfig(
     doc: doc.trim(),
     pages: ocrProbeInts(env['OCR_BENCH_PAGES'], const <int>[1]),
@@ -85,15 +102,18 @@ OcrBenchConfig? ocrBenchConfig(Map<String, String> env) {
         (env['OCR_BENCH_DIFF'] ?? '').trim().isNotEmpty
             ? env['OCR_BENCH_DIFF']!.trim()
             : '$exeDir/ocr-bench-word-differences.json',
-    cap: parsedCap > 0 ? parsedCap : 4000,
+    cap: effectiveCap,
     cpuDevice: parsedCpuDevice < 0 ? 0 : parsedCpuDevice,
     gpuDevice: parsedGpuDevice < 0 ? 1 : parsedGpuDevice,
     warmup: _ocrBenchInt(env, 'OCR_BENCH_WARMUP', 3).clamp(0, 20).toInt(),
     iterations:
         _ocrBenchInt(env, 'OCR_BENCH_ITERATIONS', 10).clamp(1, 100).toInt(),
     dpi: dpi != null && dpi > 0 ? dpi : null,
-    gpuVariant:
-        env['OCR_BENCH_GPU_VARIANT'] == 'io16' ? 'io16' : 'io32',
+    memoryMb: parsedMemoryMb > 0 ? parsedMemoryMb : null,
+    gpuVariant: gpuVariant,
+    gpuRecModel: requestedGpuRecModel == null || requestedGpuRecModel.isEmpty
+        ? null
+        : requestedGpuRecModel,
   );
 }
 
@@ -168,6 +188,14 @@ Future<int> runOcrBenchOnce() async {
     stderr.writeln('usage: $kOcrBenchArg with OCR_BENCH_DOC=<file.pdf>');
     return 64;
   }
+  if (cfg.gpuVariant == 'squeeze' &&
+      (cfg.gpuRecModel == null ||
+          Platform.environment['OCR_BENCH_REC_MODEL_SHA256'] == null ||
+          Platform.environment['OCR_BENCH_REC_MODEL_BYTES'] == null)) {
+    stderr.writeln(
+        'ocr bench: squeeze requires OCR_BENCH_REC_MODEL and its integrity metadata');
+    return 64;
+  }
   final gpuHypothesis = 'gpu_fp16_${cfg.gpuVariant}';
   WidgetsFlutterBinding.ensureInitialized();
   PdfRenderClient? renderClient;
@@ -186,7 +214,11 @@ Future<int> runOcrBenchOnce() async {
       return 2;
     }
     final doc = opened;
-    final startedWorker = await OcrWorkerClient.start(detCap: cfg.cap);
+    final startedWorker = await OcrWorkerClient.start(
+        detCap: cfg.cap,
+        memoryMb: cfg.memoryMb,
+        benchmarkRecModel:
+            cfg.gpuVariant == 'squeeze' ? cfg.gpuRecModel : null);
     worker = startedWorker;
     final activeWorker = startedWorker;
     final requestedPages = cfg.pages.contains(0)
@@ -239,11 +271,20 @@ Future<int> runOcrBenchOnce() async {
       } catch (e) {
         response = null;
       }
+      /* Lot 613: read the existing confinement counters after the call,
+         including a native OOM refusal. This is measurement only: the
+         benchmark never changes the worker Job Object or its memory cap. */
+      Map<String, dynamic>? jobMemory;
+      final workerPid = activeWorker.process.pid;
+      if (workerPid != null) {
+        jobMemory = await checkSpawnedConfined(workerPid);
+      }
       if (response == null) {
         pageReports.add(<String, dynamic>{
           'doc': cfg.doc,
           'page': pageNumber,
           'note': 'benchmark: ${activeWorker.lastBenchmarkError ?? 'refused'}',
+          'jobMemory': ?jobMemory,
         });
         failed = true;
         continue;
@@ -276,6 +317,8 @@ Future<int> runOcrBenchOnce() async {
       allCpuSamples.addAll(measurements.cpuSamples);
       allGpuSamples.addAll(measurements.gpuSamples);
       final metrics = comparison['metrics'] as Map<String, dynamic>;
+      final gpuSummary = ocrBenchSummary(
+        measurements.gpuSamples, includeAdapterVram: true);
       pageReports.add(<String, dynamic>{
         'doc': cfg.doc,
         'page': pageNumber,
@@ -294,7 +337,8 @@ Future<int> runOcrBenchOnce() async {
         'gpu': <String, dynamic>{
           'variant': cfg.gpuVariant,
           'provider': gpuMap['provider'],
-          'summary': ocrBenchSummary(measurements.gpuSamples),
+          'summary': gpuSummary,
+          'adapterVram': gpuSummary['adapterVram'],
           'samples': measurements.gpuSamples,
           'memoryBytes': response['gpuMemoryBytes'],
           'utilizationPercent': response['gpuUtilizationPercent'],
@@ -305,6 +349,7 @@ Future<int> runOcrBenchOnce() async {
           'rssBytes': response['workerRssBytes'],
           'peakRssBytes': response['workerPeakRssBytes'],
           'cpuTimeMs': response['workerCpuTimeMs'],
+          'jobMemory': ?jobMemory,
         },
         'power': response['power'] ?? 'power_not_measured',
         'paddleParity': 'not_run',
@@ -331,6 +376,7 @@ Future<int> runOcrBenchOnce() async {
       'type': 'ocr_real_page_benchmark',
       'doc': cfg.doc,
       'cap': cfg.cap,
+      'memoryMb': cfg.memoryMb,
       'cpuDevice': cfg.cpuDevice,
       'gpuDevice': cfg.gpuDevice,
       'gpuVariant': cfg.gpuVariant,
@@ -338,7 +384,7 @@ Future<int> runOcrBenchOnce() async {
       'iterations': cfg.iterations,
       'pages': pageReports,
       'cpu': ocrBenchSummary(allCpuSamples),
-      'gpu': ocrBenchSummary(allGpuSamples),
+      'gpu': ocrBenchSummary(allGpuSamples, includeAdapterVram: true),
       'gpuMemoryBytes': null,
       'gpuUtilizationPercent': null,
       'power': 'power_not_measured',

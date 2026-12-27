@@ -1,0 +1,54 @@
+{
+  "source_opset": 11,
+  "input_shape": [
+    "DynamicDimension.0",
+    120,
+    1,
+    "Reshape_471_o0__d2"
+  ],
+  "output_shape": [
+    "DynamicDimension.0",
+    120,
+    "Reshape_471_o0__d2"
+  ],
+  "graph_inputs": [
+    {
+      "name": "x",
+      "shape": [
+        "DynamicDimension.0",
+        3,
+        48,
+        "DynamicDimension.1"
+      ]
+    }
+  ],
+  "removed_nodes": [
+    "Shape.2",
+    "Slice.2",
+    "Concat.2",
+    "Reshape.54"
+  ],
+  "added_node": {
+    "name": "Squeeze.diagnostic",
+    "op_type": "Squeeze",
+    "inputs": [
+      "p2o.pd_op.add.65.0"
+    ],
+    "outputs": [
+      "p2o.pd_op.flatten.0.0"
+    ],
+    "axes": [
+      2
+    ]
+  },
+  "intermediate_consumers_checked": true,
+  "inference_run": false,
+  "accuracy_validation_run": false,
+  "production_assets_modified": false,
+  "mode": "diagnostic_rewrite",
+  "input": "assets\\ocr\\ppocrv6_small_rec.onnx",
+  "output": "tools\\ocr_bench\\reports\\shape-squeeze-probe\\ppocrv6_small_rec_squeeze.onnx",
+  "input_sha256": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+  "output_sha256": "08385afb4d98b9ee69eab47f403c1d10983b4439476dadca1aad7b5e0689e7c2",
+  "output_bytes": 21159160
+}

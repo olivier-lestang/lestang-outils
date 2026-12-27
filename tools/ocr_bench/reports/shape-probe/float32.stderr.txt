@@ -1,0 +1,1 @@
+winml_probe=error ort=Load model from tools\ocr_bench\reports\shape-probe\shape_float32.onnx failed:This is an invalid model. Type Error: Type 'tensor(float)' of input parameter (probe_float32_starts) of operator (Slice) in node (Slice.probe) is invalid.

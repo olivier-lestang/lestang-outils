@@ -1,0 +1,47 @@
+winml_probe=ok
+ort_version=1.30.1
+ep_device_count=3
+device role=available index=0 ep=CPUExecutionProvider ep_vendor=Microsoft hardware_type=0 hardware_kind=cpu vendor=AMD vendor_id=0x1022 device_id=0x7
+device_metadata role=available index=0 key=Description value=AMD Ryzen 7 9800X3D 8-Core Processor           
+device role=available index=1 ep=DmlExecutionProvider ep_vendor=Microsoft hardware_type=1 hardware_kind=gpu vendor=NVIDIA vendor_id=0x10de device_id=0x2f04
+device_metadata role=available index=1 key=Description value=NVIDIA GeForce RTX 5070
+device_metadata role=available index=1 key=LUID value=1692082847
+device_metadata role=available index=1 key=DxgiAdapterNumber value=0
+device_metadata role=available index=1 key=DxgiHighPerformanceIndex value=0
+device_metadata role=available index=1 key=DxgiVideoMemory value=11943 MB
+device_metadata role=available index=1 key=Discrete value=1
+device_ep_option role=available index=1 key=device_id value=0
+device role=available index=2 ep=DmlExecutionProvider ep_vendor=Microsoft hardware_type=1 hardware_kind=gpu vendor=Advanced Micro Devices, Inc. vendor_id=0x1002 device_id=0x13c0
+device_metadata role=available index=2 key=Description value=AMD Radeon(TM) Graphics
+device_metadata role=available index=2 key=LUID value=95990
+device_metadata role=available index=2 key=DxgiAdapterNumber value=1
+device_metadata role=available index=2 key=DxgiHighPerformanceIndex value=1
+device_metadata role=available index=2 key=DxgiVideoMemory value=485 MB
+device_metadata role=available index=2 key=Discrete value=0
+device_ep_option role=available index=2 key=device_id value=1
+cpu_ep_device_count=1
+gpu_ep_device_count=2
+npu_ep_device_count=0
+unknown_ep_device_count=0
+selected_dxgi_adapter=0
+selected_luid=1692082847
+dml_actual_luid=1692082847
+dml_adapter_match=1
+dml_session=created
+dml_session_input_count=1
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Shape.probe domain= op=Shape
+ep_assignment ep=DmlExecutionProvider nodes=1
+ep_node ep=DmlExecutionProvider name=Reshape.probe domain= op=Reshape
+ep_assignment ep=CPUExecutionProvider nodes=1
+ep_node ep=CPUExecutionProvider name=Cast.shape_to_float domain= op=Cast
+ep_assignment ep=CPUExecutionProvider nodes=1
+ep_node ep=CPUExecutionProvider name=Cast.shape_to_int64 domain= op=Cast
+ep_assignment ep=CPUExecutionProvider nodes=1
+ep_node ep=CPUExecutionProvider name=Slice.probe domain= op=Slice
+ep_assignment ep=CPUExecutionProvider nodes=1
+ep_node ep=CPUExecutionProvider name=Concat.probe domain= op=Concat
+dml_assigned_nodes=2
+ep_assigned_nodes_total=6
+gpu_provider=dml_assigned
+dml_inference_input_type=1

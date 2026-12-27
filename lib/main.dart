@@ -17,7 +17,6 @@ import 'package:window_manager/legacy.dart';
 
 import 'package:lestang_outils/core/app_scope.dart';
 import 'package:lestang_outils/core/card_registry.dart';
-import 'package:lestang_outils/core/desktop_shortcuts.dart';
 import 'package:lestang_outils/core/favicon_smoke.dart';
 import 'package:lestang_outils/core/favicon_trace.dart';
 import 'package:lestang_outils/core/launch_modes.dart';
@@ -25,7 +24,6 @@ import 'package:lestang_outils/core/net_gate/net_gate.dart' show runNetWorker;
 import 'package:lestang_outils/core/database.dart' as db;
 import 'package:lestang_outils/core/frame_time.dart' show frameTimes;
 import 'package:lestang_outils/core/memory.dart';
-import 'package:lestang_outils/shared/cards_icons.dart';
 import 'package:lestang_outils/shared/panel_icons.dart';
 import 'package:lestang_outils/core/pdf_default.dart';
 import 'package:lestang_outils/core/pdf_session.dart';
@@ -49,16 +47,15 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_compare_probe.dart'
     show ocrCompareWanted, runOcrCompare;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_bench_probe.dart'
     show ocrBenchWanted, runOcrBench;
+import 'package:lestang_outils/pdf_editor/ocr/ocr_production_ab_probe.dart'
+    show ocrProductionAbWanted, ocrProductionAbWordsWanted,
+        runOcrProductionAb, runOcrProductionAbWords;
 import 'package:lestang_outils/features/pdf_default/pdf_default.dart';
 import 'package:lestang_outils/features/app_integrity/app_integrity.dart';
-import 'package:lestang_outils/features/conjugation/conjugation_icons.dart';import 'package:lestang_outils/features/conjugation/conjugation_screen.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/numerals.dart' show kLatinFont, kFontFallback;
-import 'package:lestang_outils/features/maps/geo_maps.dart' show MapScreen, mapsUnloadLabels;
-import 'package:lestang_outils/features/maps/tile_store.dart' show tileStore;
 import 'package:lestang_outils/features/taskbar/taskbar_install.dart';
 import 'package:lestang_outils/features/tools/info.dart';
-import 'package:lestang_outils/features/tools/password.dart';
 import 'package:lestang_outils/features/tools/image_convert.dart';
 import 'package:lestang_outils/features/tools/qr.dart';
 import 'package:lestang_outils/features/tools/pdf.dart';
@@ -72,14 +69,8 @@ import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
 import 'package:lestang_outils/shared/dialogs/dialogs.dart' show showSharedConfirm, showSharedConfirm3;
 import 'package:lestang_outils/features/tools/search.dart';
 import 'package:lestang_outils/features/tools/settings.dart';
-import 'package:lestang_outils/features/tools/shortcuts.dart';
 import 'package:lestang_outils/features/tools/sources_box.dart';
-import 'package:lestang_outils/features/chinese/hanzi_strokes.dart' show hanziUnloadStrokes;
-import 'package:lestang_outils/features/chinese/hsk_data.dart' show hskUnload;
-import 'package:lestang_outils/features/chinese/hsk_french.dart' show hskUnloadFrench;
 import 'package:lestang_outils/features/tools/home.dart' show HomeScreen;
-import 'package:lestang_outils/features/tools/hsk.dart';
-import 'package:lestang_outils/features/tools/weather.dart';
 import 'package:lestang_outils/core/workers.dart';
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/shared/side_panel.dart';
@@ -150,6 +141,17 @@ Future<void> main(List<String> args) async {
 
   if (args.contains('--pdf-worker')) {
     await runPdfWorker(args);
+    return;
+  }
+
+  /* Lot 613: production A/B is a separate boot-time diagnostic. The words
+     route is checked first so it can never be confused with the benchmark. */
+  if (ocrProductionAbWordsWanted(args, Platform.environment)) {
+    await runOcrProductionAbWords();
+    return;
+  }
+  if (ocrProductionAbWanted(args, Platform.environment)) {
+    await runOcrProductionAb();
     return;
   }
 
@@ -255,9 +257,6 @@ Future<void> main(List<String> args) async {
           }
         });
         if (arg != null) pdfHandOver.value = arg;
-        /* lot 193: the first run writes the two desktop shortcuts
-           ( the editor and the tools, lot 213 ) */
-        unawaited(ensureDesktopShortcuts(Platform.resolvedExecutable));
         /* lot 262: the menu of the taskbar hangs on the icon of
            the editor ( the runner answers the channel, lot 263 ),
            the recent files of the reader and the labels of the
@@ -651,31 +650,11 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     if (_memoryCtl.trims != trims) _scheduleTrim();
   }
 
-  /* the map key kept by the trim: the screens of the maps of France,
-     of the union and of the world share the prefix of their key */
-  String? _mapOf(String key) =>
-      (key == 'france' || key == 'european-union' || key == 'world') ? key : null;
-
-  /* the language key kept by the trim: the conjugation screens carry
-     the language after their prefix */
-  String? _languageOf(String key) =>
-      key.startsWith('conj-') ? key.substring(5) : null;
-
   /* the caches of the idle screens go back to the machine, the
      active screen alone keeps its decoded data: the revisited
      screens decode again, a fraction of a second each time */
   void _trimIdleCaches() {
-    final key = _navKey();
-    final keepMap = _mapOf(key);
-    final keepLanguage = _languageOf(key);
-    db.trimCaches(keepMap: keepMap, keepLanguage: keepLanguage);
-    if (keepMap == null) mapsUnloadLabels();
-    if (key != 'world') tileStore.trim();
-    if (key != 'hsk') {
-      hskUnload();
-      hanziUnloadStrokes();
-      hskUnloadFrench();
-    }
+    db.trimCaches();
   }
 
   /* the walk to the organiser ( lot 178 ): the hand over of
@@ -834,14 +813,6 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     switch (key) {
       case 'home':
         return translator('app-home');
-      case 'hsk':
-        return translator('app-hsk');
-      case 'france':
-        return translator('app-france');
-      case 'european-union':
-        return translator('app-union');
-      case 'world':
-        return translator('app-world');
       case 'pdf':
         return translator('app-pdf');
       case 'pdf-pages':
@@ -851,7 +822,7 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
       case 'settings':
         return translator('parameters');
     }
-    return translator(key == 'world' ? 'world' : key);
+    return translator(key);
   }
 
   @override
@@ -1075,63 +1046,6 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
     switch (key) {
       case 'home':
         return const HomeScreen();
-      case 'conj-fr':
-      case 'conj-en':
-      case 'conj-es':
-      case 'conj-de':
-      case 'conj-it':
-      case 'conj-pt':
-      case 'conj-pl':
-      case 'conj-cs':
-      case 'conj-ro':
-        final language = key.substring(5);
-        /* one key per language : without it, Flutter reuses the state of
-           the screen of another language ( conjugation set already loaded ) */
-        return ConjugationScreen(language, translator,
-            key: ValueKey('conj-$language'));
-      case 'hsk':
-        return HskScreen(translator);
-      case 'france':
-      case 'european-union':
-      case 'world':
-        /* the name of the map sits in the bar of the tool zone: only
-           the full-screen button stays at the top of the content; the
-           Builder hands the push the context of the page, the one of
-           the State sits above the MaterialApp and knows no
-           Navigator ( lot 151 ) */
-        return Builder(
-            builder: (context) =>
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: IconButton(
-              tooltip: translator('fullscreen'),
-              icon: const Icon(Icons.fullscreen),
-              onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (context) => Scaffold(
-                          appBar:
-                              gradientAppBar(_toolTitle(translator, key), translator),
-                          bottomNavigationBar: StatusBar(translator),
-                          body: DecoratedBox(
-                              decoration: BoxDecoration(
-                                  gradient:
-                                      Theme.of(context).brightness ==
-                                              Brightness.light
-                                          ? _bgLight
-                                          : _bgDark),
-                              child: Padding(
-                                  padding: const EdgeInsets.all(10),
-                                  child: MapScreen(key, translator,
-                                      key: ValueKey(key))))))),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Expanded(child: MapScreen(key, translator, key: ValueKey(key))),
-                ]));
-      case 'weather':
-        return WeatherScreen(translator);
       case 'pdf':
         return PdfScreen(translator);
       case 'pdf-pages':
@@ -1142,12 +1056,8 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
             initialThemeMode: _modeOf(_theme));
       case 'search':
         return SearchScreen(translator);
-      case 'shortcuts':
-        return ShortcutsScreen(translator);
       case 'qr':
         return QrScreen(translator);
-      case 'password':
-        return PasswordScreen(translator);
       case 'image-convert':
         return ImageConvertScreen(translator);
       case 'settings':
@@ -1233,26 +1143,16 @@ class SidePanel extends StatelessWidget {
           tooltip: translator(tooltipKey),
           onTap: () => onSelect(index),
         );
-    Widget conj(String language, int index) =>
-        button(index, plainFlag(language), 'short-$language', 'conj-$language');
     /* the icon of one card of the registry */
     Widget iconOf(String key) => switch (key) {
           /* lot 171: the home button carries the logo of the
              application instead of the house of the first runs */
           'home' => SvgPicture.asset('assets/icon/app-icon.svg',
               height: 30, fit: BoxFit.contain),
-          'hsk' => chinaFlag(),
-          'france' => const CardIcon('france'),
-          'european-union' => const CardIcon('europe'),
-          'europe' => const CardIcon('europe'),
-          'world' => const CardIcon('world'),
-          'weather' => const Icon(Icons.wb_sunny),
           'pdf' => pdfIcon(),
           'pdf-pages' => const Icon(Icons.pages),
           'qr' => const Icon(Icons.qr_code_2),
           'search' => const Icon(Icons.search),
-          'shortcuts' => const Icon(Icons.bookmarks),
-          'password' => const Icon(Icons.key),
           'image-convert' => const Icon(Icons.image),
           'settings' => settingsIcon(),
           'info' => infoIcon(),
@@ -1266,10 +1166,6 @@ class SidePanel extends StatelessWidget {
              label stays empty; the short names of the tools read on
              the court-* keys of the glossary */
           'home' => ('', 'home'),
-          'france' => ('france', 'app-france'),
-          'european-union' => ('europe', 'app-union'),
-          'world' => ('world', 'app-world'),
-          'shortcuts' => ('bookmarks', 'shortcuts'),
           'pdf' => ('short-pdf', 'app-pdf'),
           'pdf-pages' => ('short-organizer', 'app-pdf-pages'),
           'qr' => ('short-qr', 'app-qr'),
@@ -1279,13 +1175,12 @@ class SidePanel extends StatelessWidget {
           _ => (key, key),
         };
     /* lot 171: the layout of one category walks the template: the
-       logo sits centred on its own row, the HSK lines up with the
-       Roumaine of the conjugation ( a table of two columns ), the
-       tools read Compres. de PDF then Organiseur on their two
-       columns, the cards and the internet walk three by three */
+       logo sits centred on its own row, the tools read Compres. de PDF
+       then Organiseur on their two columns, the internet walks
+       three by three */
     SideLayout layoutOf(String cat) => switch (cat) {
           'home' => SideLayout.one,
-          'cat-hsk' || 'conjugation' || 'cat-tools' => SideLayout.two,
+          'cat-tools' => SideLayout.two,
           _ => SideLayout.three,
         };
 
@@ -1339,10 +1234,8 @@ class SidePanel extends StatelessWidget {
                 layout: layoutOf(visible[g]),
                 children: [
                   for (final key in cardsOf(visible[g]))
-                    key.startsWith('conj-')
-                        ? conj(key.substring(5), cardKeys.indexOf(key))
-                        : button(cardKeys.indexOf(key), iconOf(key),
-                            labelsOf(key).$1, labelsOf(key).$2)
+                    button(cardKeys.indexOf(key), iconOf(key),
+                        labelsOf(key).$1, labelsOf(key).$2)
                 ],
               ),
             ],

@@ -36,8 +36,95 @@ double? ocrBenchMedian(List<num> values) {
   return (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+num? _ocrBenchVramLocalValue(dynamic snapshot, String field) {
+  if (snapshot is! Map) return null;
+  final local = snapshot['local'];
+  if (local is! Map) return null;
+  final value = local[field];
+  return value is num ? value : null;
+}
+
+Map<String, dynamic> _ocrBenchNumericSummary(List<num> values) {
+  return <String, dynamic>{
+    'median': ocrBenchMedian(values),
+    'p95': ocrBenchPercentile(values, 0.95),
+    'min': values.isEmpty ? null : values.reduce((a, b) => a < b ? a : b),
+    'max': values.isEmpty ? null : values.reduce((a, b) => a > b ? a : b),
+  };
+}
+
+Map<String, dynamic> _ocrBenchVramSummary(
+    List<Map<String, dynamic>> samples) {
+  final before = <num>[];
+  final after = <num>[];
+  final delta = <num>[];
+  final budget = <num>[];
+  final scopes = <String>{};
+  final attributions = <String>{};
+  var reports = 0;
+  var snapshotMaps = 0;
+  var scopedMaps = 0;
+  var attributedMaps = 0;
+  for (final sample in samples) {
+    final beforeSnapshot = sample['vramBefore'];
+    final afterSnapshot = sample['vramAfter'];
+    if (beforeSnapshot is Map || afterSnapshot is Map) reports++;
+    for (final snapshot in <dynamic>[beforeSnapshot, afterSnapshot]) {
+      if (snapshot is! Map) continue;
+      snapshotMaps++;
+      final scope = snapshot['scope'];
+      if (scope is String) {
+        scopes.add(scope);
+        scopedMaps++;
+      }
+      final attribution = snapshot['attribution'];
+      if (attribution is String) {
+        attributions.add(attribution);
+        attributedMaps++;
+      }
+    }
+    final beforeUsage = _ocrBenchVramLocalValue(beforeSnapshot, 'usageBytes');
+    final afterUsage = _ocrBenchVramLocalValue(afterSnapshot, 'usageBytes');
+    if (beforeUsage != null) before.add(beforeUsage);
+    if (afterUsage != null) after.add(afterUsage);
+    if (beforeUsage != null && afterUsage != null) {
+      delta.add(afterUsage - beforeUsage);
+    }
+    final afterBudget =
+        _ocrBenchVramLocalValue(afterSnapshot, 'budgetBytes');
+    final beforeBudget =
+        _ocrBenchVramLocalValue(beforeSnapshot, 'budgetBytes');
+    final value = afterBudget ?? beforeBudget;
+    if (value != null) budget.add(value);
+  }
+  return <String, dynamic>{
+    'scope': snapshotMaps > 0 &&
+            scopedMaps == snapshotMaps &&
+            scopes.length == 1
+        ? scopes.single
+        : 'unverified',
+    'attribution': snapshotMaps > 0 &&
+            attributedMaps == snapshotMaps &&
+            attributions.length == 1
+        ? attributions.single
+        : 'unverified',
+    'status': delta.isNotEmpty
+        ? 'ok'
+        : reports == 0
+            ? 'unavailable'
+            : 'error',
+    'samples': delta.length,
+    'localUsageBeforeBytes': _ocrBenchNumericSummary(before),
+    'localUsageAfterBytes': _ocrBenchNumericSummary(after),
+    'localUsageDeltaBytes': _ocrBenchNumericSummary(delta),
+    'localBudgetBytes': _ocrBenchNumericSummary(budget),
+  };
+}
+
 /// Summary of the raw samples returned by the confined worker.
-Map<String, dynamic> ocrBenchSummary(List<Map<String, dynamic>> samples) {
+Map<String, dynamic> ocrBenchSummary(
+    List<Map<String, dynamic>> samples,
+    {bool includeAdapterVram = false}) {
   final latency = <num>[
     for (final s in samples) if (s['latencyMs'] is num) s['latencyMs'] as num
   ];
@@ -49,7 +136,7 @@ Map<String, dynamic> ocrBenchSummary(List<Map<String, dynamic>> samples) {
     for (final s in samples)
       if (s['rssAfterBytes'] is num) s['rssAfterBytes'] as num
   ];
-  return <String, dynamic>{
+  final result = <String, dynamic>{
     'samples': samples.length,
     'latencyMs': <String, dynamic>{
       'median': ocrBenchMedian(latency),
@@ -67,6 +154,10 @@ Map<String, dynamic> ocrBenchSummary(List<Map<String, dynamic>> samples) {
       'max': rss.isEmpty ? null : rss.reduce((a, b) => a > b ? a : b),
     },
   };
+  if (includeAdapterVram) {
+    result['adapterVram'] = _ocrBenchVramSummary(samples);
+  }
+  return result;
 }
 
 int _characterDistance(String a, String b) {

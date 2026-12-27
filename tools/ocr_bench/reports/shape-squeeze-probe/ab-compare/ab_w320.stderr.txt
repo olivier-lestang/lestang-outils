@@ -1,0 +1,4 @@
+2026-12-27 14:06:23.1156847 [W:onnxruntime:, graph.cc:5618 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'helper.constant.43'. It is not used by any node and should be removed from the model.
+2026-12-27 14:06:23.1159196 [W:onnxruntime:, graph.cc:5618 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'helper.constant.44'. It is not used by any node and should be removed from the model.
+2026-12-27 14:06:23.1161413 [W:onnxruntime:, graph.cc:5618 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'helper.constant.42'. It is not used by any node and should be removed from the model.
+2026-12-27 14:06:23.1163342 [W:onnxruntime:, graph.cc:5618 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'helper.constant.41'. It is not used by any node and should be removed from the model.

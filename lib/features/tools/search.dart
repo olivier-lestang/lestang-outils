@@ -18,9 +18,26 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/shared/search_bar.dart';
 import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
 import 'package:lestang_outils/shared/palette.dart' show kDialogBarrier;
-import 'package:lestang_outils/features/tools/shortcuts.dart' show normalizeUrl;
 import 'package:lestang_outils/core/style.dart';
 import 'package:lestang_outils/core/url_policy.dart' show schemeAllowed;
+
+/* Normalizes a raw URL: adds https:// if no scheme, adds www. to
+   bare two-label domains. Shared with the shortcuts tool. */
+String normalizeUrl(String raw) {
+  var u = raw.trim();
+  if (u.isEmpty) return '';
+  final lower = u.toLowerCase();
+  final scheme = lower.startsWith('https://') || lower.startsWith('http://');
+  if (!scheme) u = 'https://$u';
+  final u2 = Uri.tryParse(u);
+  if (u2 != null && u2.host.isNotEmpty && !u2.host.startsWith('www.')) {
+    final labels = u2.host.split('.');
+    if (labels.length == 2) {
+      u = u.replaceFirst(u2.host, 'www.${u2.host}');
+    }
+  }
+  return u;
+}
 
 class SearchEngine {
   final String id;
