@@ -179,6 +179,7 @@ jobs:
           }
           "CMAKE_PREFIX_PATH=$root/build/cmake" | Out-File -FilePath $env:GITHUB_ENV -Append
           "OCR_BENCH_WINML_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - uses: ilammy/msvc-dev-cmd@v1
       - name: Set up Flutter for the benchmark export build
         uses: ./.github/actions/flutter
         with:
@@ -217,7 +218,11 @@ jobs:
               throw "missing WinML runtime DLL: $dll"
             }
           }
-          $exports = & dumpbin /exports $exe | Out-String
+          $exports = & dumpbin /exports $exe 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) {
+            Add-Content -Path $log -Value $exports
+            exit $LASTEXITCODE
+          }
           $exports | Select-String -Pattern 'pdfo_winml_' | Tee-Object -FilePath $log -Append
           if ($exports -notmatch 'pdfo_winml_create' -or
               $exports -notmatch 'pdfo_winml_create_benchmark' -or
