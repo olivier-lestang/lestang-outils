@@ -357,6 +357,18 @@ class _PdfEditorScreenStateImpl extends _PdfEditorScreenView {
               'pointer down window ${e.position.dx.round()}'
               ' ${e.position.dy.round()}'),
           child: PdfViewer(
+            /* Lot 614: the viewer owns the key of the open
+               document. A switch of document walks a fresh viewer
+               state: its own post-frame publishes the map of the
+               NEW window BEFORE the pages on stage mount their
+               seats ( the parent registers its callback first,
+               the children run after ), the cells of the stale
+               rect of the previous document never hold a blank
+               seat any more, the first frame of a new document
+               asks its own cells. The reveal of the remembered
+               page keeps its road, the offsets of the previous
+               document never walk into the new one. */
+            key: ValueKey(_doc?.path ?? ''),
             translator: widget.translator,
             dark: dark,
             /* lot 450: the viewer follows the active tool, the
