@@ -18,6 +18,24 @@
 
 #include "imgc_miniz.h"
 
+/* miniz 2.0.0 enables unaligned loads on x86 and defines
+   MZ_READ_LE16/32 from that setting in miniz.h. UBSan correctly
+   rejects those loads on the byte buffers used by the PNG writer.
+   Keep the vendor files untouched, but select its byte-wise path
+   for this translation unit before including the amalgamation. */
+#undef MINIZ_USE_UNALIGNED_LOADS_AND_STORES
+#define MINIZ_USE_UNALIGNED_LOADS_AND_STORES 0
+#undef MZ_READ_LE16
+#define MZ_READ_LE16(p) \
+  ((mz_uint32)(((const mz_uint8 *)(p))[0]) | \
+   ((mz_uint32)(((const mz_uint8 *)(p))[1]) << 8U))
+#undef MZ_READ_LE32
+#define MZ_READ_LE32(p) \
+  ((mz_uint32)(((const mz_uint8 *)(p))[0]) | \
+   ((mz_uint32)(((const mz_uint8 *)(p))[1]) << 8U) | \
+   ((mz_uint32)(((const mz_uint8 *)(p))[2]) << 16U) | \
+   ((mz_uint32)(((const mz_uint8 *)(p))[3]) << 24U))
+
 /* This upstream amalgamation calls mz_zip_writer_end from its generic
    mz_zip_end outside the MINIZ_NO_ARCHIVE_WRITING_APIS guard. Declare
    the hidden entry here and answer a local refusal below, so disabling
