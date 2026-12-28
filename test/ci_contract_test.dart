@@ -19,6 +19,15 @@ String _renderClientSource() => [
         .map((name) => File('lib/render_worker/$name').readAsStringSync())
         .join();
 
+String _pdfWorkerMainSource() {
+  final source =
+      File('lib/render_worker/pdf_worker_main.dart').readAsStringSync();
+  return source.replaceFirstMapped(
+    "part 'pdf_worker_handle.dart';\n",
+    (_) => File('lib/render_worker/pdf_worker_handle.dart').readAsStringSync(),
+  );
+}
+
 String _workerMainSource() {
   var source = File('native/worker/main.cpp').readAsStringSync();
   const fragments = [
@@ -4376,8 +4385,7 @@ void main() {
       final protocol = File('lib/render_worker/pdf_worker_protocol.dart')
           .readAsStringSync();
       final facade = _renderClientSource();
-      final workerMain = File('lib/render_worker/pdf_worker_main.dart')
-          .readAsStringSync();
+      final workerMain = _pdfWorkerMainSource();
       final macosClient =
           File('lib/core/os_sandbox/src/macos_worker_client.dart')
               .readAsStringSync();
@@ -4638,7 +4646,7 @@ void main() {
     final stream = File('lib/features/pdf_crypt/domain/src/stream_crypt.dart').readAsStringSync();
     final barrel = File('lib/features/pdf_crypt/pdf_crypt.dart').readAsStringSync();
     final verify = File('lib/features/pdf_signature/verify_encrypted.dart').readAsStringSync();
-    final worker = File('lib/render_worker/pdf_worker_main.dart').readAsStringSync();
+    final worker = _pdfWorkerMainSource();
     final smoke = File('native/pdf_crypt/pdf_crypt_smoke.cpp').readAsStringSync();
     final adr = File('docs/adr/0019-removal-of-the-dart-crypt-twins.md').readAsStringSync();
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
