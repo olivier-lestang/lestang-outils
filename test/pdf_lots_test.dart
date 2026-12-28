@@ -2268,7 +2268,7 @@ void main() {
         expect(viewer.contains('wheelZoomTarget'), isTrue);
         expect(viewer.split('onPointerSignal: _onWheelSignal').length, 3);
         /* the marks layer defers its cursor to the hand of the viewer */
-        final overlay = src('lib/pdf_editor/ui/viewer/marks_overlay.dart');
+        final overlay = src('lib/pdf_editor/ui/viewer/marks_overlay_state.dart');
         expect(
             overlay.contains("widget.tool == 'hand' ? MouseCursor.defer"),
             isTrue);
