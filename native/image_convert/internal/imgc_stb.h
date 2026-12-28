@@ -18,9 +18,14 @@ bool stbDecodeRgb(const unsigned char* src, int srcLen,
 bool stbEncodeJpeg(const unsigned char* rgb, int width, int height,
                    int stride, int quality, std::vector<unsigned char>* out);
 
-/* Encodes to a PNG. */
+/* Encodes to a PNG, miniz answering the DEFLATE stream at level 9. */
 bool stbEncodePng(const unsigned char* rgb, int width, int height,
                   int stride, std::vector<unsigned char>* out);
+
+/* Compresses one buffer with the same miniz road, for an iCCP
+   chunk. The input is not modified. */
+bool stbCompressZlib(const unsigned char* data, int dataLen,
+                     std::vector<unsigned char>* out);
 
 }  // namespace imgc
 

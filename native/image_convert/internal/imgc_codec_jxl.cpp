@@ -101,8 +101,12 @@ bool jxlEncodeRgb(const unsigned char* rgb, int width, int height,
         JxlEncoderFrameSettings* settings =
             JxlEncoderFrameSettingsCreate(encoder, nullptr);
         if (settings != nullptr) {
+          /* the rapid preset of the tool: effort 3 ( falcon ) instead
+             of the default 7 ( squirrel ), a scan outlived the client
+             timeout at the default. The lossless stays byte exact at
+             any effort. */
           bool setup = JxlEncoderFrameSettingsSetOption(
-                           settings, JXL_ENC_FRAME_SETTING_EFFORT, 7) ==
+                           settings, JXL_ENC_FRAME_SETTING_EFFORT, 3) ==
                        JXL_ENC_SUCCESS;
           if (setup) {
             if (lossless) {

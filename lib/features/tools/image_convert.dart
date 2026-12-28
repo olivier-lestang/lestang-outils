@@ -138,7 +138,10 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
       ])
     ]);
     if (picked.isEmpty) return;
-    if (mounted) setState(() => _paths.addAll(picked.map((f) => f.path)));
+    if (mounted) {
+      setState(() => _paths.addAll(
+          picked.map((f) => f.path).where((p) => !_paths.contains(p))));
+    }
   }
 
   Future<void> _chooseFolder() async {
@@ -179,6 +182,7 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
       _rows.clear();
     });
     final ext = imageWorkerExtOf(_target);
+    final done = <String>{};
     for (final path in List<String>.of(_paths)) {
       final row = _ImgcRow(_baseOf(path));
       try {
@@ -201,12 +205,21 @@ class _ImageConvertScreenState extends State<ImageConvertScreen> {
         row.trailing = answer.trailingBytes;
         row.w = answer.width;
         row.h = answer.height;
+        done.add(path);
       } catch (e) {
         row.error = e.toString();
       }
       if (mounted) setState(() => _rows.add(row));
     }
-    if (mounted) setState(() => _busy = false);
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        /* The batch is consumed by a successful conversion: only the
+           files that failed stay selected, so the next conversion
+           never repeats an already converted one. */
+        _paths.removeWhere(done.contains);
+      });
+    }
   }
 
   /* One number entry of the resize card: the suffix names the

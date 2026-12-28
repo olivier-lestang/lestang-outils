@@ -51,6 +51,7 @@
 		5A542000000000000000005F /* imgc_plan.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000005E /* imgc_plan.cpp */; };
 		5A5420000000000000000061 /* imgc_resample.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000060 /* imgc_resample.cpp */; };
 		5A5420000000000000000063 /* imgc_stb.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000062 /* imgc_stb.cpp */; };
+		5A5420000000000000000064 /* imgc_miniz.c in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000065 /* imgc_miniz.c */; };
 		5A542000000000000000001B /* LestangPdfEditorHelper in Embed Helper Tools */ = {isa = PBXBuildFile; fileRef = 5A542000000000000000001A /* LestangPdfEditorHelper */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		5B5420000000000000000001 /* pdf_crypt_native.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000005 /* pdf_crypt_native.cpp */; };
 		5B5420000000000000000002 /* pdf_ocr_native.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A5420000000000000000007 /* pdf_ocr_native.cpp */; };
@@ -252,6 +253,7 @@
 		5A542000000000000000005E /* imgc_plan.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = imgc_plan.cpp; path = ../native/image_convert/internal/imgc_plan.cpp; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000060 /* imgc_resample.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = imgc_resample.cpp; path = ../native/image_convert/internal/imgc_resample.cpp; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000062 /* imgc_stb.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = imgc_stb.cpp; path = ../native/image_convert/internal/imgc_stb.cpp; sourceTree = SOURCE_ROOT; };
+		5A5420000000000000000065 /* imgc_miniz.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; name = imgc_miniz.c; path = ../native/image_convert/internal/imgc_miniz.c; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000015 /* job.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = job.h; path = ../native/worker/job.h; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000016 /* job_smoke.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = job_smoke.cpp; path = ../native/worker/job_smoke.cpp; sourceTree = SOURCE_ROOT; };
 		5A5420000000000000000017 /* resource_limits.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = resource_limits.h; path = ../native/common/resource_limits.h; sourceTree = SOURCE_ROOT; };
@@ -451,6 +453,7 @@
 				5A542000000000000000005E /* imgc_plan.cpp */,
 				5A5420000000000000000060 /* imgc_resample.cpp */,
 				5A5420000000000000000062 /* imgc_stb.cpp */,
+				5A5420000000000000000065 /* imgc_miniz.c */,
 			);
 			name = Native;
 			sourceTree = "<group>";
@@ -827,6 +830,7 @@
 				5A542000000000000000005F /* imgc_plan.cpp in Sources */,
 				5A5420000000000000000061 /* imgc_resample.cpp in Sources */,
 				5A5420000000000000000063 /* imgc_stb.cpp in Sources */,
+				5A5420000000000000000064 /* imgc_miniz.c in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

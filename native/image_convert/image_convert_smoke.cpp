@@ -43,6 +43,10 @@
    Lot 530: the plan twins answer the capacity before the pixels: the
    convert and the raw encode ask their bound first, the facade
    allocates once, the double walk of the capacity probe retires.
+   Lot 531: testMetadataRawRoad reapplies the metadata policy after
+   a raw RGB encode, for the explicit resize and budget fit roads
+   of the confined worker. Lot 532: testMetadataPngRoad proves the
+   PNG chunks, their CRC and the same policy on the convert road.
     */
 #include "image_convert.h"
 
@@ -52,6 +56,8 @@
 
 #include "internal/imgc_codec_webp.h"
 #include "internal/imgc_guards.h"
+#include "internal/imgc_jpeg_scan.h"
+#include "internal/imgc_meta.h"
 #include "internal/imgc_plan.h"
 #include "internal/imgc_stb.h"
 
@@ -166,6 +172,18 @@ static std::vector<unsigned char> exifOrientationPayload(int orientation) {
   put16le(p, (unsigned int)orientation);
   put16le(p, 0);  /* the pad of the value field */
   put32le(p, 0);  /* the next IFD walks nowhere */
+  return p;
+}
+
+static std::vector<unsigned char> exifHostileOffsetPayload() {
+  std::vector<unsigned char> p;
+  putStr(p, "Exif");
+  put8(p, 0);
+  put8(p, 0);
+  putStr(p, "II");
+  put16le(p, 0x2A);
+  /* The old 32-bit ifdOffset + 2 check wrapped to zero here. */
+  put32le(p, 0xFFFFFFFEu);
   return p;
 }
 
@@ -606,6 +624,27 @@ static void testConvertPlan() {
              IMGC_ERR_BAD_ARGS);
   params.targetFormat = IMGC_FMT_JPEG;
 
+  /* Lot 532: an incompressible large PNG needs more than the historical
+     raw RGB + 1 MiB bound. The skeleton supplies only headers, so this
+     capacity plan never decodes or allocates the 72 Mpx pixels. */
+  const std::vector<unsigned char> large = jpegSkeleton(6000, 4000, "");
+  params.targetFormat = IMGC_FMT_PNG;
+  params.maxSide = 0;
+  IMGC_CHECK(imgc_convert_plan(large.data(), (int)large.size(), &params,
+                               &outWidth, &outHeight, &outMaxBytes) ==
+             IMGC_OK);
+  const long long largeW = 6000;
+  const long long largeH = 4000;
+  const long long filtered = largeH * (largeW * 3 + 1);
+  const long long scaled = 128 + (filtered * 110) / 100;
+  const long long wrapped =
+      128 + filtered + ((filtered / (31 * 1024) + 1) * 5);
+  const long long pngBound = 57 + (scaled > wrapped ? scaled : wrapped);
+  IMGC_CHECK(outWidth == 6000 && outHeight == 4000);
+  IMGC_CHECK(outMaxBytes >= pngBound);
+  IMGC_CHECK(outMaxBytes > largeW * largeH * 3 + (1 << 20));
+  params.targetFormat = IMGC_FMT_JPEG;
+
   IMGC_CHECK(imgc_convert_plan(nullptr, (int)page.size(), &params,
                                &outWidth, &outHeight, &outMaxBytes) ==
              IMGC_ERR_BAD_ARGS);
@@ -906,6 +945,739 @@ static void testIccFlags() {
   IMGC_CHECK(imgc_probe(pngIcc.data(), (int)pngIcc.size(), &r) == IMGC_OK);
   IMGC_CHECK(r.format == IMGC_FMT_PNG);
   IMGC_CHECK((r.flags & IMGC_PROBE_FLAG_HAS_ICC) != 0);
+}
+
+/* Lot 531: the metadata policy fixtures. An IFD0 of a real file: the
+   rights tags the policy keeps, the Make and the orientation the
+   policy drops, and a GPS pointer the policy never follows. */
+static std::vector<unsigned char> exifRightsPayload() {
+  const char* texts[4] = {"Description test", "Maker", "Olivier",
+                          "Copyright test"};
+  const unsigned int count = 6;
+  const unsigned int dataOffset = 8 + 2 + count * 12 + 4;  /* 86 */
+  std::vector<unsigned char> area;
+  unsigned int offsets[4];
+  for (int i = 0; i < 4; ++i) {
+    offsets[i] = dataOffset + (unsigned int)area.size();
+    for (int k = 0; texts[i][k] != '\0'; ++k) {
+      area.push_back((unsigned char)texts[i][k]);
+    }
+    area.push_back(0);
+  }
+  const unsigned int gpsOffset = dataOffset + (unsigned int)area.size();
+
+  std::vector<unsigned char> p;
+  putStr(p, "Exif");
+  put8(p, 0);
+  put8(p, 0);
+  putStr(p, "II");
+  put16le(p, 0x2A);
+  put32le(p, 8);
+  put16le(p, count);
+  /* 0x010E ImageDescription: kept */
+  put16le(p, 0x010E);
+  put16le(p, 2);
+  put32le(p, (unsigned int)std::strlen(texts[0]) + 1);
+  put32le(p, offsets[0]);
+  /* 0x010F Make: dropped by the policy */
+  put16le(p, 0x010F);
+  put16le(p, 2);
+  put32le(p, (unsigned int)std::strlen(texts[1]) + 1);
+  put32le(p, offsets[1]);
+  /* 0x0112 Orientation: baked into the pixels, never rewritten */
+  put16le(p, 0x0112);
+  put16le(p, 3);
+  put32le(p, 1);
+  put16le(p, 6);
+  put16le(p, 0);
+  /* 0x013B Artist: kept */
+  put16le(p, 0x013B);
+  put16le(p, 2);
+  put32le(p, (unsigned int)std::strlen(texts[2]) + 1);
+  put32le(p, offsets[2]);
+  /* 0x8298 Copyright: kept */
+  put16le(p, 0x8298);
+  put16le(p, 2);
+  put32le(p, (unsigned int)std::strlen(texts[3]) + 1);
+  put32le(p, offsets[3]);
+  /* 0x8825 GPS pointer: never followed */
+  put16le(p, 0x8825);
+  put16le(p, 4);
+  put32le(p, 1);
+  put32le(p, gpsOffset);
+  put32le(p, 0);  /* no next IFD */
+  for (size_t i = 0; i < area.size(); ++i) p.push_back(area[i]);
+  /* a minimal GPS IFD the policy never reads */
+  put16le(p, 1);
+  put16le(p, 0x0001);
+  put16le(p, 2);
+  put32le(p, 2);
+  put8(p, 'N');
+  put8(p, 0);
+  put16le(p, 0);
+  put32le(p, 0);
+  return p;
+}
+
+/* One ICC APP2 segment with its sequence numbers: the reassembly
+   walks them, not the arrival order. */
+static std::vector<unsigned char> iccSegmentPayload(int seq, int count,
+                                                    int first, int bytes) {
+  std::vector<unsigned char> p;
+  putStr(p, "ICC_PROFILE");
+  put8(p, 0);
+  put8(p, (unsigned int)seq);
+  put8(p, (unsigned int)count);
+  for (int i = 0; i < bytes; ++i) put8(p, (unsigned int)first);
+  return p;
+}
+
+static bool containsText(const std::vector<unsigned char>& v, const char* s) {
+  const int n = (int)std::strlen(s);
+  for (int i = 0; i + n <= (int)v.size(); ++i) {
+    if (std::memcmp(v.data() + i, s, (size_t)n) == 0) return true;
+  }
+  return false;
+}
+
+static bool containsPair(const std::vector<unsigned char>& v,
+                         unsigned int a, unsigned int b) {
+  for (int i = 0; i + 1 < (int)v.size(); ++i) {
+    if (v[i] == a && v[i + 1] == b) return true;
+  }
+  return false;
+}
+
+static unsigned int read32be(const unsigned char* p) {
+  return ((unsigned int)p[0] << 24) | ((unsigned int)p[1] << 16) |
+         ((unsigned int)p[2] << 8) | (unsigned int)p[3];
+}
+
+static const unsigned char* findPngChunk(const std::vector<unsigned char>& v,
+                                         const char* type, int* len) {
+  if (v.size() < 33 || !len) return nullptr;
+  size_t i = 8;
+  while (i + 12 <= v.size()) {
+    const unsigned int n = read32be(v.data() + i);
+    if ((long long)i + 12 + n > (long long)v.size()) return nullptr;
+    if (std::memcmp(v.data() + i + 4, type, 4) == 0) {
+      *len = (int)n;
+      return v.data() + i + 8;
+    }
+    i += 12 + n;
+  }
+  return nullptr;
+}
+
+static bool pngChunksValid(const std::vector<unsigned char>& v) {
+  if (v.size() < 8) return false;
+  size_t i = 8;
+  while (i + 12 <= v.size()) {
+    const unsigned int n = read32be(v.data() + i);
+    if ((long long)i + 12 + n > (long long)v.size()) return false;
+    const unsigned char* body = v.data() + i + 4;
+    unsigned int crc =
+        crc32Update(0xFFFFFFFFu, body, (int)n + 4) ^ 0xFFFFFFFFu;
+    if (crc != read32be(v.data() + i + 8 + n)) return false;
+    i += 12 + n;
+  }
+  return i == v.size();
+}
+
+static void testMetadataPolicy() {
+  const std::vector<unsigned char> pixels = gradient(20, 10);
+  std::vector<unsigned char> jpg;
+  IMGC_CHECK(imgc::stbEncodeJpeg(pixels.data(), 20, 10, 20 * 3, 95, &jpg));
+
+  /* The source of the policy: rights, Make, orientation 6 and GPS in
+     one EXIF block, plus a two-segment ICC profile whose segments
+     arrive out of order ( the second jpegWithApp lands first ). */
+  std::vector<unsigned char> src =
+      jpegWithApp(jpg, 0xE1, exifRightsPayload());
+  src = jpegWithApp(src, 0xE2, iccSegmentPayload(1, 2, 0x42, 6));
+  src = jpegWithApp(src, 0xE2, iccSegmentPayload(2, 2, 0x48, 6));
+
+  /* The extraction reassembles the profile by sequence number and
+     keeps the rights tags alone. */
+  imgc::ImgcMetadata meta;
+  IMGC_CHECK(imgc::extractJpegMetadata(src.data(), (int)src.size(), &meta));
+  IMGC_CHECK(meta.icc.size() == 12);
+  for (int i = 0; i < 6; ++i) IMGC_CHECK(meta.icc[(size_t)i] == 0x42);
+  for (int i = 6; i < 12; ++i) IMGC_CHECK(meta.icc[(size_t)i] == 0x48);
+  IMGC_CHECK(meta.description == "Description test");
+  IMGC_CHECK(meta.artist == "Olivier");
+  IMGC_CHECK(meta.copyright == "Copyright test");
+
+  /* A JPEG without any kept block answers false: the convert route
+     stays the plain sanitisation of the lot 513. */
+  imgc::ImgcMetadata plain;
+  IMGC_CHECK(!imgc::extractJpegMetadata(jpg.data(), (int)jpg.size(), &plain));
+
+  /* The rebuilt EXIF of the answer carries the rights alone: no
+     orientation tag ( the pixels were already rotated ), no GPS
+     pointer, no Make. */
+  const std::vector<unsigned char> segments =
+      imgc::buildJpegMetadataSegments(meta);
+  IMGC_CHECK(!segments.empty());
+  std::vector<unsigned char> injected(jpg.size() + segments.size());
+  int injectedLen = 0;
+  IMGC_CHECK(imgc::injectJpegMetadata(jpg.data(), (int)jpg.size(),
+                                      segments.data(), (int)segments.size(),
+                                      injected.data(), &injectedLen) == 0);
+  IMGC_CHECK(injectedLen == (int)injected.size());
+  IMGC_CHECK(imgc::jpegExifOrientation(injected.data(), injectedLen) == 0);
+  int appLen = 0;
+  const unsigned char* app1 = imgc::jpegAppSegment(
+      injected.data(), injectedLen, 0xE1, "Exif\0\0", 6, &appLen);
+  IMGC_CHECK(app1 != nullptr);
+  if (app1) {
+    const std::vector<unsigned char> block(app1, app1 + appLen);
+    IMGC_CHECK(!containsText(block, "Maker"));
+    IMGC_CHECK(!containsPair(block, 0x25, 0x88));  /* the GPS pointer */
+    IMGC_CHECK(!containsPair(block, 0x12, 0x01));  /* the orientation */
+    IMGC_CHECK(!containsPair(block, 0x0F, 0x01));  /* the Make */
+  }
+  imgc::ImgcMetadata back;
+  IMGC_CHECK(imgc::extractJpegMetadata(injected.data(), injectedLen, &back));
+  IMGC_CHECK(back.icc == meta.icc);
+  IMGC_CHECK(back.description == meta.description);
+  IMGC_CHECK(back.artist == meta.artist);
+  IMGC_CHECK(back.copyright == meta.copyright);
+
+  /* The full convert: orientation 6 bakes, the answer carries the ICC
+     and the rights, and no orientation tag survives to rotate twice. */
+  ImgcConvertParams params = ImgcConvertParams();
+  params.targetFormat = IMGC_FMT_JPEG;
+  params.quality = 90;
+  params.maxSide = 0;
+  params.keepIcc = 1;
+  int outLen = 0;
+  const int need =
+      imgc_convert(src.data(), (int)src.size(), &params, nullptr, 0, &outLen);
+  IMGC_CHECK(need > 100);  /* the capacity probe, metadata included */
+  std::vector<unsigned char> out = allocBuf(need, __LINE__);
+  IMGC_CHECK(imgc_convert(src.data(), (int)src.size(), &params, out.data(),
+                          (int)out.size(), &outLen) == IMGC_OK);
+  ImgcProbeResult r = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(out.data(), outLen, &r) == IMGC_OK);
+  IMGC_CHECK(r.format == IMGC_FMT_JPEG);
+  IMGC_CHECK(r.width == 10 && r.height == 20);  /* the bake happened */
+  IMGC_CHECK((r.flags & IMGC_PROBE_FLAG_EXIF_ROTATED) == 0);
+  IMGC_CHECK((r.flags & IMGC_PROBE_FLAG_HAS_ICC) != 0);
+  imgc::ImgcMetadata outMeta;
+  IMGC_CHECK(imgc::extractJpegMetadata(out.data(), outLen, &outMeta));
+  IMGC_CHECK(outMeta.icc == meta.icc);
+  IMGC_CHECK(outMeta.description == "Description test");
+  IMGC_CHECK(outMeta.artist == "Olivier");
+  IMGC_CHECK(outMeta.copyright == "Copyright test");
+  IMGC_CHECK(imgc::jpegExifOrientation(out.data(), outLen) == 0);
+  appLen = 0;
+  app1 = imgc::jpegAppSegment(out.data(), outLen, 0xE1, "Exif\0\0", 6,
+                              &appLen);
+  IMGC_CHECK(app1 != nullptr);
+  if (app1) {
+    const std::vector<unsigned char> block(app1, app1 + appLen);
+    IMGC_CHECK(!containsText(block, "Maker"));
+    IMGC_CHECK(!containsPair(block, 0x25, 0x88));
+  }
+
+  /* the capacity plan of the lot 530 rides the metadata segments
+     too: the facade allocates once, the encode answers into the
+     buffer the plan sized. */
+  int planW = 0;
+  int planH = 0;
+  int planMax = 0;
+  IMGC_CHECK(imgc_convert_plan(src.data(), (int)src.size(), &params, &planW,
+                               &planH, &planMax) == IMGC_OK);
+  IMGC_CHECK(planW == 10 && planH == 20);
+  IMGC_CHECK(planMax >= need);
+
+  /* keepIcc 0 opts the profile out: the rights ride anyway. */
+  params.keepIcc = 0;
+  outLen = 0;
+  const int need2 =
+      imgc_convert(src.data(), (int)src.size(), &params, nullptr, 0, &outLen);
+  IMGC_CHECK(need2 > 100);
+  std::vector<unsigned char> out2 = allocBuf(need2, __LINE__);
+  IMGC_CHECK(imgc_convert(src.data(), (int)src.size(), &params, out2.data(),
+                          (int)out2.size(), &outLen) == IMGC_OK);
+  ImgcProbeResult r2 = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(out2.data(), outLen, &r2) == IMGC_OK);
+  IMGC_CHECK((r2.flags & IMGC_PROBE_FLAG_HAS_ICC) == 0);
+  imgc::ImgcMetadata meta2;
+  IMGC_CHECK(imgc::extractJpegMetadata(out2.data(), outLen, &meta2));
+  IMGC_CHECK(meta2.icc.empty());
+  IMGC_CHECK(meta2.description == "Description test");
+
+  /* A source without kept metadata takes the plain route: no segment
+     appears in the answer. */
+  params.keepIcc = 1;
+  outLen = 0;
+  const int need3 = imgc_convert(jpg.data(), (int)jpg.size(), &params,
+                                 nullptr, 0, &outLen);
+  IMGC_CHECK(need3 > 100);
+  std::vector<unsigned char> out3 = allocBuf(need3, __LINE__);
+  IMGC_CHECK(imgc_convert(jpg.data(), (int)jpg.size(), &params, out3.data(),
+                          (int)out3.size(), &outLen) == IMGC_OK);
+  imgc::ImgcMetadata meta3;
+  IMGC_CHECK(!imgc::extractJpegMetadata(out3.data(), outLen, &meta3));
+}
+
+/* Lot 531: an EXIF IFD0 carrying only the resolution: XResolution and
+   YResolution as RATIONALs behind offsets, ResolutionUnit as a SHORT. */
+static std::vector<unsigned char> exifResolutionPayload(
+    unsigned int xNum, unsigned int xDen, unsigned int yNum,
+    unsigned int yDen, unsigned int unit) {
+  const unsigned int count = 3;
+  const unsigned int dataOffset = 8 + 2 + count * 12 + 4;  /* 50 */
+  std::vector<unsigned char> p;
+  putStr(p, "Exif");
+  put8(p, 0);
+  put8(p, 0);
+  putStr(p, "II");
+  put16le(p, 0x2A);
+  put32le(p, 8);
+  put16le(p, count);
+  /* 0x011A XResolution */
+  put16le(p, 0x011A);
+  put16le(p, 5);
+  put32le(p, 1);
+  put32le(p, dataOffset);
+  /* 0x011B YResolution */
+  put16le(p, 0x011B);
+  put16le(p, 5);
+  put32le(p, 1);
+  put32le(p, dataOffset + 8);
+  /* 0x0128 ResolutionUnit */
+  put16le(p, 0x0128);
+  put16le(p, 3);
+  put32le(p, 1);
+  put16le(p, unit);
+  put16le(p, 0);
+  put32le(p, 0);  /* no next IFD */
+  put32le(p, xNum);
+  put32le(p, xDen);
+  put32le(p, yNum);
+  put32le(p, yDen);
+  return p;
+}
+
+/* The same resolution block in big endian ( MM ), the byte order of
+   the Apple and Nikon files met in the field. */
+static std::vector<unsigned char> exifResolutionPayloadBE(
+    unsigned int xNum, unsigned int xDen, unsigned int yNum,
+    unsigned int yDen, unsigned int unit) {
+  const unsigned int count = 3;
+  const unsigned int dataOffset = 8 + 2 + count * 12 + 4;
+  std::vector<unsigned char> p;
+  putStr(p, "Exif");
+  put8(p, 0);
+  put8(p, 0);
+  putStr(p, "MM");
+  put16be(p, 0x2A);
+  put32be(p, 8);
+  put16be(p, count);
+  put16be(p, 0x011A);
+  put16be(p, 5);
+  put32be(p, 1);
+  put32be(p, dataOffset);
+  put16be(p, 0x011B);
+  put16be(p, 5);
+  put32be(p, 1);
+  put32be(p, dataOffset + 8);
+  put16be(p, 0x0128);
+  put16be(p, 3);
+  put32be(p, 1);
+  put16be(p, unit);
+  put16be(p, 0);
+  put32be(p, 0);  /* no next IFD */
+  put32be(p, xNum);
+  put32be(p, xDen);
+  put32be(p, yNum);
+  put32be(p, yDen);
+  return p;
+}
+
+static void testMetadataResolution() {
+  const std::vector<unsigned char> pixels = gradient(20, 10);
+  std::vector<unsigned char> jpg;
+  IMGC_CHECK(imgc::stbEncodeJpeg(pixels.data(), 20, 10, 20 * 3, 95, &jpg));
+
+  /* A source whose EXIF alone carries 300 ppp in inches. */
+  const std::vector<unsigned char> src =
+      jpegWithApp(jpg, 0xE1, exifResolutionPayload(300, 1, 300, 1, 2));
+
+  imgc::ImgcMetadata meta;
+  IMGC_CHECK(imgc::extractJpegMetadata(src.data(), (int)src.size(), &meta));
+  IMGC_CHECK(meta.hasResolution());
+  IMGC_CHECK(meta.xNumerator == 300 && meta.xDenominator == 1);
+  IMGC_CHECK(meta.yNumerator == 300 && meta.yDenominator == 1);
+  IMGC_CHECK(meta.resolutionUnit == 2);
+
+  ImgcConvertParams params = ImgcConvertParams();
+  params.targetFormat = IMGC_FMT_JPEG;
+  params.quality = 90;
+  params.maxSide = 0;
+  params.keepIcc = 1;
+
+  /* Without a resize the source value is preserved, EXIF only. */
+  int outLen = 0;
+  const int need =
+      imgc_convert(src.data(), (int)src.size(), &params, nullptr, 0, &outLen);
+  IMGC_CHECK(need > 100);
+  std::vector<unsigned char> out = allocBuf(need, __LINE__);
+  IMGC_CHECK(imgc_convert(src.data(), (int)src.size(), &params, out.data(),
+                          (int)out.size(), &outLen) == IMGC_OK);
+  imgc::ImgcMetadata outMeta;
+  IMGC_CHECK(imgc::extractJpegMetadata(out.data(), outLen, &outMeta));
+  IMGC_CHECK(outMeta.hasResolution());
+  IMGC_CHECK(outMeta.xNumerator == 300 && outMeta.xDenominator == 1);
+  IMGC_CHECK(outMeta.yNumerator == 300 && outMeta.yDenominator == 1);
+  IMGC_CHECK(outMeta.resolutionUnit == 2);
+  IMGC_CHECK(imgc::jpegExifOrientation(out.data(), outLen) == 0);
+  /* the JFIF of the stb answer is never rewritten : units stays 0 */
+  IMGC_CHECK(outLen > 18 && out[13] == 0);
+
+  /* A half sized answer carries half the dpi: the physical print
+     size stays constant. */
+  params.maxSide = 10;
+  outLen = 0;
+  const int need2 =
+      imgc_convert(src.data(), (int)src.size(), &params, nullptr, 0, &outLen);
+  IMGC_CHECK(need2 > 100);
+  std::vector<unsigned char> out2 = allocBuf(need2, __LINE__);
+  IMGC_CHECK(imgc_convert(src.data(), (int)src.size(), &params, out2.data(),
+                          (int)out2.size(), &outLen) == IMGC_OK);
+  ImgcProbeResult r = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(out2.data(), outLen, &r) == IMGC_OK);
+  IMGC_CHECK(r.width == 10 && r.height == 5);
+  imgc::ImgcMetadata meta2;
+  IMGC_CHECK(imgc::extractJpegMetadata(out2.data(), outLen, &meta2));
+  IMGC_CHECK(meta2.hasResolution());
+  IMGC_CHECK(meta2.xNumerator == 150 && meta2.xDenominator == 1);
+  IMGC_CHECK(meta2.yNumerator == 150 && meta2.yDenominator == 1);
+  IMGC_CHECK(meta2.resolutionUnit == 2);
+
+  /* The unit stays the source one : 118 dots per cm stays 118 per cm. */
+  const std::vector<unsigned char> srcCm =
+      jpegWithApp(jpg, 0xE1, exifResolutionPayload(118, 1, 118, 1, 3));
+  params.maxSide = 0;
+  outLen = 0;
+  const int need3 = imgc_convert(srcCm.data(), (int)srcCm.size(), &params,
+                                 nullptr, 0, &outLen);
+  IMGC_CHECK(need3 > 100);
+  std::vector<unsigned char> out3 = allocBuf(need3, __LINE__);
+  IMGC_CHECK(imgc_convert(srcCm.data(), (int)srcCm.size(), &params,
+                          out3.data(), (int)out3.size(), &outLen) == IMGC_OK);
+  imgc::ImgcMetadata meta3;
+  IMGC_CHECK(imgc::extractJpegMetadata(out3.data(), outLen, &meta3));
+  IMGC_CHECK(meta3.hasResolution());
+  IMGC_CHECK(meta3.xNumerator == 118 && meta3.resolutionUnit == 3);
+
+  /* An incomplete resolution ( one side alone ) is dropped, not
+     guessed: the plain route of the lot 513 applies. */
+  const std::vector<unsigned char> srcPartial =
+      jpegWithApp(jpg, 0xE1, exifResolutionPayload(300, 1, 0, 1, 2));
+  imgc::ImgcMetadata meta4;
+  IMGC_CHECK(!imgc::extractJpegMetadata(srcPartial.data(),
+                                        (int)srcPartial.size(), &meta4));
+
+  /* The big endian EXIF of the Apple and Nikon field files reads the
+     same way : CNI recto carries 72 ppp in MM order. */
+  const std::vector<unsigned char> srcBE =
+      jpegWithApp(jpg, 0xE1, exifResolutionPayloadBE(72, 1, 72, 1, 2));
+  imgc::ImgcMetadata metaBE;
+  IMGC_CHECK(imgc::extractJpegMetadata(srcBE.data(), (int)srcBE.size(),
+                                       &metaBE));
+  IMGC_CHECK(metaBE.hasResolution());
+  IMGC_CHECK(metaBE.xNumerator == 72 && metaBE.xDenominator == 1);
+  IMGC_CHECK(metaBE.resolutionUnit == 2);
+}
+
+/* Lot 531: the raw RGB roads of the confined worker encode pixels
+   alone. This smoke reapplies the policy after that encode, the way
+   the worker does after an explicit resize or a budget fit. */
+static void testMetadataRawRoad() {
+  const std::vector<unsigned char> pixels = gradient(20, 10);
+  std::vector<unsigned char> jpg;
+  IMGC_CHECK(imgc::stbEncodeJpeg(pixels.data(), 20, 10, 20 * 3, 95, &jpg));
+
+  ImgcConvertParams params = ImgcConvertParams();
+  params.targetFormat = IMGC_FMT_JPEG;
+  params.quality = 90;
+  params.maxSide = 0;
+  params.keepIcc = 1;
+
+  /* Explicit resize: a 20x10 source at 300 ppp becomes a 10x5 raw
+     encode. The injection reads both headers and scales the DPI. */
+  const std::vector<unsigned char> srcRes =
+      jpegWithApp(jpg, 0xE1, exifResolutionPayload(300, 1, 300, 1, 2));
+  const std::vector<unsigned char> half = gradient(10, 5);
+  int rawLen = 0;
+  const int rawNeed = imgc_encode_rgb(half.data(), 10, 5, 10 * 3, &params,
+                                      nullptr, 0, &rawLen);
+  IMGC_CHECK(rawNeed > 100);
+  std::vector<unsigned char> raw = allocBuf(rawNeed, __LINE__);
+  IMGC_CHECK(imgc_encode_rgb(half.data(), 10, 5, 10 * 3, &params, raw.data(),
+                             (int)raw.size(), &rawLen) == IMGC_OK);
+  int injectedLen = 0;
+  const int need = imgc_inject_jpeg_metadata(
+      raw.data(), rawLen, srcRes.data(), (int)srcRes.size(), 1, nullptr, 0,
+      &injectedLen);
+  IMGC_CHECK(need > rawNeed);
+  std::vector<unsigned char> out = allocBuf(need, __LINE__);
+  IMGC_CHECK(imgc_inject_jpeg_metadata(
+                 raw.data(), rawLen, srcRes.data(), (int)srcRes.size(), 1,
+                 out.data(), (int)out.size(), &injectedLen) == IMGC_OK);
+  IMGC_CHECK(injectedLen == need);
+  ImgcProbeResult r = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(out.data(), injectedLen, &r) == IMGC_OK);
+  IMGC_CHECK(r.width == 10 && r.height == 5);
+  imgc::ImgcMetadata outMeta;
+  IMGC_CHECK(imgc::extractJpegMetadata(out.data(), injectedLen, &outMeta));
+  IMGC_CHECK(outMeta.hasResolution());
+  IMGC_CHECK(outMeta.xNumerator == 150 && outMeta.xDenominator == 1);
+  IMGC_CHECK(outMeta.yNumerator == 150 && outMeta.yDenominator == 1);
+  IMGC_CHECK(outMeta.resolutionUnit == 2);
+  IMGC_CHECK(imgc::jpegExifOrientation(out.data(), injectedLen) == 0);
+
+  /* A short answer buffer reports the exact total and writes nothing
+     past its end. */
+  std::vector<unsigned char> shortBuf(8, 0xAA);
+  int shortLen = 0;
+  IMGC_CHECK(imgc_inject_jpeg_metadata(
+                 raw.data(), rawLen, srcRes.data(), (int)srcRes.size(), 1,
+                 shortBuf.data(), (int)shortBuf.size(), &shortLen) ==
+             IMGC_ERR_SHORT_BUFFER);
+  IMGC_CHECK(shortLen == need);
+
+  /* Budget fit: the source orientation bakes to 10x20 effective
+     pixels, the raw answer is 5x10. ICC and rights ride the answer,
+     while the orientation tag never comes back. */
+  std::vector<unsigned char> src =
+      jpegWithApp(jpg, 0xE1, exifRightsPayload());
+  src = jpegWithApp(src, 0xE2, iccSegmentPayload(1, 1, 0x42, 6));
+  const std::vector<unsigned char> fitted = gradient(5, 10);
+  int fittedLen = 0;
+  const int fittedNeed = imgc_encode_rgb(fitted.data(), 5, 10, 5 * 3, &params,
+                                         nullptr, 0, &fittedLen);
+  IMGC_CHECK(fittedNeed > 100);
+  std::vector<unsigned char> fittedRaw = allocBuf(fittedNeed, __LINE__);
+  IMGC_CHECK(imgc_encode_rgb(fitted.data(), 5, 10, 5 * 3, &params,
+                             fittedRaw.data(), (int)fittedRaw.size(),
+                             &fittedLen) == IMGC_OK);
+  int budgetLen = 0;
+  const int budgetNeed = imgc_inject_jpeg_metadata(
+      fittedRaw.data(), fittedLen, src.data(), (int)src.size(), 1, nullptr, 0,
+      &budgetLen);
+  IMGC_CHECK(budgetNeed > fittedNeed);
+  std::vector<unsigned char> budget = allocBuf(budgetNeed, __LINE__);
+  IMGC_CHECK(imgc_inject_jpeg_metadata(
+                 fittedRaw.data(), fittedLen, src.data(), (int)src.size(), 1,
+                 budget.data(), (int)budget.size(), &budgetLen) == IMGC_OK);
+  ImgcProbeResult br = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(budget.data(), budgetLen, &br) == IMGC_OK);
+  IMGC_CHECK(br.width == 5 && br.height == 10);
+  IMGC_CHECK((br.flags & IMGC_PROBE_FLAG_EXIF_ROTATED) == 0);
+  imgc::ImgcMetadata budgetMeta;
+  IMGC_CHECK(imgc::extractJpegMetadata(budget.data(), budgetLen, &budgetMeta));
+  IMGC_CHECK(budgetMeta.icc.size() == 6);
+  for (int i = 0; i < 6; ++i) {
+    IMGC_CHECK(budgetMeta.icc[(size_t)i] == 0x42);
+  }
+  IMGC_CHECK(budgetMeta.description == "Description test");
+  IMGC_CHECK(budgetMeta.artist == "Olivier");
+  IMGC_CHECK(budgetMeta.copyright == "Copyright test");
+  IMGC_CHECK(imgc::jpegExifOrientation(budget.data(), budgetLen) == 0);
+
+  /* keepIcc 0 opts the profile out on this road too: the rights ride
+     anyway. */
+  int noIccLen = 0;
+  const int noIccNeed = imgc_inject_jpeg_metadata(
+      fittedRaw.data(), fittedLen, src.data(), (int)src.size(), 0, nullptr, 0,
+      &noIccLen);
+  IMGC_CHECK(noIccNeed > 0);
+  std::vector<unsigned char> noIcc = allocBuf(noIccNeed, __LINE__);
+  IMGC_CHECK(imgc_inject_jpeg_metadata(
+                 fittedRaw.data(), fittedLen, src.data(), (int)src.size(), 0,
+                 noIcc.data(), (int)noIcc.size(), &noIccLen) == IMGC_OK);
+  imgc::ImgcMetadata noIccMeta;
+  IMGC_CHECK(imgc::extractJpegMetadata(noIcc.data(), noIccLen, &noIccMeta));
+  IMGC_CHECK(noIccMeta.icc.empty());
+  IMGC_CHECK(noIccMeta.description == "Description test");
+
+  /* A source without kept metadata answers an exact copy of the raw
+     encode, with no segment added. */
+  int plainLen = 0;
+  const int plainNeed = imgc_inject_jpeg_metadata(
+      raw.data(), rawLen, jpg.data(), (int)jpg.size(), 1, nullptr, 0,
+      &plainLen);
+  IMGC_CHECK(plainNeed == rawLen);
+  std::vector<unsigned char> plain = allocBuf(plainNeed, __LINE__);
+  IMGC_CHECK(imgc_inject_jpeg_metadata(
+                 raw.data(), rawLen, jpg.data(), (int)jpg.size(), 1,
+                 plain.data(), (int)plain.size(), &plainLen) == IMGC_OK);
+  IMGC_CHECK(plainLen == rawLen);
+  IMGC_CHECK(std::memcmp(plain.data(), raw.data(), (size_t)rawLen) == 0);
+}
+
+/* Lot 532: the raw RGB PNG road and the normal JPEG to PNG convert
+   route carry the same policy chunks as the JPEG route. */
+static void testMetadataPngRoad() {
+  const std::vector<unsigned char> pixels = gradient(20, 10);
+  std::vector<unsigned char> jpg;
+  IMGC_CHECK(imgc::stbEncodeJpeg(pixels.data(), 20, 10, 20 * 3, 95, &jpg));
+
+  ImgcConvertParams params = ImgcConvertParams();
+  params.targetFormat = IMGC_FMT_PNG;
+  params.quality = 90;
+  params.maxSide = 0;
+  params.keepIcc = 1;
+
+  const std::vector<unsigned char> half = gradient(10, 5);
+  int rawLen = 0;
+  const int rawNeed = imgc_encode_rgb(half.data(), 10, 5, 10 * 3, &params,
+                                      nullptr, 0, &rawLen);
+  /* A 10x5 PNG may compress below 100 bytes; only a positive
+     encoded size is required before allocating the answer. */
+  IMGC_CHECK(rawNeed > 0);
+  std::vector<unsigned char> raw = allocBuf(rawNeed, __LINE__);
+  IMGC_CHECK(imgc_encode_rgb(half.data(), 10, 5, 10 * 3, &params, raw.data(),
+                             (int)raw.size(), &rawLen) == IMGC_OK);
+
+  /* ICC and rights ride iCCP and eXIf; the orientation and GPS tags
+     never come back. */
+  std::vector<unsigned char> src =
+      jpegWithApp(jpg, 0xE1, exifRightsPayload());
+  src = jpegWithApp(src, 0xE2, iccSegmentPayload(1, 1, 0x42, 6));
+  int outLen = 0;
+  const int need = imgc_inject_png_metadata(
+      raw.data(), rawLen, src.data(), (int)src.size(), 1, nullptr, 0, &outLen);
+  IMGC_CHECK(need > rawNeed);
+  std::vector<unsigned char> out = allocBuf(need, __LINE__);
+  IMGC_CHECK(imgc_inject_png_metadata(
+                 raw.data(), rawLen, src.data(), (int)src.size(), 1,
+                 out.data(), (int)out.size(), &outLen) == IMGC_OK);
+  IMGC_CHECK(outLen == need);
+  IMGC_CHECK(pngChunksValid(out));
+  IMGC_CHECK(imgc::pngHasIccProfile(out.data(), outLen));
+  int chunkLen = 0;
+  const unsigned char* iccp = findPngChunk(out, "iCCP", &chunkLen);
+  IMGC_CHECK(iccp != nullptr && chunkLen > 5);
+  const unsigned char* exif = findPngChunk(out, "eXIf", &chunkLen);
+  IMGC_CHECK(exif != nullptr);
+  if (exif) {
+    const std::vector<unsigned char> block(exif, exif + chunkLen);
+    IMGC_CHECK(containsText(block, "Description test"));
+    IMGC_CHECK(!containsPair(block, 0x12, 0x01));  /* orientation */
+    IMGC_CHECK(!containsPair(block, 0x25, 0x88));  /* GPS pointer */
+  }
+
+  /* A short answer buffer reports the exact total. */
+  std::vector<unsigned char> shortBuf(8, 0xAA);
+  int shortLen = 0;
+  IMGC_CHECK(imgc_inject_png_metadata(
+                 raw.data(), rawLen, src.data(), (int)src.size(), 1,
+                 shortBuf.data(), (int)shortBuf.size(), &shortLen) ==
+             IMGC_ERR_SHORT_BUFFER);
+  IMGC_CHECK(shortLen == need);
+
+  /* The EXIF resolution becomes pHYs in pixels per metre and eXIf.
+     The raw answer is half the source size, so 300 ppp becomes 150
+     ppp before the inch-to-metre conversion. */
+  const std::vector<unsigned char> srcRes =
+      jpegWithApp(jpg, 0xE1, exifResolutionPayload(300, 1, 300, 1, 2));
+  int resLen = 0;
+  const int resNeed = imgc_inject_png_metadata(
+      raw.data(), rawLen, srcRes.data(), (int)srcRes.size(), 1, nullptr, 0,
+      &resLen);
+  IMGC_CHECK(resNeed > rawNeed);
+  std::vector<unsigned char> resOut = allocBuf(resNeed, __LINE__);
+  IMGC_CHECK(imgc_inject_png_metadata(
+                 raw.data(), rawLen, srcRes.data(), (int)srcRes.size(), 1,
+                 resOut.data(), (int)resOut.size(), &resLen) == IMGC_OK);
+  IMGC_CHECK(pngChunksValid(resOut));
+  const unsigned char* phys = findPngChunk(resOut, "pHYs", &chunkLen);
+  IMGC_CHECK(phys != nullptr && chunkLen == 9);
+  if (phys && chunkLen == 9) {
+    IMGC_CHECK(read32be(phys) == 5906);    /* 150 ppp * 5000 / 127 */
+    IMGC_CHECK(read32be(phys + 4) == 5906);
+    IMGC_CHECK(phys[8] == 1);              /* pixels per metre */
+  }
+  IMGC_CHECK(findPngChunk(resOut, "eXIf", &chunkLen) != nullptr);
+
+  /* The normal convert route uses the same chunks, not only the raw
+     injection export. */
+  int convertLen = 0;
+  const int convertNeed = imgc_convert(
+      src.data(), (int)src.size(), &params, nullptr, 0, &convertLen);
+  IMGC_CHECK(convertNeed > 100);
+  std::vector<unsigned char> converted = allocBuf(convertNeed, __LINE__);
+  IMGC_CHECK(imgc_convert(src.data(), (int)src.size(), &params,
+                          converted.data(), (int)converted.size(),
+                          &convertLen) == IMGC_OK);
+  IMGC_CHECK(pngChunksValid(converted));
+  IMGC_CHECK(imgc::pngHasIccProfile(converted.data(), convertLen));
+  IMGC_CHECK(findPngChunk(converted, "eXIf", &chunkLen) != nullptr);
+
+  const int convertResNeed = imgc_convert(
+      srcRes.data(), (int)srcRes.size(), &params, nullptr, 0, &convertLen);
+  IMGC_CHECK(convertResNeed > 100);
+  std::vector<unsigned char> convertedRes = allocBuf(convertResNeed, __LINE__);
+  IMGC_CHECK(imgc_convert(srcRes.data(), (int)srcRes.size(), &params,
+                          convertedRes.data(), (int)convertedRes.size(),
+                          &convertLen) == IMGC_OK);
+  IMGC_CHECK(pngChunksValid(convertedRes));
+  IMGC_CHECK(findPngChunk(convertedRes, "pHYs", &chunkLen) != nullptr);
+
+  /* keepIcc 0 removes only iCCP; the rights stay. */
+  int noIccLen = 0;
+  const int noIccNeed = imgc_inject_png_metadata(
+      raw.data(), rawLen, src.data(), (int)src.size(), 0, nullptr, 0,
+      &noIccLen);
+  IMGC_CHECK(noIccNeed > 0);
+  std::vector<unsigned char> noIcc = allocBuf(noIccNeed, __LINE__);
+  IMGC_CHECK(imgc_inject_png_metadata(
+                 raw.data(), rawLen, src.data(), (int)src.size(), 0,
+                 noIcc.data(), (int)noIcc.size(), &noIccLen) == IMGC_OK);
+  IMGC_CHECK(!imgc::pngHasIccProfile(noIcc.data(), noIccLen));
+  IMGC_CHECK(findPngChunk(noIcc, "eXIf", &chunkLen) != nullptr);
+
+  /* A source without kept metadata answers an exact copy. */
+  int plainLen = 0;
+  const int plainNeed = imgc_inject_png_metadata(
+      raw.data(), rawLen, jpg.data(), (int)jpg.size(), 1, nullptr, 0,
+      &plainLen);
+  IMGC_CHECK(plainNeed == rawLen);
+  std::vector<unsigned char> plain = allocBuf(plainNeed, __LINE__);
+  IMGC_CHECK(imgc_inject_png_metadata(
+                 raw.data(), rawLen, jpg.data(), (int)jpg.size(), 1,
+                 plain.data(), (int)plain.size(), &plainLen) == IMGC_OK);
+  IMGC_CHECK(plainLen == rawLen);
+  IMGC_CHECK(std::memcmp(plain.data(), raw.data(), (size_t)rawLen) == 0);
+}
+
+/* Lot 532: hostile metadata never wraps a bounds check or reaches a
+   copy. These fixtures use a short readable prefix with a declared
+   hostile length: the refusal must happen before the walk or memcpy. */
+static void testHostileMetadata() {
+  const std::vector<unsigned char> pixels = gradient(20, 10);
+  std::vector<unsigned char> jpg;
+  IMGC_CHECK(imgc::stbEncodeJpeg(pixels.data(), 20, 10, 20 * 3, 95, &jpg));
+  const std::vector<unsigned char> hostile =
+      jpegWithApp(jpg, 0xE1, exifHostileOffsetPayload());
+  IMGC_CHECK(imgc::jpegExifOrientation(hostile.data(), (int)hostile.size()) == 0);
+  ImgcProbeResult info = ImgcProbeResult();
+  IMGC_CHECK(imgc_probe(hostile.data(), (int)hostile.size(), &info) == IMGC_OK);
+  IMGC_CHECK(info.width == 20 && info.height == 10);
+  IMGC_CHECK((info.flags & IMGC_PROBE_FLAG_EXIF_ROTATED) == 0);
+
+  unsigned char shortJpeg[4] = {0xFF, 0xD8, 0x00, 0x00};
+  unsigned char segment = 0;
+  unsigned char dst[4] = {0, 0, 0, 0};
+  int outLen = 0;
+  IMGC_CHECK(imgc::injectJpegMetadata(shortJpeg, 0x7fffffff, &segment, 1,
+                                      dst, &outLen) == -1);
 }
 
 static void testStbMisc() {
@@ -1504,6 +2276,11 @@ int main() {
   run("testConvertSanitises", testConvertSanitises);
   run("testExifBake", testExifBake);
   run("testIccFlags", testIccFlags);
+  run("testMetadataPolicy", testMetadataPolicy);
+  run("testMetadataResolution", testMetadataResolution);
+  run("testMetadataRawRoad", testMetadataRawRoad);
+  run("testMetadataPngRoad", testMetadataPngRoad);
+  run("testHostileMetadata", testHostileMetadata);
   run("testStbMisc", testStbMisc);
   run("testWebpCodec", testWebpCodec);
   run("testAvifCodec", testAvifCodec);

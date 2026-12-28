@@ -1,10 +1,9 @@
 /* Decoder entry point of the confined image worker.
    No image bytes are decoded by the UI process. Lot 514: the decode
    walks the native image conversion core through its Dart facade,
-   the EXIF orientation bakes into the pixels, the re-encode drops
-   everything the decoder ignored ( the bytes after the EOI, the
-   EXIF, the GPS ) and the pure Dart decode of the worker is
-   gone. The protocol and the answers never changed. Lot 515: the
+   the EXIF orientation bakes into the pixels, the re-encode
+   sanitises by construction and the pure Dart decode of the worker
+   is gone. The protocol and the answers never changed. Lot 515: the
    argv carries one more entry, the import ceiling of the pure
    plan, the core shrinks the image to it and never upscales.
    Lot 516: one more entry again, the target format of the
@@ -17,15 +16,17 @@
    ImageDecoder ): decode, fit into the budgets, encode, the
    answer reports the honest flag of the reduction; the bomb
    guard of the core keeps refusing the headers its decoder
-   would refuse.
+   would refuse. Lot 531: the raw RGB roads reapply the native
+   metadata policy after their encode, the normal convert road
+   already doing it inside imgc_convert.
     */
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
 
 import 'package:lestang_outils/image_convert/image_convert_client.dart'
-    show ImageConvertClient, ImageConvertRequest, ImageResizeRequest,
-        imgcProbeFlagDimensionsPending, imgcProbeFlagOversize,
+    show ImageConvertClient, ImageConvertRequest, ImageResizeRequest, imgcFmtJpeg,
+        imgcFmtPng, imgcProbeFlagDimensionsPending, imgcProbeFlagOversize,
         imgcResizeColorLinear, imgcResizeColorSrgb, imgcResizeFilterAuto,
         imgcResizeFilterLanczos3, imgcResizeFitBox, imgcResizeNone,
         imgcResizePaper;
@@ -203,6 +204,18 @@ Future<void> runImageWorker(List<String> args) async {
       final answerInfo = client.probe(out);
       width = answerInfo.width;
       height = answerInfo.height;
+    }
+    /* Lot 531 and lot 532: the raw RGB roads encode pixels alone. The
+       normal convert road already injected the policy; these roads do
+       it now, after their real resize, so ICC, rights and resolution
+       ride a JPEG or PNG answer instead of disappearing. */
+    if ((resizeMode != imgcResizeNone || headerOver) &&
+        info.format == imgcFmtJpeg) {
+      if (targetFormat == imgcFmtJpeg) {
+        out = client.injectJpegMetadata(out, bytes, keepIcc: true);
+      } else if (targetFormat == imgcFmtPng) {
+        out = client.injectPngMetadata(out, bytes, keepIcc: true);
+      }
     }
     if (width <= 0 ||
         height <= 0 ||

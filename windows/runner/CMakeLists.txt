@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14)
-project(runner LANGUAGES CXX)
+project(runner LANGUAGES C CXX)
 
 # Define the application target. To change its name, change BINARY_NAME in the
 # top-level CMakeLists.txt, not the value here, or `flutter run` will no longer
@@ -46,6 +46,7 @@ add_executable(${BINARY_NAME} WIN32
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_orient.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_plan.cpp"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_resample.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_miniz.c"
   "${CMAKE_SOURCE_DIR}/../native/image_convert/internal/imgc_stb.cpp"
   # lot 524: the native save policy ( the rules of the saves with a
   # security incidence live in C++, the rule of Olivier ), linked

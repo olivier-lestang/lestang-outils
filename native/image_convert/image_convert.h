@@ -10,8 +10,7 @@
    Lot 513: the vendored codecs answer real pixels: stb_image ( public
    domain ) decodes JPEG, PNG, BMP, GIF, ICO and TGA, stb_image_write
    encodes JPEG and PNG, the EXIF orientation bakes into the pixels
-   and the re-encode drops everything the decoder ignores ( the
-   sanitisation of the cahier des charges, by construction ).
+   and the re-encode sanitises by construction.
    Lot 518: imgc_encode_rgb answers the realignment: the deskewed
    pixels of the confined worker ride the one encoder of the app,
    the entry the pure Dart encoder of the deskew road retired.
@@ -23,6 +22,12 @@
    capacity BEFORE the pixels: the target dims and a conservative
    output bound, the facade allocates once and the double walk of
    the capacity probe retires.
+   Lot 531: the JPEG to JPEG policy keeps ICC, rights, description
+   and EXIF resolution while GPS, serial numbers, MakerNotes, XMP
+   and C2PA stay out by construction. imgc_inject_jpeg_metadata
+   reapplies that policy after the raw RGB roads of the worker.
+   Lot 532: the JPEG to PNG route keeps the same policy as iCCP,
+   pHYs and eXIf, and miniz answers the PNG DEFLATE stream.
     */
 #ifndef IMAGE_CONVERT_H
 #define IMAGE_CONVERT_H
@@ -107,10 +112,11 @@ typedef struct ImgcProbeResult {
 /* What imgc_convert reads. quality answers 1..100, the import default
    of the cahier des charges is 90. maxSide 0 keeps the native size;
    a page ceiling only ever SHRINKS, the core never upscales. keepIcc
-   is the default: the profile stays; the vendored codecs of the lot
-   513 cannot carry it through a re-encode yet, the pinned
-   libjpeg-turbo and libpng will, the probe answers HAS_ICC so the
-   caller knows what rides the input. */
+   is the default: the profile stays. Since lot 531 the JPEG to JPEG
+   route carries it for real ( APP2 segments reassembled then split
+   again ), the other codecs keep their honest refusal of the lot 513:
+   the probe answers HAS_ICC so the caller knows what rides the
+   input. */
 typedef struct ImgcConvertParams {
   int targetFormat; /* jpeg, png, webp, avif or jxl */
   int quality;      /* 1..100 */
@@ -169,10 +175,12 @@ IMGC_EXPORT int imgc_decode_rgb(const unsigned char* src, int srcLen,
                                 int* width, int* height, int* stride) noexcept;
 
 /* Converts src to the target format. The sanitisation rides the
-   pipeline by construction: everything the decoder ignores never
-   reaches the answer, the bytes after the EOI, the EXIF, the GPS and
-   the embedded thumbnails all drop, the orientation bakes into the
-   pixels and the maxSide only ever shrinks ( the plan ). When dst is
+   pipeline by construction: the bytes after the EOI, GPS positions,
+   serial numbers, MakerNotes, XMP, C2PA and embedded thumbnails
+   never reach the answer. Since lot 531 the JPEG to JPEG route also
+   keeps the policy segments of ICC, rights, description and EXIF
+   resolution. The orientation bakes into the pixels and maxSide
+   only ever shrinks ( the plan ). When dst is
    null and dstCap is 0 the call runs the pipeline, answers the size
    of the encode through *outLen and returns it as a positive count;
    when the buffer is short it answers IMGC_ERR_SHORT_BUFFER and the
@@ -203,6 +211,27 @@ IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
                                 int height, int stride,
                                 const ImgcConvertParams* params,
                                 unsigned char* dst, int dstCap, int* outLen) noexcept;
+
+/* Lot 531: the raw RGB roads of the confined worker encode pixels
+   alone. This export reapplies the metadata policy after that encode:
+   the source JPEG supplies the kept segments and both JPEG headers
+   provide the effective dimensions the EXIF resolution scales from.
+   It never decodes or resamples pixels. When dst is null and dstCap
+   is 0 the call answers the exact capacity of the answer, metadata
+   included; a source without kept metadata answers a copy of jpeg. */
+IMGC_EXPORT int imgc_inject_jpeg_metadata(
+    const unsigned char* jpeg, int jpegLen, const unsigned char* source,
+    int sourceLen, int keepIcc, unsigned char* dst, int dstCap,
+    int* outLen) noexcept;
+
+/* Lot 532: the same policy after a raw RGB PNG encode. The source JPEG
+   supplies iCCP, pHYs and eXIf, both PNG/JPEG headers provide the
+   effective dimensions the resolution scales from. The capacity probe
+   answers the exact total, chunks included. */
+IMGC_EXPORT int imgc_inject_png_metadata(
+    const unsigned char* png, int pngLen, const unsigned char* source,
+    int sourceLen, int keepIcc, unsigned char* dst, int dstCap,
+    int* outLen) noexcept;
 
 /* Lot 530: the pure capacity plan of the raw encode, no pixel walks.
    The caller asks the conservative output bound BEFORE the

@@ -86,6 +86,12 @@ bool avifEncodeRgb(const unsigned char* rgb, int width, int height,
       if (encoder != nullptr) {
         encoder->maxThreads = 1;
         encoder->quality = quality;
+        /* the rapid preset of the tool: speed 8 answers the REALTIME
+           usage of the vendor ( cpu-used 8 ), the default left libaom
+           in its slowest GoodQuality mode and a scan outlived the
+           client timeout. The lossless of the quality 100 stays byte
+           exact at any speed. */
+        encoder->speed = 8;
         avifRWData output = AVIF_DATA_EMPTY;
         if (avifEncoderWrite(encoder, image, &output) == AVIF_RESULT_OK) {
           out->assign(output.data, output.data + output.size);
