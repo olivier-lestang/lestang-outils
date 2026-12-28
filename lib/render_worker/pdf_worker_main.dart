@@ -43,6 +43,17 @@
    asks that remain compute their own fit scale before the ask,
    and the wall of 8192 pixels per side stays the only allocation
    guard of the raster.
+    Lot 615: the wall of the lot 232 read the PAGE the ask lived
+    in even on the crop road: a big map page ( 3600 pt wide )
+    capped every crop ask above 8192 / 3600 = 2.27, the cells of
+    the visible grid above 200 % answered bitmaps at the scale of
+    the cap and their seats painted them at their natural size:
+    the tiles shrank inside their seats and white gaps grew
+    between them with the zoom ( the REGION map read broken from
+    200 %, the A4 pages never crossed the wall ). The wall reads
+    the CROP the ask names now ( ADR 0017 ): the buffer the
+    render owns is the crop alone, an honest ask never walks a
+    silent shrink again.
     */
 /* Lot 235: the text request. The worker answers the full text of
    one page with the rect of every character ( PDF page
@@ -290,13 +301,32 @@ Map<String, dynamic> outlineNodeToMap(PdfOutlineNode n) => {
       'children': [for (final c in n.children) outlineNodeToMap(c)],
     };
 
+/* Lot 615: the wall of the crop asks. The guard of the lot 205
+   read the FULL PAGE: a big map page ( 3600 pt wide ) capped
+   every crop ask above 8192 / 3600 = 2.27 and the tiles of the
+   visible grid landed at the scale of the cap, smaller than
+   their seats ( the white gaps of the zoom above 200 % ). The
+   wall reads the CROP the ask names now: the buffer the render
+   owns is the crop alone ( pdfrx allocates the pixels of the
+   crop, its fullWidth only walks the matrix ), an honest ask
+   keeps its scale, a hostile or stale ask stays bounded at 8192
+   pixels a side. Pure, the test suite walks it. */
+double cropWallOf(double scale, double cropW, double cropH) {
+  var vs = scale;
+  if (cropW > 0 && 8192 / cropW < vs) vs = 8192 / cropW;
+  if (cropH > 0 && 8192 / cropH < vs) vs = 8192 / cropH;
+  return vs;
+}
+
 /* lot 206octier: the render of one sub-region of the page, the
    architecture of the mature readers: the rect walks in display
    points, the scale of the zoom maps it into the pixels of the
    full page, and pdfrx answers the pixels of the crop alone (
-   its fullWidth keeps the scale ). The clamp of the lot 205 stays:
-   a giant zoom never crosses the sane buffer. No dart:math here,
-   two ifs keep the min and the floor of every edge.
+   its fullWidth keeps the scale ). No dart:math here, two ifs
+   keep the min and the floor of every edge.
+   Lot 615: the clamp of the lot 205 read the page and capped the
+   scale of a giant page in silence; the wall walks the crop the
+   ask names now ( cropWallOf ), the buffer the raster owns.
    Lot 206nonier: pdfrx 3.2.0 names its rendered image PdfImage (
    the PdfPageImage of the old docs does not exist ), the answer
    of render is a Future<PdfImage?>. */
@@ -306,9 +336,10 @@ Future<PdfImage?> _renderCrop(PdfPage p, List<double> pts, double scale,
         PdfAnnotationRenderingMode.annotationAndForms}) async {
   final dispW = swap ? p.height : p.width;
   final dispH = swap ? p.width : p.height;
-  var vs = scale;
-  if (dispW > 0 && 8192 / dispW < vs) vs = 8192 / dispW;
-  if (dispH > 0 && 8192 / dispH < vs) vs = 8192 / dispH;
+  /* Lot 615: the wall walks the CROP the ask names, never the
+     page it lives in: the buffer the raster really owns is the
+     crop alone ( ADR 0017 ). */
+  final vs = cropWallOf(scale, pts[2], pts[3]);
   if (vs <= 0) return null;
   final fw = (dispW * vs).round();
   final fh = (dispH * vs).round();
