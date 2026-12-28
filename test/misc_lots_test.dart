@@ -169,6 +169,16 @@ class _lot425ChromeFakeActions implements PdfEditorActions {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+String _renderClientSource() => [
+      'pdf_render_client.dart',
+      'pdf_render_shard.dart',
+      'pdf_render_facade.dart',
+      'pdf_render_reads.dart',
+      'pdf_render_tile_queue.dart',
+    ]
+        .map((name) => File('lib/render_worker/$name').readAsStringSync())
+        .join();
+
 void main() {
   group('Lot 423 ribbon strip', () {
     // original file: pdf_ribbon_strip_lot423_test.dart
@@ -711,7 +721,7 @@ void main() {
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final docs = File('docs/ffi-robustesse.md').readAsStringSync();
       final client =
-          File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+          _renderClientSource();
       final bundle =
           File('lib/core/os_sandbox/src/sandbox_bundle.dart').readAsStringSync();
 
@@ -1235,7 +1245,7 @@ void main() {
        the full upright page alone, and the bitmap of the channel
        answers its header before anything reads it. */
     final facade =
-        File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+        _renderClientSource();
 
     test('the dpi of a native tile ask walks the scale alone', () {
       expect(nativeTileDpiOf(1.0), 72);
@@ -1325,7 +1335,7 @@ void main() {
        macOS. The pool keeps the reads, the tiles of the locked documents
        leave it. */
     final facade =
-        File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+        _renderClientSource();
 
     test('the request carries the secret only when the document asks', () {
       const bare = MacosWorkerRenderRequest(path: '/tmp/document.pdf');

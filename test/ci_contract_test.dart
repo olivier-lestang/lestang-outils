@@ -9,6 +9,16 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
+String _renderClientSource() => [
+      'pdf_render_client.dart',
+      'pdf_render_shard.dart',
+      'pdf_render_facade.dart',
+      'pdf_render_reads.dart',
+      'pdf_render_tile_queue.dart',
+    ]
+        .map((name) => File('lib/render_worker/$name').readAsStringSync())
+        .join();
+
 void main() {
   group('Lot 531', () {
     // original file: ci_lot531_test.dart
@@ -3466,7 +3476,7 @@ void main() {
         File('lib/core/os_sandbox/src/macos_worker_client.dart')
             .readAsStringSync();
     final facade =
-        File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+        _renderClientSource();
     final ocrWorker =
         File('lib/pdf_editor/ocr/ocr_worker_main.dart').readAsStringSync();
     final adr =
@@ -3551,7 +3561,7 @@ void main() {
         File('lib/core/os_sandbox/src/macos_worker_client.dart')
             .readAsStringSync();
     final facade =
-        File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+        _renderClientSource();
     final adr =
         File('docs/adr/0013-macos-app-sandbox-backend-gate.md')
             .readAsStringSync();
@@ -3628,7 +3638,7 @@ void main() {
           File('lib/core/os_sandbox/src/macos_worker_client.dart')
               .readAsStringSync();
       final facade =
-          File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+          _renderClientSource();
       final adr =
           File('docs/adr/0013-macos-app-sandbox-backend-gate.md')
               .readAsStringSync();
@@ -3710,7 +3720,7 @@ void main() {
           File('lib/core/os_sandbox/src/macos_worker_client.dart')
               .readAsStringSync();
       final facade =
-          File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+          _renderClientSource();
       final adr =
           File('docs/adr/0013-macos-app-sandbox-backend-gate.md')
               .readAsStringSync();
@@ -3787,7 +3797,7 @@ void main() {
           File('lib/core/os_sandbox/src/macos_worker_client.dart')
               .readAsStringSync();
       final facade =
-          File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+          _renderClientSource();
       final adr =
           File('docs/adr/0013-macos-app-sandbox-backend-gate.md')
               .readAsStringSync();
@@ -3863,7 +3873,7 @@ void main() {
           File('lib/core/os_sandbox/src/macos_worker_client.dart')
               .readAsStringSync();
       final facade =
-          File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+          _renderClientSource();
       final cryptCore =
           File('native/pdf_crypt/pdf_crypt_native.cpp').readAsStringSync();
       final cryptHeader =
@@ -4008,7 +4018,7 @@ void main() {
           File('lib/core/os_sandbox/src/macos_worker_client.dart')
               .readAsStringSync();
       final facade =
-          File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+          _renderClientSource();
       final twin =
           File('test/pdf_signature_test.dart').readAsStringSync();
       final misc = File('test/misc_lots_test.dart').readAsStringSync();
@@ -4304,8 +4314,7 @@ void main() {
           .readAsStringSync();
       final protocol = File('lib/render_worker/pdf_worker_protocol.dart')
           .readAsStringSync();
-      final facade = File('lib/render_worker/pdf_render_client.dart')
-          .readAsStringSync();
+      final facade = _renderClientSource();
       final workerMain = File('lib/render_worker/pdf_worker_main.dart')
           .readAsStringSync();
       final macosClient =
@@ -4427,7 +4436,7 @@ void main() {
     final machineProfile =
         File('lib/core/machine_profile.dart').readAsStringSync();
     final pool =
-        File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+        _renderClientSource();
     final settings =
         File('lib/features/tools/settings.dart').readAsStringSync();
     final machinePanel =
@@ -4497,7 +4506,7 @@ void main() {
         File('lib/core/os_sandbox/src/macos_worker_client.dart')
             .readAsStringSync();
     final facade =
-        File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+        _renderClientSource();
     final adr = File('docs/adr/0013-macos-app-sandbox-backend-gate.md')
         .readAsStringSync();
     final readme = File('native/worker/README.md').readAsStringSync();
