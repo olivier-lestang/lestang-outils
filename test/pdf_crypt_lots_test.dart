@@ -24,6 +24,15 @@ import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 import 'package:lestang_outils/pdf_editor/ui/doctabs/doc_tabs.dart';
 import 'package:lestang_outils/render_worker/pdf_worker_main.dart' show pdfiumHopeless;
 
+String _pdfWorkerMainSource() {
+  final source =
+      File('lib/render_worker/pdf_worker_main.dart').readAsStringSync();
+  return source.replaceFirstMapped(
+    "part 'pdf_worker_handle.dart';\n",
+    (_) => File('lib/render_worker/pdf_worker_handle.dart').readAsStringSync(),
+  );
+}
+
 ffi.Pointer<ffi.Uint8> _bytes(List<int> values) {
   final pointer = malloc<ffi.Uint8>(values.length);
   pointer.asTypedList(values.length).setAll(0, values);
@@ -1677,7 +1686,7 @@ void main() {
       final binding =
           _read('lib/features/pdf_crypt/infrastructure/crypt_primitives_native.dart') +
           _read('lib/features/pdf_crypt/infrastructure/crypt_native_session.dart');
-      final worker = _read('lib/render_worker/pdf_worker_main.dart');
+      final worker = _pdfWorkerMainSource();
 
       test('the Dart codes are the constants of the header', () {
         final defs = RegExp(r'#define PDFC_SCHEME_([A-Z0-9_]+) (\d+)')
