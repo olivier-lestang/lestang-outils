@@ -30,13 +30,13 @@ explicit Squeeze graph diagnostic:
 | --- | --- | --- |
 | `winml-cpu-fp32` | existing FP32 det/rec | FP32 |
 | `winml-gpu-fp16-io32` | existing `_fp16.onnx` det/rec | FP32 |
-| `winml-gpu-fp16-io16` | new `_fp16_io16.onnx` det/rec | FP16 |
 | `winml-gpu-fp16-squeeze` | copied Squeeze diagnostic rec model | FP32 |
 
-The third row is the explicit **without the correct boundary method**
-control. It is not a claim that the existing FP16 assets are wrong. The
-control files must be new diagnostic assets; the existing assets and the
-production pins are not replaced.
+The io16 control row is gone with lot 617: the corpus of the 28/12
+kept io32 as the only FP16 frontier of the engine, the `_fp16_io16.onnx`
+files left `assets/ocr` with the other dead variants. The control files
+must be new diagnostic assets; the existing assets and the production
+pins are not replaced.
 
 ## Convert without overwriting assets
 
@@ -58,19 +58,9 @@ python tools/ocr_bench/convert_fp16.py `
   --io-types fp32 --report (Join-Path $out 'det_fp32_io.json')
 
 python tools/ocr_bench/convert_fp16.py `
-  assets/ocr/ppocrv6_small_det.onnx `
-  (Join-Path $out 'ppocrv6_small_det_fp16_io16.onnx') `
-  --io-types fp16 --report (Join-Path $out 'det_fp16_io.json')
-
-python tools/ocr_bench/convert_fp16.py `
   assets/ocr/ppocrv6_small_rec.onnx `
   (Join-Path $out 'ppocrv6_small_rec_fp16.onnx') `
   --io-types fp32 --report (Join-Path $out 'rec_fp32_io.json')
-
-python tools/ocr_bench/convert_fp16.py `
-  assets/ocr/ppocrv6_small_rec.onnx `
-  (Join-Path $out 'ppocrv6_small_rec_fp16_io16.onnx') `
-  --io-types fp16 --report (Join-Path $out 'rec_fp16_io.json')
 ```
 
 The script refuses to overwrite an existing output unless `--force` is
@@ -94,7 +84,7 @@ The GPU variant is selected with `-GpuVariant` (default `io32`):
 
 ```powershell
 .\tools\ocr_bench\run.ps1 -Doc "a.pdf" -GpuDevice 1 -GpuVariant io32
-.\tools\ocr_bench\run.ps1 -Doc "a.pdf" -GpuDevice 1 -GpuVariant io16 -NoBuild
+.\tools\ocr_bench\run.ps1 -Doc "a.pdf" -GpuDevice 1 -GpuVariant io32
 ```
 
 For the real-page Squeeze diagnostic, use the grouped script from the
@@ -182,12 +172,11 @@ fields remain null, and `gpu-samples.jsonl` remains a separate system-wide
 diagnostic.
 
 OCR_BENCH_GPU_VARIANT selects the diagnostic GPU assets in the confined
-worker. io32 keeps the existing FP32-I/O assets and behavior. io16 selects
-the committed FP16-I/O control models. squeeze selects the explicitly copied
-and digest-verified diagnostic recognition graph with the FP32-I/O detector.
-The native benchmark bridge converts float inputs to the graph FP16 boundary
-and FP16 outputs back to float only for these diagnostic variants. Reports
-label the hypothesis `gpu_fp16_io32`, `gpu_fp16_io16`, or `gpu_fp16_squeeze`,
+worker. io32 keeps the existing FP32-I/O assets and behavior. squeeze
+selects the explicitly copied and digest-verified diagnostic recognition
+graph with the FP32-I/O detector. The io16 control models are gone with
+lot 617, a removed variant reads io32 like any untold value. Reports
+label the hypothesis `gpu_fp16_io32` or `gpu_fp16_squeeze`,
 and benchmark provider JSON includes the graph I/O element types.
 
 ## CI artifact

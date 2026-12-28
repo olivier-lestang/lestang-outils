@@ -86,11 +86,10 @@ OcrBenchConfig? ocrBenchConfig(Map<String, String> env) {
   final parsedGpuDevice = _ocrBenchInt(env, 'OCR_BENCH_GPU_DEVICE', 1);
   final parsedMemoryMb = _ocrBenchInt(env, 'OCR_BENCH_MEMORY_MB', 0);
   final requestedGpuVariant = env['OCR_BENCH_GPU_VARIANT'];
-  final gpuVariant = requestedGpuVariant == 'io16'
-      ? 'io16'
-      : requestedGpuVariant == 'squeeze'
-          ? 'squeeze'
-          : 'io32';
+  /* Lot 617: the io16 control assets are gone, squeeze is the only
+     named variant beyond the io32 default. */
+  final gpuVariant =
+      requestedGpuVariant == 'squeeze' ? 'squeeze' : 'io32';
   final requestedGpuRecModel = env['OCR_BENCH_REC_MODEL']?.trim();
   return OcrBenchConfig(
     doc: doc.trim(),

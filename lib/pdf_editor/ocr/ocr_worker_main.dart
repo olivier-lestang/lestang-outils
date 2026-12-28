@@ -223,9 +223,7 @@ class _OcrWorkerContext {
     required this.inDir,
     required this.outDir,
     required String? requestedBenchmarkGpuVariant,
-  }) : ocrBenchmarkGpuVariant = requestedBenchmarkGpuVariant == 'io16'
-            ? 'io16'
-            : requestedBenchmarkGpuVariant == 'squeeze'
+  }) : ocrBenchmarkGpuVariant = requestedBenchmarkGpuVariant == 'squeeze'
                 ? 'squeeze'
                 : 'io32';
 
@@ -338,9 +336,9 @@ Future<void> runOcrWorker(List<String> args) async {
   }
 
   /* The diagnostic GPU variant is process-wide: io32 keeps the existing
-     FP32-I/O assets, io16 selects the FP16-I/O control models, and squeeze
-     selects the explicitly copied diagnostic graph rewrite. Production OCR
-     never reads this variable. */
+     FP32-I/O assets and squeeze selects the explicitly copied diagnostic
+     graph rewrite. The io16 control models are gone with lot 617.
+     Production OCR never reads this variable. */
   final requestedBenchmarkGpuVariant =
       Platform.environment['OCR_BENCH_GPU_VARIANT'];
 
