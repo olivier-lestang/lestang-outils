@@ -1,0 +1,199 @@
+## the medians of the real durations (2026-12-28)
+
+- artifacts walked: 120
+- files answered: 85
+- environments: 102
+  - 9800X3D-WSL-1 (Linux/X64): 53 files, 470.2 s of medians
+  - 9800X3D-WSL-2 (Linux/X64): 34 files, 392.1 s of medians
+  - 9800X3D-WSL-3 (Linux/X64): 27 files, 357.2 s of medians
+  - 9800X3D-WSL-4 (Linux/X64): 41 files, 419.2 s of medians
+  - 9800X3D-WSL-5 (Linux/X64): 49 files, 410.4 s of medians
+  - 9800X3D-WSL-6 (Linux/X64): 24 files, 293.3 s of medians
+  - GitHub Actions 1000008150 (Linux/X64): 7 files, 18.4 s of medians
+  - GitHub Actions 1000008151 (Linux/X64): 12 files, 50.8 s of medians
+  - GitHub Actions 1000008152 (Linux/X64): 17 files, 45.9 s of medians
+  - GitHub Actions 1000008153 (Linux/X64): 16 files, 47.0 s of medians
+  - GitHub Actions 1000008155 (Linux/X64): 15 files, 39.4 s of medians
+  - GitHub Actions 1000008156 (Linux/X64): 17 files, 42.7 s of medians
+  - GitHub Actions 1000008196 (Linux/X64): 17 files, 41.1 s of medians
+  - GitHub Actions 1000008197 (Linux/X64): 12 files, 47.4 s of medians
+  - GitHub Actions 1000008198 (Linux/X64): 17 files, 53.6 s of medians
+  - GitHub Actions 1000008199 (Linux/X64): 16 files, 52.6 s of medians
+  - GitHub Actions 1000008200 (Linux/X64): 15 files, 42.6 s of medians
+  - GitHub Actions 1000008201 (Linux/X64): 7 files, 21.8 s of medians
+  - GitHub Actions 1000008223 (Linux/X64): 16 files, 64.9 s of medians
+  - GitHub Actions 1000008224 (Linux/X64): 12 files, 53.9 s of medians
+  - GitHub Actions 1000008225 (Linux/X64): 17 files, 41.8 s of medians
+  - GitHub Actions 1000008227 (Linux/X64): 7 files, 19.4 s of medians
+  - GitHub Actions 1000008228 (Linux/X64): 17 files, 39.4 s of medians
+  - GitHub Actions 1000008229 (Linux/X64): 15 files, 37.9 s of medians
+  - GitHub Actions 1000008251 (Linux/X64): 17 files, 49.1 s of medians
+  - GitHub Actions 1000008252 (Linux/X64): 12 files, 49.5 s of medians
+  - GitHub Actions 1000008253 (Linux/X64): 15 files, 30.7 s of medians
+  - GitHub Actions 1000008254 (Linux/X64): 7 files, 17.6 s of medians
+  - GitHub Actions 1000008256 (Linux/X64): 17 files, 39.3 s of medians
+  - GitHub Actions 1000008257 (Linux/X64): 16 files, 52.7 s of medians
+  - GitHub Actions 1000008276 (Linux/X64): 16 files, 49.6 s of medians
+  - GitHub Actions 1000008277 (Linux/X64): 7 files, 21.7 s of medians
+  - GitHub Actions 1000008278 (Linux/X64): 15 files, 43.5 s of medians
+  - GitHub Actions 1000008279 (Linux/X64): 17 files, 33.2 s of medians
+  - GitHub Actions 1000008280 (Linux/X64): 17 files, 54.5 s of medians
+  - GitHub Actions 1000008281 (Linux/X64): 12 files, 58.8 s of medians
+  - GitHub Actions 1000008333 (Linux/X64): 15 files, 39.2 s of medians
+  - GitHub Actions 1000008336 (Linux/X64): 17 files, 49.7 s of medians
+  - GitHub Actions 1000008337 (Linux/X64): 16 files, 62.3 s of medians
+  - GitHub Actions 1000008338 (Linux/X64): 7 files, 23.6 s of medians
+  - GitHub Actions 1000008339 (Linux/X64): 17 files, 44.3 s of medians
+  - GitHub Actions 1000008340 (Linux/X64): 12 files, 59.6 s of medians
+  - GitHub Actions 1000008445 (Linux/X64): 7 files, 16.8 s of medians
+  - GitHub Actions 1000008446 (Linux/X64): 17 files, 45.5 s of medians
+  - GitHub Actions 1000008447 (Linux/X64): 15 files, 31.2 s of medians
+  - GitHub Actions 1000008448 (Linux/X64): 12 files, 58.3 s of medians
+  - GitHub Actions 1000008452 (Linux/X64): 17 files, 49.0 s of medians
+  - GitHub Actions 1000008453 (Linux/X64): 16 files, 65.1 s of medians
+  - GitHub Actions 1000008472 (Linux/X64): 12 files, 60.6 s of medians
+  - GitHub Actions 1000008474 (Linux/X64): 17 files, 38.1 s of medians
+  - GitHub Actions 1000008475 (Linux/X64): 16 files, 46.9 s of medians
+  - GitHub Actions 1000008479 (Linux/X64): 7 files, 19.8 s of medians
+  - GitHub Actions 1000008480 (Linux/X64): 15 files, 34.6 s of medians
+  - GitHub Actions 1000008481 (Linux/X64): 17 files, 47.6 s of medians
+  - GitHub Actions 1000008512 (Linux/X64): 7 files, 21.4 s of medians
+  - GitHub Actions 1000008516 (Linux/X64): 16 files, 62.9 s of medians
+  - GitHub Actions 1000008517 (Linux/X64): 12 files, 47.0 s of medians
+  - GitHub Actions 1000008518 (Linux/X64): 17 files, 53.2 s of medians
+  - GitHub Actions 1000008519 (Linux/X64): 17 files, 45.2 s of medians
+  - GitHub Actions 1000008520 (Linux/X64): 15 files, 41.9 s of medians
+  - GitHub Actions 1000008542 (Linux/X64): 15 files, 42.2 s of medians
+  - GitHub Actions 1000008543 (Linux/X64): 16 files, 64.8 s of medians
+  - GitHub Actions 1000008544 (Linux/X64): 17 files, 40.5 s of medians
+  - GitHub Actions 1000008546 (Linux/X64): 17 files, 36.6 s of medians
+  - GitHub Actions 1000008547 (Linux/X64): 7 files, 17.5 s of medians
+  - GitHub Actions 1000008548 (Linux/X64): 12 files, 59.6 s of medians
+  - GitHub Actions 1000008571 (Linux/X64): 16 files, 59.8 s of medians
+  - GitHub Actions 1000008572 (Linux/X64): 15 files, 42.1 s of medians
+  - GitHub Actions 1000008573 (Linux/X64): 17 files, 47.2 s of medians
+  - GitHub Actions 1000008574 (Linux/X64): 12 files, 59.0 s of medians
+  - GitHub Actions 1000008575 (Linux/X64): 7 files, 21.7 s of medians
+  - GitHub Actions 1000008576 (Linux/X64): 17 files, 46.6 s of medians
+  - GitHub Actions 1000008600 (Linux/X64): 17 files, 41.3 s of medians
+  - GitHub Actions 1000008603 (Linux/X64): 12 files, 48.7 s of medians
+  - GitHub Actions 1000008604 (Linux/X64): 15 files, 39.0 s of medians
+  - GitHub Actions 1000008605 (Linux/X64): 7 files, 18.7 s of medians
+  - GitHub Actions 1000008606 (Linux/X64): 17 files, 56.1 s of medians
+  - GitHub Actions 1000008607 (Linux/X64): 16 files, 50.0 s of medians
+  - GitHub Actions 1000008668 (Linux/X64): 17 files, 42.8 s of medians
+  - GitHub Actions 1000008673 (Linux/X64): 12 files, 61.3 s of medians
+  - GitHub Actions 1000008676 (Linux/X64): 15 files, 35.6 s of medians
+  - GitHub Actions 1000008677 (Linux/X64): 7 files, 17.6 s of medians
+  - GitHub Actions 1000008678 (Linux/X64): 17 files, 33.1 s of medians
+  - GitHub Actions 1000008679 (Linux/X64): 16 files, 63.5 s of medians
+  - GitHub Actions 1000008713 (Linux/X64): 12 files, 56.9 s of medians
+  - GitHub Actions 1000008714 (Linux/X64): 16 files, 47.1 s of medians
+  - GitHub Actions 1000008715 (Linux/X64): 15 files, 42.4 s of medians
+  - GitHub Actions 1000008716 (Linux/X64): 17 files, 40.0 s of medians
+  - GitHub Actions 1000008717 (Linux/X64): 17 files, 42.3 s of medians
+  - GitHub Actions 1000008718 (Linux/X64): 7 files, 18.9 s of medians
+  - GitHub Actions 1000008742 (Linux/X64): 16 files, 52.3 s of medians
+  - GitHub Actions 1000008743 (Linux/X64): 17 files, 46.8 s of medians
+  - GitHub Actions 1000008744 (Linux/X64): 12 files, 58.2 s of medians
+  - GitHub Actions 1000008745 (Linux/X64): 7 files, 19.8 s of medians
+  - GitHub Actions 1000008748 (Linux/X64): 17 files, 43.7 s of medians
+  - GitHub Actions 1000008749 (Linux/X64): 15 files, 33.2 s of medians
+  - GitHub Actions 1000008767 (Linux/X64): 12 files, 58.7 s of medians
+  - GitHub Actions 1000008770 (Linux/X64): 15 files, 39.2 s of medians
+  - GitHub Actions 1000008771 (Linux/X64): 17 files, 38.5 s of medians
+  - GitHub Actions 1000008772 (Linux/X64): 16 files, 64.4 s of medians
+  - GitHub Actions 1000008773 (Linux/X64): 17 files, 55.0 s of medians
+  - GitHub Actions 1000008774 (Linux/X64): 7 files, 17.6 s of medians
+
+| file | tcs | median ms | ms per tcs | runs |
+|------|-----|-----------|------------|------|
+| visible_page_test.dart | 10.38 | 16210 | 1561.7 | 4 |
+| pdf_editor_test.dart | 254.83 | 16042 | 62.9 | 20 |
+| pdf_crypt_lots_test.dart | 96.62 | 13491 | 139.6 | 20 |
+| image_convert_lots_test.dart | 94.56 | 12806 | 135.4 | 20 |
+| pdf_open_test.dart | 19.29 | 12686 | 657.6 | 20 |
+| pdf_ribbon_test.dart | 40.67 | 11629 | 285.9 | 20 |
+| pdf_save_test.dart | 17.50 | 11374 | 649.9 | 20 |
+| pdf_lots_test.dart | 209.39 | 11066 | 52.9 | 20 |
+| pdf_skeleton_test.dart | 27.32 | 10656 | 390.0 | 20 |
+| pdf_comment_test.dart | 57.63 | 9850 | 170.9 | 20 |
+| misc_lots_test.dart | 106.20 | 9694 | 91.3 | 20 |
+| pdf_ocr_lots_test.dart | 255.89 | 9003 | 35.2 | 20 |
+| ci_contract_test.dart | 415.70 | 8494 | 20.4 | 20 |
+| pdf_rotate_marks_test.dart | 16.65 | 7756 | 465.8 | 20 |
+| pdf_pages_test.dart | 14.64 | 7458 | 509.5 | 20 |
+| net_test.dart | 27.74 | 7368 | 265.6 | 20 |
+| pdf_sandbox_sweep_test.dart | 8.30 | 6908 | 832.2 | 20 |
+| window_test.dart | 25.67 | 6108 | 237.9 | 20 |
+| pdf_annots_test.dart | 15.49 | 5984 | 386.3 | 20 |
+| pdf_text_strings_test.dart | 13.54 | 5907 | 436.3 | 20 |
+| pdf_chrome_test.dart | 13.77 | 3429 | 249.0 | 20 |
+| dialogs_test.dart | 31.27 | 3308 | 105.8 | 20 |
+| shared_progress_dialog_test.dart | 2.43 | 2838 | 1167.9 | 20 |
+| frame_time_test.dart | 8.84 | 2814 | 318.3 | 20 |
+| pdf_ocr_test.dart | 27.20 | 2668 | 98.1 | 20 |
+| favicon_test.dart | 28.69 | 2384 | 83.1 | 20 |
+| pdf_fonts_test.dart | 24.07 | 2348 | 97.6 | 20 |
+| pdf_server_toast_test.dart | 3.25 | 2238 | 688.5 | 20 |
+| pdf_doc_test.dart | 53.50 | 2068 | 38.7 | 20 |
+| pdf_realign_test.dart | 13.51 | 1780 | 131.8 | 20 |
+| editor_language_menu_test.dart | 9.48 | 1744 | 183.9 | 20 |
+| scroll_area_test.dart | 6.81 | 1700 | 249.6 | 20 |
+| worker_test.dart | 12.29 | 1696 | 138.0 | 20 |
+| client_start_gate_test.dart | 7.27 | 1608 | 221.1 | 20 |
+| realign_progress_dialog_test.dart | 5.40 | 1596 | 295.6 | 20 |
+| side_panel_test.dart | 11.56 | 1578 | 136.5 | 20 |
+| pdf_ocr_winml_config_test.dart | 8.54 | 1566 | 183.4 | 20 |
+| fit_text_test.dart | 13.01 | 1482 | 113.9 | 20 |
+| power_battery_test.dart | 5.49 | 1457 | 265.4 | 20 |
+| pdf_ocr_production_ab_test.dart | 9.53 | 1288 | 135.1 | 20 |
+| pdf_permissions_test.dart | 8.06 | 1242 | 154.2 | 20 |
+| app_integrity_test.dart | 9.95 | 1224 | 123.0 | 20 |
+| native_buffer_test.dart | 13.54 | 1212 | 89.5 | 20 |
+| pdf_tile_cache_test.dart | 6.78 | 1208 | 178.1 | 20 |
+| category_registry_test.dart | 3.45 | 1194 | 345.9 | 20 |
+| pdf_crypt_test.dart | 55.30 | 1136 | 20.5 | 20 |
+| pdf_write_lock_test.dart | 4.47 | 1119 | 250.3 | 20 |
+| respawn_policy_test.dart | 7.94 | 1094 | 137.8 | 20 |
+| disk_test.dart | 5.56 | 1061 | 190.8 | 20 |
+| pdf_default_test.dart | 15.47 | 1039 | 67.2 | 20 |
+| render_ask_test.dart | 25.02 | 1033 | 41.3 | 20 |
+| pdf_pool_policy_test.dart | 19.20 | 998 | 52.0 | 20 |
+| pdf_client_flight_test.dart | 5.66 | 988 | 174.6 | 20 |
+| numerals_test.dart | 4.41 | 976 | 221.3 | 20 |
+| pdf_reading_test.dart | 29.35 | 970 | 33.1 | 20 |
+| pdf_mark_annots_test.dart | 5.49 | 962 | 175.3 | 20 |
+| l10n_keys_test.dart | 5.39 | 900 | 167.0 | 20 |
+| pdf_selection_test.dart | 3.61 | 874 | 242.0 | 20 |
+| image_edge_test.dart | 6.77 | 818 | 120.8 | 20 |
+| pdf_marks_test.dart | 32.02 | 812 | 25.4 | 20 |
+| dialog_style_test.dart | 5.71 | 812 | 142.1 | 20 |
+| text_encoding_cjk_test.dart | 10.68 | 808 | 75.7 | 20 |
+| pdf_stamper_test.dart | 19.36 | 786 | 40.6 | 20 |
+| editor_launcher_test.dart | 9.51 | 772 | 81.1 | 20 |
+| os_sandbox_test.dart | 20.67 | 764 | 36.9 | 20 |
+| pdf_highlight_test.dart | 2.45 | 762 | 310.8 | 20 |
+| security_log_test.dart | 11.11 | 744 | 67.0 | 20 |
+| diagnostics_test.dart | 8.90 | 741 | 83.3 | 20 |
+| pdf_compress_test.dart | 3.89 | 724 | 186.0 | 20 |
+| page_type_repair_test.dart | 10.66 | 722 | 67.7 | 20 |
+| pdf_image_test.dart | 8.66 | 715 | 82.6 | 20 |
+| browser_import_test.dart | 5.15 | 711 | 138.1 | 20 |
+| pdf_names_test.dart | 4.28 | 708 | 165.5 | 20 |
+| pdf_signature_test.dart | 7.90 | 706 | 89.4 | 20 |
+| pdf_pdfa_test.dart | 14.06 | 704 | 50.0 | 20 |
+| taskbar_menu_test.dart | 5.57 | 658 | 118.0 | 20 |
+| machine_profile_test.dart | 18.28 | 645 | 35.3 | 20 |
+| launch_modes_test.dart | 13.01 | 643 | 49.4 | 20 |
+| pixel_snap_test.dart | 9.01 | 626 | 69.4 | 20 |
+| pdf_print_test.dart | 5.51 | 625 | 113.4 | 20 |
+| pdf_ocr_bench_test.dart | 8.53 | 624 | 73.2 | 20 |
+| pdf_worker_protocol_test.dart | 11.92 | 612 | 51.4 | 20 |
+| prefs_test.dart | 9.87 | 598 | 60.5 | 20 |
+| page_text_test.dart | 5.78 | 582 | 100.6 | 20 |
+| linux_worker_client_test.dart | 4.79 | 564 | 117.8 | 20 |
+
+The plan of the shards stays on the static score: the medians tell
+what the machines actually answered, a human decides the day the
+plan walks on the real clocks ( --weights feeds shard_plan.py ).
