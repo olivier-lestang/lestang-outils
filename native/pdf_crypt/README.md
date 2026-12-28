@@ -1,7 +1,7 @@
 # native/pdf_crypt ( the cryptography core, the lots 367 to 496 )
 
 The native cryptography of the crypt panel: one self-contained
-C++ file, no external library, every primitive of the standard
+C++ translation unit, no external library, every primitive of the standard
 security handler of a PDF in the open, so an audit reads it line
 by line. MD5 ( RFC 1321 ), SHA-256/384/512 ( FIPS 180-4 ), RC4
 and AES 128/192/256 ( FIPS-197, the S-box built through the
@@ -11,9 +11,16 @@ multiplicative inverse of GF(2^8) ) in raw block and CBC.
 
     native/pdf_crypt/
       pdf_crypt_native.h / .cpp   the core and its C ABI ( PDFC_EXPORT )
+      pdf_crypt_native/           documented textual fragments of the .cpp
       pdf_crypt_smoke.cpp         the deterministic smoke, the test vectors
       pdfc_inflate_fuzz.cpp       the inflate against zlib itself ( lot 432 )
       pdfc_profile.cpp            the profile of the whole-file pass ( lot 447 )
+
+`pdf_crypt_native.cpp` remains the only core translation unit. It textually
+includes the eleven `.inc` fragments at their original positions, preserving
+the anonymous namespaces, conditional compilation, exports and `__func__`
+uses. The fragments are not standalone sources and must not be added separately
+to CMake or Xcode. Each fragment header documents its role and inclusion scope.
 
 ## The contract
 
