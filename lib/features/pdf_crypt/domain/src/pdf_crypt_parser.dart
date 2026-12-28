@@ -2,7 +2,8 @@ part of '../pdf_crypt.dart';
 
 /* Module: the bounded recursive-descent parser of PDF dictionaries.
    This shared-library part keeps the private parser encapsulated while
-   the entry point retains the public crypt domain API. */
+   the entry point retains the public crypt domain API. Source-contract
+   tests read the entry point and this part as one logical library. */
 
 /* ---------------------------------------------------------------- *
  *  The small dictionary parser of the skeleton.                   *
