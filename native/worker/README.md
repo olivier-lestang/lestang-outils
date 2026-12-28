@@ -23,6 +23,21 @@ authorization only permits an adapter to be called; it does not execute a job.
 Missing memory or process capabilities produce distinct refusal codes and
 never cause a fallback.
 
+## Entry-point fragments
+
+`main.cpp` remains the only worker entry translation unit. It textually
+includes the documented `.inc` fragments in `main/` at their original
+positions, so the anonymous namespace, the Apple platform conditional and the
+`main()` wrapper keep their original scope. The fragments are not standalone
+translation units and must not be added as separate sources to CMake or Xcode.
+
+The `core`, `docinfo`, `crypt_parser`, `signature` and `image_params` fragments
+cover the portable helpers. The `image_apple`, `render_apple`,
+`structure_apple` and `process_apple` fragments cover the Apple routes. Inside
+`main()`, `entry_platform`, `self_test` and `dispatch` preserve the platform
+dispatch, the built-in self-test statements and the request dispatch in that
+order. Each fragment header states its role and inclusion context.
+
 ## Linux production worker target (lot 577)
 
 The real `linux/runner/CMakeLists.txt` builds `LestangPdfEditorWorker` with

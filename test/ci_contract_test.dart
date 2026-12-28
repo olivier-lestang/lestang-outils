@@ -19,6 +19,31 @@ String _renderClientSource() => [
         .map((name) => File('lib/render_worker/$name').readAsStringSync())
         .join();
 
+String _workerMainSource() {
+  var source = File('native/worker/main.cpp').readAsStringSync();
+  const fragments = [
+    'core',
+    'docinfo',
+    'crypt_parser',
+    'signature',
+    'image_params',
+    'image_apple',
+    'render_apple',
+    'structure_apple',
+    'process_apple',
+    'entry_platform',
+    'self_test',
+    'dispatch',
+  ];
+  for (final fragment in fragments) {
+    source = source.replaceFirstMapped(
+      '#include "main/$fragment.inc"\n',
+      (_) => File('native/worker/main/$fragment.inc').readAsStringSync(),
+    );
+  }
+  return source;
+}
+
 void main() {
   group('Lot 531', () {
     // original file: ci_lot531_test.dart
@@ -1761,7 +1786,7 @@ void main() {
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final limits = File('native/common/resource_limits.h').readAsStringSync();
-      final launcher = File('native/worker/main.cpp').readAsStringSync();
+      final launcher = _workerMainSource();
       final sandbox = File('linux/runner/sandbox/sandbox.cpp').readAsStringSync();
       final backend =
           File('linux/runner/sandbox/sandbox_job_backend.cpp').readAsStringSync();
@@ -1799,7 +1824,7 @@ void main() {
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final limits = File('native/common/resource_limits.h').readAsStringSync();
-      final launcher = File('native/worker/main.cpp').readAsStringSync();
+      final launcher = _workerMainSource();
       final sandbox = File('linux/runner/sandbox/sandbox.cpp').readAsStringSync();
       final backend =
           File('linux/runner/sandbox/sandbox_job_backend.cpp').readAsStringSync();
@@ -1905,7 +1930,7 @@ void main() {
        * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
-      final launcher = File('native/worker/main.cpp').readAsStringSync();
+      final launcher = _workerMainSource();
 
       test('the worker self-test exercises CLI and request limits', () {
         expect(launcher, contains('ParseNonNegative("0", &parsed)'));
@@ -2025,7 +2050,7 @@ void main() {
        * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
-      final workerMain = File('native/worker/main.cpp').readAsStringSync();
+      final workerMain = _workerMainSource();
       final readme = File('native/worker/README.md').readAsStringSync();
       final adr = File('docs/adr/0005-windows-worker-self-test.md').readAsStringSync();
 
@@ -2085,7 +2110,7 @@ void main() {
        * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
-      final workerMain = File('native/worker/main.cpp').readAsStringSync();
+      final workerMain = _workerMainSource();
       final readme = File('native/worker/README.md').readAsStringSync();
 
       test('the standalone self-test covers the remaining limit validation', () {
@@ -2138,7 +2163,7 @@ void main() {
        * SPDX-License-Identifier: MIT. */
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
-      final launcher = File('native/worker/main.cpp').readAsStringSync();
+      final launcher = _workerMainSource();
       final windows =
           File('windows/worker/CMakeLists.txt').readAsStringSync();
       final network =
@@ -2569,7 +2594,7 @@ void main() {
       final app = File('linux/runner/my_application.cc').readAsStringSync();
       final launcher =
           File('linux/runner/worker_launcher.cpp').readAsStringSync();
-      final workerMain = File('native/worker/main.cpp').readAsStringSync();
+      final workerMain = _workerMainSource();
       final callbacks = File('native/worker/job_callback.cpp').readAsStringSync();
       final client =
           File('lib/core/os_sandbox/src/linux_worker_client.dart').readAsStringSync();
@@ -3148,7 +3173,7 @@ void main() {
        App Sandbox, the supervisor proves the wall clock, and the ceiling
        pin walks to 311-609. */
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
-    final worker = File('native/worker/main.cpp').readAsStringSync();
+    final worker = _workerMainSource();
     final service = File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
     final supervisor = File('macos/XPCCommon/ProcessTreeSupervisor.swift').readAsStringSync();
 
@@ -3193,7 +3218,7 @@ void main() {
        stays a separate decision. The ceiling pin walks to 311-609. */
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     final script = File('tools/ci/test_macos_xpc.sh').readAsStringSync();
-    final worker = File('native/worker/main.cpp').readAsStringSync();
+    final worker = _workerMainSource();
     final service = File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
     final appDelegate =
         File('macos/Runner/AppDelegate.swift').readAsStringSync();
@@ -3260,7 +3285,7 @@ void main() {
        its own gate. The ceiling pin walks to 311-609. */
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     final script = File('tools/ci/test_macos_xpc.sh').readAsStringSync();
-    final worker = File('native/worker/main.cpp').readAsStringSync();
+    final worker = _workerMainSource();
     final service =
         File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
     final appDelegate =
@@ -3318,7 +3343,7 @@ void main() {
        route keeps its own gate. The ceiling pin walks to 311-609. */
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     final script = File('tools/ci/test_macos_xpc.sh').readAsStringSync();
-    final worker = File('native/worker/main.cpp').readAsStringSync();
+    final worker = _workerMainSource();
     final service =
         File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
     final appDelegate =
@@ -3374,7 +3399,7 @@ void main() {
        route. The ceiling pin walks to 311-609. */
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
     final script = File('tools/ci/test_macos_xpc.sh').readAsStringSync();
-    final worker = File('native/worker/main.cpp').readAsStringSync();
+    final worker = _workerMainSource();
     final jobHeader = File('native/worker/job.h').readAsStringSync();
     final service =
         File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
@@ -3462,7 +3487,7 @@ void main() {
        channel never walks the old pool behind it. The ceiling pin
        walks to 311-609. */
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
-    final worker = File('native/worker/main.cpp').readAsStringSync();
+    final worker = _workerMainSource();
     final readme = File('native/worker/README.md').readAsStringSync();
     final service =
         File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
@@ -3547,7 +3572,7 @@ void main() {
        tiles of the locked documents leave the confined pool, the pool
        keeps the reads. The ceiling pin walks to 311-609. */
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
-    final worker = File('native/worker/main.cpp').readAsStringSync();
+    final worker = _workerMainSource();
     final jobHeader = File('native/worker/job.h').readAsStringSync();
     final service =
         File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
@@ -3620,7 +3645,7 @@ void main() {
     });
 
     group('Lot 600 CI pins the native structure reads', () {
-      final worker = File('native/worker/main.cpp').readAsStringSync();
+      final worker = _workerMainSource();
       final jobCpp = File('native/worker/job.cpp').readAsStringSync();
       final jobCallbackCpp =
           File('native/worker/job_callback.cpp').readAsStringSync();
@@ -3707,7 +3732,7 @@ void main() {
     });
 
     group('Lot 601 CI pins the native page text', () {
-      final worker = File('native/worker/main.cpp').readAsStringSync();
+      final worker = _workerMainSource();
       final service =
           File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
       final channelImpl =
@@ -3784,7 +3809,7 @@ void main() {
       });
     });
     group('Lot 602 CI pins the native search', () {
-      final worker = File('native/worker/main.cpp').readAsStringSync();
+      final worker = _workerMainSource();
       final service =
           File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
       final channelImpl =
@@ -3862,7 +3887,7 @@ void main() {
     });
 
     group('Lot 603 CI pins the native trust scan', () {
-      final worker = File('native/worker/main.cpp').readAsStringSync();
+      final worker = _workerMainSource();
       final service =
           File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
       final channelImpl =
@@ -3943,7 +3968,7 @@ void main() {
     });
 
     group('Lot 604 CI pins the native signature core', () {
-      final worker = File('native/worker/main.cpp').readAsStringSync();
+      final worker = _workerMainSource();
       final cryptCore =
           File('native/pdf_crypt/pdf_crypt_native.cpp').readAsStringSync();
       final cryptHeader =
@@ -4007,7 +4032,7 @@ void main() {
     });
 
     group('Lot 605 CI pins the native signature route', () {
-      final worker = File('native/worker/main.cpp').readAsStringSync();
+      final worker = _workerMainSource();
       final service =
           File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
       final channelImpl =
@@ -4099,7 +4124,7 @@ void main() {
     });
 
     group('Lot 606 CI pins the native image route', () {
-      final worker = File('native/worker/main.cpp').readAsStringSync();
+      final worker = _workerMainSource();
       final codec =
           File('native/image_convert/internal/imgc_codec.cpp')
               .readAsStringSync();
@@ -4331,7 +4356,7 @@ void main() {
           .readAsStringSync();
       final service = File('macos/XPCCommon/XPCWorkerService.swift')
           .readAsStringSync();
-      final native = File('native/worker/main.cpp').readAsStringSync();
+      final native = _workerMainSource();
       final appDelegate = File('macos/Runner/AppDelegate.swift')
           .readAsStringSync();
       final xpcScript = File('tools/ci/test_macos_xpc.sh')
@@ -4495,7 +4520,7 @@ void main() {
   });
 
   group('Lot 611 CI pins the native open and the pool retirement', () {
-    final worker = File('native/worker/main.cpp').readAsStringSync();
+    final worker = _workerMainSource();
     final service =
         File('macos/XPCCommon/XPCWorkerService.swift').readAsStringSync();
     final channelImpl =
