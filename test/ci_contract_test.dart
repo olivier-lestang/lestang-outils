@@ -69,6 +69,17 @@ String _pdfCryptNativeSource() {
   return source;
 }
 
+/// Reads the editor state across its textual `part` modules so the
+/// original source contracts keep seeing every moved declaration.
+String _screenSource() => [
+      'screen.dart',
+      'screen_actions.dart',
+      'screen_view.dart',
+      'screen_impl.dart',
+    ]
+        .map((name) => File('lib/pdf_editor/$name').readAsStringSync())
+        .join();
+
 void main() {
   group('Lot 531', () {
     // original file: ci_lot531_test.dart
@@ -4359,7 +4370,7 @@ void main() {
           File('lib/pdf_editor/ui/viewer/pdf_viewer.dart').readAsStringSync() +
               File('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart')
                   .readAsStringSync();
-      final screen = File('lib/pdf_editor/screen.dart').readAsStringSync();
+      final screen = _screenSource();
       final profile = File('lib/core/machine_profile.dart')
           .readAsStringSync();
       final protocol = File('lib/render_worker/pdf_worker_protocol.dart')

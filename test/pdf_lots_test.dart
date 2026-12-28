@@ -202,6 +202,17 @@ class _lot456FakeActions implements PdfEditorActions {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+/// Reads the editor state across its textual `part` modules so the
+/// original source contracts keep seeing every moved declaration.
+String _screenSource() => [
+      'screen.dart',
+      'screen_actions.dart',
+      'screen_view.dart',
+      'screen_impl.dart',
+    ]
+        .map((name) => File('lib/pdf_editor/$name').readAsStringSync())
+        .join();
+
 void main() {
   group('Lot 426', () {
     // original file: pdf_lot426_test.dart
@@ -2242,7 +2253,7 @@ void main() {
             File(p).readAsStringSync().replaceAll('\r\n', '\n');
         /* the hand button arms the hand tool, the old wire walked the
            select tool */
-        final screen = src('lib/pdf_editor/screen.dart');
+        final screen = _screenSource();
         final at = screen.indexOf("case 'b_hand':");
         expect(at, greaterThanOrEqualTo(0));
         expect(
@@ -2415,7 +2426,7 @@ void main() {
 
         /* the screen: the rendered page fills its box, keyed on the
            scale of the zoom */
-        final screen = src('lib/pdf_editor/screen.dart');
+        final screen = _screenSource();
         expect(screen.contains('Positioned.fill(child: rendered)'), isTrue);
         expect(screen.contains("ValueKey('\${d.path}|\$page|\$scale')"),
             isTrue);
@@ -3523,7 +3534,7 @@ void main() {
         String src(String p) =>
             File(p).readAsStringSync().replaceAll('\r\n', '\n');
         final status = src('lib/pdf_editor/ui/statusbar/pdf_statusbar.dart');
-        final screen = src('lib/pdf_editor/screen.dart');
+        final screen = _screenSource();
         final ci = src('.github/workflows/ci.yml');
         expect(status.contains('PopupMenuButton<WheelScrollMode>'), isTrue);
         expect(status.contains("Molette: \${mode.label}"), isTrue);
@@ -3989,7 +4000,7 @@ void main() {
         expect(plan,
             contains("lib.lookupFunction<_EligC, _EligD>("));
         expect(plan, contains("'pdfp_realign_direct_eligible'"));
-        final screen = File('lib/pdf_editor/screen.dart').readAsStringSync();
+        final screen = _screenSource();
         expect(screen,
             contains('show kRealignJpegQuality, realignDirectRoadEligible;'));
         final screenOcr =
