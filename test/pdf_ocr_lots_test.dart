@@ -322,6 +322,16 @@ class _Echo {
   static String t(String key) => key;
 }
 
+String _renderClientSource() => [
+      'pdf_render_client.dart',
+      'pdf_render_shard.dart',
+      'pdf_render_facade.dart',
+      'pdf_render_reads.dart',
+      'pdf_render_tile_queue.dart',
+    ]
+        .map((name) => File('lib/render_worker/$name').readAsStringSync())
+        .join();
+
 void main() {
   group('Lot 421', () {
     // original file: pdf_ocr_lot421_test.dart
@@ -2145,7 +2155,7 @@ void main() {
             reason: 'lot 610: the probe asks the pool the scale it measures, '
                 'nothing lightens the ask on the road anymore');
         final pool =
-            File('lib/render_worker/pdf_render_client.dart').readAsStringSync();
+            _renderClientSource();
         expect(pool.contains('renderScaleFactor'), isFalse,
             reason: 'lot 610: the pool renders the scale it is asked, no hidden '
                 'factor walks behind the ask anymore ( ADR 0018 )');

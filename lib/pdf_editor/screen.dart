@@ -43,7 +43,7 @@ import 'package:lestang_outils/render_worker/page_type_repair.dart'
 import 'package:lestang_outils/render_worker/pdf_client_flight.dart'
     show ClientStartFlight;
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
-    show PdfRenderClient, renderDebugLog;
+    show PdfRenderClient, PdfRenderClientReads, renderDebugLog;
 import 'package:lestang_outils/render_worker/pdf_tile_cache.dart'
     show TileLru;
 import 'package:lestang_outils/shared/mock_spinner.dart';

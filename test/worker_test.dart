@@ -13,6 +13,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/core/worker_death.dart';
 import 'package:lestang_outils/render_worker/worker_timeouts.dart';
 
+String _renderClientSource() => [
+      'pdf_render_client.dart',
+      'pdf_render_shard.dart',
+      'pdf_render_facade.dart',
+      'pdf_render_reads.dart',
+      'pdf_render_tile_queue.dart',
+    ]
+        .map((name) => File('lib/render_worker/$name').readAsStringSync())
+        .join();
+
 void main() {
   group('worker death', () {
     // original file: worker_death_test.dart
@@ -60,8 +70,7 @@ void main() {
 
     test('the two clients decode the code and read the bundle log', () {
       final ocr = File('lib/pdf_editor/ocr/ocr_client.dart').readAsStringSync();
-      final ren = File('lib/render_worker/pdf_render_client.dart')
-          .readAsStringSync();
+      final ren = _renderClientSource();
       expect(ocr, contains('describeExitCode(exit)'));
       expect(ocr, contains('bundleLogTail()'));
       expect(ren, contains('bundleLogTail()'));
