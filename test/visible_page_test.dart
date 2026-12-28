@@ -87,6 +87,24 @@ Future<void> _pumpFrames(WidgetTester tester, int frames) async {
   }
 }
 
+/// Waits until [finder] owns [count] widgets, pumping bounded
+/// slices: the decode of a tile rides the real engine, a busy
+/// runner answers later than the clock of the suite ( the
+/// MacBook of the house builds the app beside its suite ), the
+/// slice of REAL time of runAsync hands the engine its turn and
+/// the bounded loop never hangs on the wheel that turns for ever.
+Future<void> _waitForCells(WidgetTester tester, Finder finder,
+    int count) async {
+  for (var i = 0; i < 60; i++) {
+    if (finder.evaluate().length >= count) return;
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)));
+  }
+  expect(finder.evaluate().length, count,
+      reason: 'the cells landed inside the bounded wait');
+}
+
 void main() {
   testWidgets('the first ask walks after the frame, at the physical scale',
       (tester) async {
@@ -126,7 +144,7 @@ void main() {
     }
     /* the tiles land, the page paints its two cells, the wheel
        of the empty page left */
-    await _pumpFrames(tester, 4);
+    await _waitForCells(tester, find.byType(RawImage), 2);
     expect(find.byType(RawImage), findsNWidgets(2));
     expect(find.byType(MockSpinner), findsNothing);
     /* the window never moved: no reconcile asked anything twice */
@@ -157,13 +175,13 @@ void main() {
     /* the box owns 2400 x 2400 logical pixels: the window plus
        its margin covers the cells ( 0..1, 0..1 ) of the grid */
     expect(client.crops.length, 4);
-    await _pumpFrames(tester, 4);
+    await _waitForCells(tester, find.byType(RawImage), 4);
     expect(find.byType(RawImage), findsNWidgets(4));
     /* the travel: the window walks down to the rows 2 and 3 of
        the grid, the cells of the first row leave at once, the
        new rows ask their own crops */
     visible.value = const {1: Rect.fromLTWH(0, 1500, 800, 800)};
-    await _pumpFrames(tester, 6);
+    await _waitForCells(tester, find.byType(RawImage), 6);
     expect(client.crops.length, 8,
         reason: 'the travel asked the four cells it newly covers');
     expect(find.byType(RawImage), findsNWidgets(6),
