@@ -13,11 +13,20 @@
 // reports numerical differences without assuming a parity tolerance.
 // --ab-compare-check runs two models on CPU with the same deterministic
 // synthetic input and requires exact output equality.
+// --dml-capability-check creates a DirectML device on the verified legacy
+// queue and reports IDMLDevice::CheckFeatureSupport answers: tensor data
+// type support (float32/float16/uint8/int8/int32) and the supported DirectML
+// feature level. Diagnostic only; it does not create an ONNX session.
 // It does not change the app.
 #include <winml/onnxruntime_cxx_api.h>
 #include <winml/dml_provider_factory.h>
 
 #include <wrl/client.h>
+
+#if __has_include(<directml.h>)
+#include <directml.h>
+#define LESTANG_PROBE_HAS_DIRECTML_H 1
+#endif
 
 #include <cstring>
 #include <cstdint>
@@ -592,6 +601,163 @@ bool CheckDmlAdapter(const Ort::ConstEpDevice& selected,
   return matches;
 }
 
+#if LESTANG_PROBE_HAS_DIRECTML_H
+// --dml-capability-check: query the DirectML device created over the same
+// verified D3D12 device as the other DML checks, then report per-tensor-data-
+// type support and the highest supported DirectML feature level. The answers
+// are per machine and per adapter: they document whether a GPU can host
+// FP16 or INT8 tensors at the DirectML level, independently of the ONNX
+// Runtime EP kernels actually available.
+bool CheckDmlCapabilities(const Ort::ConstEpDevice& selected) {
+  const auto metadata = selected.Device().Metadata();
+  const char* adapter_text = metadata.GetValue("DxgiAdapterNumber");
+  const char* expected_luid = metadata.GetValue("LUID");
+  if (!adapter_text || !expected_luid) {
+    std::cout << "dml_capability_check=error missing_dxgi_metadata\n";
+    return false;
+  }
+
+  int adapter = 0;
+  try {
+    size_t consumed = 0;
+    adapter = std::stoi(adapter_text, &consumed);
+    if (consumed != std::strlen(adapter_text)) {
+      throw std::invalid_argument("adapter");
+    }
+  } catch (const std::exception&) {
+    std::cout << "dml_capability_check=error invalid_dxgi_adapter\n";
+    return false;
+  }
+
+  const void* provider_api = nullptr;
+  ThrowOrtError(Ort::GetApi().GetExecutionProviderApi(
+                    "DML", ORT_API_VERSION, &provider_api),
+                "GetExecutionProviderApi");
+  const auto* dml_api = static_cast<const OrtDmlApi*>(provider_api);
+  if (!dml_api) {
+    std::cout << "dml_capability_check=error dml_api_unavailable\n";
+    return false;
+  }
+
+  Ort::SessionOptions options;
+  ThrowOrtError(
+      dml_api->SessionOptionsAppendExecutionProvider_DML(options, adapter),
+      "SessionOptionsAppendExecutionProvider_DML");
+  ID3D12CommandQueue* queue = nullptr;
+  ThrowOrtError(dml_api->GetDMLCommandQueue(options, &queue),
+                "GetDMLCommandQueue");
+  if (!queue) {
+    std::cout << "dml_capability_check=error missing_command_queue\n";
+    return false;
+  }
+  Microsoft::WRL::ComPtr<ID3D12Device> d3d_device;
+  if (FAILED(queue->GetDevice(IID_PPV_ARGS(&d3d_device)))) {
+    std::cout << "dml_capability_check=error get_d3d12_device_failed\n";
+    return false;
+  }
+
+  // DMLCreateDevice is resolved from the DirectML.dll copied next to the
+  // probe by the build (same binary the DML sessions use). The four
+  // parameter form matches the current DirectML API.
+  using FnDmlCreateDevice = HRESULT(WINAPI*)(
+      ID3D12Device*, DML_CREATE_DEVICE_FLAGS, REFIID, void**);
+  HMODULE dml_module = ::LoadLibraryW(L"DirectML.dll");
+  if (!dml_module) {
+    std::cout << "dml_capability_check=error directml_dll_load_failed\n";
+    return false;
+  }
+  auto dml_create_device = reinterpret_cast<FnDmlCreateDevice>(
+      ::GetProcAddress(dml_module, "DMLCreateDevice"));
+  if (!dml_create_device) {
+    std::cout << "dml_capability_check=error dml_create_device_missing\n";
+    return false;
+  }
+  Microsoft::WRL::ComPtr<IDMLDevice> dml_device;
+  const HRESULT create_hr = dml_create_device(
+      d3d_device.Get(), DML_CREATE_DEVICE_FLAG_NONE,
+      IID_PPV_ARGS(&dml_device));
+  if (FAILED(create_hr)) {
+    std::cout << "dml_capability_check=error dml_create_device_failed hr=0x"
+              << std::hex << create_hr << std::dec << '\n';
+    return false;
+  }
+
+  std::cout << "selected_dxgi_adapter=" << adapter << '\n';
+  std::cout << "selected_luid=" << expected_luid << '\n';
+  std::cout << "dml_actual_luid="
+            << LuidKey(d3d_device->GetAdapterLuid()) << '\n';
+
+  struct DataTypeProbe {
+    const char* label;
+    DML_TENSOR_DATA_TYPE type;
+  };
+  const DataTypeProbe probes[] = {
+      {"float32", DML_TENSOR_DATA_TYPE_FLOAT32},
+      {"float16", DML_TENSOR_DATA_TYPE_FLOAT16},
+      {"uint8", DML_TENSOR_DATA_TYPE_UINT8},
+      {"int8", DML_TENSOR_DATA_TYPE_INT8},
+      {"int32", DML_TENSOR_DATA_TYPE_INT32},
+  };
+  bool all_queries_ok = true;
+  for (const auto& probe : probes) {
+    DML_FEATURE_QUERY_TENSOR_DATA_TYPE_SUPPORT query{};
+    query.DataType = probe.type;
+    DML_FEATURE_DATA_TENSOR_DATA_TYPE_SUPPORT support{};
+    const HRESULT query_hr = dml_device->CheckFeatureSupport(
+        DML_FEATURE_TENSOR_DATA_TYPE_SUPPORT, sizeof(query), &query,
+        sizeof(support), &support);
+    if (FAILED(query_hr)) {
+      all_queries_ok = false;
+      std::cout << "dml_tensor_" << probe.label << "_supported=error hr=0x"
+                << std::hex << query_hr << std::dec << '\n';
+    } else {
+      std::cout << "dml_tensor_" << probe.label
+                << "_supported=" << (support.IsSupported ? 1 : 0) << '\n';
+    }
+  }
+
+  // Request the raw numeric range of DML_FEATURE_LEVEL values (1_0..6_0 in
+  // current headers) and report the highest supported one. Older headers
+  // may not name the newest levels, so numeric values are used and the raw
+  // number is always printed alongside the mapped name.
+  const DML_FEATURE_LEVEL requested_levels[] = {
+      static_cast<DML_FEATURE_LEVEL>(0), static_cast<DML_FEATURE_LEVEL>(1),
+      static_cast<DML_FEATURE_LEVEL>(2), static_cast<DML_FEATURE_LEVEL>(3),
+      static_cast<DML_FEATURE_LEVEL>(4), static_cast<DML_FEATURE_LEVEL>(5),
+      static_cast<DML_FEATURE_LEVEL>(6), static_cast<DML_FEATURE_LEVEL>(7),
+      static_cast<DML_FEATURE_LEVEL>(8)};
+  static const char* const kLevelNames[] = {
+      "1_0", "2_0", "2_1", "3_0", "3_1", "4_0", "4_1", "5_0", "6_0"};
+  DML_FEATURE_QUERY_FEATURE_LEVELS level_query{};
+  level_query.RequestedFeatureLevelCount = 9;
+  level_query.RequestedFeatureLevels = requested_levels;
+  DML_FEATURE_DATA_FEATURE_LEVELS level_data{};
+  const HRESULT level_hr = dml_device->CheckFeatureSupport(
+      DML_FEATURE_FEATURE_LEVELS, sizeof(level_query), &level_query,
+      sizeof(level_data), &level_data);
+  if (FAILED(level_hr)) {
+    all_queries_ok = false;
+    std::cout << "dml_feature_level=error hr=0x" << std::hex << level_hr
+              << std::dec << '\n';
+  } else {
+    const int raw =
+        static_cast<int>(level_data.MaxSupportedFeatureLevel);
+    const char* name =
+        (raw >= 0 && raw < 9) ? kLevelNames[raw] : "unknown";
+    std::cout << "dml_feature_level=" << name << " raw=" << raw << '\n';
+  }
+
+  std::cout << "dml_capability_check=" << (all_queries_ok ? "ok" : "partial")
+            << '\n';
+  return true;
+}
+#else
+bool CheckDmlCapabilities(const Ort::ConstEpDevice&) {
+  std::cout << "dml_capability_check=error directml_header_unavailable\n";
+  return false;
+}
+#endif
+
 std::vector<Ort::ConstEpDevice> SelectCpu(
     const std::vector<Ort::ConstEpDevice>& devices) {
   std::vector<Ort::ConstEpDevice> selected;
@@ -670,6 +836,7 @@ int wmain(int argc, wchar_t* argv[]) {
     bool dml_session_check = false;
     bool dml_inference_check = false;
     bool dml_compare_check = false;
+    bool dml_capability_check = false;
     bool ab_compare_check = false;
     std::wstring input_width_arg;
     std::wstring input_height_arg;
@@ -698,6 +865,8 @@ int wmain(int argc, wchar_t* argv[]) {
         dml_inference_check = true;
       } else if (arg == L"--dml-compare-check") {
         dml_compare_check = true;
+      } else if (arg == L"--dml-capability-check") {
+        dml_capability_check = true;
       } else if (arg == L"--ab-compare-check") {
         ab_compare_check = true;
       } else if (arg == L"--abs-tol" && i + 1 < argc) {
@@ -712,6 +881,7 @@ int wmain(int argc, wchar_t* argv[]) {
         std::cerr << "usage: pdf_ocr_winml_probe --provider cpu|gpu "
                      "[--ep <name>] [--device <index>] [--model <path.onnx>] "
                      "[--list-devices] [--dml-adapter-check] [--dml-session-check] "
+                     "[--dml-capability-check] "
                      "[--dml-inference-check --input-width <n> --input-height <n>] "
                      "[--dml-compare-check --input-width <n> --input-height <n> "
                      "[--abs-tol <x> --rel-tol <x>]] "
@@ -815,7 +985,8 @@ int wmain(int argc, wchar_t* argv[]) {
 
     const int dml_check_count =
         (dml_adapter_check ? 1 : 0) + (dml_session_check ? 1 : 0) +
-        (dml_inference_check ? 1 : 0) + (dml_compare_check ? 1 : 0);
+        (dml_inference_check ? 1 : 0) + (dml_compare_check ? 1 : 0) +
+        (dml_capability_check ? 1 : 0);
     const int check_count = dml_check_count + (ab_compare_check ? 1 : 0);
     if (check_count > 1) {
       std::cerr << "winml_probe=error checks_are_exclusive\n";
@@ -912,6 +1083,13 @@ int wmain(int argc, wchar_t* argv[]) {
         return 64;
       }
       return CheckDmlAdapter(selected_devices.front()) ? 0 : 4;
+    }
+    if (dml_capability_check) {
+      if (provider != L"gpu") {
+        std::cerr << "winml_probe=error dml_check_requires_gpu\n";
+        return 64;
+      }
+      return CheckDmlCapabilities(selected_devices.front()) ? 0 : 4;
     }
 
     size_t selected_index = device_requested ? device_index : devices.size();
