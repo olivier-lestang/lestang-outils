@@ -14,6 +14,7 @@ words.
       ocr_onnx.dart, ocr_ort.dart         the inference, the ort bindings
       ocr_client.dart, ocr_pool.dart      the worker pool, one shard per document
       ocr_worker_main.dart, ocr_worker_protocol.dart   the confined worker
+      ocr_worker_operations.dart       the engine and page operations part
       ocr_raster.dart, ocr_native.dart    the render, the native core
       ocr_deskew_geometry.dart, ocr_deskew_native.dart  the deskew plan
       ocr_realign_plan.dart, ocr_realign_walk.dart      the realign
@@ -29,6 +30,12 @@ tiles ( deduplicated, lot 425 ), the bands split the lines
 the CTC decode and the dictionary answers the words. The worker
 runs confined ( see `lib/core/os_sandbox/README.md` ), the
 source bytes never reach the UI process.
+
+`ocr_worker_main.dart` keeps bootstrap, the protocol dispatcher, and the scan
+loop. `ocr_worker_operations.dart` is a textual `part` of the same library: its
+extension shares the private `_OcrWorkerContext` for engine construction,
+benchmark, production A/B, realign, and compare operations. It is not a separate
+compilation unit and exports no new worker API.
 
 ## The realign ( lot 523 )
 

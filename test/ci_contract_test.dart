@@ -89,6 +89,16 @@ String _screenSource() => [
         .map((name) => File('lib/pdf_editor/$name').readAsStringSync())
         .join();
 
+String _ocrWorkerMainSource() {
+  final source =
+      File('lib/pdf_editor/ocr/ocr_worker_main.dart').readAsStringSync();
+  return source.replaceFirstMapped(
+    "part 'ocr_worker_operations.dart';\n",
+    (_) => File('lib/pdf_editor/ocr/ocr_worker_operations.dart')
+        .readAsStringSync(),
+  );
+}
+
 void main() {
   group('Lot 531', () {
     // original file: ci_lot531_test.dart
@@ -3547,8 +3557,7 @@ void main() {
             .readAsStringSync();
     final facade =
         _renderClientSource();
-    final ocrWorker =
-        File('lib/pdf_editor/ocr/ocr_worker_main.dart').readAsStringSync();
+    final ocrWorker = _ocrWorkerMainSource();
     final adr =
         File('docs/adr/0013-macos-app-sandbox-backend-gate.md')
             .readAsStringSync();
