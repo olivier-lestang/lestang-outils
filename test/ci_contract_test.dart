@@ -4161,7 +4161,9 @@ void main() {
           File('lib/pdf_editor/ui/rail/thumbnails_panel.dart')
               .readAsStringSync();
       final viewer =
-          File('lib/pdf_editor/ui/viewer/pdf_viewer.dart').readAsStringSync();
+          File('lib/pdf_editor/ui/viewer/pdf_viewer.dart').readAsStringSync() +
+              File('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart')
+                  .readAsStringSync();
       final rendered =
           File('lib/pdf_editor/ui/viewer/rendered_page.dart')
               .readAsStringSync();
@@ -4243,8 +4245,9 @@ void main() {
           File('lib/pdf_editor/ui/viewer/rendered_page.dart')
               .readAsStringSync();
       final viewer =
-          File('lib/pdf_editor/ui/viewer/pdf_viewer.dart')
-              .readAsStringSync();
+          File('lib/pdf_editor/ui/viewer/pdf_viewer.dart').readAsStringSync() +
+              File('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart')
+                  .readAsStringSync();
       final grid =
           File('lib/pdf_editor/ui/viewer/pixel_grid_debug.dart')
               .readAsStringSync();
@@ -4293,8 +4296,9 @@ void main() {
           File('lib/pdf_editor/ui/viewer/rendered_page.dart')
               .readAsStringSync();
       final viewer =
-          File('lib/pdf_editor/ui/viewer/pdf_viewer.dart')
-              .readAsStringSync();
+          File('lib/pdf_editor/ui/viewer/pdf_viewer.dart').readAsStringSync() +
+              File('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart')
+                  .readAsStringSync();
       final screen = File('lib/pdf_editor/screen.dart').readAsStringSync();
       final profile = File('lib/core/machine_profile.dart')
           .readAsStringSync();

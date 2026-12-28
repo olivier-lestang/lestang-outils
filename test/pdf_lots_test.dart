@@ -2255,7 +2255,8 @@ void main() {
         /* the viewer: the pan of the hand and the middle button, the
            deep wheel listener of both layouts, the glide, the shift
            and the ctrl + wheel zoom */
-        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
+        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart') +
+            src('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart');
         expect(viewer.contains('kMiddleMouseButton'), isTrue);
         expect(viewer.contains('SystemMouseCursors.grabbing'), isTrue);
         expect(viewer.contains('pointerSignalResolver.register'), isTrue);
@@ -2398,7 +2399,8 @@ void main() {
         /* the viewer: the flywheel of the wheel ( lot 456 ), the deep
            wheel listener of both layouts, the horizontal scroll of the
            continuous layout */
-        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
+        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart') +
+            src('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart');
         final wheel = src('lib/pdf_editor/ui/viewer/wheel_scroll.dart');
         expect(wheel.contains('class WheelScrollAxis'), isTrue);
         expect(wheel.contains('wheelTarget'), isTrue);
@@ -2455,7 +2457,8 @@ void main() {
 
         /* the viewer: the notch lines, the settle line, the zoom changes
            and the ctrl + wheel all ride the design log */
-        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
+        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart') +
+            src('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart');
         expect(viewer.contains('pdf_view_log.dart'), isTrue);
         expect(viewer.contains('viewer wheel notch'), isTrue);
         expect(viewer.contains('viewer wheel settle'), isTrue);
@@ -2570,7 +2573,8 @@ void main() {
         expect(number.contains('digitsOnly'), isTrue);
 
         /* lot 501: the animation duration lives in the wheel controller. */
-        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
+        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart') +
+            src('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart');
         final wheel = src('lib/pdf_editor/ui/viewer/wheel_scroll.dart');
         expect(wheel.contains('kWheelAnimationDuration'), isTrue);
         expect(viewer.contains('Ticker('), isFalse);
@@ -2671,7 +2675,8 @@ void main() {
         String src(String p) =>
             File(p).readAsStringSync().replaceAll('\r\n', '\n');
 
-        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
+        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart') +
+            src('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart');
         /* the grey wash of the canvas walked out, the pages sit on
            the window itself */
         expect(viewer.contains('p.canvas'), isFalse);
@@ -2807,7 +2812,8 @@ void main() {
         String src(String p) =>
             File(p).readAsStringSync().replaceAll('\r\n', '\n');
 
-        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
+        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart') +
+            src('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart');
         /* lot 501: the wheel controller replaces the flywheel. */
         expect(viewer.contains('WheelScrollAxis'), isTrue);
         expect(viewer.contains('kWheelSpringK'), isFalse);
@@ -2946,7 +2952,8 @@ void main() {
         expect(number.contains('digitsOnly'), isTrue);
 
         /* the viewer: the wheel controller, no spring or rebase. */
-        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
+        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart') +
+            src('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart');
         expect(viewer.contains('WheelScrollAxis'), isTrue);
         expect(viewer.contains('wheelGlideStep'), isFalse);
         expect(viewer.contains('kWheelSpringK'), isFalse);
@@ -3061,7 +3068,8 @@ void main() {
             File(p).readAsStringSync().replaceAll('\r\n', '\n');
 
         /* the viewer: the sealed wheel covers the list padding too. */
-        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
+        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart') +
+            src('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart');
         expect(viewer.contains('behavior: HitTestBehavior.opaque'), isTrue);
         expect(viewer.split('onPointerSignal: _onWheelSignal').length, 3);
         expect(viewer.contains('padding: EdgeInsets.zero'), isTrue);
@@ -3328,7 +3336,8 @@ void main() {
         expect(number.contains('digitsOnly'), isTrue);
 
         /* the wheel of the stage never moves in this lot */
-        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
+        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart') +
+            src('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart');
         expect(viewer.contains('WheelScrollAxis'), isTrue);
         expect(viewer.split('onPointerSignal: _onWheelSignal').length, 3);
         expect(viewer.contains('behavior: HitTestBehavior.opaque'), isTrue);
@@ -3350,7 +3359,8 @@ void main() {
         String src(String p) =>
             File(p).readAsStringSync().replaceAll('\r\n', '\n');
 
-        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart');
+        final viewer = src('lib/pdf_editor/ui/viewer/pdf_viewer.dart') +
+            src('lib/pdf_editor/ui/viewer/pdf_viewer_state.dart');
         final wheel = src('lib/pdf_editor/ui/viewer/wheel_scroll.dart');
         expect(wheel.contains('kWheelNotchFrac = 0.10'), isTrue);
         expect(wheel.contains('kWheelCranRefPx = 100.0'), isTrue);
