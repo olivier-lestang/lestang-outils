@@ -179,6 +179,18 @@ String _renderClientSource() => [
         .map((name) => File('lib/render_worker/$name').readAsStringSync())
         .join();
 
+String _osSandboxSource() {
+  var source = File('windows/runner/os_sandbox.cpp').readAsStringSync();
+  const fragments = ['core', 'spawn'];
+  for (final fragment in fragments) {
+    source = source.replaceFirstMapped(
+      '#include "os_sandbox/$fragment.inc"\n',
+      (_) => File('windows/runner/os_sandbox/$fragment.inc').readAsStringSync(),
+    );
+  }
+  return source;
+}
+
 void main() {
   group('Lot 423 ribbon strip', () {
     // original file: pdf_ribbon_strip_lot423_test.dart
@@ -714,7 +726,7 @@ void main() {
        checks do not pretend to execute them on Linux.
        SPDX-License-Identifier: MIT. */
 
-      final native = File('windows/runner/os_sandbox.cpp').readAsStringSync();
+      final native = _osSandboxSource();
       final quoting = File('windows/runner/win_command_line.h').readAsStringSync();
       final smoke =
           File('windows/runner/win_command_line_smoke.cpp').readAsStringSync();

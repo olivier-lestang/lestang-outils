@@ -332,6 +332,18 @@ String _renderClientSource() => [
         .map((name) => File('lib/render_worker/$name').readAsStringSync())
         .join();
 
+String _osSandboxSource() {
+  var source = File('windows/runner/os_sandbox.cpp').readAsStringSync();
+  const fragments = ['core', 'spawn'];
+  for (final fragment in fragments) {
+    source = source.replaceFirstMapped(
+      '#include "os_sandbox/$fragment.inc"\n',
+      (_) => File('windows/runner/os_sandbox/$fragment.inc').readAsStringSync(),
+    );
+  }
+  return source;
+}
+
 void main() {
   group('Lot 421', () {
     // original file: pdf_ocr_lot421_test.dart
@@ -3095,7 +3107,7 @@ void main() {
        SPDX-License-Identifier: MIT. */
 
       final native =
-          File('windows/runner/os_sandbox.cpp').readAsStringSync();
+          _osSandboxSource();
       final client =
           File('lib/pdf_editor/ocr/ocr_client.dart').readAsStringSync();
       final core =
@@ -3252,7 +3264,7 @@ void main() {
        SPDX-License-Identifier: MIT. */
 
       final native =
-          File('windows/runner/os_sandbox.cpp').readAsStringSync();
+          _osSandboxSource();
       final client =
           File('lib/pdf_editor/ocr/ocr_client.dart').readAsStringSync();
       final core =
@@ -3387,7 +3399,7 @@ void main() {
   });
 
   group('OCR non-Debug memory ceiling', () {
-    final native = File('windows/runner/os_sandbox.cpp').readAsStringSync();
+    final native = _osSandboxSource();
     final policy =
         File('native/common/resource_limits.h').readAsStringSync();
     final smoke =

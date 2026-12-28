@@ -15,6 +15,18 @@ import 'package:lestang_outils/features/pdf_docinfo/pdf_docinfo.dart';
 import 'package:lestang_outils/core/os_sandbox/image_worker_protocol.dart';
 import 'package:lestang_outils/core/os_sandbox/src/sandbox_limits.dart';
 
+String _osSandboxSource() {
+  var source = File('windows/runner/os_sandbox.cpp').readAsStringSync();
+  const fragments = ['core', 'spawn'];
+  for (final fragment in fragments) {
+    source = source.replaceFirstMapped(
+      '#include "os_sandbox/$fragment.inc"\n',
+      (_) => File('windows/runner/os_sandbox/$fragment.inc').readAsStringSync(),
+    );
+  }
+  return source;
+}
+
 void main() {
   group('os sandbox', () {
     // original file: os_sandbox_test.dart
@@ -221,7 +233,7 @@ void main() {
     });
 
     test('the native channel refuses an invalid memory argument', () {
-      final native = File('windows/runner/os_sandbox.cpp').readAsStringSync();
+      final native = _osSandboxSource();
       expect(native, contains('invalid_arguments'));
       expect(native,
           contains('memoryMb must be an integer between 64 and 65536 MiB'));
