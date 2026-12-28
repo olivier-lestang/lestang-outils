@@ -9,6 +9,17 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/image_convert/image_convert_plan.dart';
 
+/// Reads the editor state across its textual `part` modules so the
+/// original source contracts keep seeing every moved declaration.
+String _screenSource() => [
+      'screen.dart',
+      'screen_actions.dart',
+      'screen_view.dart',
+      'screen_impl.dart',
+    ]
+        .map((name) => File('lib/pdf_editor/$name').readAsStringSync())
+        .join();
+
 void main() {
   group('Lot 512', () {
     // original file: image_convert_lot512_test.dart
@@ -355,7 +366,7 @@ void main() {
           .readAsStringSync();
       final worker =
           File('lib/core/os_sandbox/image_worker_main.dart').readAsStringSync();
-      final screen = File('lib/pdf_editor/screen.dart').readAsStringSync();
+      final screen = _screenSource();
       final screenIo = File('lib/pdf_editor/screen_io.dart').readAsStringSync();
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
@@ -597,7 +608,7 @@ void main() {
 
       final tasks =
           File('lib/pdf_editor/io/export_tasks.dart').readAsStringSync();
-      final screen = File('lib/pdf_editor/screen.dart').readAsStringSync();
+      final screen = _screenSource();
       final ocr = File('lib/pdf_editor/screen_ocr.dart').readAsStringSync();
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
 

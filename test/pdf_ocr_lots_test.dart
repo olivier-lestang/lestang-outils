@@ -362,6 +362,17 @@ String _pdfOcrNativeSource() {
   return source;
 }
 
+/// Reads the editor state across its textual `part` modules so the
+/// original source contracts keep seeing every moved declaration.
+String _screenSource() => [
+      'screen.dart',
+      'screen_actions.dart',
+      'screen_view.dart',
+      'screen_impl.dart',
+    ]
+        .map((name) => File('lib/pdf_editor/$name').readAsStringSync())
+        .join();
+
 void main() {
   group('Lot 421', () {
     // original file: pdf_ocr_lot421_test.dart
@@ -2167,7 +2178,7 @@ void main() {
         expect(screen.contains('const pxPerPt = 300 / 72;'), isFalse,
             reason: 'the frozen 300 dpi of the lot 400 still decides the raster '
                 'of every file');
-        final head = File('lib/pdf_editor/screen.dart').readAsStringSync();
+        final head = _screenSource();
         expect(head, contains('show kOcrRasterDpi, ocrRasterScale;'),
             reason: 'the part file cannot read the policy of ocr_raster.dart');
       });
@@ -4417,7 +4428,7 @@ void main() {
       });
 
       test('the screen wires inspection, native realign and the PDF writer', () {
-        final screen = File('lib/pdf_editor/screen.dart').readAsStringSync();
+        final screen = _screenSource();
         final ocr = File('lib/pdf_editor/screen_ocr.dart').readAsStringSync();
         expect(screen, contains("case 'b_realign':"));
         expect(screen, contains('replacePdfPagesWithJpegTask'));

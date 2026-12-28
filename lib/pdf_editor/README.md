@@ -8,7 +8,10 @@ owns the pure rules, the io layer owns the files.
 ## Layout
 
     lib/pdf_editor/
-      screen.dart        the state of the editor, the commands, the save
+      screen.dart        the state fields, lifecycle and client startup
+      screen_actions.dart  opening, commands and save actions
+      screen_view.dart   exports, selection, search and document state
+      screen_impl.dart   the concrete state, rendering and page widgets
       screen_io.dart     the platform side: open, extract, the file locks
       screen_ocr.dart    the OCR and the realign of the scans
       pdf_editor.dart    the barrel
@@ -51,7 +54,12 @@ flowchart TD
   document ), the draft files, the export tasks, the journal.
 - **ui/** owns the widgets only, no rule of the format lives
   there.
-- **screen.dart** wires the commands; the heavy tasks ride
-  `compute` isolates and the stamper of `lib/pdf_format`.
+- **screen.dart** owns the state foundation. Three `part` files
+  continue the same private library through a short abstract-class
+  chain, ending in `_PdfEditorScreenStateImpl`; this keeps the
+  `PdfEditorActions` contract and every field access type-safe while
+  each module stays below 1000 lines. The IO and OCR extensions target
+  the foundation, so they remain available to the whole chain. Heavy
+  tasks ride `compute` isolates and the stamper of `lib/pdf_format`.
 
 

@@ -191,6 +191,17 @@ String _osSandboxSource() {
   return source;
 }
 
+/// Reads the editor state across its textual `part` modules so the
+/// original source contracts keep seeing every moved declaration.
+String _screenSource() => [
+      'screen.dart',
+      'screen_actions.dart',
+      'screen_view.dart',
+      'screen_impl.dart',
+    ]
+        .map((name) => File('lib/pdf_editor/$name').readAsStringSync())
+        .join();
+
 void main() {
   group('Lot 423 ribbon strip', () {
     // original file: pdf_ribbon_strip_lot423_test.dart
@@ -1120,7 +1131,7 @@ void main() {
         final linux = File('linux/runner/CMakeLists.txt').readAsStringSync();
         expect(linux,
             contains(r'"${CMAKE_SOURCE_DIR}/../native/pdf_policy/pdf_policy.cpp"'));
-        final screen = File('lib/pdf_editor/screen.dart').readAsStringSync();
+        final screen = _screenSource();
         expect(screen, contains('show savePolicyOf;'));
         expect(screen, contains('final incremental = policy.incremental;'));
       });
