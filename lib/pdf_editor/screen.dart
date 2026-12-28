@@ -864,48 +864,25 @@ abstract class _PdfEditorScreenState extends State<PdfEditorScreen>
   int _realignQuality = kRealignJpegQuality;
 
   // Implemented by the subclasses below; declared here so the
-  // foundation and its extensions can call them with static safety.
+  // foundation, its extensions and intermediate classes call them safely.
   double railOnWidth();
   void _deleteSelectedPages();
   Future<void> _protectedSaveRefused();
   void copyPage(int from, int to);
   void _selectAllFind();
   void _onFindFocus();
-  void _findStep(int delta);
-  void _findSubmitted();
-  String get _findTail;
   Future<void> _loadOutline();
-  Future<List<SearchHit>> _search(String query);
   void _remember(String path);
-  Future<(Map<String, dynamic>, int)> _docFacts( PdfRenderClient client, String path);
   Future<({String sigStatus, int docMdp})> _sigFactsOf( PdfRenderClient? client, String path);
-  String _cryptKeyOf(_EditorDoc? d);
-  List<String> _cryptRows( Map<dynamic, dynamic> c, String Function(String) t);
   void undoSteps(int steps);
   void redoSteps(int steps);
-  EditorMarks _marksDigest();
   void _notifyMarks();
   void _notifySelection();
   void _stepDoc(int delta);
   void _selectDoc(int i);
   void _syncFromDoc();
-  void _syncReadOnlyProbe();
-  void _syncStrandedProbe();
-  Future<void> _probeStranded();
-  void _toastServerBack(String name);
-  Future<void> _probePass();
-  PdfEditorViewState _snapshot(bool dark);
-  Widget _viewerZone(PdfEditorViewState state, bool dark);
   List<double> _pageSizeOf(int page);
-  Widget _thumbOf(int page);
-  Widget _thumbMarksOf(int page, List<double> size);
-  String _docLabel(String name);
-  Widget _pageOf(int page);
   Future<void> _pickMarkColor(bool fill);
   void _toggleRunFlag(bool bold);
   void _freezeMarkDefaults();
-  Future<void> _openMarkComment(_EditorDoc d);
-  void _openThreadOfSelected(_EditorDoc d);
-  CommentPanelActions? _commentActionsOf();
-  CommentPanelActions _commentActions(_EditorDoc d);
 }
