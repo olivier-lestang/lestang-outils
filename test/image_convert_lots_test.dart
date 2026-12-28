@@ -20,6 +20,16 @@ String _screenSource() => [
         .map((name) => File('lib/pdf_editor/$name').readAsStringSync())
         .join();
 
+String _ocrWorkerMainSource() {
+  final source =
+      File('lib/pdf_editor/ocr/ocr_worker_main.dart').readAsStringSync();
+  return source.replaceFirstMapped(
+    "part 'ocr_worker_operations.dart';\n",
+    (_) => File('lib/pdf_editor/ocr/ocr_worker_operations.dart')
+        .readAsStringSync(),
+  );
+}
+
 void main() {
   group('Lot 512', () {
     // original file: image_convert_lot512_test.dart
@@ -671,8 +681,7 @@ void main() {
           File('native/image_convert/image_convert_smoke.cpp').readAsStringSync();
       final facade =
           File('lib/image_convert/image_convert_client.dart').readAsStringSync();
-      final worker =
-          File('lib/pdf_editor/ocr/ocr_worker_main.dart').readAsStringSync();
+      final worker = _ocrWorkerMainSource();
       final engine =
           File('lib/pdf_editor/ocr/ocr_engine.dart').readAsStringSync();
       final ci = File('.github/workflows/ci.yml').readAsStringSync();

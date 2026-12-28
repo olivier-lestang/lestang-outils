@@ -373,6 +373,16 @@ String _screenSource() => [
         .map((name) => File('lib/pdf_editor/$name').readAsStringSync())
         .join();
 
+String _ocrWorkerMainSource() {
+  final source =
+      File('lib/pdf_editor/ocr/ocr_worker_main.dart').readAsStringSync();
+  return source.replaceFirstMapped(
+    "part 'ocr_worker_operations.dart';\n",
+    (_) => File('lib/pdf_editor/ocr/ocr_worker_operations.dart')
+        .readAsStringSync(),
+  );
+}
+
 void main() {
   group('Lot 421', () {
     // original file: pdf_ocr_lot421_test.dart
@@ -2674,8 +2684,7 @@ void main() {
           File('lib/pdf_editor/ocr/ocr_native.dart').readAsStringSync();
       final trace = File('lib/pdf_editor/ocr/ocr_rec_trace.dart')
           .readAsStringSync();
-      final worker = File('lib/pdf_editor/ocr/ocr_worker_main.dart')
-          .readAsStringSync();
+      final worker = _ocrWorkerMainSource();
       final ps1 = File('tools/ocr_diag/run.ps1').readAsStringSync();
 
       test('the callback carries the crop and the fallback state', () {
@@ -2976,8 +2985,7 @@ void main() {
 
       final trace = File('lib/pdf_editor/ocr/ocr_rec_trace.dart')
           .readAsStringSync();
-      final worker = File('lib/pdf_editor/ocr/ocr_worker_main.dart')
-          .readAsStringSync();
+      final worker = _ocrWorkerMainSource();
       final ps1 = File('tools/ocr_diag/run.ps1').readAsStringSync();
       final binding =
           File('lib/pdf_editor/ocr/ocr_native.dart').readAsStringSync();
@@ -4035,8 +4043,7 @@ void main() {
       });
 
       test('the worker keeps the expanded cache inside the pixel budget', () {
-        final source = File('lib/pdf_editor/ocr/ocr_worker_main.dart')
-            .readAsStringSync();
+        final source = _ocrWorkerMainSource();
         expect(source, contains("import 'ocr_realign_plan.dart';"));
         expect(source, contains('expected[0] > kRealignMaxSide'));
         expect(source, contains('expected[1] > kRealignMaxSide'));
@@ -4932,8 +4939,7 @@ void main() {
         expect(cache, contains('const double* deskewLanczosLut()'));
         final header = File('native/pdf_ocr/pdf_ocr_deskew.h').readAsStringSync();
         expect(header, contains('lanczos3 resampling into an expanded white'));
-        final worker =
-            File('lib/pdf_editor/ocr/ocr_worker_main.dart').readAsStringSync();
+        final worker = _ocrWorkerMainSource();
         expect(worker, contains('ImageConvertRequest(quality: quality)'));
         final protocol =
             File('lib/pdf_editor/ocr/ocr_worker_protocol.dart').readAsStringSync();
