@@ -1674,7 +1674,8 @@ void main() {
       });
 
       test('no native boundary reads the ordinal of the enum any more', () {
-        final domain = _read('lib/features/pdf_crypt/domain/pdf_crypt.dart');
+        final domain = _read('lib/features/pdf_crypt/domain/pdf_crypt.dart') +
+            _read('lib/features/pdf_crypt/domain/src/pdf_crypt_parser.dart');
         final streams =
             _read('lib/features/pdf_crypt/domain/src/stream_crypt.dart');
         expect(domain, isNot(contains('.scheme.index')));
