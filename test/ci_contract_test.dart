@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (76 pins of 311-614).
+   the living comment walks here too (77 pins of 311-614).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -4745,6 +4745,11 @@ void main() {
       expect(suite, contains('implements PdfRenderClient'));
       expect(suite, contains('the first ask walks after the frame'));
       expect(suite, contains('the window that moves asks the cells'));
+    });
+
+    test('the committed plan of the shards owns the suite', () {
+      final plan = File('tools/ci/shard_plan.json').readAsStringSync();
+      expect(plan, contains('visible_page_test.dart'));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {

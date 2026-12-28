@@ -12,6 +12,7 @@
     "pdf_editor_test.dart",
     "pdf_skeleton_test.dart",
     "render_ask_test.dart",
+    "visible_page_test.dart",
     "pdf_open_test.dart",
     "pdf_annots_test.dart",
     "pdf_pdfa_test.dart",
