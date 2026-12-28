@@ -1171,7 +1171,8 @@ void main() {
       test('the binding never names an export the header does not carry', () {
         final src = File(
                 'lib/features/pdf_crypt/infrastructure/crypt_primitives_native.dart')
-            .readAsStringSync();
+            .readAsStringSync() +
+            File('lib/features/pdf_crypt/infrastructure/crypt_native_session.dart').readAsStringSync();
         final looked = RegExp("'pdfc_[a-z0-9_]+'")
             .allMatches(src)
             .map((RegExpMatch m) => m.group(0)!.replaceAll("'", ""))
@@ -1255,7 +1256,8 @@ void main() {
       test('lot 411: the binding resolves exactly the exports of the core', () {
         final src = File(
                 'lib/features/pdf_crypt/infrastructure/crypt_primitives_native.dart')
-            .readAsStringSync();
+            .readAsStringSync() +
+            File('lib/features/pdf_crypt/infrastructure/crypt_native_session.dart').readAsStringSync();
         final looked = RegExp(r"'pdfc_session_[a-z_]+'")
             .allMatches(src)
             .map((RegExpMatch m) => m.group(0)!.replaceAll("'", ''))
@@ -1648,7 +1650,8 @@ void main() {
       final head = _read('native/pdf_crypt/pdf_crypt_native.h');
       final cpp = _read('native/pdf_crypt/pdf_crypt_native.cpp');
       final binding =
-          _read('lib/features/pdf_crypt/infrastructure/crypt_primitives_native.dart');
+          _read('lib/features/pdf_crypt/infrastructure/crypt_primitives_native.dart') +
+          _read('lib/features/pdf_crypt/infrastructure/crypt_native_session.dart');
       final worker = _read('lib/render_worker/pdf_worker_main.dart');
 
       test('the Dart codes are the constants of the header', () {
