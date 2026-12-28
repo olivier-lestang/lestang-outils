@@ -17,6 +17,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/core/os_sandbox/os_sandbox.dart'
+    show SandboxedProcess;
 import 'package:lestang_outils/pdf_editor/ui/viewer/rendered_page.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
     show PdfRenderClient;
@@ -25,8 +27,9 @@ import 'package:lestang_outils/render_worker/pdf_worker_protocol.dart'
 import 'package:lestang_outils/shared/mock_spinner.dart' show MockSpinner;
 
 /// The recording client of the suite: the render pool owns a
-/// private constructor, the class exposes its four roads, the
-/// fake records the raw asks and answers a 2 x 2 tile, the rest
+/// private constructor, the class exposes its roads ( the open,
+/// the two renders, the process of the diagnostics ), the fake
+/// records the raw asks and answers a 2 x 2 tile, the rest
 /// throws: no worker and no channel walk here, the geometry
 /// alone answers.
 class _RecordingClient implements PdfRenderClient {
@@ -39,6 +42,12 @@ class _RecordingClient implements PdfRenderClient {
 
   @override
   void Function()? onDied;
+
+  /// The diagnostics of the run read the front worker ( lot 230 ):
+  /// the suite owns no worker, the honest refusal answers.
+  @override
+  SandboxedProcess get process =>
+      throw UnimplementedError('the suite never reads the worker process');
 
   @override
   Future<WorkerDoc?> open(String path,
