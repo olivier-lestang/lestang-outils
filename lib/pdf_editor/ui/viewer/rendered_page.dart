@@ -25,6 +25,19 @@
    thumbnails and of the print dialog: their whole-page asks
    walk their OWN fit scale ( overviewScaleOf of the machine
    profile ), no protocol ceiling rides the ask anymore.
+   Lot 614: the first ask of a page walks AFTER the mount. The
+   lot 609 road built the seats inside initState: the ask read
+   the dpr of the window through the inherited MediaQuery, the
+   read threw inside initState ( an illegal dependency ) and the
+   ask died in silence, its seat stayed blank for the whole life
+   of the widget, the zoom answered white tiles and white pages
+   while the raw road itself never failed. The first reconcile
+   walks a post-frame callback now ( the viewer publishes the
+   map of the window in its own post-frame, the parent registers
+   first, the children run after: the seats always read the
+   rect of their own document ), and the density read keeps an
+   honest refusal: a failed read marks its seat, the log says
+   it, the seat never lies blank again.
     */
 import 'dart:async';
 import 'dart:typed_data';
@@ -211,10 +224,21 @@ class _VisiblePageState extends State<VisiblePage> {
   void initState() {
     super.initState();
     widget.visible.addListener(_reconcile);
-    /* the map may already hold the rect of this page ( the widget
-       lands after the viewer reported the window ): the first
-       reconcile walks quiet, the cells ask before the first paint */
-    _reconcile(notify: false);
+    /* Lot 614: the first reconcile walks AFTER the first frame.
+       The ask of a cell reads the dpr of the window through the
+       inherited MediaQuery: inside initState the read throws (
+       an illegal dependency ), the ask died in silence and its
+       seat stayed blank for the whole life of the widget ( the
+       white tiles of the zoom, the white first page of a switch
+       of document ). The post-frame callback runs once the
+       element mounted: the map may already hold the rect of
+       this page, the viewer publishes the map of the window in
+       its own post-frame ( the parent registers first, the
+       children run after ), the cells ask right after the
+       first paint, at the density of the window. */
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reconcile(notify: false);
+    });
   }
 
   @override
@@ -318,7 +342,22 @@ class _VisiblePageState extends State<VisiblePage> {
   }
 
   Future<void> _askCell((int, int) k, Rect r, bool onStage) async {
-    final dpr = dprOf(context);
+    /* Lot 614: the density reads an inherited widget: the read
+       never dies in silence again ( the lot 609 road lost whole
+       tiles to a throw nobody logged ), a failed read keeps its
+       seat marked, the broken icon tells the window and the
+       design log says it. */
+    final double dpr;
+    try {
+      dpr = dprOf(context);
+    } catch (e) {
+      final seat = _cells[k];
+      if (seat != null) seat.failed = true;
+      pdfViewLog('visible error $_name page=${widget.page} '
+          'cell=${k.$1},${k.$2} error=$e');
+      if (mounted) setState(() {});
+      return;
+    }
     _askedDpr = dpr;
     final phys = widget.scale * dpr;
     final crop = cropPtsOf(r, widget.scale);
