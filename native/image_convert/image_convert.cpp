@@ -6,9 +6,11 @@
    Lot 513: the pipeline rides behind the codec pointers: the decode
    answers the raw pixels, the EXIF orientation bakes into them, the
    box filter shrinks the plan and the re-encode answers the
-   sanitised bytes. Everything the decoder ignored never reaches the
-   answer: the bytes after the EOI, the EXIF, the GPS and the
-   embedded thumbnails all drop, by construction.
+   sanitised bytes. The exclusions never reach the answer: the bytes
+   after the EOI, GPS positions, serial numbers, MakerNotes, XMP,
+   C2PA and embedded thumbnails drop by construction. Lot 531 keeps
+   only the policy segments of ICC, rights and EXIF resolution; lot
+   532 carries the same policy as PNG chunks and miniz compression.
    Lot 518: imgc_encode_rgb answers the realignment: the
    deskewed pixels of the confined worker ride the same encoder
    table, the same guards and the same honest refusals.
@@ -39,6 +41,21 @@
    RGB of the target plus 1 MiB covers the headers of every codec
    of the registry, the bound never sizes a second walk. */
 static const long long kImgcPlanHeadroomBytes = 1048576;
+
+/* Lot 532: stb_image_write emits one IDAT of 57 bytes of PNG overhead
+   around the zlib stream. The filtered input is height * (width * 3 +
+   1), and miniz's conservative bound is the same 64-bit formula used
+   by imgcMinizCompress. Keep the historical RGB + 1 MiB bound when it
+   is larger, but never let an incompressible PNG exceed the plan. */
+static long long imgcPngPlanBound(int width, int height) {
+  const long long filtered =
+      (long long)height * ((long long)width * 3 + 1);
+  const long long scaled = 128 + (filtered * 110) / 100;
+  const long long wrapped =
+      128 + filtered + ((filtered / (31 * 1024) + 1) * 5);
+  const long long zbound = scaled > wrapped ? scaled : wrapped;
+  return 57 + zbound;
+}
 
 namespace {
 
@@ -332,8 +349,8 @@ IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
       return IMGC_ERR_BAD_ARGS;
     }
     /* The pipeline: decode, orientation bake, box resample, encode.
-       The sanitisation needs no step of its own: everything the
-       decoder ignores never reaches the answer. */
+       The exclusions need no separate filter: the decoder ignores
+       them and the kept policy segments are handled below. */
     const int orientation = exifOrientationOf(info, src, srcLen);
     const bool rotated = orientation >= 5;
     const int rawW = rotated ? info.height : info.width;
@@ -370,6 +387,95 @@ IMGC_EXPORT int imgc_convert(const unsigned char* src, int srcLen,
       imgc::boxDownscale(pixels, info.width, info.height, small.data(),
                          plan.targetW, plan.targetH);
       pixels = small.data();
+    }
+    /* Lot 531 and lot 532: the metadata policy of the conversion,
+       JPEG source to JPEG or PNG target. The ICC profile and the
+       rights, description and resolution tags of EXIF IFD0 ride the
+       answer, GPS, serial numbers, MakerNotes, XMP packets and C2PA
+       never do. JPEG receives APP1/APP2 segments after its JFIF APP0,
+       PNG receives iCCP, pHYs and eXIf chunks after IHDR. Every
+       capacity probe still answers the exact total, metadata included. */
+    imgc::ImgcMetadata meta;
+    std::vector<unsigned char> metaSegments;
+    if ((params->targetFormat == IMGC_FMT_JPEG ||
+         params->targetFormat == IMGC_FMT_PNG) &&
+        info.format == IMGC_FMT_JPEG &&
+        imgc::extractJpegMetadata(src, srcLen, &meta)) {
+      /* keepIcc is the caller opt-in for the profile alone: the rights
+         and description tags are the sanitisation policy, they ride
+         whatever the flag answers. */
+      if (!params->keepIcc) meta.icc.clear();
+      /* Fidelity to the source: the EXIF resolution rides the answer,
+         scaled by the resize ratio so the physical print size stays
+         constant. The JFIF density is never read nor rewritten. */
+      if (meta.hasResolution()) {
+        imgc::scaleMetadataResolution(&meta, plan.targetW, plan.targetH,
+                                      info.width, info.height);
+      }
+      if (params->targetFormat == IMGC_FMT_JPEG) {
+        metaSegments = imgc::buildJpegMetadataSegments(meta);
+      } else if (!imgc::buildPngMetadataChunks(meta, &metaSegments)) {
+        setError("imgc_convert: the PNG metadata chunks could not be built");
+        return IMGC_ERR_ENCODE;
+      }
+    }
+    if (!metaSegments.empty()) {
+      if (metaSegments.size() > (size_t)std::numeric_limits<int>::max()) {
+        setError("imgc_convert: the metadata blocks cross the int ceiling "
+                 "of the ABI");
+        return IMGC_ERR_BOMB;
+      }
+      const int metaLen = (int)metaSegments.size();
+      int needed = 0;
+      rc = encoder->encode(pixels, plan.targetW, plan.targetH,
+                           plan.targetW * 3, params, nullptr, 0, &needed);
+      if (rc != IMGC_ERR_SHORT_BUFFER) {
+        setError("imgc_convert: the metadata probe was refused");
+        return rc == IMGC_OK ? IMGC_ERR_INTERNAL : rc;
+      }
+      if (needed <= 0) {
+        setError("imgc_convert: the metadata probe answered no positive size");
+        return IMGC_ERR_INTERNAL;
+      }
+      const long long total64 = (long long)needed + (long long)metaLen;
+      if (total64 > (long long)std::numeric_limits<int>::max()) {
+        setError("imgc_convert: the encoded answer crosses the int ceiling "
+                 "of the ABI");
+        return IMGC_ERR_BOMB;
+      }
+      const int total = (int)total64;
+      if (!dst && dstCap == 0) {
+        *outLen = total;
+        return total;  /* the capacity probe, metadata included */
+      }
+      if (dstCap < total) {
+        *outLen = total;
+        setError("imgc_convert: the output buffer is short, outLen "
+                 "answers the size the encode needs");
+        return IMGC_ERR_SHORT_BUFFER;
+      }
+      std::vector<unsigned char> temp((size_t)needed);
+      int written = 0;
+      rc = encoder->encode(pixels, plan.targetW, plan.targetH,
+                           plan.targetW * 3, params, temp.data(), needed,
+                           &written);
+      if (rc != IMGC_OK || written != needed) {
+        setError("imgc_convert: the encoder refused the pixels");
+        return rc == IMGC_OK ? IMGC_ERR_INTERNAL : rc;
+      }
+      const int injected =
+          params->targetFormat == IMGC_FMT_JPEG
+              ? imgc::injectJpegMetadata(temp.data(), written,
+                                         metaSegments.data(), metaLen, dst,
+                                         outLen)
+              : imgc::injectPngMetadata(temp.data(), written,
+                                        metaSegments.data(), metaLen, dst,
+                                        outLen);
+      if (injected != 0) {
+        setError("imgc_convert: the metadata injection refused the answer");
+        return IMGC_ERR_INTERNAL;
+      }
+      return IMGC_OK;
     }
     int encoded = 0;
     rc = encoder->encode(pixels, plan.targetW, plan.targetH,
@@ -478,6 +584,174 @@ IMGC_EXPORT int imgc_encode_rgb(const unsigned char* rgb, int width,
     return IMGC_ERR_INTERNAL;
   } catch (...) {
     setError("imgc_encode_rgb: an unexpected exception crossed the export");
+    return IMGC_ERR_INTERNAL;
+  }
+}
+
+/* Lot 531: the raw RGB roads of the confined worker encode pixels
+   alone. This export reapplies the metadata policy after that encode:
+   the source JPEG supplies the kept segments and both JPEG headers
+   provide the effective dimensions the EXIF resolution scales from.
+   It never decodes or resamples pixels. */
+IMGC_EXPORT int imgc_inject_jpeg_metadata(
+    const unsigned char* jpeg, int jpegLen, const unsigned char* source,
+    int sourceLen, int keepIcc, unsigned char* dst, int dstCap,
+    int* outLen) noexcept {
+  try {
+    setError("");
+    if (!jpeg || jpegLen < 4 || !source || sourceLen < 4 || !outLen ||
+        (!dst && dstCap != 0) || dstCap < 0) {
+      setError("imgc_inject_jpeg_metadata: a null argument, a negative "
+               "length, or an invalid output buffer");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    *outLen = 0;
+    ImgcProbeResult targetInfo;
+    ImgcProbeResult sourceInfo;
+    detectInto(jpeg, jpegLen, &targetInfo);
+    detectInto(source, sourceLen, &sourceInfo);
+    if (targetInfo.format != IMGC_FMT_JPEG ||
+        sourceInfo.format != IMGC_FMT_JPEG || targetInfo.width <= 0 ||
+        targetInfo.height <= 0 || sourceInfo.width <= 0 ||
+        sourceInfo.height <= 0) {
+      setError("imgc_inject_jpeg_metadata: both buffers answer a JPEG "
+               "with positive dimensions");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    if (!imgc::guardsPass(targetInfo.width, targetInfo.height) ||
+        !imgc::guardsPass(sourceInfo.width, sourceInfo.height)) {
+      setError("imgc_inject_jpeg_metadata: the bomb guards refuse the "
+               "dimensions BEFORE the metadata walk");
+      return IMGC_ERR_BOMB;
+    }
+    imgc::ImgcMetadata meta;
+    std::vector<unsigned char> segments;
+    if (imgc::extractJpegMetadata(source, sourceLen, &meta)) {
+      if (!keepIcc) meta.icc.clear();
+      if (meta.hasResolution()) {
+        imgc::scaleMetadataResolution(&meta, targetInfo.width,
+                                      targetInfo.height, sourceInfo.width,
+                                      sourceInfo.height);
+      }
+      segments = imgc::buildJpegMetadataSegments(meta);
+    }
+    const long long total =
+        (long long)jpegLen + (long long)segments.size();
+    if (total > std::numeric_limits<int>::max()) {
+      setError("imgc_inject_jpeg_metadata: the answer crosses the int "
+               "ceiling of the ABI");
+      return IMGC_ERR_BOMB;
+    }
+    if (!dst && dstCap == 0) {
+      *outLen = (int)total;
+      return (int)total;  /* the exact capacity probe, metadata included */
+    }
+    if (dstCap < total) {
+      *outLen = (int)total;
+      setError("imgc_inject_jpeg_metadata: the output buffer is short, "
+               "outLen answers the exact total");
+      return IMGC_ERR_SHORT_BUFFER;
+    }
+    int written = 0;
+    if (imgc::injectJpegMetadata(jpeg, jpegLen, segments.data(),
+                                 (int)segments.size(), dst, &written) != 0) {
+      setError("imgc_inject_jpeg_metadata: the injection refused the "
+               "encoded JPEG");
+      return IMGC_ERR_INTERNAL;
+    }
+    *outLen = written;
+    return IMGC_OK;
+  } catch (const std::exception& e) {
+    setError(e.what());
+    return IMGC_ERR_INTERNAL;
+  } catch (...) {
+    setError("imgc_inject_jpeg_metadata: an unexpected exception crossed "
+             "the export");
+    return IMGC_ERR_INTERNAL;
+  }
+}
+
+/* Lot 532: the raw RGB roads of the confined worker also encode PNG
+   pixels alone. This export reapplies the same policy after that
+   encode: the source JPEG supplies iCCP, pHYs and eXIf, both headers
+   provide the effective dimensions the resolution scales from. */
+IMGC_EXPORT int imgc_inject_png_metadata(
+    const unsigned char* png, int pngLen, const unsigned char* source,
+    int sourceLen, int keepIcc, unsigned char* dst, int dstCap,
+    int* outLen) noexcept {
+  try {
+    setError("");
+    if (!png || pngLen < 33 || !source || sourceLen < 4 || !outLen ||
+        (!dst && dstCap != 0) || dstCap < 0) {
+      setError("imgc_inject_png_metadata: a null argument, a negative "
+               "length, or an invalid output buffer");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    *outLen = 0;
+    ImgcProbeResult targetInfo;
+    ImgcProbeResult sourceInfo;
+    detectInto(png, pngLen, &targetInfo);
+    detectInto(source, sourceLen, &sourceInfo);
+    if (targetInfo.format != IMGC_FMT_PNG ||
+        sourceInfo.format != IMGC_FMT_JPEG || targetInfo.width <= 0 ||
+        targetInfo.height <= 0 || sourceInfo.width <= 0 ||
+        sourceInfo.height <= 0) {
+      setError("imgc_inject_png_metadata: the target answers a PNG and "
+               "the source a JPEG, both with positive dimensions");
+      return IMGC_ERR_BAD_ARGS;
+    }
+    if (!imgc::guardsPass(targetInfo.width, targetInfo.height) ||
+        !imgc::guardsPass(sourceInfo.width, sourceInfo.height)) {
+      setError("imgc_inject_png_metadata: the bomb guards refuse the "
+               "dimensions BEFORE the metadata walk");
+      return IMGC_ERR_BOMB;
+    }
+    imgc::ImgcMetadata meta;
+    std::vector<unsigned char> chunks;
+    if (imgc::extractJpegMetadata(source, sourceLen, &meta)) {
+      if (!keepIcc) meta.icc.clear();
+      if (meta.hasResolution()) {
+        imgc::scaleMetadataResolution(&meta, targetInfo.width,
+                                      targetInfo.height, sourceInfo.width,
+                                      sourceInfo.height);
+      }
+      if (!imgc::buildPngMetadataChunks(meta, &chunks)) {
+        setError("imgc_inject_png_metadata: the PNG metadata chunks "
+                 "could not be built");
+        return IMGC_ERR_ENCODE;
+      }
+    }
+    const long long total = (long long)pngLen + (long long)chunks.size();
+    if (total > std::numeric_limits<int>::max()) {
+      setError("imgc_inject_png_metadata: the answer crosses the int "
+               "ceiling of the ABI");
+      return IMGC_ERR_BOMB;
+    }
+    if (!dst && dstCap == 0) {
+      *outLen = (int)total;
+      return (int)total;  /* the exact capacity probe, chunks included */
+    }
+    if (dstCap < total) {
+      *outLen = (int)total;
+      setError("imgc_inject_png_metadata: the output buffer is short, "
+               "outLen answers the exact total");
+      return IMGC_ERR_SHORT_BUFFER;
+    }
+    int written = 0;
+    if (imgc::injectPngMetadata(png, pngLen, chunks.data(), (int)chunks.size(),
+                                dst, &written) != 0) {
+      setError("imgc_inject_png_metadata: the injection refused the "
+               "encoded PNG");
+      return IMGC_ERR_INTERNAL;
+    }
+    *outLen = written;
+    return IMGC_OK;
+  } catch (const std::exception& e) {
+    setError(e.what());
+    return IMGC_ERR_INTERNAL;
+  } catch (...) {
+    setError("imgc_inject_png_metadata: an unexpected exception crossed "
+             "the export");
     return IMGC_ERR_INTERNAL;
   }
 }
@@ -686,7 +960,36 @@ IMGC_EXPORT int imgc_convert_plan(const unsigned char* src, int srcLen,
     }
     const long long rawBytes =
         (long long)plan.targetW * (long long)plan.targetH * 3;
-    const long long bound = rawBytes + kImgcPlanHeadroomBytes;
+    long long bound = rawBytes + kImgcPlanHeadroomBytes;
+    if (params->targetFormat == IMGC_FMT_PNG) {
+      const long long pngBound = imgcPngPlanBound(plan.targetW, plan.targetH);
+      if (pngBound > bound) {
+        bound = pngBound;
+      }
+    }
+    /* Lot 531 and lot 532: on the JPEG to JPEG and JPEG to PNG routes
+       the policy segments or chunks ride the bound too, so the facade
+       allocates once and the encode answers into the buffer the plan
+       sized. */
+    if ((params->targetFormat == IMGC_FMT_JPEG ||
+         params->targetFormat == IMGC_FMT_PNG) &&
+        info.format == IMGC_FMT_JPEG) {
+      imgc::ImgcMetadata meta;
+      if (imgc::extractJpegMetadata(src, srcLen, &meta)) {
+        if (!params->keepIcc) meta.icc.clear();
+        if (params->targetFormat == IMGC_FMT_JPEG) {
+          bound += (long long)imgc::buildJpegMetadataSegments(meta).size();
+        } else {
+          std::vector<unsigned char> chunks;
+          if (!imgc::buildPngMetadataChunks(meta, &chunks)) {
+            setError("imgc_convert_plan: the PNG metadata chunks could "
+                     "not be built");
+            return IMGC_ERR_ENCODE;
+          }
+          bound += (long long)chunks.size();
+        }
+      }
+    }
     if (bound > std::numeric_limits<int>::max()) {
       setError("imgc_convert_plan: the conservative bound crosses the "
                "int ceiling of the ABI");
@@ -760,7 +1063,13 @@ IMGC_EXPORT int imgc_encode_rgb_plan(const unsigned char* rgb, int width,
       return IMGC_ERR_NO_CODEC;
     }
     const long long rawBytes = (long long)width * (long long)height * 3;
-    const long long bound = rawBytes + kImgcPlanHeadroomBytes;
+    long long bound = rawBytes + kImgcPlanHeadroomBytes;
+    if (params->targetFormat == IMGC_FMT_PNG) {
+      const long long pngBound = imgcPngPlanBound(width, height);
+      if (pngBound > bound) {
+        bound = pngBound;
+      }
+    }
     if (bound > std::numeric_limits<int>::max()) {
       setError("imgc_encode_rgb_plan: the conservative bound crosses "
                "the int ceiling of the ABI");

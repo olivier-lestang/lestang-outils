@@ -4,8 +4,8 @@
    side sizes walks through the guards of native_buffer.dart. The
    sandboxed image worker decodes through this facade from this lot:
    no package:image decode rides the worker anymore, the EXIF
-   orientation bakes into the pixels and the re-encode drops
-   everything the decoder ignored.
+   orientation bakes into the pixels and the re-encode sanitises by
+   construction.
    Lot 518: encodeRgb answers the realignment: the deskewed pixels
    of the confined OCR worker ride the one encoder of the app
    through this facade, the pure Dart encoder of the road retired.
@@ -13,6 +13,9 @@
    shared road of the conversion tool and of the PDF editor: the
    pure plan and the separable resample of the core ride the same
    facade, no pixel walk ever crosses the UI process.
+   Lot 531: injectJpegMetadata reapplies the native metadata policy
+   after a raw RGB encode, the source JPEG never being parsed in Dart.
+   Lot 532: injectPngMetadata carries the same policy as PNG chunks.
     */
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' show Uint8List;
@@ -291,6 +294,18 @@ typedef _EncodeC = ffi.Int32 Function(
 typedef _EncodeD = int Function(ffi.Pointer<ffi.Uint8>, int, int, int,
     ffi.Pointer<ImgcConvertParamsNative>, ffi.Pointer<ffi.Uint8>, int,
     ffi.Pointer<ffi.Int32>);
+typedef _InjectMetadataC = ffi.Int32 Function(
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Int32,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Int32,
+    ffi.Int32,
+    ffi.Pointer<ffi.Uint8>,
+    ffi.Int32,
+    ffi.Pointer<ffi.Int32>);
+typedef _InjectMetadataD = int Function(ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Uint8>, int, int, ffi.Pointer<ffi.Uint8>, int,
+    ffi.Pointer<ffi.Int32>);
 typedef _ResizePlanC = ffi.Int32 Function(
     ffi.Int32,
     ffi.Int32,
@@ -361,7 +376,8 @@ typedef _EncodePlanD = int Function(
 class ImageConvertClient {
   ImageConvertClient._(this._probe, this._decodeRgb, this._convert,
       this._convertPlan, this._encodeRgb, this._encodePlan,
-      this._resizePlan, this._resizeRgb, this._lastError);
+      this._injectMetadata, this._injectPngMetadata, this._resizePlan,
+      this._resizeRgb, this._lastError);
 
   final _ProbeD _probe;
   final _DecodeD _decodeRgb;
@@ -369,6 +385,8 @@ class ImageConvertClient {
   final _ConvertPlanD _convertPlan;
   final _EncodeD _encodeRgb;
   final _EncodePlanD _encodePlan;
+  final _InjectMetadataD _injectMetadata;
+  final _InjectMetadataD _injectPngMetadata;
   final _ResizePlanD _resizePlan;
   final _ResizeD _resizeRgb;
   final _LastErrorD _lastError;
@@ -381,6 +399,8 @@ class ImageConvertClient {
     late final _ConvertPlanD convertPlan;
     late final _EncodeD encode;
     late final _EncodePlanD encodePlan;
+    late final _InjectMetadataD injectMetadata;
+    late final _InjectMetadataD injectPngMetadata;
     late final _ResizePlanD resizePlan;
     late final _ResizeD resize;
     late final _LastErrorD lastError;
@@ -393,6 +413,11 @@ class ImageConvertClient {
       encode = lib.lookupFunction<_EncodeC, _EncodeD>('imgc_encode_rgb');
       encodePlan =
           lib.lookupFunction<_EncodePlanC, _EncodePlanD>('imgc_encode_rgb_plan');
+      injectMetadata = lib.lookupFunction<_InjectMetadataC, _InjectMetadataD>(
+          'imgc_inject_jpeg_metadata');
+      injectPngMetadata =
+          lib.lookupFunction<_InjectMetadataC, _InjectMetadataD>(
+              'imgc_inject_png_metadata');
       resizePlan =
           lib.lookupFunction<_ResizePlanC, _ResizePlanD>('imgc_resize_plan');
       resize = lib.lookupFunction<_ResizeC, _ResizeD>('imgc_resize_rgb');
@@ -402,8 +427,9 @@ class ImageConvertClient {
       throw StateError('the runner exports no image conversion core, the '
           'lot 514 links it into the executable: $e');
     }
-    return ImageConvertClient._(probe, decode, convert, convertPlan,
-        encode, encodePlan, resizePlan, resize, lastError);
+    return ImageConvertClient._(probe, decode, convert, convertPlan, encode,
+        encodePlan, injectMetadata, injectPngMetadata, resizePlan, resize,
+        lastError);
   }
 
   String _error() {
@@ -549,8 +575,7 @@ class ImageConvertClient {
 
   /// Converts the bytes. The plan answers the target dims and a
   /// conservative bound first, one guarded allocation follows, and
-  /// the answer owns its bytes: everything the decoder ignored
-  /// never reached it.
+  /// the answer owns its bytes: the policy exclusions never reach it.
   Uint8List convert(Uint8List bytes, ImageConvertRequest request) {
     _validateConvert(request);
     final plan = convertPlan(bytes, request);
@@ -643,6 +668,99 @@ class ImageConvertClient {
       nativeCount(size, capacity);
       if (size <= 0) {
         throw StateError('the native encode answered $size bytes');
+      }
+      return Uint8List.fromList(nativeView(dst, size, capacity));
+    } finally {
+      scope.close();
+    }
+  }
+
+  /// Lot 531: reapplies the metadata policy after a raw RGB encode.
+  /// The native core reads the source JPEG, scales the EXIF resolution
+  /// to the encoded answer and injects the kept segments. A source
+  /// without kept metadata answers a copy of [jpeg].
+  Uint8List injectJpegMetadata(Uint8List jpeg, Uint8List source,
+      {bool keepIcc = true}) {
+    if (jpeg.length < 4) {
+      throw ArgumentError.value(jpeg.length, 'jpeg');
+    }
+    if (source.length < 4) {
+      throw ArgumentError.value(source.length, 'source');
+    }
+    final scope = NativeBufferScope();
+    try {
+      final jpegPtr = scope.allocate<ffi.Uint8>(jpeg.length);
+      nativeView(jpegPtr, jpeg.length, jpeg.length).setAll(0, jpeg);
+      final sourcePtr = scope.allocate<ffi.Uint8>(source.length);
+      nativeView(sourcePtr, source.length, source.length).setAll(0, source);
+      final outLen = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+      final keep = keepIcc ? 1 : 0;
+      var need = _injectMetadata(jpegPtr, jpeg.length, sourcePtr, source.length,
+          keep, ffi.nullptr, 0, outLen);
+      if (need < 0) _refuse(need, 'imgc_inject_jpeg_metadata');
+      var capacity = nativeCapacity(need, 0x7fffffff);
+      var dst = scope.allocate<ffi.Uint8>(capacity);
+      var done = _injectMetadata(jpegPtr, jpeg.length, sourcePtr, source.length,
+          keep, dst, capacity, outLen);
+      if (done == imgcErrShortBuffer) {
+        /* the capacity probe and the injection disagreed: one bounded
+           retry, the same guard as the other native roads */
+        capacity = nativeCapacity(outLen.value, 0x7fffffff);
+        dst = scope.replace<ffi.Uint8>(dst, capacity);
+        done = _injectMetadata(jpegPtr, jpeg.length, sourcePtr, source.length,
+            keep, dst, capacity, outLen);
+      }
+      if (done != imgcOk) _refuse(done, 'imgc_inject_jpeg_metadata');
+      final size = outLen.value;
+      nativeCount(size, capacity);
+      if (size <= 0) {
+        throw StateError(
+            'the native metadata injection answered $size bytes');
+      }
+      return Uint8List.fromList(nativeView(dst, size, capacity));
+    } finally {
+      scope.close();
+    }
+  }
+
+  /// Lot 532: the same metadata policy after a raw RGB PNG encode.
+  /// The native core builds iCCP, pHYs and eXIf from the source JPEG,
+  /// scales the resolution to the encoded PNG and inserts the chunks.
+  Uint8List injectPngMetadata(Uint8List png, Uint8List source,
+      {bool keepIcc = true}) {
+    if (png.length < 33) {
+      throw ArgumentError.value(png.length, 'png');
+    }
+    if (source.length < 4) {
+      throw ArgumentError.value(source.length, 'source');
+    }
+    final scope = NativeBufferScope();
+    try {
+      final pngPtr = scope.allocate<ffi.Uint8>(png.length);
+      nativeView(pngPtr, png.length, png.length).setAll(0, png);
+      final sourcePtr = scope.allocate<ffi.Uint8>(source.length);
+      nativeView(sourcePtr, source.length, source.length).setAll(0, source);
+      final outLen = scope.allocate<ffi.Int32>(ffi.sizeOf<ffi.Int32>());
+      final keep = keepIcc ? 1 : 0;
+      var need = _injectPngMetadata(pngPtr, png.length, sourcePtr,
+          source.length, keep, ffi.nullptr, 0, outLen);
+      if (need < 0) _refuse(need, 'imgc_inject_png_metadata');
+      var capacity = nativeCapacity(need, 0x7fffffff);
+      var dst = scope.allocate<ffi.Uint8>(capacity);
+      var done = _injectPngMetadata(pngPtr, png.length, sourcePtr,
+          source.length, keep, dst, capacity, outLen);
+      if (done == imgcErrShortBuffer) {
+        capacity = nativeCapacity(outLen.value, 0x7fffffff);
+        dst = scope.replace<ffi.Uint8>(dst, capacity);
+        done = _injectPngMetadata(pngPtr, png.length, sourcePtr, source.length,
+            keep, dst, capacity, outLen);
+      }
+      if (done != imgcOk) _refuse(done, 'imgc_inject_png_metadata');
+      final size = outLen.value;
+      nativeCount(size, capacity);
+      if (size <= 0) {
+        throw StateError(
+            'the native PNG metadata injection answered $size bytes');
       }
       return Uint8List.fromList(nativeView(dst, size, capacity));
     } finally {
