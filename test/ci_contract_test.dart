@@ -4562,7 +4562,8 @@ void main() {
   group('Lot 612 CI pins the Dart crypt retirement', () {
     final primitives = File('lib/features/pdf_crypt/infrastructure/crypt_primitives.dart').readAsStringSync();
     final native = File('lib/features/pdf_crypt/infrastructure/crypt_primitives_native.dart').readAsStringSync();
-    final domain = File('lib/features/pdf_crypt/domain/pdf_crypt.dart').readAsStringSync();
+    final domain = File('lib/features/pdf_crypt/domain/pdf_crypt.dart').readAsStringSync() +
+        File('lib/features/pdf_crypt/domain/src/pdf_crypt_parser.dart').readAsStringSync();
     final stream = File('lib/features/pdf_crypt/domain/src/stream_crypt.dart').readAsStringSync();
     final barrel = File('lib/features/pdf_crypt/pdf_crypt.dart').readAsStringSync();
     final verify = File('lib/features/pdf_signature/verify_encrypted.dart').readAsStringSync();

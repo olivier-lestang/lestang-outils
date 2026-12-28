@@ -12,7 +12,21 @@ if [[ "${XPC_DIAG_STRIP_HELPER_TEST_EXCEPTIONS:-0}" == '1' ]]; then
   exit 1
 fi
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+probe_bundle_id=
+probe_ignore_state=
+cleanup() {
+  if [[ -n "$probe_bundle_id" ]]; then
+    if [[ -z "$probe_ignore_state" ]]; then
+      defaults delete "$probe_bundle_id" ApplePersistenceIgnoreState >/dev/null 2>&1 || true
+    elif [[ "$probe_ignore_state" == '0' || "$probe_ignore_state" == '1' ]]; then
+      defaults write "$probe_bundle_id" ApplePersistenceIgnoreState -bool "$probe_ignore_state" >/dev/null 2>&1 || true
+    else
+      defaults write "$probe_bundle_id" ApplePersistenceIgnoreState "$probe_ignore_state" >/dev/null 2>&1 || true
+    fi
+  fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
 assert_contains() {
   local file="$1" needle="$2"
   if ! grep -qF "$needle" "$file"; then
@@ -214,6 +228,12 @@ if ! validate_package "$fresh_app" "$tmp/fresh-package.log"; then
   exit 1
 fi
 cp "$tmp/fresh-package.log" tools/ci/.xpc-fresh-entitlements.log
+# AppKit can restore a previous window before applicationDidFinishLaunching.
+# Ignore persisted state for every probe launch, then restore the runner's
+# previous preference when this script exits. Existing saved state is kept.
+probe_bundle_id="$(plutil -extract CFBundleIdentifier raw "$fresh_app/Contents/Info.plist")"
+probe_ignore_state="$(defaults read "$probe_bundle_id" ApplePersistenceIgnoreState 2>/dev/null || true)"
+defaults write "$probe_bundle_id" ApplePersistenceIgnoreState -bool true
 if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
   # The embed happens after the fresh package validation so the baseline
   # bundle is proven first; the re-signed bundle is revalidated below.
@@ -276,7 +296,29 @@ if [[ "${RUN_XPC_INTEGRATION:-0}" == '1' ]]; then
     cp "$probe_log" tools/ci/.xpc-native-probe.log
     cat "$probe_log"
   else
-    cat "$open_log"
+    # LaunchServices does not forward a GUI app's stdout to `open`. Preserve
+    # the launch and system evidence when the app dies before its probe starts.
+    {
+      echo '===== open log ====='
+      cat "$open_log"
+      echo '===== application container ====='
+      if [[ -d "$container" ]]; then
+        ls -la "$container" 2>&1 || true
+      else
+        echo "missing: $container"
+      fi
+      echo '===== probe processes ====='
+      ps -axo pid,ppid,stat,etime,command | \
+        grep -E 'LestangPdfEditor|DocumentsXPC|NetworkXPC' | grep -v grep || true
+      echo '===== recent crash reports ====='
+      find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -type f \
+        \( -name 'LestangPdfEditor*' -o -name 'DocumentsXPC*' \) -print \
+        2>/dev/null | sort | tail -10 || true
+      echo '===== recent application log ====='
+      log show --last 5m --style compact \
+        --predicate 'process == "LestangPdfEditor" OR process == "DocumentsXPC" OR process == "NetworkXPC"' \
+        2>&1 | tail -80 || true
+    } | tee tools/ci/.xpc-native-probe.log
   fi
   if [[ -z "$probe_result" ]]; then
     echo "::error::the native XPC application probe did not write its result" >&2
