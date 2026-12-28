@@ -8,7 +8,14 @@ class MainFlutterWindow: NSWindow {
     // The native XPC probe must not start the Dart engine or Skia. The normal
     // application path is unchanged; CI uses this mode only for physical
     // sandbox evidence.
-    if CommandLine.arguments.contains("--xpc-integration-probe") {
+    let probeArguments = [
+      "--xpc-integration-probe",
+      "--xpc-pdf-render",
+      "--xpc-image-convert",
+      "--xpc-powerbox-persist",
+      "--xpc-powerbox-persistent",
+    ]
+    if probeArguments.contains(where: { CommandLine.arguments.contains($0) }) {
       super.awakeFromNib()
       return
     }

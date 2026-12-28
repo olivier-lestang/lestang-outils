@@ -25,7 +25,9 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
-    return true
+    // A native probe must start from a clean application lifecycle. AppKit
+    // state restoration can otherwise stall before the probe is scheduled.
+    return !isProbeMode
   }
 
   override func applicationDidFinishLaunching(_ aNotification: Notification) {
