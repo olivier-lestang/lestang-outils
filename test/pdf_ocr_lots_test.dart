@@ -344,6 +344,24 @@ String _osSandboxSource() {
   return source;
 }
 
+String _pdfOcrNativeSource() {
+  var source = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+  const fragments = [
+    'foundation',
+    'legacy_exports',
+    'detection',
+    'recognition',
+  ];
+  for (final fragment in fragments) {
+    source = source.replaceFirstMapped(
+      '#include "pdf_ocr_native/$fragment.inc"\n',
+      (_) => File('native/pdf_ocr/pdf_ocr_native/$fragment.inc')
+          .readAsStringSync(),
+    );
+  }
+  return source;
+}
+
 void main() {
   group('Lot 421', () {
     // original file: pdf_ocr_lot421_test.dart
@@ -404,7 +422,7 @@ void main() {
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
       final core =
-          (File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync() +
+          (_pdfOcrNativeSource() +
           File('native/pdf_ocr/pdf_ocr_ex.cpp').readAsStringSync());
 
       test('the header spells the export macro of both platforms ( lot 421 )',
@@ -555,7 +573,7 @@ void main() {
        the axis helpers; the assertions below pin that current contract.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
 
@@ -630,7 +648,7 @@ void main() {
        for full-width bands; it did not change the ownership rule pinned below.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
       final screen =
@@ -734,7 +752,7 @@ void main() {
        replaces them, and the sweep that restarts after every merge.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
 
@@ -801,7 +819,7 @@ void main() {
        and the frame of a single line, that never moves.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
 
@@ -881,7 +899,7 @@ void main() {
        now breaks on the COLUMN, so every cell answers its own segment.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
 
@@ -936,7 +954,7 @@ void main() {
        whole process on the 320 of the lot 402 instead of answering -4.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
       final smoke =
@@ -1068,7 +1086,7 @@ void main() {
        meaning.
        SPDX-License-Identifier: MIT. */
 
-      final core = (File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync() +
+      final core = (_pdfOcrNativeSource() +
           File('native/pdf_ocr/pdf_ocr_ex.cpp').readAsStringSync());
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
@@ -1137,7 +1155,7 @@ void main() {
        pixels of the component and grew the box by half of the distance.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
       final smoke =
@@ -1225,7 +1243,7 @@ void main() {
        reference would shrink it, the tiles of the lot 424 read more.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
       final smoke =
@@ -1286,7 +1304,7 @@ void main() {
        pdfo_recognize_rgb returns, whatever it returns.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
       final smoke =
@@ -1351,7 +1369,7 @@ void main() {
        pdfo_set_rec_max_width keeps bounding the memory of one frame.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
       final smoke =
@@ -1747,7 +1765,7 @@ void main() {
         expect(yml, contains('- 736'));
 
         final core =
-            File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+            _pdfOcrNativeSource();
         expect(core, contains('const double kDetThreshold = 0.2;'));
         expect(core, contains('const double kDetBoxThreshold = 0.45;'));
         expect(core, contains('const double kDetUnclipRatio = 1.4;'));
@@ -1767,7 +1785,7 @@ void main() {
         expect(smoke, contains('PDFO_CHECK(pdfo_det_cap() == 1568);'));
         expect(smoke, contains('PDFO_CHECK(pdfo_det_cap() == 4000);'));
         final core =
-            File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+            _pdfOcrNativeSource();
         /* lot 492: the body wraps in try / catch, the one line is gone */
         expect(core, contains('PDFO_EXPORT void pdfo_set_det_cap(int cap) {'));
         expect(core, contains('    setDetCap(cap);'));
@@ -1827,7 +1845,7 @@ void main() {
        which refused the natural `-Caps 1568,2496` of PowerShell.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
 
       test('the cell keeps aside the copy it refuses ( lot 477 )', () {
         expect(core, contains('std::vector<PdfoBox> deferred;'),
@@ -1921,7 +1939,7 @@ void main() {
        the same extents, and the one input the whole page walks with.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final head = File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
       final smoke = File('native/pdf_ocr/pdf_ocr_smoke.cpp').readAsStringSync();
 
@@ -2264,7 +2282,7 @@ void main() {
        the strings of the code. SPDX-License-Identifier: MIT. */
 
       final core =
-          File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+          _pdfOcrNativeSource();
       final smoke = File('native/pdf_ocr/pdf_ocr_smoke.cpp').readAsStringSync();
 
       test('the frame of the reader no longer cuts a printed line', () {
@@ -2404,7 +2422,7 @@ void main() {
       final onnx = File('lib/pdf_editor/ocr/ocr_onnx.dart').readAsStringSync();
       final native = File('lib/pdf_editor/ocr/ocr_native.dart').readAsStringSync();
       final core =
-          (File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync() +
+          (_pdfOcrNativeSource() +
           File('native/pdf_ocr/pdf_ocr_ex.cpp').readAsStringSync());
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
@@ -2547,7 +2565,7 @@ void main() {
        Source contracts, the native smoke walks the behavior.
        SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
       final smoke =
@@ -2636,7 +2654,7 @@ void main() {
        the real output shape and error code. Source contracts, the native
        smoke walks the behavior. SPDX-License-Identifier: MIT. */
 
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
       final smoke =
@@ -2759,7 +2777,7 @@ void main() {
           File('lib/pdf_editor/ocr/ocr_engine.dart').readAsStringSync();
       final probe =
           File('lib/pdf_editor/ocr/ocr_probe.dart').readAsStringSync();
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
 
@@ -2952,7 +2970,7 @@ void main() {
       final ps1 = File('tools/ocr_diag/run.ps1').readAsStringSync();
       final binding =
           File('lib/pdf_editor/ocr/ocr_native.dart').readAsStringSync();
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+      final core = _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
 
@@ -3111,7 +3129,7 @@ void main() {
       final client =
           File('lib/pdf_editor/ocr/ocr_client.dart').readAsStringSync();
       final core =
-          File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+          _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
       final ocrText =
@@ -3268,7 +3286,7 @@ void main() {
       final client =
           File('lib/pdf_editor/ocr/ocr_client.dart').readAsStringSync();
       final core =
-          File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync();
+          _pdfOcrNativeSource();
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
       final ocrText =
@@ -3450,7 +3468,7 @@ void main() {
 
     String _read(String path) => File(path).readAsStringSync();
 
-      final cpp = _read('native/pdf_ocr/pdf_ocr_native.cpp') +
+      final cpp = _pdfOcrNativeSource() +
           _read('native/pdf_ocr/pdf_ocr_ex.cpp');
       final head = _read('native/pdf_ocr/pdf_ocr_native.h');
       final dart = _read('lib/pdf_editor/ocr/ocr_native.dart');
@@ -3576,7 +3594,7 @@ void main() {
     ];
 
       final header = File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
-      final core = File('native/pdf_ocr/pdf_ocr_native.cpp').readAsStringSync() +
+      final core = _pdfOcrNativeSource() +
           File('native/pdf_ocr/pdf_ocr_ex.cpp').readAsStringSync();
       final checked = File('native/pdf_ocr/pdf_ocr_checked.h').readAsStringSync();
       final smoke = File('native/pdf_ocr/pdf_ocr_smoke.cpp').readAsStringSync();
