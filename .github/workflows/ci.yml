@@ -164,7 +164,7 @@ jobs:
             # walks its own toolchain and never pays the install
             sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev ccache clang ninja-build g++
           fi
-          # Cold GitHub runners can need more than three minutes for apt.
+          # Cold GitHub-hosted Linux runners can need more than three minutes for apt.
         timeout-minutes: 10
       # lot 533: the three compiles of the step below ride the
       # compiler cache, their own key: the shards never share a
