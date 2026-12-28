@@ -276,7 +276,29 @@ if [[ "${RUN_XPC_INTEGRATION:-0}" == '1' ]]; then
     cp "$probe_log" tools/ci/.xpc-native-probe.log
     cat "$probe_log"
   else
-    cat "$open_log"
+    # LaunchServices does not forward a GUI app's stdout to `open`. Preserve
+    # the launch and system evidence when the app dies before its probe starts.
+    {
+      echo '===== open log ====='
+      cat "$open_log"
+      echo '===== application container ====='
+      if [[ -d "$container" ]]; then
+        ls -la "$container" 2>&1 || true
+      else
+        echo "missing: $container"
+      fi
+      echo '===== probe processes ====='
+      ps -axo pid,ppid,stat,etime,command | \
+        grep -E 'LestangPdfEditor|DocumentsXPC|NetworkXPC' | grep -v grep || true
+      echo '===== recent crash reports ====='
+      find "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -type f \
+        \( -name 'LestangPdfEditor*' -o -name 'DocumentsXPC*' \) -print \
+        2>/dev/null | sort | tail -10 || true
+      echo '===== recent application log ====='
+      log show --last 5m --style compact \
+        --predicate 'process == "LestangPdfEditor" OR process == "DocumentsXPC" OR process == "NetworkXPC"' \
+        2>&1 | tail -80 || true
+    } | tee tools/ci/.xpc-native-probe.log
   fi
   if [[ -z "$probe_result" ]]; then
     echo "::error::the native XPC application probe did not write its result" >&2
