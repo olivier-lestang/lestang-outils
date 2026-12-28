@@ -865,21 +865,12 @@ abstract class _PdfEditorScreenState extends State<PdfEditorScreen>
 
   // Implemented by the subclasses below; declared here so the
   // foundation and its extensions can call them with static safety.
-  Future<void> _reloadFreedDoc(_EditorDoc d);
-  Future<String?> _askPassword({bool again = false});
-  Future<void> _closeDocAt(int i);
-  void _showVisiblePage(int page);
   double railOnWidth();
-  void _setTool(String tool);
-  void _rotatePages(int delta);
   void _deleteSelectedPages();
-  void _duplicateSelectedPages();
   Future<void> _protectedSaveRefused();
-  void _selectPageRange(int to);
   void copyPage(int from, int to);
   void _selectAllFind();
   void _onFindFocus();
-  Future<void> _findRun(String query);
   void _findStep(int delta);
   void _findSubmitted();
   String get _findTail;

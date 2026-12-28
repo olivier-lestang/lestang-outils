@@ -853,3 +853,117 @@ class _PdfEditorScreenStateImpl extends _PdfEditorScreenView {
         });
   }
 }
+
+/* Lot 298: the glossary key of the name of the tool one mark
+   wears, the info dialog reads it as its title. */
+String markToolKey(PdfMarkType type) {
+  switch (type) {
+    case PdfMarkType.typewriter:
+      /* lot 310: the mark answers the typewriter of the readers,
+         the text box key waits for the real zone tool */
+      return 'pdf-ribbon-typewriter';
+    case PdfMarkType.rect:
+      return 'pdf-pages-tool-rectangle';
+    case PdfMarkType.ellipse:
+      return 'pdf-pages-tool-ellipse';
+    case PdfMarkType.line:
+      return 'pdf-pages-tool-line';
+    case PdfMarkType.arrow:
+    case PdfMarkType.arrow2:
+      return 'pdf-pages-tool-arrow';
+    case PdfMarkType.highlight:
+      return 'pdf-pages-tool-highlight';
+    case PdfMarkType.freehand:
+      return 'pdf-ribbon-pencil';
+    case PdfMarkType.redact:
+      return 'pdf-pages-tool-redaction';
+    case PdfMarkType.stamp:
+      return 'pdf-ribbon-stamp';
+    case PdfMarkType.cloud:
+      return 'pdf-tool-cloud';
+    case PdfMarkType.polygon:
+      return 'pdf-tool-polygon';
+    case PdfMarkType.image:
+      return 'pdf-ribbon-image-from-file';
+  }
+}
+
+/* lot 354: the honest dialog picks its words by the reason of
+   the refusal, the password keeps its own loop above */
+String openRefusalTitleKey(String refusal) {
+  switch (refusal) {
+    case 'locked':
+      return 'pdf-open-locked';
+    case 'denied':
+      return 'pdf-open-denied';
+    case 'unreachable':
+      return 'pdf-open-unreachable';
+    /* lot 462: the worker that timed out or died answers the engine,
+       never the file. The two reasons answered 'pdf-open-refused'
+       once, so a killed 173 MB open read "the file refuses to open"
+       and the user looked for a fault of his own document */
+    case 'timeout':
+    case 'dead':
+      return 'pdf-open-slow';
+    /* lot 414: a certificate lock is a refusals of ours, the statement
+       of the box says so and the cause rides under it ( the certificate
+       scheme of the crypt panel, one key of the seventeen glossaries ) */
+    case 'certificate':
+    /* lot 471: the scheme of the standard handler the core does not
+       implement is a refusal of OURS, and the cause under the statement
+       is the name of the scheme, never a password the box would ask */
+    case 'unsupported':
+      return 'pdf-open-refused';
+    default:
+      return 'pdf-open-refused';
+  }
+}
+
+/* Lot 414: the cause a refusal of the OPEN owns, under the statement
+   of the box. A certificate-encrypted file ( Adobe.PubSec, the
+   /Recipients of a PKCS#7 envelope ) has no password at all: the
+   reader needs the private key of its recipient, which no password
+   dialog ever asks. Null for every other reason, the box keeps its
+   single statement ( lot 384 ). */
+String? openRefusalMessageKey(String refusal) => switch (refusal) {
+      'certificate' => 'pdf-crypt-pubsec',
+      /* lot 471: /V 4 /CFM /None, /V 3, an unmapped crypt filter: the
+         box names the scheme it cannot read instead of asking a word */
+      'unsupported' => 'pdf-crypt-unknown',
+      _ => null,
+    };
+
+/* lot 355: the polite cadence of the probe of a read only
+   document: ten seconds on the local disk, sixty on a network
+   share ( a UNC path ), each pass is one open and one close */
+Duration probeDelayOf(String path) =>
+    isUncPath(path)
+        ? const Duration(seconds: 60)
+        : const Duration(seconds: 10);
+
+/* lot 363: the network home of a path, the UNC road of Windows
+   ( the double backslash or the double slash ) */
+bool isUncPath(String path) =>
+    path.startsWith('\\\\') || path.startsWith('//');
+
+/* lot 363: the memory of the home the tab left behind arms only
+   when the old home answers unreachable: a plain copy elsewhere,
+   a server alive, never arms a watcher */
+String? strandedFromOf(
+        String oldPath, String dest, bool oldReachable) =>
+    !oldReachable && oldPath != dest && isUncPath(oldPath)
+        ? oldPath
+        : null;
+
+/* lot 364: the body of the toast of the server come back: the
+   name of the file walks in front, the translator answers the
+   words of the language of the user */
+String serverBackToastBody(String name, String Function(String) t) =>
+    '$name ${t('pdf-toast-server-back')}';
+
+/// "1,2 Mo" and friends, locale-free ( the status bar shows it raw ).
+String _sizeLabel(int bytes) {
+  if (bytes < 1024) return '$bytes o';
+  if (bytes < 1048576) return '${(bytes / 1024).toStringAsFixed(1)} Ko';
+  return '${(bytes / 1048576).toStringAsFixed(1)} Mo';
+}
