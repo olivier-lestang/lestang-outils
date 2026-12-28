@@ -12,7 +12,21 @@ if [[ "${XPC_DIAG_STRIP_HELPER_TEST_EXCEPTIONS:-0}" == '1' ]]; then
   exit 1
 fi
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+probe_bundle_id=
+probe_ignore_state=
+cleanup() {
+  if [[ -n "$probe_bundle_id" ]]; then
+    if [[ -z "$probe_ignore_state" ]]; then
+      defaults delete "$probe_bundle_id" ApplePersistenceIgnoreState >/dev/null 2>&1 || true
+    elif [[ "$probe_ignore_state" == '0' || "$probe_ignore_state" == '1' ]]; then
+      defaults write "$probe_bundle_id" ApplePersistenceIgnoreState -bool "$probe_ignore_state" >/dev/null 2>&1 || true
+    else
+      defaults write "$probe_bundle_id" ApplePersistenceIgnoreState "$probe_ignore_state" >/dev/null 2>&1 || true
+    fi
+  fi
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
 assert_contains() {
   local file="$1" needle="$2"
   if ! grep -qF "$needle" "$file"; then
@@ -214,6 +228,12 @@ if ! validate_package "$fresh_app" "$tmp/fresh-package.log"; then
   exit 1
 fi
 cp "$tmp/fresh-package.log" tools/ci/.xpc-fresh-entitlements.log
+# AppKit can restore a previous window before applicationDidFinishLaunching.
+# Ignore persisted state for every probe launch, then restore the runner's
+# previous preference when this script exits. Existing saved state is kept.
+probe_bundle_id="$(plutil -extract CFBundleIdentifier raw "$fresh_app/Contents/Info.plist")"
+probe_ignore_state="$(defaults read "$probe_bundle_id" ApplePersistenceIgnoreState 2>/dev/null || true)"
+defaults write "$probe_bundle_id" ApplePersistenceIgnoreState -bool true
 if [[ "${RUN_XPC_PDF_RENDER:-0}" == '1' ]]; then
   # The embed happens after the fresh package validation so the baseline
   # bundle is proven first; the re-signed bundle is revalidated below.
