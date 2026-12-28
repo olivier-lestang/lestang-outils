@@ -38,6 +38,12 @@
    rect of their own document ), and the density read keeps an
    honest refusal: a failed read marks its seat, the log says
    it, the seat never lies blank again.
+   Lot 615: the tripwire of the short answer. The wall of the
+   worker reads the crop the ask names now ( never the page it
+   lives in ): a bitmap that still lands smaller than its seat
+   says so in the design log, the measure of a future wall
+   stays honest, the seat paints what it owns and never
+   stretches a short raster in silence.
     */
 import 'dart:async';
 import 'dart:typed_data';
@@ -381,6 +387,18 @@ class _VisiblePageState extends State<VisiblePage> {
           'cell=${k.$1},${k.$2}');
       if (mounted) setState(() {});
       return;
+    }
+    /* Lot 615: the tripwire of the honest seat: the ask walks the
+       physical scale of the window, a bitmap that lands smaller
+       than its seat says so in the design log ( a wall that
+       came back, a clamp nobody announced ), the seat paints
+       the raster it owns. */
+    final wantW = (r.width * dpr).round();
+    final wantH = (r.height * dpr).round();
+    if (t.width < wantW - 2 || t.height < wantH - 2) {
+      pdfViewLog('visible short $_name page=${widget.page} '
+          'cell=${k.$1},${k.$2} want=${wantW}x$wantH '
+          'px=${t.width}x${t.height}');
     }
     final image = await _decode(t);
     if (!mounted) {

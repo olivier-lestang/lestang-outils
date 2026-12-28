@@ -9,6 +9,9 @@
    ( ADR 0017 ): the cells that cover the window plus one cell of
    margin, the clamp of a cell to the page box and the display
    points of the crop the worker clips, no engine walks here.
+   Lot 615: the wall of the crop asks joins the suite: the guard
+   reads the crop the ask names, never the page it lives in, an
+   honest ask of a giant page keeps its scale.
     */
 import 'dart:ui' show Rect, Size;
 
@@ -18,6 +21,8 @@ import 'package:lestang_outils/pdf_editor/ui/viewer/pixel_grid_debug.dart'
 import 'package:lestang_outils/pdf_editor/ui/viewer/rendered_page.dart'
     show tileCacheKey, visibleCellsOf, cellRectOf, cropPtsOf,
         kVisibleCellW, kVisibleCellH;
+import 'package:lestang_outils/render_worker/pdf_worker_main.dart'
+    show cropWallOf;
 
 void main() {
   group('the key of a tile walks its zoom and its dpr', () {
@@ -151,6 +156,27 @@ void main() {
     test('a degenerate rect never walks the ask', () {
       expect(cropPtsOf(Rect.zero, 1.2), isNull);
       expect(cropPtsOf(const Rect.fromLTWH(0, 0, 10, 10), 0.0), isNull);
+    });
+  });
+
+  group('the wall of the crop reads the crop alone ( lot 615 )', () {
+    test('an honest ask of a giant page keeps its scale', () {
+      /* the REGION map: 3600 pt wide, the cells of the visible
+         grid at 200 % and 250 %: the wall of the page capped
+         every ask above 2.27 before, the tiles landed smaller
+         than their seats */
+      expect(cropWallOf(2.4, 533.3, 300.0), 2.4);
+      expect(cropWallOf(3.0, 426.7, 240.0), 3.0);
+    });
+
+    test('a hostile crop stays bounded at 8192 pixels a side', () {
+      expect(cropWallOf(1.0, 20000, 100), 8192 / 20000);
+      expect(cropWallOf(1.0, 100, 20000), 8192 / 20000);
+    });
+
+    test('a degenerate crop never walks the wall', () {
+      expect(cropWallOf(3.0, 0, 0), 3.0);
+      expect(cropWallOf(0.0, 400, 300), 0.0);
     });
   });
 }
