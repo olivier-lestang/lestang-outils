@@ -1538,7 +1538,9 @@ static void testMetadataPngRoad() {
   int rawLen = 0;
   const int rawNeed = imgc_encode_rgb(half.data(), 10, 5, 10 * 3, &params,
                                       nullptr, 0, &rawLen);
-  IMGC_CHECK(rawNeed > 100);
+  /* A 10x5 PNG may compress below 100 bytes; only a positive
+     encoded size is required before allocating the answer. */
+  IMGC_CHECK(rawNeed > 0);
   std::vector<unsigned char> raw = allocBuf(rawNeed, __LINE__);
   IMGC_CHECK(imgc_encode_rgb(half.data(), 10, 5, 10 * 3, &params, raw.data(),
                              (int)raw.size(), &rawLen) == IMGC_OK);
