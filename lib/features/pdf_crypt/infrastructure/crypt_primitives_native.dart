@@ -141,7 +141,6 @@ class _FfiBuffers {
    real symbols on the runner. Unset in the app, where the process
    carries the core. */
 ffi.DynamicLibrary? _coreOverride;
-String? _corePath;
 
 /// Attaches [lib] as the core of every following resolution ( the CI
 /// of the lot 410 ). Call it before the first resolution: the lookups
@@ -150,12 +149,55 @@ void attachCryptCoreLibrary(ffi.DynamicLibrary? lib) {
   _coreOverride = lib;
 }
 
+/// True when the process executable itself exports the crypt core
+/// ( the desktop and the workers link it ): the local shared library
+/// of a test run then never shadows the linked core.
+bool _processCarriesCore() {
+  try {
+    ffi.DynamicLibrary.process().lookupFunction<_HashC, _HashD>('pdfc_md5');
+    return true;
+  } catch (_) {
+    /* the process carries no core: the local library may answer */
+    return false;
+  }
+}
+
+/// The shared library of a local `flutter test`, built by
+/// tools/build_pdfc_test_lib.ps1 under build/ : a plain test run
+/// exports no PDFC_LIB, so the suite resolves the core here instead of
+/// refusing on every vector. The core walks its own sources under
+/// native/pdf_crypt ( the .cpp and its .inc includes ) : a library
+/// older than any of them is refused, so the suite never runs against
+/// a stale core ( rebuild the library instead ). Null when no library
+/// is built : the caller refuses honestly as before.
+String? _localTestCorePath() {
+  final os = io.Platform.operatingSystem;
+  final ext = os == 'windows' ? 'dll' : os == 'macos' ? 'dylib' : 'so';
+  final lib = io.File('build/libpdfc.$ext');
+  if (!lib.existsSync()) return null;
+  final built = lib.statSync().modified;
+  final sources = io.Directory('native/pdf_crypt');
+  if (sources.existsSync()) {
+    for (final entity in sources.listSync(recursive: true)) {
+      if (entity is io.File && entity.statSync().modified.isAfter(built)) {
+        return null;
+      }
+    }
+  }
+  return lib.absolute.path;
+}
+
 ffi.DynamicLibrary _coreLibrary() {
   final attached = _coreOverride;
   if (attached != null) return attached;
-  final path = _corePath ??= io.Platform.environment['PDFC_LIB'] ?? '';
-  if (path.isEmpty) return ffi.DynamicLibrary.process();
-  return _coreOverride = ffi.DynamicLibrary.open(path);
+  final env = io.Platform.environment['PDFC_LIB'] ?? '';
+  if (env.isNotEmpty) {
+    return _coreOverride = ffi.DynamicLibrary.open(env);
+  }
+  if (_processCarriesCore()) return ffi.DynamicLibrary.process();
+  final local = _localTestCorePath();
+  if (local != null) return _coreOverride = ffi.DynamicLibrary.open(local);
+  return ffi.DynamicLibrary.process();
 }
 
 /// The library the core resolves in: the one the CI attaches ( PDFC_LIB )
