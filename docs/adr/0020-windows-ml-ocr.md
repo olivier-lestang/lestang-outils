@@ -257,3 +257,30 @@ the pinned base io32 assets, reports `assetPolicy=base_io32_pinned`, keeps
 `paddleParity=not_run`, and does not modify the production sandbox. The
 real-PDF A/B run remains gated on Flutter analysis, targeted and full
 tests, a Release Windows build and a fresh device/LUID probe.
+
+## Lot 617: the opset 17 switchover and the FP16 verdicts
+
+The models of `assets/ocr` are the opset 17 re-exports of the 28/12
+campaign. The production verdicts are now measured on the real corpus:
+
+- Detection FP16 native (io32) is VALIDATED in the app: the production
+  A/B of the 28/12 ran 266 DML nodes for the detector and 256 for the
+  base recognizer on the RTX 5070, zero fallback, no SimplifiedLayerNorm
+  merge, with median page latencies of -47 % and -57 % versus CPU FP32.
+- Every script pack recognizer stays FP32. The multilingual corpus
+  (714 lines across 7 packs, the Korean document is still missing)
+  rejected the native FP16 packs: 16.7 % of the lines diverge on
+  DirectML against 14.6 % on CPU FP16, and five packs of seven are
+  worse on the GPU than on the CPU. The FP16 loss is intrinsic to the
+  recognizer graphs, not a CPU kernel artifact. The Greek pack, first
+  kept in FP16, returned to FP32 on Olivier's decision; the Korean
+  pack is validated FP32 without its corpus document.
+- The io16 diagnostic controls and every dead `_int8.onnx` or pack
+  `_fp16.onnx` file left the package (20 files, the archive of the
+  26/12 keeps the full rollback). No pin may name a file the package
+  no longer carries, the benchmark variant set is io32 and squeeze,
+  and the removed io16 value reads io32 like any untold value.
+- The 22/12 decision to always embed the fp16 and int8 variants under
+  Windows is superseded: an int8 or pack FP16 variant re-enters the
+  package only after its own Paddle parity and real-corpus validation,
+  at the opset of the production weights.

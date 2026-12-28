@@ -3,7 +3,7 @@
 #
 #   .\tools\ocr_bench\run.ps1 -Doc "$HOME\Downloads\invoice.pdf" -GpuDevice 1
 #   .\tools\ocr_bench\run.ps1 -Doc "a.pdf", "b.pdf" -Pages 1,2 -NoBuild
-#   .\tools\ocr_bench\run.ps1 -Doc "a.pdf" -GpuDevice 1 -GpuVariant io16 -NoBuild
+#   .\tools\ocr_bench\run.ps1 -Doc "a.pdf" -GpuDevice 1 -GpuVariant io32 -NoBuild
 #   .\tools\ocr_bench\run.ps1 -Doc "a.pdf" -GpuVariant squeeze -GpuRecModel "diagnostic.onnx" -GpuRecModelSha256 "<sha256>"
 #   .\tools\ocr_bench\run.ps1 -Doc "a.pdf" -GpuDxgiAdapter 0 -GpuLuid "<LUID>" -NoBuild
 #   .\tools\ocr_bench\run.ps1 -Doc "a.pdf" -MemoryMb 4096
@@ -30,7 +30,7 @@ param(
   [int]$GpuDevice = 1,
   [int]$GpuDxgiAdapter = -1,
   [string]$GpuLuid = "",
-  [ValidateSet("io32", "io16", "squeeze")][string]$GpuVariant = "io32",
+  [ValidateSet("io32", "squeeze")][string]$GpuVariant = "io32",
   [string]$GpuRecModel = "",
   [string]$GpuRecModelSha256 = "",
   [int]$Warmup = 3,

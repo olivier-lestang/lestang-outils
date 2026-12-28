@@ -24,8 +24,7 @@ class OcrPinnedFile {
 /// The detection model of the base bundle.
 const ocrDetFile = OcrPinnedFile(
     'assets/ocr/ppocrv6_small_det.onnx',
-    9880512,
-    'd73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e');
+    9929594, '24c2c15dfb7a62cbd154090c7aa1bd3981d4d6869c1ebb79961fbc76ed4e4e32');
 
 /// The yml config of the detection model, the thresholds of
 /// ppocrv6.dart quote it.
@@ -39,8 +38,7 @@ const ocrDetConfigFile = OcrPinnedFile(
 /// 1 blank + 18708 characters + 1 space.
 const ocrBaseRecFile = OcrPinnedFile(
     'assets/ocr/ppocrv6_small_rec.onnx',
-    21159378,
-    '5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634');
+    21154056, 'dfa6c7c5bf4908348b90f7aec54e0e0ae95f73f838d237bb958f5cc763dad15a');
 
 /// The yml config of the base recognition model, its
 /// character_dict section feeds the decoder.
@@ -58,30 +56,21 @@ const ocrBaseDictChars = 18708;
    benchmark, but the default CPU path never loads them. */
 const ocrGpuFp16DetFile = OcrPinnedFile(
     'assets/ocr/ppocrv6_small_det_fp16.onnx',
-    4977468,
-    'b53dc00c618e9c77d2602b815527d9c4ac74a4916b54971e4da9643bbc8364cc');
+    5030100, '0b37efe352a243627d0193ba45f0fed7a47cfcb65ef3519920e5c3d45d49f9d9');
 
 const ocrGpuFp16RecFile = OcrPinnedFile(
     'assets/ocr/ppocrv6_small_rec_fp16.onnx',
-    10624362,
-    '3d994c22285b8dba95d3e92add80191640054e92c316bb04b6b303a562947743');
+    10620980, '56c80062ca80385f0c0e1ca03e6d703eb9325ea66eb8a01eb8d57faec80253a7');
 
 /* Keep the benchmark names as aliases of the same verified io32 assets. */
 const ocrBenchmarkFp16DetFile = ocrGpuFp16DetFile;
 const ocrBenchmarkFp16RecFile = ocrGpuFp16RecFile;
 
-/* Lot 613 diagnostic FP16-I/O control assets. These models have FP16
-   graph inputs and outputs and are used only by the explicit io16
-   benchmark variant. They stay absent from ocrAllPinnedFiles. */
-const ocrBenchmarkFp16Io16DetFile = OcrPinnedFile(
-    'assets/ocr/ppocrv6_small_det_fp16_io16.onnx',
-    4977051,
-    'fd712b173d218e00a8b164c2ed3468ddb9a8762a58f4e28f66a3886c7a8274a5');
-
-const ocrBenchmarkFp16Io16RecFile = OcrPinnedFile(
-    'assets/ocr/ppocrv6_small_rec_fp16_io16.onnx',
-    10624002,
-    '2b9174494c1825d853349b9b6da251afbbebe469fdcdbe74addb0b5ca742ba49');
+/* Lot 617: the io16 diagnostic control assets are gone. The corpus
+   of the 28/12 kept io32 as the only FP16 frontier of the engine,
+   the _fp16_io16.onnx files left assets/ocr with the other dead
+   variants, and no pin may name a file the package no longer
+   carries. */
 
 /// One script pack beyond the base bundle: its own recognition
 /// model, its own dictionary, the languages it answers for.
@@ -132,43 +121,35 @@ OcrPack? ocrPackNamed(String id) {
 /// The script packs of the repo, every one walks the same
 /// detection model as the base bundle.
 final ocrPacks = <OcrPack>[
-  OcrPack.raw('korean', ['ko'], 13418787,
-      '92f0b7785e64fc9090106a241cf4c1eb97472824558272751b88a2a4476d3a08',
+  OcrPack.raw('korean', ['ko'], 13435372, '9584ae87e400023be3afff77b97ae1a9d04f638cfa572af93d07cdc94b8db826',
       96039,
       'f757fa1c40e99edcf27e9cce879b93eb2a51fa46f5ef39095689b8c37dd75998',
       11945),
-  OcrPack.raw('cyrillic', ['ru', 'uk', 'be', 'bg', 'sr', 'mk'], 8048799,
-      '5371ee1ddaa7983cc62d0818d99e982b6804638c85e4f960d59a574094e172e5',
+  OcrPack.raw('cyrillic', ['ru', 'uk', 'be', 'bg', 'sr', 'mk'], 8065388, 'bee78157d135c1021763f53c93f020ee3c2af370fa9d1e6487d6e33baaef1c33',
       6991,
       '5c76cc91fa98410178a09f498db10050d0ec1634a660053d3005ab7be581f501',
       850),
-  OcrPack.raw('arabic', ['ar', 'fa', 'ur', 'ps', 'ku', 'sd'], 7998947,
-      '799113ebf267fbe742deb99eb36e8d42c9ddc5291ceacf92add41b4d52a59110',
+  OcrPack.raw('arabic', ['ar', 'fa', 'ur', 'ps', 'ku', 'sd'], 8015536, '91a79cbde2900eb4329b14ac7398760b604f49a65eefc4dde2bb0d0483daeac9',
       6165,
       '21368419e6c016c31db55d316d59e11c128e1913e6e6fe10287084710043d3a6',
       747),
-  OcrPack.raw('devanagari', ['hi', 'mr', 'ne', 'sa'], 7912311,
-      'cb789212ce96c69d3e74728ae4309d179281d68cb3945d0616b67cafab41c986',
+  OcrPack.raw('devanagari', ['hi', 'mr', 'ne', 'sa'], 7928900, '2b74c2b479da57e3be0c32a1345f919fd7f5bb3c4e77778fa3e3f78881cda29d',
       5027,
       '9bd172dd26440c8ce94d1cde5d5baea6aefdc7cf3c5c8492e0beedef656d4e54',
       568),
-  OcrPack.raw('greek', ['el'], 7808735,
-      '2acf17fcaea2bc81b878e311e6263b8885f48bb03796f75f9f30ed3242bbaa6d',
+  OcrPack.raw('greek', ['el'], 7825324, 'c711182b824cfd29cda72d6372e5fc3c5500de05d4fbbba56f9566a5f8b4319a',
       3317,
       '17d85b2fe2d2f24cd4ab07bcbc33e0c126859b956ced36e281dc65e2d0c1f0bf',
       354),
-  OcrPack.raw('thai', ['th'], 7891015,
-      '27618be66018f8598ac0a526a593f9f1cebf794e7eded93428e8fb016e537f5f',
+  OcrPack.raw('thai', ['th'], 7907604, '03bc95c02a98fa0e713ae4e4e4bd1737dc054f93d7242f017bd02514f59c47a7',
       4667,
       'f6ba7fefc38ca1ff398ddafa75d67d16e0b3757c4e6c833adffee98a981766c9',
       524),
-  OcrPack.raw('tamil', ['ta'], 7885691,
-      'c6d2b682d2a0ea4cb1fccdba295976f93fd439964d16cdc666cadef531accbee',
+  OcrPack.raw('tamil', ['ta'], 7902280, 'a845c0a0cc62aa3e6b1635de95595f2e1d7d7a5364d595c54b79a6fd47efce2f',
       4579,
       '88a28f5a1bb30cabe38a0985cb5e6619fa4f0c7c78e57a08274674228c5219a6',
       513),
-  OcrPack.raw('telugu', ['te'], 7898759,
-      '8238bfc46d4cffe720ed6706e3842802467343497428693ff2bfb4e6b3caa36b',
+  OcrPack.raw('telugu', ['te'], 7915348, '0a231cbca73023b533968d879426c14dae4329347529bd0cb6087f0269ddd14c',
       4795,
       'acebbe53f1831bf28ddfed75aedf58225d7aa5d09100c1d5a9140a2a53b137ce',
       540),

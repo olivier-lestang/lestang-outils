@@ -8,15 +8,17 @@ OcrWorkerWord _word(String text) => OcrWorkerWord(text, 1.0, 0, 0, 1, 1);
 
 void main() {
   group('lot 613 benchmark configuration', () {
-    test('existing variants stay unchanged and squeeze is explicit', () {
+    test('io32 stays the default and squeeze is explicit', () {
       final base = <String, String>{'OCR_BENCH_DOC': '/tmp/doc.pdf'};
       expect(ocrBenchConfig(base)!.gpuVariant, 'io32');
       expect(
           ocrBenchConfig(<String, String>{
             ...base,
+            /* Lot 617: the io16 control assets are gone, the removed
+               variant reads io32 like any untold value. */
             'OCR_BENCH_GPU_VARIANT': 'io16',
           })!.gpuVariant,
-          'io16');
+          'io32');
       final squeeze = ocrBenchConfig(<String, String>{
         ...base,
         'OCR_BENCH_GPU_VARIANT': 'squeeze',
@@ -28,11 +30,9 @@ void main() {
   });
 
   group('GPU FP16 asset selection', () {
-    test('io32 assets are pinned and io16 controls stay diagnostic', () {
+    test('io32 assets are pinned', () {
       expect(ocrAllPinnedFiles, contains(ocrGpuFp16DetFile));
       expect(ocrAllPinnedFiles, contains(ocrGpuFp16RecFile));
-      expect(ocrAllPinnedFiles, isNot(contains(ocrBenchmarkFp16Io16DetFile)));
-      expect(ocrAllPinnedFiles, isNot(contains(ocrBenchmarkFp16Io16RecFile)));
     });
   });
 

@@ -192,14 +192,13 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
     try {
       final cpuDet = await _verifiedAsset(ocrDetFile);
       final cpuRec = await _verifiedAsset(ocrBaseRecFile);
-      final io16 = ocrBenchmarkGpuVariant == 'io16';
+      /* Lot 617: the io16 control assets are gone, io32 is the only
+         FP16 frontier of the benchmark, squeeze keeps its own rec. */
       final squeeze = ocrBenchmarkGpuVariant == 'squeeze';
-      final gpuDet = await _verifiedAsset(
-          io16 ? ocrBenchmarkFp16Io16DetFile : ocrBenchmarkFp16DetFile);
+      final gpuDet = await _verifiedAsset(ocrBenchmarkFp16DetFile);
       final gpuRec = squeeze
           ? await _verifiedBenchmarkRec(workDir)
-          : await _verifiedAsset(
-              io16 ? ocrBenchmarkFp16Io16RecFile : ocrBenchmarkFp16RecFile);
+          : await _verifiedAsset(ocrBenchmarkFp16RecFile);
       final yml = await _verifiedAsset(ocrBaseDictFile);
       if (cpuDet == null || cpuRec == null || gpuDet == null ||
           gpuRec == null || yml == null) {
