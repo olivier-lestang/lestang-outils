@@ -47,7 +47,8 @@ ask of ADR 0016.
   0017 ).
 - The guards that matter stay: the tier rules of the pool and the
   cache, the memory pressure of the lot 244, the timeout and the
-  isolation of the worker, and the wall of 8192 pixels per side.
+  isolation of the worker, and the wall of 16384 pixels per
+  side ( the lot 616 doubles the bound of the lot 205 ).
 - The machine panel loses its energy saver row, the settings screen
   loses its switch, and the four l10n keys of the feature leave every
   language of both layers.

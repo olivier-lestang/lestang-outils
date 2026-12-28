@@ -887,8 +887,9 @@ class PdfRenderClient {
     /* lot 232: a giant answer never crossed the channel, the budget
        of the protocol capped the pixels. Lot 609: the ceiling walks
        out ( ADR 0017 ), the raw answers are born bounded by the
-       window their crop names, the wall of 8192 pixels per side of
-       the worker stays the last guard of a hostile or stale ask. */
+       window their crop names, the wall of 16384 pixels per side
+       of the worker ( the lot 616 doubles it for the 8K screens )
+       stays the last guard of a hostile or stale ask. */
     return t;
   }
 }

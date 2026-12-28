@@ -12,6 +12,8 @@
    Lot 615: the wall of the crop asks joins the suite: the guard
    reads the crop the ask names, never the page it lives in, an
    honest ask of a giant page keeps its scale.
+   Lot 616: the wall doubles to 16384 pixels a side: the honest
+   rasters of the 8K screens keep their scale under the bound.
     */
 import 'dart:ui' show Rect, Size;
 
@@ -169,14 +171,32 @@ void main() {
       expect(cropWallOf(3.0, 426.7, 240.0), 3.0);
     });
 
-    test('a hostile crop stays bounded at 8192 pixels a side', () {
-      expect(cropWallOf(1.0, 20000, 100), 8192 / 20000);
-      expect(cropWallOf(1.0, 100, 20000), 8192 / 20000);
+    test('a hostile crop stays bounded at the wall of the lot', () {
+      expect(cropWallOf(1.0, 20000, 100), 16384 / 20000);
+      expect(cropWallOf(1.0, 100, 20000), 16384 / 20000);
     });
 
     test('a degenerate crop never walks the wall', () {
       expect(cropWallOf(3.0, 0, 0), 3.0);
       expect(cropWallOf(0.0, 400, 300), 0.0);
+    });
+  });
+
+
+  group('the wall doubles for the 8K screens ( lot 616 )', () {
+    test('the honest rasters of the big pages keep their scale', () {
+      /* the whole-page road of the handle: the REGION map of
+         3600 pt crossed the 8192 of the old bound at the scale
+         of 2.28 ( the cap read 2.27 ), the A0 poster of 3370 pt
+         at the dpi of 200 crossed it too ( the cap read 2.43 ) */
+      expect(cropWallOf(2.31, 3600, 2778), 2.31);
+      expect(cropWallOf(2.78, 3370, 2384), 2.78);
+    });
+
+    test('the bound reads 16384 pixels a side now', () {
+      expect(cropWallOf(1.0, 16384, 100), 1.0);
+      expect(cropWallOf(1.0, 20000, 100), 16384 / 20000);
+      expect(cropWallOf(1.0, 100, 20000), 16384 / 20000);
     });
   });
 }

@@ -29,7 +29,8 @@
    ADR 0017 ), the whole-page asks that remain ( the overview of
    the rail, the print dialog, the probes ) compute their own fit
    scale through overviewScaleOf of the machine profile, the wall
-   of 8192 pixels per side stays the allocation guard of pdfium.
+   of 16384 pixels per side ( the lot 616 doubles it for the 8K
+   screens ) stays the allocation guard of pdfium.
     */
 import 'dart:typed_data';
 

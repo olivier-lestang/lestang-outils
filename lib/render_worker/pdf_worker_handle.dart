@@ -501,16 +501,17 @@ extension _PdfWorkerHandle on _PdfWorkerContext {
            the wall of the 8192. Lot 609: the budget walks out, the
            callers own their fit ( overviewScaleOf of the machine
            profile for the whole-page asks, the crop of the window
-           for the stage, ADR 0017 ), the wall of the 8192 stays
-           the guard of the whole-page road alone. */
+           for the stage, ADR 0017 ), the wall stays the guard of
+           the whole-page road alone ( the lot 616 doubles the
+           bound to the 16384 for the 8K screens ). */
         final eff = scale.toDouble();
         final w = ((swap ? p.height : p.width) * eff)
             .round()
-            .clamp(1, 8192)
+            .clamp(1, 16384)
             .toInt();
         final h = ((swap ? p.width : p.height) * eff)
             .round()
-            .clamp(1, 8192)
+            .clamp(1, 16384)
             .toInt();
         /* lot 206vingtseptier: the base road of the tile ( the
            thumbnails, the continuous view, the base of the zoom )

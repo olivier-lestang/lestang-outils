@@ -40,8 +40,10 @@ renders bigger than the window.
   rail thumbnails, the print dialog and the OCR probes pick their own
   pixel budget through `overviewScaleOf` ( machine_profile.dart ), an
   adjustment CHOSEN by the caller, never a ceiling IMPOSED by the
-  protocol. The wall of 8192 pixels per side stays: it is the
-  allocation guard of pdfium in the confined worker, not a policy.
+  protocol. The wall of 16384 pixels per side stays: it is the
+  allocation guard of pdfium in the confined worker, not a policy
+  ( the lot 616 doubles the 8192 of the lot 205 for the 8K
+  screens ).
 - The zoom ceiling walks to 1000 %: the crop of the window costs the
   same whatever the zoom says, the bitmap never grows with the zoom
   anymore.
@@ -79,8 +81,8 @@ and the crop of every cell, the wild answers its own bytes.
 
 ## Honest limits
 
-- The wall of 8192 pixels per side stays the allocation guard of the
-  confined worker: a hostile or stale ask still refuses there.
+- The wall of 16384 pixels per side stays the allocation guard of
+  the confined worker: a hostile or stale ask still refuses there.
 - The zoom of 1000 % keeps the convention of ADR 0015: the box of the
   page stays unsnapped, the content never snaps.
 - The grayscale anti-aliasing of the engine stays
@@ -100,5 +102,23 @@ and the crop of every cell, the wild answers its own bytes.
 
 The stage renders the visible area in raw crops: the memory follows
 the window, the callers own their fit, the budget stays the eviction
-trigger, and the wall of 8192 pixels per side stays the only guard
+trigger, and the wall of 16384 pixels per side stays the only guard
 between a hostile ask and the allocator.
+
+## Lot 616: the wall doubles for the 8K screens
+
+The bound walks from 8192 to 16384 pixels a side. The honest
+rasters of the 8K era walked close to the old bound: the
+whole-page road of the handle ( the print dialog, the OCR probes,
+the exports ) reads a big page at the dpi the screens ask ( the
+REGION map of 3600 pt crosses 8192 at the scale of 2.28, the A0
+poster of 3370 pt at the dpi of 200 ), and a screen of a strong
+dpr walks its cells the same road. The wall stays what it always
+was: the allocation guard of a hostile or stale ask, never a
+policy that shrinks an honest raster. The price answers honestly
+too: the worst allocation of the guard quadruples ( 16384 x 16384
+x 4 = 1 GiB of BGRA for a square crop at the bound ) and the
+doctrine keeps refusing the silent shrink. The whole-page road of
+the handle walks its clamp with the wall, and the caps of the
+macOS channel ( 4096 pixels a side, five million pixels a
+raster ) keep their own road.
