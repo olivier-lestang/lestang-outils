@@ -54,6 +54,18 @@
     the CROP the ask names now ( ADR 0017 ): the buffer the
     render owns is the crop alone, an honest ask never walks a
     silent shrink again.
+    Lot 616: the wall doubles for the 8K screens. The honest
+    rasters of the era walk closer to the old bound than the lot
+    wants: the whole-page asks of the handle ( the print dialog,
+    the OCR probes, the exports ) read a big page ( the REGION
+    map of 3600 pt, the A0 poster of 3370 pt ) at the dpi the 8K
+    screens ask and cross the 8192, the cells of a screen of a
+    strong dpr walk the same road. The bound walks to 16384
+    pixels per side ( ADR 0017 ): the wall stays the allocation
+    guard of a hostile or stale ask, never a policy that shrinks
+    an honest raster, and the worst allocation of the guard
+    quadruples ( 1 GiB of BGRA for a square crop at the bound,
+    the doctrine keeps refusing the silent shrink ).
     */
 /* Lot 235: the text request. The worker answers the full text of
    one page with the rect of every character ( PDF page
@@ -309,12 +321,14 @@ Map<String, dynamic> outlineNodeToMap(PdfOutlineNode n) => {
    wall reads the CROP the ask names now: the buffer the render
    owns is the crop alone ( pdfrx allocates the pixels of the
    crop, its fullWidth only walks the matrix ), an honest ask
-   keeps its scale, a hostile or stale ask stays bounded at 8192
-   pixels a side. Pure, the test suite walks it. */
+   keeps its scale, a hostile or stale ask stays bounded at the
+   wall. Lot 616: the bound doubles to 16384 pixels a side ( the
+   honest rasters of the 8K screens walk closer to the 8192 than
+   the lot wants, ADR 0017 ). Pure, the test suite walks it. */
 double cropWallOf(double scale, double cropW, double cropH) {
   var vs = scale;
-  if (cropW > 0 && 8192 / cropW < vs) vs = 8192 / cropW;
-  if (cropH > 0 && 8192 / cropH < vs) vs = 8192 / cropH;
+  if (cropW > 0 && 16384 / cropW < vs) vs = 16384 / cropW;
+  if (cropH > 0 && 16384 / cropH < vs) vs = 16384 / cropH;
   return vs;
 }
 
