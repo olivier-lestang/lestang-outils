@@ -5,6 +5,9 @@ part of 'pdf_render_client.dart';
 /// This extension keeps the original methods in the same library so they
 /// retain access to the private pool state.
 extension PdfRenderClientReads on PdfRenderClient {
+  // Expose the class static to the extension's implicit member scope.
+  int get _front => PdfRenderClient._front;
+
   /// Searches [query] in every page of the document, the front
   /// shard answers off macOS ( the reads of the user never queue
   /// behind the rail, the worker walks them first inside its queue ).
