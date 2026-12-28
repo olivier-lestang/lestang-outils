@@ -44,6 +44,31 @@ String _workerMainSource() {
   return source;
 }
 
+String _pdfCryptNativeSource() {
+  var source = File('native/pdf_crypt/pdf_crypt_native.cpp').readAsStringSync();
+  const fragments = [
+    'primitives',
+    'aes_gcm',
+    'pdf_tokens',
+    'inflate',
+    'pdf_rewrite',
+    'password_helpers',
+    'core_exports',
+    'session_helpers',
+    'session_exports',
+    'rsa_helpers',
+    'rsa_exports',
+  ];
+  for (final fragment in fragments) {
+    source = source.replaceFirstMapped(
+      '#include "pdf_crypt_native/$fragment.inc"\n',
+      (_) => File('native/pdf_crypt/pdf_crypt_native/$fragment.inc')
+          .readAsStringSync(),
+    );
+  }
+  return source;
+}
+
 void main() {
   group('Lot 531', () {
     // original file: ci_lot531_test.dart
@@ -3900,7 +3925,7 @@ void main() {
       final facade =
           _renderClientSource();
       final cryptCore =
-          File('native/pdf_crypt/pdf_crypt_native.cpp').readAsStringSync();
+          _pdfCryptNativeSource();
       final cryptHeader =
           File('native/pdf_crypt/pdf_crypt_native.h').readAsStringSync();
       final adr =
@@ -3970,7 +3995,7 @@ void main() {
     group('Lot 604 CI pins the native signature core', () {
       final worker = _workerMainSource();
       final cryptCore =
-          File('native/pdf_crypt/pdf_crypt_native.cpp').readAsStringSync();
+          _pdfCryptNativeSource();
       final cryptHeader =
           File('native/pdf_crypt/pdf_crypt_native.h').readAsStringSync();
       final smoke =

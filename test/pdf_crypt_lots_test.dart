@@ -91,6 +91,31 @@ const streamV3 =
 const plainV3 =
     '48656c6c6f205044462073747265616d2c2074686973206973206120736563726574207061676520636f6e74656e7421';
 
+String _pdfCryptNativeSource() {
+  var source = File('native/pdf_crypt/pdf_crypt_native.cpp').readAsStringSync();
+  const fragments = [
+    'primitives',
+    'aes_gcm',
+    'pdf_tokens',
+    'inflate',
+    'pdf_rewrite',
+    'password_helpers',
+    'core_exports',
+    'session_helpers',
+    'session_exports',
+    'rsa_helpers',
+    'rsa_exports',
+  ];
+  for (final fragment in fragments) {
+    source = source.replaceFirstMapped(
+      '#include "pdf_crypt_native/$fragment.inc"\n',
+      (_) => File('native/pdf_crypt/pdf_crypt_native/$fragment.inc')
+          .readAsStringSync(),
+    );
+  }
+  return source;
+}
+
 void main() {
   group('Lot 372 pieges', () {
     // original file: pdf_crypt_pieges_372_test.dart
@@ -1586,7 +1611,7 @@ void main() {
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       final cmake = File('windows/CMakeLists.txt').readAsStringSync();
       final env = File('native/pdf_crypt/pdfc_env.h').readAsStringSync();
-      final core = File('native/pdf_crypt/pdf_crypt_native.cpp').readAsStringSync();
+      final core = _pdfCryptNativeSource();
       final smoke =
           File('native/pdf_crypt/pdf_crypt_smoke.cpp').readAsStringSync();
 
@@ -1648,7 +1673,7 @@ void main() {
     String _read(String p) => File(p).readAsStringSync();
 
       final head = _read('native/pdf_crypt/pdf_crypt_native.h');
-      final cpp = _read('native/pdf_crypt/pdf_crypt_native.cpp');
+      final cpp = _pdfCryptNativeSource();
       final binding =
           _read('lib/features/pdf_crypt/infrastructure/crypt_primitives_native.dart') +
           _read('lib/features/pdf_crypt/infrastructure/crypt_native_session.dart');
