@@ -10,7 +10,8 @@
    The password never lands in a returned map or a log. The
    primitives ( MD5, SHA-256/384/512, RC4, AES-CBC ) come from
    the C++ core of the runner
-   alone ( lot 612: the pure Dart twins left ).
+   alone ( lot 612: the pure Dart twins left ). The bounded dictionary
+   parser lives in the shared-library part src/pdf_crypt_parser.dart.
     */
 import 'dart:convert';
 import 'dart:typed_data';
@@ -19,8 +20,8 @@ import 'package:convert/convert.dart';
 
 import '../infrastructure/crypt_primitives_native.dart';
 import 'src/wipe_bytes.dart';
-part 'src/pdf_crypt_parser.dart';
 
+part 'src/pdf_crypt_parser.dart';
 
 /// The scheme of one /Encrypt dictionary. The CODE is the ABI: the C++
 /// core of the runner reads it ( lot 374 ), and since the lot 494 each
