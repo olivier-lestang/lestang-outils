@@ -14,7 +14,8 @@ Text source backup commits:
 - b45fe473c806c3253dd46195088ed8005b12a6b3: CI and main contract tests.
 - 02f6eead25769fa047a709f50b15abce9c2965ca: family contract tests A.
 - 9736faa989054ab44d7a5e50296264622c8a47e6: family contract tests B.
-- 624308bfb36f6b659c301f6fbfead707c9ffc733: corrected the commit script status guard.
+- 624308bfb36f6b659c301f6fbfead707c9ffc733: removed the stale LOT-618 status guard.
+- 75697af84812593e194024e37c109aee3113d94a: fixed native smoke CMD quoting.
 
 Not included:
 - assets/ocr/ppdoclayout_s.onnx and assets/ocr/ppdoclayout_s.yml; both remain only in the Windows working tree.
@@ -29,5 +30,5 @@ Binary upload limitation verified on this branch: a four-byte probe was stored a
 No lot-620-layout-analyse branch or pull request exists on GitHub. The Windows working tree must be validated before creating the real review branch and pull request.
 
 Script SHA-256:
-- commit_lot_620.ps1: 32a9ed6167bd9e91b42fa4707365ad5fd33a05fa27adda7e0c490c0cdd0a0246
+- commit_lot_620.ps1: 9ef8355ac79551da3ec3ad4555685227d63bfd8fa4276fe6bf8c4149f9976c68
 - LOT-620-GIT.bat: 5aaba0822dc2d939a4cf7bc3aa484be27498c6013bf257e63f304eb88d51c20c
