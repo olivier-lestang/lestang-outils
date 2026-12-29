@@ -844,6 +844,75 @@ int main() {
                                      NULL, 0) == -2);
   }
 
+  /* lot 622: the physical planner covers the raster exactly once.
+     Pairwise overlap plus the area sum is a compact exact-partition
+     check for these small deterministic plans. */
+  {
+    const double ptPerMm = 72.0 / 25.4;
+    const double a4W = 210.0 * ptPerMm;
+    const double a4H = 297.0 * ptPerMm;
+    const double a5W = 148.0 * ptPerMm;
+    const double a5H = 210.0 * ptPerMm;
+    const int pageW = 1800;
+    const int pageH = 1800;
+    PdfoBox detected[2] = {
+      {100, 100, 400, 200, 0.9},
+      {1300, 100, 400, 200, 0.8}
+    };
+    pdfo_set_page_geometry(a4W, a4H);
+    const int needed = pdfo_plan_coverage_ex(
+        pageW, pageH, detected, 2, 2, NULL, 0);
+    PDFO_CHECK(needed >= 2);
+    if (needed > 0 && needed <= 1024) {
+      std::vector<PdfoBox> plan((size_t)needed);
+      PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, detected, 2, 2,
+                                       plan.data(), needed) == needed);
+      long long area = 0;
+      bool valid = true;
+      for (int i = 0; i < needed; ++i) {
+        const PdfoBox& b = plan[(size_t)i];
+        if (b.x < 0 || b.y < 0 || b.w <= 0 || b.h <= 0 ||
+            b.x + b.w > pageW || b.y + b.h > pageH) valid = false;
+        area += (long long)b.w * b.h;
+      }
+      for (int i = 0; i < needed; ++i) {
+        for (int j = i + 1; j < needed; ++j) {
+          const PdfoBox& a = plan[(size_t)i];
+          const PdfoBox& b = plan[(size_t)j];
+          if (a.x < b.x + b.w && b.x < a.x + a.w &&
+              a.y < b.y + b.h && b.y < a.y + a.h) valid = false;
+        }
+      }
+      PDFO_CHECK(valid);
+      PDFO_CHECK(area == (long long)pageW * pageH);
+      for (int d = 0; d < 2; ++d) {
+        bool intact = false;
+        for (int i = 0; i < needed; ++i) {
+          const PdfoBox& b = plan[(size_t)i];
+          if (b.x <= detected[d].x && b.y <= detected[d].y &&
+              b.x + b.w >= detected[d].x + detected[d].w &&
+              b.y + b.h >= detected[d].y + detected[d].h) intact = true;
+        }
+        PDFO_CHECK(intact);
+      }
+    }
+    const int smallW = 100;
+    const int smallH = 80;
+    PdfoBox smallBox = {10, 10, 20, 20, 0.9};
+    pdfo_set_page_geometry(a5W * 0.89, a5H);
+    const int smallNeeded = pdfo_plan_coverage_ex(
+        smallW, smallH, &smallBox, 1, 1, NULL, 0);
+    PDFO_CHECK(smallNeeded == 1);
+    if (smallNeeded == 1) {
+      PdfoBox whole;
+      PDFO_CHECK(pdfo_plan_coverage_ex(smallW, smallH, &smallBox, 1, 1,
+                                       &whole, 1) == 1);
+      PDFO_CHECK(whole.x == 0 && whole.y == 0 &&
+                 whole.w == smallW && whole.h == smallH);
+    }
+    pdfo_set_page_geometry(0.0, 0.0);
+  }
+
   if (g_fails == 0) {
     std::puts("pdfocr smoke OK");
     return 0;
