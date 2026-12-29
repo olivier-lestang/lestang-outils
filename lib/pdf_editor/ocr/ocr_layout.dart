@@ -131,7 +131,7 @@ class NativeLayoutBox {
 
 /* Image-like classes do not become text recognition bands. Tables and
    formulas stay, because their printed text still has to be read. */
-const Set<int> _ocrLayoutNonTextClasses = <int>{1, 16, 18, 20, 22};
+const Set<int> _ocrLayoutNonTextClasses = <int>{1, 16, 18, 20, 21};
 
 bool ocrLayoutIsTextBlock(OcrLayoutBlock block) =>
     !_ocrLayoutNonTextClasses.contains(block.classId);
