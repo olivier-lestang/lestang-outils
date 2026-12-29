@@ -518,15 +518,27 @@ void main() {
           expect(texts, ["L'ensemble ", 'sera\n']);
         });
 
-        test('a newline at the end of each line, never a glue', () {
+        test('one paragraph joins its lines without gluing words', () {
           final texts = ocrLayerStrings([
             word('premiere', 0, 0),
             word('ligne', 80, 0),
             word('seconde', 0, 20),
             word('ligne', 80, 20),
           ]);
-          expect(texts, ['premiere ', 'ligne\n', 'seconde ', 'ligne\n']);
-          expect(texts.join(), 'premiere ligne\nseconde ligne\n');
+          expect(texts, ['premiere ', 'ligne ', 'seconde ', 'ligne\n']);
+          expect(texts.join(), 'premiere ligne seconde ligne\n');
+        });
+
+        test('a real paragraph break keeps a space before its newline', () {
+          final texts = ocrLayerStrings([
+            word('premiere', 0, 0),
+            word('ligne', 80, 0),
+            word('nouveau', 0, 60),
+            word('paragraphe', 80, 60),
+          ]);
+          expect(texts, ['premiere ', 'ligne \n', 'nouveau ', 'paragraphe\n']);
+          expect(texts.join().replaceAll('\n', ''),
+              'premiere ligne nouveau paragraphe');
         });
 
         test('a space the recognition emitted never doubles', () {
@@ -3780,8 +3792,9 @@ void main() {
         expect(words.map((w) => w.text), ['first', 'line', 'second']);
         expect(words.map((w) => w.lineId), [0, 0, 1]);
         expect(words.map((w) => w.lineIndex), [0, 1, 0]);
+        expect(words.map((w) => w.paragraphBreakBefore), [false, false, true]);
         final text = ocrPageText(words);
-        expect(text, 'first line\nsecond');
+        expect(text, 'first line \nsecond');
 
         final quads = [
           for (var i = 0; i < words.length; i++)
@@ -3793,6 +3806,8 @@ void main() {
         expect(restored.singleWhere((w) => w.text == 'first').w, 5);
         expect(restored.singleWhere((w) => w.text == 'first').h, 5);
         expect(restored.map((w) => w.lineId), words.map((w) => w.lineId));
+        expect(restored.map((w) => w.paragraphBreakBefore),
+            words.map((w) => w.paragraphBreakBefore));
         expect(ocrPageText(restored), text);
         expect(() => ocrRestoreDeskewedWords(words, []), throwsStateError);
         expect(
@@ -4097,6 +4112,16 @@ void main() {
         expect(ocrQuadContains(const [1, 2], 5, 5), isFalse);
       });
 
+      test('the padded hit test keeps distant polygon corners outside',
+          () {
+        const diamond = [50.0, 0.0, 100.0, 50.0, 50.0, 100.0, 0.0, 50.0];
+        expect(ocrQuadContainsPadded(diamond, 50, 50), isTrue);
+        expect(ocrQuadContainsPadded(diamond, 40, 5), isTrue);
+        expect(ocrQuadContainsPadded(diamond, 10, 10), isFalse);
+        expect(ocrQuadContainsPadded(diamond, 40, 5, 0), isFalse);
+        expect(ocrQuadContainsPadded(null, 40, 5), isFalse);
+      });
+
       test('the affine frame maps a rotated quad', () {
         const quad = [0.0, 0.0, 0.0, 10.0, -5.0, 10.0, -5.0, 0.0];
         const word = PageOcrWord('tourne', -5, 0, 5, 10, quad: quad);
@@ -4161,7 +4186,7 @@ void main() {
           PageOcrWord('c', 20, 1, 10, 10, lineId: 0, lineIndex: 1),
         ];
         final placed = ocrLayerPositions(words, 100, 100, 100, 100);
-        expect(ocrLayerStrings(placed), const ['a ', 'b\n', 'c\n']);
+        expect(ocrLayerStrings(placed), const ['a ', 'b\n', 'c ']);
         expect(ocrLayerReadingOrder(placed), const [0, 2, 1]);
 
         final mixed = ocrLayerPositions(const [
@@ -4211,6 +4236,27 @@ void main() {
                   (w) => w is Transform && w.alignment == Alignment.topLeft),
             ),
             findsOneWidget);
+      });
+
+      testWidgets('the transparent word ignores system text scaling and fits',
+          (tester) async {
+        const word = PageOcrWord('mmmm', 40, 40, 10, 20);
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+              child: OcrTextLayer(words: [word], pdfW: 100, pdfH: 100),
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        final transparent = tester
+            .widgetList<Text>(find.byType(Text))
+            .where((w) => w.style?.color == Colors.transparent)
+            .toList();
+        expect(transparent, hasLength(1));
+        expect(transparent.single.textScaler, TextScaler.noScaling);
+        expect(transparent.single.style!.letterSpacing, isNot(0.0));
       });
   });
 
@@ -4987,3 +5033,4 @@ void main() {
       });
   });
 }
+

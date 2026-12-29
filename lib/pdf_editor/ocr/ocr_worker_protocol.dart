@@ -170,7 +170,10 @@ String ocrProgressFileName(String token, int id) => 'prg-$token-$id.json';
 /// scale, the caller maps them into its own frame ).
 class OcrWorkerWord {
   const OcrWorkerWord(this.text, this.score, this.x, this.y, this.w, this.h,
-      {this.quad, this.lineId = -1, this.lineIndex = -1});
+      {this.quad,
+      this.lineId = -1,
+      this.lineIndex = -1,
+      this.paragraphBreakBefore});
 
   /// The decoded text of the word.
   final String text;
@@ -200,6 +203,11 @@ class OcrWorkerWord {
   final int lineId;
   final int lineIndex;
 
+  /// Whether a real paragraph starts before this word. Null means that the
+  /// separator must be inferred from the current geometry. The value is
+  /// computed before an inverse deskew and survives its coordinate change.
+  final bool? paragraphBreakBefore;
+
   Map<String, dynamic> toMap() {
     final out = <String, dynamic>{
       'text': text,
@@ -212,6 +220,9 @@ class OcrWorkerWord {
     if (quad != null) out['quad'] = quad;
     if (lineId >= 0) out['lineId'] = lineId;
     if (lineIndex >= 0) out['lineIndex'] = lineIndex;
+    if (paragraphBreakBefore != null) {
+      out['paragraphBreakBefore'] = paragraphBreakBefore;
+    }
     return out;
   }
 
@@ -244,8 +255,10 @@ class OcrWorkerWord {
     }
     final lineId = m['lineId'];
     final lineIndex = m['lineIndex'];
+    final paragraphBreakBefore = m['paragraphBreakBefore'];
     if ((lineId != null && lineId is! int) ||
-        (lineIndex != null && lineIndex is! int)) {
+        (lineIndex != null && lineIndex is! int) ||
+        (paragraphBreakBefore != null && paragraphBreakBefore is! bool)) {
       return null;
     }
     return OcrWorkerWord(
@@ -258,6 +271,7 @@ class OcrWorkerWord {
       quad: quad,
       lineId: lineId is int ? lineId : -1,
       lineIndex: lineIndex is int ? lineIndex : -1,
+      paragraphBreakBefore: paragraphBreakBefore as bool?,
     );
   }
 }
@@ -546,3 +560,4 @@ abstract class OcrPoolWorker {
   /// Kills the worker and drops its working folder.
   Future<void> dispose();
 }
+

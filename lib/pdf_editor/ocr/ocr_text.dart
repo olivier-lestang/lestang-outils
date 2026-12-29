@@ -148,6 +148,9 @@ List<OcrWorkerWord> ocrAssignLineIds(List<OcrWorkerWord> words) {
   final bands = ocrLineBands(words);
   for (var lineId = 0; lineId < bands.length; lineId++) {
     final band = bands[lineId];
+    final paragraphBreak = lineId == 0
+        ? false
+        : _ocrParagraphBreakBetweenWorkerLines(bands[lineId - 1], band);
     for (var lineIndex = 0; lineIndex < band.length; lineIndex++) {
       final w = band[lineIndex];
       out.add(OcrWorkerWord(
@@ -160,6 +163,7 @@ List<OcrWorkerWord> ocrAssignLineIds(List<OcrWorkerWord> words) {
         quad: w.quad,
         lineId: lineId,
         lineIndex: lineIndex,
+        paragraphBreakBefore: paragraphBreak,
       ));
     }
   }
@@ -193,25 +197,65 @@ List<OcrWorkerWord> ocrReadingOrder(List<OcrWorkerWord> words) {
 String ocrPageText(List<OcrWorkerWord> words,
     {double minScore = kOcrMinScore}) {
   final confident = ocrKeepConfident(words, minScore);
-  if (confident.isNotEmpty &&
-      confident.every((w) => w.lineId >= 0 && w.lineIndex >= 0)) {
-    final ordered = ocrReadingOrder(confident);
-    final lines = <List<String>>[];
-    var currentLine = -1;
-    for (final w in ordered) {
-      if (lines.isEmpty || currentLine != w.lineId) {
-        lines.add(<String>[]);
-        currentLine = w.lineId;
-      }
-      lines.last.add(nfcCompose(w.text));
+  if (confident.isEmpty) return '';
+  final identified = confident.every((w) => w.lineId >= 0 && w.lineIndex >= 0);
+  final lines = identified
+      ? _ocrIdentifiedWorkerLines(ocrReadingOrder(confident))
+      : ocrLineBands(confident);
+  final out = StringBuffer();
+  for (var i = 0; i < lines.length; i++) {
+    if (i > 0) {
+      out.write(_ocrParagraphBreakBetweenWorkerLines(lines[i - 1], lines[i])
+          ? ' \n'
+          : ' ');
     }
-    return [for (final line in lines) line.join(' ')].join('\n');
+    out.write([for (final w in lines[i]) nfcCompose(w.text)].join(' '));
   }
-  final bands = ocrLineBands(confident);
-  return [
-    for (final band in bands)
-      [for (final w in band) nfcCompose(w.text)].join(' ')
-  ].join('\n');
+  return out.toString();
+}
+
+/// The lines of words that already carry OCR-space identifiers. Their
+/// reading order never changes: only the separator between two lines
+/// depends on the vertical blank of the print.
+List<List<OcrWorkerWord>> _ocrIdentifiedWorkerLines(
+    List<OcrWorkerWord> ordered) {
+  final lines = <List<OcrWorkerWord>>[];
+  var currentLine = -1;
+  for (final w in ordered) {
+    if (lines.isEmpty || currentLine != w.lineId) {
+      lines.add(<OcrWorkerWord>[]);
+      currentLine = w.lineId;
+    }
+    lines.last.add(w);
+  }
+  return lines;
+}
+
+/// A blank taller than one printed line opens a real paragraph. Ordinary
+/// leading, including double spacing, stays inside the same paragraph.
+bool _ocrParagraphBreakBetweenWorkerLines(
+    List<OcrWorkerWord> previous, List<OcrWorkerWord> next) {
+  final marked = next.first.paragraphBreakBefore;
+  if (marked != null) return marked;
+  /* An inverse-deskew quad no longer describes the OCR-space vertical
+     spacing. Without the frozen marker, keep the historical line break
+     instead of reflowing text from restored coordinates. */
+  if (next.any((w) => w.quad != null)) return true;
+  var previousBottom = previous.first.y + previous.first.h;
+  var nextTop = next.first.y;
+  var height = (previous.first.h > next.first.h
+      ? previous.first.h
+      : next.first.h);
+  for (final w in previous) {
+    final bottom = w.y + w.h;
+    if (bottom > previousBottom) previousBottom = bottom;
+    if (w.h > height) height = w.h;
+  }
+  for (final w in next) {
+    if (w.y < nextTop) nextTop = w.y;
+    if (w.h > height) height = w.h;
+  }
+  return nextTop - previousBottom > height;
 }
 
 /// The end of one walk of the OCR over the pages the user asked
@@ -293,7 +337,10 @@ List<int> ocrPagesToWalk(List<bool> sel, int currentPage) {
 /// carries its quadrilateral and the line identity frozen in OCR space.
 class PageOcrWord {
   const PageOcrWord(this.text, this.x, this.y, this.w, this.h,
-      {this.quad, this.lineId = -1, this.lineIndex = -1});
+      {this.quad,
+      this.lineId = -1,
+      this.lineIndex = -1,
+      this.paragraphBreakBefore});
 
   /// The NFC composed text of the word.
   final String text;
@@ -318,6 +365,9 @@ class PageOcrWord {
   /// inverse geometric transform.
   final int lineId;
   final int lineIndex;
+
+  /// The paragraph separator frozen in OCR space, when available.
+  final bool? paragraphBreakBefore;
 }
 
 bool _finiteQuad(List<double>? quad) =>
@@ -387,6 +437,51 @@ bool ocrQuadContains(List<double>? quad, double x, double y) {
   return inside;
 }
 
+/// The pointer margin of one OCR word, in logical pixels of the view.
+const double kOcrWordHitPadding = 6.0;
+
+/// Point-in-polygon test with a distance margin. The exact polygon keeps
+/// its boundary rule; outside points claim the pointer only when they sit
+/// within [padding] logical pixels of one of its four edges. A distant
+/// bounding-box corner therefore never becomes a word by accident.
+bool ocrQuadContainsPadded(List<double>? quad, double x, double y,
+    [double padding = kOcrWordHitPadding]) {
+  final q = quad;
+  if (q == null ||
+      !_finiteQuad(q) ||
+      !x.isFinite ||
+      !y.isFinite ||
+      !padding.isFinite ||
+      padding < 0) {
+    return false;
+  }
+  if (ocrQuadContains(q, x, y)) return true;
+  if (padding == 0) return false;
+  final limit = padding * padding;
+  for (var i = 0; i < 4; i++) {
+    final j = (i + 1) % 4;
+    final ax = q[2 * i];
+    final ay = q[2 * i + 1];
+    final bx = q[2 * j];
+    final by = q[2 * j + 1];
+    final dx = bx - ax;
+    final dy = by - ay;
+    final length2 = dx * dx + dy * dy;
+    var t = 0.0;
+    if (length2 > 0) {
+      t = ((x - ax) * dx + (y - ay) * dy) / length2;
+      if (t < 0) t = 0;
+      if (t > 1) t = 1;
+    }
+    final px = ax + t * dx;
+    final py = ay + t * dy;
+    final ex = x - px;
+    final ey = y - py;
+    if (ex * ex + ey * ey <= limit) return true;
+  }
+  return false;
+}
+
 /// Maps one word read on a render of [pxPerPt] pixels per point
 /// back to the points of its page, its text folded by the NFC
 /// composition ( pure, the tests walk it ).
@@ -405,6 +500,7 @@ PageOcrWord ocrWordToPage(OcrWorkerWord w, double pxPerPt) {
     quad: ocrScaleQuad(w.quad, scale, scale),
     lineId: w.lineId,
     lineIndex: w.lineIndex,
+    paragraphBreakBefore: w.paragraphBreakBefore,
   );
 }
 
@@ -432,6 +528,7 @@ class OcrLayerWord {
 
   int get lineId => word.lineId;
   int get lineIndex => word.lineIndex;
+  bool? get paragraphBreakBefore => word.paragraphBreakBefore;
 }
 
 /// Indices of the layer words in reading order. Complete OCR-space identifiers
@@ -549,49 +646,110 @@ OcrLayerFrame ocrLayerFrame(OcrLayerWord word) {
 /// WITHOUT any separator: the copy of a page read
 /// "L'ensemblesera" and glued the lines into one, the space of
 /// the print lived in no character at all. The separator is a
-/// character of the span now: a space after every word, a newline
-/// after the last word of each printed line ( read on the placed
-/// boxes, the rule of [ocrLineBands] ). The text is trimmed first,
-/// a space the recognition already emitted never doubles. Pure,
-/// the tests walk it.
+/// character of the span now: a space after every word and after
+/// the last word of a line that continues its paragraph. A real
+/// paragraph break carries a space BEFORE the newline, so removing
+/// that newline at paste never glues two words. The final line keeps
+/// its newline. The text is trimmed first, a space the recognition
+/// already emitted never doubles. Pure, the tests walk it.
 List<String> ocrLayerStrings(List<OcrLayerWord> placed) {
-  final out = <String>[];
-  final identified = placed.isNotEmpty &&
-      placed.every((w) => w.lineId >= 0 && w.lineIndex >= 0);
-  final order = ocrLayerReadingOrder(placed);
-  final next = List<int>.filled(placed.length, -1);
-  for (var i = 0; i + 1 < order.length; i++) {
-    next[order[i]] = order[i + 1];
-  }
-  for (var i = 0; i < placed.length; i++) {
-    final a = placed[i];
-    final text = a.word.text.trim();
-    if (text.isEmpty) {
-      out.add('');
-      continue;
-    }
-    var closesLine = true;
-    if (identified) {
-      final following = next[i];
-      closesLine =
-          following < 0 || placed[following].lineId != a.lineId;
-    } else {
-      for (var j = 0; j < placed.length; j++) {
-        if (j == i) continue;
-        final b = placed[j];
-        final ca = a.top + a.height / 2.0;
-        final cb = b.top + b.height / 2.0;
-        final tol = (a.height > b.height ? a.height : b.height) / 2.0;
-        if ((ca - cb).abs() > tol) continue;
-        if (b.left > a.left) {
-          closesLine = false;
-          break;
-        }
+  final out = List<String>.filled(placed.length, '');
+  if (placed.isEmpty) return out;
+  final identified = placed.every((w) => w.lineId >= 0 && w.lineIndex >= 0);
+  final lines = identified
+      ? _ocrIdentifiedLayerLines(placed)
+      : _ocrGeometricLayerLines(placed);
+  for (var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
+    final line = lines[lineIndex];
+    for (var wordIndex = 0; wordIndex < line.length; wordIndex++) {
+      final i = line[wordIndex];
+      final text = placed[i].word.text.trim();
+      if (text.isEmpty) continue;
+      if (wordIndex + 1 < line.length) {
+        out[i] = '$text ';
+        continue;
       }
+      if (lineIndex + 1 == lines.length) {
+        out[i] = '$text\n';
+        continue;
+      }
+      out[i] = _ocrParagraphBreakBetweenLayerLines(
+              placed, lines[lineIndex], lines[lineIndex + 1])
+          ? '$text \n'
+          : '$text ';
     }
-    out.add(closesLine ? '$text\n' : '$text ');
   }
   return out;
+}
+
+/// The OCR-space lines of identified words, in reading order. The inverse
+/// deskew never recomputes these identifiers from inclined rectangles.
+List<List<int>> _ocrIdentifiedLayerLines(List<OcrLayerWord> placed) {
+  final order = ocrLayerReadingOrder(placed);
+  final lines = <List<int>>[];
+  var currentLine = -1;
+  for (final i in order) {
+    if (lines.isEmpty || currentLine != placed[i].lineId) {
+      lines.add(<int>[]);
+      currentLine = placed[i].lineId;
+    }
+    lines.last.add(i);
+  }
+  return lines;
+}
+
+/// The historical geometric bands of words without complete identifiers.
+List<List<int>> _ocrGeometricLayerLines(List<OcrLayerWord> placed) {
+  final order = [for (var i = 0; i < placed.length; i++) i]
+    ..sort((a, b) {
+      final ca = placed[a].top + placed[a].height / 2.0;
+      final cb = placed[b].top + placed[b].height / 2.0;
+      if (ca != cb) return ca.compareTo(cb);
+      return placed[a].left.compareTo(placed[b].left);
+    });
+  final lines = <List<int>>[];
+  for (final i in order) {
+    final a = placed[i];
+    final ca = a.top + a.height / 2.0;
+    if (lines.isNotEmpty) {
+      final head = placed[lines.last.first];
+      final ref = head.top + head.height / 2.0;
+      final tol = (a.height > head.height ? a.height : head.height) / 2.0;
+      if ((ca - ref).abs() <= tol) {
+        lines.last.add(i);
+        continue;
+      }
+    }
+    lines.add([i]);
+  }
+  for (final line in lines) {
+    line.sort((a, b) => placed[a].left.compareTo(placed[b].left));
+  }
+  return lines;
+}
+
+/// The same blank-line rule as the page text, read on view pixels.
+bool _ocrParagraphBreakBetweenLayerLines(List<OcrLayerWord> placed,
+    List<int> previous, List<int> next) {
+  final marked = placed[next.first].paragraphBreakBefore;
+  if (marked != null) return marked;
+  if (next.any((i) => placed[i].quad != null)) return true;
+  var previousBottom = placed[previous.first].top +
+      placed[previous.first].height;
+  var nextTop = placed[next.first].top;
+  var height = (placed[previous.first].height > placed[next.first].height
+      ? placed[previous.first].height
+      : placed[next.first].height);
+  for (final i in previous) {
+    final bottom = placed[i].top + placed[i].height;
+    if (bottom > previousBottom) previousBottom = bottom;
+    if (placed[i].height > height) height = placed[i].height;
+  }
+  for (final i in next) {
+    if (placed[i].top < nextTop) nextTop = placed[i].top;
+    if (placed[i].height > height) height = placed[i].height;
+  }
+  return nextTop - previousBottom > height;
 }
 
 /// Places the words of a page in the box of its view: the boxes
