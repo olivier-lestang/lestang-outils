@@ -42,6 +42,7 @@ import 'ocr_native.dart'
     show NativeOcrWord, OcrNativeInference, nativePageTiming,
         nativeRecognizeWords, setNativeDetCap, setNativePageGeometry,
         setNativePageTimingEnabled;
+import 'ocr_layout.dart';
 import 'ocr_onnx.dart';
 import 'ocr_page_metrics.dart'
     show ocrDocumentLogName, ocrPageMetricsJson, ocrProviderLog, ocrVramLog;
@@ -105,10 +106,13 @@ String _memoryMiB(int? bytes) => bytes == null
 /// path and the production A/B reference from silently selecting different
 /// runtimes.
 class _OcrProductionEngine {
-  _OcrProductionEngine(this.engine, this.winmlRunner);
+  _OcrProductionEngine(this.engine, this.winmlRunner,
+      {this.layoutRunner, this.layoutError});
 
   final OcrEngine engine;
   final OcrWinmlRunner? winmlRunner;
+  final OcrLayoutRunner? layoutRunner;
+  final String? layoutError;
   Map<String, dynamic>? _providerInfo;
 
   Map<String, dynamic> providerInfo() {
@@ -119,7 +123,13 @@ class _OcrProductionEngine {
     return info;
   }
 
-  void close() => winmlRunner?.close();
+  void close() {
+    try {
+      winmlRunner?.close();
+    } finally {
+      layoutRunner?.close();
+    }
+  }
 }
 
 _OcrProductionEngine _createProductionEngine({
@@ -127,6 +137,7 @@ _OcrProductionEngine _createProductionEngine({
   required Uint8List recModel,
   required String yml,
   required int recClasses,
+  Uint8List? layoutModel,
   required bool useWinml,
   OcrGpuFp16OptInConfig? gpuOptIn,
 }) {
@@ -157,9 +168,21 @@ _OcrProductionEngine _createProductionEngine({
       recClasses: recClasses,
     );
   }
+  OcrLayoutRunner? layoutRunner;
+  String? layoutError;
+  if (layoutModel != null) {
+    try {
+      layoutRunner = OcrLayoutRunner.open(layoutModel);
+    } catch (e) {
+      /* Layout is optional: the ordinary detector coverage remains. */
+      layoutError = e.toString();
+    }
+  }
   final built = _OcrProductionEngine(
     OcrEngine(infer: runner, yml: yml),
     runner is OcrWinmlRunner ? runner : null,
+    layoutRunner: layoutRunner,
+    layoutError: layoutError,
   );
   try {
     if (built.winmlRunner != null) {
