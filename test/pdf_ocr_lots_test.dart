@@ -350,6 +350,7 @@ String _pdfOcrNativeSource() {
     'foundation',
     'legacy_exports',
     'detection',
+    'coverage',
     'recognition',
   ];
   for (final fragment in fragments) {
@@ -432,6 +433,9 @@ void main() {
       'pdfo_recognize_rgb_ex', // lot 497
       'pdfo_set_page_timing_enabled', // lot 621: interactive page diagnostics
       'pdfo_last_page_timing', // lot 621: interactive page diagnostics
+      'pdfo_set_page_geometry', // lot 622: processed page geometry
+      'pdfo_small_page_single_band', // lot 622: small-page band rule
+      'pdfo_plan_coverage_ex', // lot 622: uncovered-area planner
     ];
     /// The names prefixed by the export macro of [src]: the regex walks
     /// the macro, skips what separates it from the name ( a return type,
