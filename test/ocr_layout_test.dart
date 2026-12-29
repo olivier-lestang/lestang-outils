@@ -42,4 +42,57 @@ void main() {
     expect(boxes.single.w, 100);
     expect(boxes.single.h, 180);
   });
+
+  test('paragraph title and text drive merge priority, page numbers stay neutral',
+      () {
+    const title = OcrLayoutBlock(
+      classId: 0,
+      score: 0.9,
+      left: 10,
+      top: 100,
+      right: 90,
+      bottom: 120,
+    );
+    const text = OcrLayoutBlock(
+      classId: 2,
+      score: 0.9,
+      left: 10,
+      top: 200,
+      right: 90,
+      bottom: 260,
+    );
+    const pageNumber = OcrLayoutBlock(
+      classId: 2,
+      score: 0.9,
+      left: 40,
+      top: 1140,
+      right: 60,
+      bottom: 1160,
+    );
+    const footerText = OcrLayoutBlock(
+      classId: 15,
+      score: 0.9,
+      left: 10,
+      top: 1100,
+      right: 90,
+      bottom: 1180,
+    );
+
+    expect(ocrLayoutIsPageNumberBlock(pageNumber, 100, 1200), isTrue);
+    expect(ocrLayoutIsPageNumberBlock(footerText, 100, 1200), isFalse);
+    expect(
+      ocrLayoutMergePriority(title, 100, 1200),
+      greaterThan(ocrLayoutMergePriority(text, 100, 1200)),
+    );
+    expect(ocrLayoutMergePriority(pageNumber, 100, 1200), 0);
+
+    final boxes = ocrLayoutNativeBoxes(
+      <OcrLayoutBlock>[title, text, pageNumber],
+      100,
+      1200,
+    );
+    expect(boxes[0].priority, greaterThan(boxes[1].priority));
+    expect(boxes[1].priority, greaterThan(boxes[2].priority));
+    expect(boxes[2].priority, 0);
+  });
 }
