@@ -12,7 +12,10 @@ Not included:
 - The walked CI and test files.
 - Flutter, MSVC, or native smoke validation results.
 
-Remote main remains ec33aeeb0c20e913d505a7674afbb9aca3417224 (lot 619).
+Remote main at the time of this backup: 1cd5c2d67d6c82de1521a38ceba4c365484e25e9 (lots 531/532 and the miniz hardening).
+The Windows working tree contains the lot 620 changes on top of this main.
+
+Binary upload limitation verified on this branch: a four-byte probe was stored as five UTF-8 bytes. Do not substitute base64 or Unicode text for the ONNX binary.
 The Windows working tree must be synchronized before creating the real review branch and pull request.
 
 Script SHA-256:
