@@ -489,11 +489,11 @@ void main() {
                 'internal, the runner then exports $bare for nothing');
       });
 
-      test('the C API keeps its thirty-one names ( lots 421 to 623 )', () {
+      test('the C API keeps its thirty names ( lots 421 to 622 )', () {
         /* every name is a contract: the Dart binding looks up
            pdfo_recognize_rgb, the smoke calls the other thirteen. A rename
            without its callers is a dead lot, the count is the alarm. */
-        expect(_exports.length, 31); // lot 497, lot 621, lot 622 and lot 623 exports
+        expect(_exports.length, 30); // lot 497, lot 621 and lot 622 exports
         expect(_exportedIn(header).length, _exports.length);
       });
   });
@@ -3523,7 +3523,7 @@ void main() {
       test('every export wraps its body in try / catch', () {
         final chunks = cpp.split(RegExp(r'^PDFO_EXPORT', multiLine: true));
         final exports = chunks.skip(1).toList();
-        expect(exports.length, 31);
+        expect(exports.length, 30);
         for (final c in exports) {
           if (c.contains('pdfo_last_error(void)')) continue;
           expect(c, contains('pdfoClearError();'));
@@ -3602,9 +3602,9 @@ void main() {
         final s = File('lib/pdf_editor/ocr/ocr_ort.dart').readAsStringSync();
         expect(s, contains('while (n < capacity && p[n] != 0)'));
         expect(s, contains('nativeProduct(shape, kOrtMaxTensorBytes ~/ 4)'));
-        expect(s, contains('final expected = nativeProduct(b.shape, kOrtMaxTensorBytes ~/ 4);'));
-        expect(s, contains('if (expected != b.length)'));
-        expect(s, contains('nativeProduct([b.length, 4], kOrtMaxTensorBytes);'));
+        expect(s, contains('final expected = nativeProduct(inputShape, kOrtMaxTensorBytes ~/ 4);'));
+        expect(s, contains('if (expected != length)'));
+        expect(s, contains('nativeProduct([length, 4], kOrtMaxTensorBytes);'));
         expect(s, contains('_releaseStatus(status);'));
         expect(s, contains('if (_closed) return;'));
       });

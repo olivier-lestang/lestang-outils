@@ -784,7 +784,7 @@ class OrtModelSession {
     if (inputShape.isEmpty || inputShape.length > kOrtMaxDims) {
       throw RangeError('the input answers the rank ${inputShape.length}');
     }
-    final expected = nativeProduct(inputShape, length);
+    final expected = nativeProduct(inputShape, kOrtMaxTensorBytes ~/ 4);
     if (expected != length) {
       throw ArgumentError('the input shape ${inputShape.join(' x ')} '
           'describes $expected floats, not $length');
