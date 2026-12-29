@@ -88,6 +88,11 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
     }
     if (cursor < w) gaps.push_back(std::make_pair(cursor, w));
 
+    /* Only the gaps of the immediately previous row stay active.
+       A gap that disappears and later returns must start a new rectangle,
+       not reuse an index retained from an older row. */
+    std::vector<std::pair<int, int> > nextActiveKeys;
+    std::vector<int> nextActiveIndices;
     for (const std::pair<int, int>& gap : gaps) {
       if (gap.second <= gap.first) continue;
       int found = -1;
@@ -97,15 +102,20 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
           break;
         }
       }
+      int index = -1;
       if (found >= 0 && coverage[(size_t)found].y +
                               coverage[(size_t)found].h == y0) {
         coverage[(size_t)found].h += y1 - y0;
+        index = found;
       } else {
         coverage.push_back(coverageRect(gap.first, y0, gap.second, y1, 0.0));
-        activeKeys.push_back(gap);
-        activeIndices.push_back((int)coverage.size() - 1);
+        index = (int)coverage.size() - 1;
       }
+      nextActiveKeys.push_back(gap);
+      nextActiveIndices.push_back(index);
     }
+    activeKeys.swap(nextActiveKeys);
+    activeIndices.swap(nextActiveIndices);
   }
   out->insert(out->end(), detected.begin(), detected.end());
   out->insert(out->end(), coverage.begin(), coverage.end());
