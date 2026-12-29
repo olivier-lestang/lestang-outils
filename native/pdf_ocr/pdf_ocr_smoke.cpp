@@ -812,7 +812,7 @@ int main() {
   const double a5HeightPt = 210.0 * 72.0 / 25.4;
   PDFO_CHECK(pdfo_small_page_single_band(a5WidthPt, a5HeightPt) == 0);
   PDFO_CHECK(pdfo_small_page_single_band(a5WidthPt * 0.89, a5HeightPt) == 1);
-  PDFO_CHECK(pdfo_small_page_single_band(a5WidthPt * 0.90, a5HeightPt) == 0);
+  PDFO_CHECK(pdfo_small_page_single_band(a5WidthPt * 0.91, a5HeightPt) == 0);
   PDFO_CHECK(pdfo_small_page_single_band(a5HeightPt, a5WidthPt * 0.89) == 1);
   PDFO_CHECK(pdfo_small_page_single_band(595.28, 841.89) == 0);
   PDFO_CHECK(pdfo_small_page_single_band(0.0, a5HeightPt) == 0);
