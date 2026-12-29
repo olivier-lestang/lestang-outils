@@ -198,6 +198,19 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
               ..['status'] = 'ok'
               ..['zones'] = blocks.length
               ..['textZones'] = nativeBoxes.length;
+            for (final block in blocks) {
+              final priority = ocrLayoutMergePriority(
+                  block, recognitionWidth, recognitionHeight);
+              wlog('ocr layout block id=$id class=${block.classId} '
+                  'score=${block.score.toStringAsFixed(3)} '
+                  'box=${block.left.toStringAsFixed(1)},'
+                  '${block.top.toStringAsFixed(1)},'
+                  '${block.right.toStringAsFixed(1)},'
+                  '${block.bottom.toStringAsFixed(1)} '
+                  'priority=${priority.toStringAsFixed(1)} '
+                  'pageNumber=${ocrLayoutIsPageNumberBlock(
+                      block, recognitionWidth, recognitionHeight)}');
+            }
             if (nativeBoxes.length >= 3) {
               final applied = setNativeLayoutBoxes(nativeBoxes);
               layoutInfo['applied'] = applied;

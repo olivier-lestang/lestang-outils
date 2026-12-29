@@ -119,14 +119,18 @@ class OcrLayoutBlock {
   final double bottom;
 }
 
-/// The integer coverage box accepted by the native OCR core.
+/// The integer coverage box accepted by the native OCR core. Priority is
+/// carried in the native box score: paragraph titles and their text merge
+/// first, while page numbers stay neutral.
 class NativeLayoutBox {
-  const NativeLayoutBox(this.x, this.y, this.w, this.h);
+  const NativeLayoutBox(this.x, this.y, this.w, this.h,
+      [this.priority = 0.0]);
 
   final int x;
   final int y;
   final int w;
   final int h;
+  final double priority;
 }
 
 /* Image-like classes do not become text recognition bands. Tables and
@@ -135,6 +139,45 @@ const Set<int> _ocrLayoutNonTextClasses = <int>{1, 16, 18, 20, 21};
 
 bool ocrLayoutIsTextBlock(OcrLayoutBlock block) =>
     !_ocrLayoutNonTextClasses.contains(block.classId);
+
+/* Page numbers are small header/footer zones, not paragraph content.
+   They stay in the coverage plan, but contribute no merge priority. */
+bool ocrLayoutIsPageNumberBlock(
+    OcrLayoutBlock block, int width, int height) {
+  if (width <= 0 || height <= 0 ||
+      !block.left.isFinite ||
+      !block.top.isFinite ||
+      !block.right.isFinite ||
+      !block.bottom.isFinite) {
+    return false;
+  }
+  const candidates = <int>{2, 3, 13, 15, 19, 22};
+  if (!candidates.contains(block.classId)) return false;
+  final w = block.right - block.left;
+  final h = block.bottom - block.top;
+  if (w <= 0 || h <= 0) return false;
+  final nearEdge = block.top <= height * 0.10 ||
+      block.bottom >= height * 0.90;
+  final small = w <= width * 0.35 && h <= height * 0.045;
+  return nearEdge && small;
+}
+
+/// Merge priority carried by the native box score. A paragraph title and
+/// its paragraph text merge before other pairs; page numbers stay at zero.
+double ocrLayoutMergePriority(
+    OcrLayoutBlock block, int width, int height) {
+  if (ocrLayoutIsPageNumberBlock(block, width, height)) return 0.0;
+  switch (block.classId) {
+    case 0:
+      return 5.0; // paragraph_title
+    case 2:
+    case 4:
+    case 5:
+      return 4.0; // text, abstract, content
+    default:
+      return 2.0;
+  }
+}
 
 int _ocrLayoutClamp(int value, int low, int high) {
   if (value < low) return low;
@@ -160,7 +203,12 @@ List<NativeLayoutBox> ocrLayoutNativeBoxes(
     final x1 = _ocrLayoutClamp(block.right.ceil(), 0, width);
     final y1 = _ocrLayoutClamp(block.bottom.ceil(), 0, height);
     if (x1 > x0 && y1 > y0) {
-      out.add(NativeLayoutBox(x0, y0, x1 - x0, y1 - y0));
+      out.add(NativeLayoutBox(
+          x0,
+          y0,
+          x1 - x0,
+          y1 - y0,
+          ocrLayoutMergePriority(block, width, height)));
     }
   }
   return out;
@@ -187,7 +235,7 @@ bool setNativeLayoutBoxes(List<NativeLayoutBox> boxes) {
       box.y = source.y;
       box.w = source.w;
       box.h = source.h;
-      box.score = 0.0;
+      box.score = source.priority;
     }
     final rc = ffi.DynamicLibrary.process()
         .lookupFunction<_SetLayoutBoxesC, _SetLayoutBoxesD>(
