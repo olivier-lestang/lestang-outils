@@ -36,21 +36,33 @@ wiring remains a validation gate for this lot.
 
 ## The deskew
 
-The lower edge answers the angle, the six zones vote their
-consensus ( lot 502 ), the pixels ride ONE lanczos3 resampling
-( lot 523, the LUT of six taps, the window of the sinc ): the
-bilinear of the detector stays pinned to the reference cv2
-INTER_LINEAR ( the angle must not move ), only the resampling of
-the cache gained the sharper window.
+The lower edge answers the angle. Lot 625 first searches the fast
+central range [-5, +5] degrees; a boundary refusal or an unstable
+estimate can fall back to [-15, -5] or [+5, +15], reusing the same
+edge points. The shared +/-5 degree boundary is accepted by the outer
+ranges, while +/-15 is the hard limit. Each zone rejects line-angle
+outliers with a median/MAD strict-majority filter before the six zones
+vote their inverse-variance consensus ( lot 502 ). The inclusive
++/-0.3 degree deadband is applied in the native consensus and in the
+Dart worker, so no resampling is requested for a smaller correction.
+The pixels ride ONE lanczos3 resampling ( lot 523, the LUT of six taps,
+the window of the sinc ): the bilinear of the detector stays pinned to
+the reference cv2 INTER_LINEAR ( the angle must not move ), only the
+resampling of the cache gained the sharper window.
 
 ```mermaid
 flowchart TD
-    A["the RGB lines of the scan"] --> B["the lower edge, the six zones vote"]
-    B --> C{"|angle| <= maxAngleDeg ?"}
+    A["the RGB lines of the scan"] --> B["the lower edge, central [-5, +5] search"]
+    B --> C{"central OK?"}
+    C -- "boundary or unstable" --> B2["outer [-15, -5] or [+5, +15], same edge points"]
+    B2 --> C2{"outer consensus OK?"}
+    C -- "yes" --> D{"|angle| > 0.3 degree?"}
+    C2 -- "yes" --> D
     C -- "no" --> Z["the honest refusal, no byte is built"]
-    C -- "yes" --> D["deskewExpandedDimensions: the sides of the rotation"]
-    D --> E["the lanczos3 cache: one pass, six taps, the LUT"]
-    E --> F["the deskewed RGB, the words ride the boxes transform"]
+    C2 -- "no" --> Z
+    D -- "no" --> F["keep the original raster"]
+    D -- "yes" --> E["deskewExpandedDimensions and one lanczos3 pass"]
+    E --> F2["the deskewed RGB, the words ride the boxes transform"]
 ```
 
 The exports walk `PDFO_EXPORT` and the `_ex` wrappers carry the

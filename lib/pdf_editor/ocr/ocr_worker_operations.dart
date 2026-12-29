@@ -139,17 +139,16 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         var recognitionHeight = pageImage.height;
 
         /* Deskew is a page transform, not a silent zero-degree fallback.
-           The affine correction is applied only beyond the absolute 0.5
-           degree gate; smaller estimates keep the original raster. */
+           DeskewEstimate.canApply owns the inclusive +/-0.3 degree deadband,
+           shared with the native consensus, so both layers make the same
+           correction decision. */
         final deskewWatch = Stopwatch()..start();
         deskew = nativeDeskew();
         if (deskew != null) {
           try {
             final estimate = deskew.estimate(
                 rgb, pageImage.width, pageImage.height);
-            final apply = estimate.status == deskewStatusOk &&
-                estimate.correctionDeg.isFinite &&
-                estimate.correctionDeg.abs() > 0.5;
+            final apply = estimate.canApply;
             deskewInfo
               ..['status'] = estimate.status
               ..['angleDeg'] = estimate.angleDeg

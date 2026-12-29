@@ -4595,10 +4595,15 @@ void main() {
       );
     }
 
-      test('A4 keeps the 300 dpi plan and the machine profile stays outside',
+      test('A4 reserves the 15 degree cache budget and the profile stays outside',
           () {
         final a4 = ocrRealignPlanOf(595, 842);
-        expect(a4.askedScale, closeTo(300 / 72, 1e-9));
+        const radians = kRealignMaxCorrectionDeg * math.pi / 180.0;
+        final expandedLong = math.max(
+            595 * math.cos(radians) + 842 * math.sin(radians),
+            595 * math.sin(radians) + 842 * math.cos(radians));
+        expect(a4.askedScale,
+            closeTo(kOcrRasterMaxSide / expandedLong, 1e-9));
         final small = ocrRealignPlanOf(1000, 1000, renderScaleFactor: 0.75);
         expect(small.askedScale, lessThan(300 / 72));
         expect(kRealignJpegQuality, 90);
@@ -4944,7 +4949,10 @@ void main() {
       });
 
       test('the eligibility gate mirrors the worker budgets', () {
-        expect(ocrRealignDirectEligible(2480, 3507, 595.28, 841.89), isTrue);
+        expect(ocrRealignDirectEligible(1240, 1753, 595.28, 841.89), isTrue);
+        /* At the 15 degree fallback, this A4 scan exceeds the expanded
+           cache budget and must use the ordinary render road. */
+        expect(ocrRealignDirectEligible(2480, 3507, 595.28, 841.89), isFalse);
         /* the aspect of the image must read like the page */
         expect(ocrRealignDirectEligible(2480, 2000, 595.28, 841.89), isFalse);
         /* the worst-case expanded cache of a 3999 square leaves the
@@ -5048,6 +5056,54 @@ void main() {
         await tester.pumpAndSettle();
         expect(answered, 60);
       });
+  });
+
+  group('Lot 625', () {
+    DeskewEstimate estimateWithCorrection(double correction) {
+      return DeskewEstimate(
+        status: deskewStatusOk,
+        validZones: 6,
+        inlierZones: 6,
+        analysisWidth: 100,
+        analysisHeight: 100,
+        angleEvaluations: 0,
+        angleDeg: -correction,
+        correctionDeg: correction,
+        varianceDeg2: 0.001,
+        dispersionDeg: 0.0,
+        inlierWeightRatio: 1.0,
+        zones: const <DeskewZone>[],
+      );
+    }
+
+    test('the inclusive deadband is shared by native and Dart', () {
+      expect(estimateWithCorrection(0.20).canApply, isFalse);
+      expect(estimateWithCorrection(0.30).canApply, isFalse);
+      expect(estimateWithCorrection(-0.30).canApply, isFalse);
+      expect(estimateWithCorrection(0.31).canApply, isTrue);
+      expect(estimateWithCorrection(-0.31).canApply, isTrue);
+    });
+
+    test('a refused native estimate is never applied by the worker', () {
+      final estimate = DeskewEstimate(
+        status: 4,
+        validZones: 2,
+        inlierZones: 0,
+        analysisWidth: 100,
+        analysisHeight: 100,
+        angleEvaluations: 10,
+        angleDeg: 10.0,
+        correctionDeg: -10.0,
+        varianceDeg2: 0.0,
+        dispersionDeg: 0.0,
+        inlierWeightRatio: 0.0,
+        zones: const <DeskewZone>[],
+      );
+      expect(estimate.canApply, isFalse);
+      final worker = File('lib/pdf_editor/ocr/ocr_worker_operations.dart')
+          .readAsStringSync();
+      expect(worker, contains('final apply = estimate.canApply;'));
+    });
   });
 }
 
