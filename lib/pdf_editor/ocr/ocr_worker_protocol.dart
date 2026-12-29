@@ -368,6 +368,8 @@ class OcrRealignResult {
     required this.dpi,
     this.zones = const [],
     this.jpegBytes,
+    this.toDeskewed,
+    this.toOriginal,
   });
 
   final bool applied;
@@ -390,6 +392,12 @@ class OcrRealignResult {
   final List<OcrDeskewZone> zones;
   final Uint8List? jpegBytes;
 
+  /// Native affine matrices of an applied deskew, in source/output pixel
+  /// coordinates. They carry geometry only, never recognized text. Null for
+  /// an unapplied page or for older producers.
+  final List<double>? toDeskewed;
+  final List<double>? toOriginal;
+
   Map<String, dynamic> toMap() => {
         'applied': applied,
         'status': status,
@@ -410,6 +418,8 @@ class OcrRealignResult {
         'dpi': dpi,
         'hasJpeg': applied,
         'zones': [for (final z in zones) z.toMap()],
+        if (toDeskewed != null) 'toDeskewed': toDeskewed,
+        if (toOriginal != null) 'toOriginal': toOriginal,
       };
 
   static OcrRealignResult? fromMap(Map<String, dynamic> m) {
@@ -433,6 +443,23 @@ class OcrRealignResult {
     final outputPageH = m['outputPageHeightPt'];
     final dpi = m['dpi'];
     final rawBytes = m['jpegBytes'];
+    List<double>? matrix(String field) {
+      final raw = m[field];
+      if (raw == null) return null;
+      if (raw is! List || raw.length != 6) return null;
+      final out = <double>[];
+      for (final v in raw) {
+        if (v is! num || !v.toDouble().isFinite) return null;
+        out.add(v.toDouble());
+      }
+      return out;
+    }
+    final toDeskewed = matrix('toDeskewed');
+    final toOriginal = matrix('toOriginal');
+    if ((m.containsKey('toDeskewed') && toDeskewed == null) ||
+        (m.containsKey('toOriginal') && toOriginal == null)) {
+      return null;
+    }
     if (applied is! bool ||
         status is! int ||
         !finite(angle) ||
@@ -499,6 +526,8 @@ class OcrRealignResult {
       dpi: dpi.toDouble(),
       zones: zones,
       jpegBytes: jpegBytes,
+      toDeskewed: toDeskewed,
+      toOriginal: toOriginal,
     );
   }
 }

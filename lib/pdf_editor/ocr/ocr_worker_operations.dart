@@ -978,6 +978,8 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
               inlier: z.inlier,
             ),
         ],
+        toDeskewed: cache?.toDeskewed,
+        toOriginal: cache?.toOriginal,
       );
       completed = true;
       return {
