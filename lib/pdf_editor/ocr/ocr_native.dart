@@ -555,6 +555,26 @@ bool setNativeDetCap(int cap) {
   }
 }
 
+/* The physical dimensions of the page currently decoded. The symbol is
+   optional on targets without the native OCR core. */
+typedef _SetPageGeometryC = ffi.Void Function(ffi.Double, ffi.Double);
+typedef _SetPageGeometryD = void Function(double, double);
+bool? _pageGeometryReady;
+
+bool setNativePageGeometry(double widthPt, double heightPt) {
+  if (_pageGeometryReady == false) return false;
+  try {
+    ffi.DynamicLibrary.process()
+        .lookupFunction<_SetPageGeometryC, _SetPageGeometryD>(
+            'pdfo_set_page_geometry')(widthPt, heightPt);
+    _pageGeometryReady = true;
+    return true;
+  } catch (_) {
+    _pageGeometryReady = false;
+    return false;
+  }
+}
+
 /* Optional per-page native timing. The symbols are absent on targets that do
    not link the OCR core; both functions fail closed and leave the page result
    untouched. */

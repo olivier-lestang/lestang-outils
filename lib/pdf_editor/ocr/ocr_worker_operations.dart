@@ -13,6 +13,16 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
     final metricsRequested = r['metrics'] == true;
     final rawDocument = r['document'];
     final rawPage = r['page'];
+    final rawWidthPt = r['pageWidthPt'];
+    final rawHeightPt = r['pageHeightPt'];
+    final pageWidthPt = rawWidthPt is num && rawWidthPt.isFinite &&
+            rawWidthPt > 0
+        ? rawWidthPt.toDouble()
+        : null;
+    final pageHeightPt = rawHeightPt is num && rawHeightPt.isFinite &&
+            rawHeightPt > 0
+        ? rawHeightPt.toDouble()
+        : null;
     final document =
         ocrDocumentLogName(rawDocument is String ? rawDocument : null);
     final page = rawPage is int ? rawPage : 0;
@@ -119,6 +129,9 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
       stages['rgbConversionMs'] = conversionWatch.elapsedMilliseconds;
       snapshot('rgb');
 
+      /* Zero clears a previous page when the request has no geometry. */
+      final geometrySet = setNativePageGeometry(
+          pageWidthPt ?? 0, pageHeightPt ?? 0);
       final timingEnabled =
           metricsRequested && setNativePageTimingEnabled(true);
       final nativeWatch = Stopwatch()..start();
@@ -142,6 +155,7 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         if (timingEnabled) nativeTiming = nativePageTiming();
         rethrow;
       } finally {
+        if (geometrySet) setNativePageGeometry(0, 0);
         if (timingEnabled) setNativePageTimingEnabled(false);
         if (metricsRequested) vramAfter = readVram();
         snapshot('native');

@@ -60,8 +60,9 @@ Map<String, dynamic> ocrStartCmd() => {'cmd': 'start'};
 
 /// The recognize request: the image rides the sidecar of the id
 /// of the request, the answer carries the words of the page. The optional
-/// page identity and metrics flag are diagnostic only; the old no-argument
-/// form remains valid for every existing caller.
+/// page identity and metrics flag are diagnostic only. Optional page geometry
+/// describes the raster the worker will decode, not the original PDF page;
+/// the old no-argument form remains valid for every existing caller.
 Map<String, dynamic> ocrRecognizeCmd(
     {String? document,
     int? page,
