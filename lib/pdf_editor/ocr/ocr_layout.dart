@@ -5,7 +5,7 @@
 import 'dart:ffi' as ffi;
 import 'dart:typed_data' show Uint8List;
 
-import 'package:ffi/ffi.dart' show Utf8;
+import 'package:ffi/ffi.dart' show Utf8, Utf8Pointer;
 import 'package:lestang_outils/core/native_buffer.dart'
     show NativeBufferScope, nativeAllocationBytes, nativeProduct, nativeView;
 
@@ -249,7 +249,7 @@ class OcrLayoutRunner {
     try {
       final rgbP = scope.allocate<ffi.Uint8>(rgb.length);
       nativeView(rgbP, rgb.length, rgb.length).setAll(0, rgb);
-      final chwLength = 3 * kOcrLayoutSide * kOcrLayoutSide;
+      const chwLength = 3 * kOcrLayoutSide * kOcrLayoutSide;
       final chw = scope.allocate<ffi.Float>(nativeAllocationBytes(
           chwLength, ffi.sizeOf<ffi.Float>()));
       final scale = scope.allocate<ffi.Float>(
