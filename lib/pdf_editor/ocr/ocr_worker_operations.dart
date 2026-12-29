@@ -132,7 +132,6 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
       DeskewPageCache? deskewCache;
       DeskewNative? deskew;
       final deskewInfo = <String, dynamic>{'status': 'unavailable'};
-      final layoutInfo = <String, dynamic>{'status': 'unavailable'};
       try {
         var recognitionRgb = rgb;
         var recognitionWidth = pageImage.width;
@@ -182,59 +181,12 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         stages['deskewMs'] = deskewWatch.elapsedMilliseconds;
         snapshot('deskew');
 
-        /* PP-Layout reads the deskewed raster when a cache exists. Fewer
-           than three usable text zones keeps the legacy coverage path. */
-        setNativeLayoutBoxes(const <NativeLayoutBox>[]);
-        final layoutRunner = productionEngine?.layoutRunner;
-        if (layoutRunner != null) {
-          final layoutWatch = Stopwatch()..start();
-          try {
-            final blocks = layoutRunner.recognize(
-                recognitionRgb, recognitionWidth, recognitionHeight);
-            final nativeBoxes = ocrLayoutNativeBoxes(
-                blocks, recognitionWidth, recognitionHeight);
-            layoutInfo
-              ..['status'] = 'ok'
-              ..['zones'] = blocks.length
-              ..['textZones'] = nativeBoxes.length;
-            for (final block in blocks) {
-              final priority = ocrLayoutMergePriority(
-                  block, recognitionWidth, recognitionHeight);
-              wlog('ocr layout block id=$id class=${block.classId} '
-                  'score=${block.score.toStringAsFixed(3)} '
-                  'box=${block.left.toStringAsFixed(1)},'
-                  '${block.top.toStringAsFixed(1)},'
-                  '${block.right.toStringAsFixed(1)},'
-                  '${block.bottom.toStringAsFixed(1)} '
-                  'priority=${priority.toStringAsFixed(1)} '
-                  'pageNumber=${ocrLayoutIsPageNumberBlock(
-                      block, recognitionWidth, recognitionHeight)}');
-            }
-            if (nativeBoxes.length >= 3) {
-              final applied = setNativeLayoutBoxes(nativeBoxes);
-              layoutInfo['applied'] = applied;
-              if (!applied) layoutInfo['status'] = 'fallback';
-            } else {
-              layoutInfo['status'] = 'fallback';
-              layoutInfo['applied'] = false;
-            }
-          } catch (e) {
-            layoutInfo
-              ..['status'] = 'error'
-              ..['applied'] = false
-              ..['error'] = e.toString();
-            wlog('ocr layout fallback id=$id: $e');
-          } finally {
-            stages['layoutMs'] = layoutWatch.elapsedMilliseconds;
-            snapshot('layout');
-          }
-        } else if (productionEngine?.layoutError != null) {
-          layoutInfo['status'] = 'error';
-          layoutInfo['error'] = productionEngine!.layoutError;
-        }
+        final deskewAngle = deskewInfo['angleDeg'];
+        final deskewAngleText = deskewAngle is num
+            ? deskewAngle.toDouble().toStringAsFixed(2)
+            : 'unavailable';
         wlog('ocr page id=$id deskew=${deskewInfo['status']} '
-            'angle=${deskewInfo['angleDeg']} layout=${layoutInfo['status']} '
-            'zones=${layoutInfo['zones']} applied=${layoutInfo['applied']}');
+            'angle=$deskewAngleText');
 
         /* Zero clears a previous page when the request has no geometry.
            The planner classifies the physical PDF page, never the expanded
@@ -273,7 +225,6 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
               for (final w in words) w.toMap(),
             ],
             'deskew': deskewInfo,
-            'layout': layoutInfo,
           };
         } catch (e) {
           stages['nativeRecognitionMs'] = nativeWatch.elapsedMilliseconds;
@@ -281,7 +232,6 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
           rethrow;
         } finally {
           if (geometrySet) setNativePageGeometry(0, 0);
-          setNativeLayoutBoxes(const <NativeLayoutBox>[]);
           if (timingEnabled) setNativePageTimingEnabled(false);
           if (metricsRequested) vramAfter = readVram();
           snapshot('native');
@@ -390,11 +340,6 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         ? ocrGpuFp16RecFile
         : (pack?.model ?? ocrBaseRecFile));
     final yml = await _verifiedAsset(pack?.dict ?? ocrBaseDictFile);
-    final layout = await _verifiedAsset(ocrLayoutFile);
-    final layoutConfig = await _verifiedAsset(ocrLayoutConfigFile);
-    if (layout == null || layoutConfig == null) {
-      wlog('layout asset unavailable, default coverage fallback');
-    }
     if (det == null || rec == null || yml == null) {
       engineError = 'a pinned OCR asset failed its check '
           '( det=${det != null} rec=${rec != null} '
@@ -419,15 +364,11 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         recModel: rec,
         yml: ymlText,
         recClasses: dict.length + 1,
-        layoutModel: layout,
         useWinml: useWinml || useGpuFp16,
         gpuOptIn: gpuOptIn,
       );
       engine = built.engine;
       productionEngine = built;
-      if (built.layoutError != null) {
-        wlog('layout unavailable: ${built.layoutError}');
-      }
     } catch (e) {
       /* the onnxruntime that never opens answers here, the
          message rides the error of the start */
@@ -1023,14 +964,15 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
       final estimate = native.estimate(rgb, page.width, page.height, options);
       progress('estimate', 0.25);
       mark('estimate status=${estimate.status} '
-          'angle=${estimate.angleDeg} correction=${estimate.correctionDeg} '
+          'angle=${estimate.angleDeg.toStringAsFixed(2)} '
+          'correction=${estimate.correctionDeg.toStringAsFixed(2)} '
           'validZones=${estimate.validZones} '
           'inlierZones=${estimate.inlierZones} '
           'evaluations=${estimate.angleEvaluations}');
       for (var i = 0; i < estimate.zones.length; i++) {
         final z = estimate.zones[i];
         wlog('realign id=$id zone=$i valid=${z.valid} inlier=${z.inlier} '
-            'lines=${z.lineCount} angle=${z.angleDeg} '
+            'lines=${z.lineCount} angle=${z.angleDeg.toStringAsFixed(2)} '
             'variance=${z.varianceDeg2} weight=${z.weight} score=${z.score}');
       }
 

@@ -508,27 +508,3 @@ PDFO_EXPORT void pdfo_set_page_geometry(double widthPt, double heightPt) {
     gPageHeightPt = 0.0;
   }
 }
-
-
-PDFO_EXPORT int pdfo_set_layout_boxes(const PdfoBox* boxes, int count) {
-  pdfoClearError();
-  try {
-    /* The layout module pins 512 blocks. Keep the recognition boundary
-       independent of that header while enforcing the same hard ceiling.
-       Box scores are merge priorities in this layout-only channel. */
-    if (count < 0 || count > 512 || (count > 0 && boxes == NULL)) {
-      return -2;
-    }
-    gLayoutBoxes.clear();
-    if (count > 0) gLayoutBoxes.assign(boxes, boxes + count);
-    return 0;
-  } catch (const std::exception& e) {
-    gLayoutBoxes.clear();
-    pdfoFail("pdfo_set_layout_boxes", e.what());
-    return -7;
-  } catch (...) {
-    gLayoutBoxes.clear();
-    pdfoFail("pdfo_set_layout_boxes", "unknown exception");
-    return -7;
-  }
-}
