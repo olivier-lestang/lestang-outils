@@ -1,4 +1,4 @@
-# native/pdf_ocr ( the OCR core, the lots 402 to 620 )
+# native/pdf_ocr ( the OCR core, the lots 402 to 523 )
 
 The C++ twin of the OCR pipeline: the detection prep, the band
 splitter, the recognition prep, the argmax and the CTC decode,
@@ -17,22 +17,6 @@ passes, so the audit reads the whole pixel work line by line.
       pdf_ocr_deskew_ex.cpp          the checked deskew exports
       pdf_ocr_smoke.cpp              the deterministic smoke, synthetic fakes
       pdf_ocr_deskew_smoke.cpp       the deskew smoke
-      pdf_ocr_layout.h / .cpp        the PP-DocLayout-S geometry and bands plan ( lot 620 )
-      pdf_ocr_layout_ex.cpp          the checked layout exports
-      pdf_ocr_layout_smoke.cpp       the deterministic layout smoke
-
-## Layout analysis ( lot 620 )
-
-The layout core keeps the model inference behind `PdfoLayoutFn`, like the
-detection and recognition callbacks. It owns the official 480 x 480 cubic
-preprocessing, the raw box parsing, the uncovered-rectangle plan and the
-point ownership. A degraded layout answers the whole page through the
-default band method; small uncovered rectangles stay out of the OCR walk.
-The pinned model and its yml config ride `assets/ocr/ppdoclayout_s.onnx`
-and `assets/ocr/ppdoclayout_s.yml`. The Dart side only carries the
-multi-input ONNX Runtime session and the asset pins. The standalone smoke
-is compiled and run by the Linux and Windows CI bands. The production worker
-wiring remains a validation gate for this lot.
 
 ## The deskew
 

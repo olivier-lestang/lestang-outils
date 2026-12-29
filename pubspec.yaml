@@ -1,7 +1,7 @@
 name: lestang_outils
 description: Lestang Outils, éditeur de PDF et outils de conversion. Lestang Outils License.
 publish_to: 'none'
-version: 1.7.27+312
+version: 1.7.27+311
 
 environment:
   sdk: '>=3.13.0 <4.0.0'

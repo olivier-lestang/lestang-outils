@@ -59,29 +59,8 @@ String ocrRequestPayloadName(String token, int id) =>
 Map<String, dynamic> ocrStartCmd() => {'cmd': 'start'};
 
 /// The recognize request: the image rides the sidecar of the id
-/// of the request, the answer carries the words of the page. The optional
-/// page identity and metrics flag are diagnostic only. Optional page geometry
-/// describes the raster the worker will decode, not the original PDF page;
-/// the old no-argument form remains valid for every existing caller.
-Map<String, dynamic> ocrRecognizeCmd(
-    {String? document,
-    int? page,
-    bool metrics = false,
-    double? pageWidthPt,
-    double? pageHeightPt}) {
-  final command = <String, dynamic>{'cmd': 'recognize'};
-  if (document != null) command['document'] = document;
-  if (page != null) command['page'] = page;
-  if (metrics) command['metrics'] = true;
-  /* The geometry describes the raster the worker will decode, never the
-     original PDF page. Older callers omit both values and keep the legacy
-     request shape. */
-  if (pageWidthPt != null && pageHeightPt != null) {
-    command['pageWidthPt'] = pageWidthPt;
-    command['pageHeightPt'] = pageHeightPt;
-  }
-  return command;
-}
+/// of the request, the answer carries the words of the page.
+Map<String, dynamic> ocrRecognizeCmd() => {'cmd': 'recognize'};
 
 /// The diagnostic comparison request: one JPEG sidecar is decoded once,
 /// then the RGB, 140-level gray and threshold-140 roads run in the same
@@ -191,10 +170,7 @@ String ocrProgressFileName(String token, int id) => 'prg-$token-$id.json';
 /// scale, the caller maps them into its own frame ).
 class OcrWorkerWord {
   const OcrWorkerWord(this.text, this.score, this.x, this.y, this.w, this.h,
-      {this.quad,
-      this.lineId = -1,
-      this.lineIndex = -1,
-      this.paragraphBreakBefore});
+      {this.quad, this.lineId = -1, this.lineIndex = -1});
 
   /// The decoded text of the word.
   final String text;
@@ -224,11 +200,6 @@ class OcrWorkerWord {
   final int lineId;
   final int lineIndex;
 
-  /// Whether a real paragraph starts before this word. Null means that the
-  /// separator must be inferred from the current geometry. The value is
-  /// computed before an inverse deskew and survives its coordinate change.
-  final bool? paragraphBreakBefore;
-
   Map<String, dynamic> toMap() {
     final out = <String, dynamic>{
       'text': text,
@@ -241,9 +212,6 @@ class OcrWorkerWord {
     if (quad != null) out['quad'] = quad;
     if (lineId >= 0) out['lineId'] = lineId;
     if (lineIndex >= 0) out['lineIndex'] = lineIndex;
-    if (paragraphBreakBefore != null) {
-      out['paragraphBreakBefore'] = paragraphBreakBefore;
-    }
     return out;
   }
 
@@ -276,10 +244,8 @@ class OcrWorkerWord {
     }
     final lineId = m['lineId'];
     final lineIndex = m['lineIndex'];
-    final paragraphBreakBefore = m['paragraphBreakBefore'];
     if ((lineId != null && lineId is! int) ||
-        (lineIndex != null && lineIndex is! int) ||
-        (paragraphBreakBefore != null && paragraphBreakBefore is! bool)) {
+        (lineIndex != null && lineIndex is! int)) {
       return null;
     }
     return OcrWorkerWord(
@@ -292,7 +258,6 @@ class OcrWorkerWord {
       quad: quad,
       lineId: lineId is int ? lineId : -1,
       lineIndex: lineIndex is int ? lineIndex : -1,
-      paragraphBreakBefore: paragraphBreakBefore as bool?,
     );
   }
 }
@@ -380,8 +345,6 @@ class OcrRealignResult {
     required this.dpi,
     this.zones = const [],
     this.jpegBytes,
-    this.toDeskewed,
-    this.toOriginal,
   });
 
   final bool applied;
@@ -404,12 +367,6 @@ class OcrRealignResult {
   final List<OcrDeskewZone> zones;
   final Uint8List? jpegBytes;
 
-  /// Native affine matrices of an applied deskew, in source/output pixel
-  /// coordinates. They carry geometry only, never recognized text. Null for
-  /// an unapplied page or for older producers.
-  final List<double>? toDeskewed;
-  final List<double>? toOriginal;
-
   Map<String, dynamic> toMap() => {
         'applied': applied,
         'status': status,
@@ -430,8 +387,6 @@ class OcrRealignResult {
         'dpi': dpi,
         'hasJpeg': applied,
         'zones': [for (final z in zones) z.toMap()],
-        if (toDeskewed != null) 'toDeskewed': toDeskewed,
-        if (toOriginal != null) 'toOriginal': toOriginal,
       };
 
   static OcrRealignResult? fromMap(Map<String, dynamic> m) {
@@ -455,23 +410,6 @@ class OcrRealignResult {
     final outputPageH = m['outputPageHeightPt'];
     final dpi = m['dpi'];
     final rawBytes = m['jpegBytes'];
-    List<double>? matrix(String field) {
-      final raw = m[field];
-      if (raw == null) return null;
-      if (raw is! List || raw.length != 6) return null;
-      final out = <double>[];
-      for (final v in raw) {
-        if (v is! num || !v.toDouble().isFinite) return null;
-        out.add(v.toDouble());
-      }
-      return out;
-    }
-    final toDeskewed = matrix('toDeskewed');
-    final toOriginal = matrix('toOriginal');
-    if ((m.containsKey('toDeskewed') && toDeskewed == null) ||
-        (m.containsKey('toOriginal') && toOriginal == null)) {
-      return null;
-    }
     if (applied is! bool ||
         status is! int ||
         !finite(angle) ||
@@ -538,8 +476,6 @@ class OcrRealignResult {
       dpi: dpi.toDouble(),
       zones: zones,
       jpegBytes: jpegBytes,
-      toDeskewed: toDeskewed,
-      toOriginal: toOriginal,
     );
   }
 }
@@ -582,18 +518,6 @@ abstract class OcrDeskewWorker {
   Future<void> cancelRealign();
 }
 
-/// Optional page-aware surface implemented by the real client. Keeping it
-/// separate from [OcrPoolWorker] means existing scripted fakes keep their old
-/// interface and the pool can fall back to [OcrPoolWorker.recognize].
-abstract class OcrPageWorker {
-  Future<List<OcrWorkerWord>?> recognizePage(Uint8List jpeg,
-      {String? document,
-      int? page,
-      bool metrics = false,
-      double? pageWidthPt,
-      double? pageHeightPt});
-}
-
 /// The surface the pool of the lot 339 drives: the client of the
 /// worker walks it, the tests of the pool script a fake. The pool
 /// owns the policy ( the count of the workers, the respawn, the
@@ -622,4 +546,3 @@ abstract class OcrPoolWorker {
   /// Kills the worker and drops its working folder.
   Future<void> dispose();
 }
-

@@ -20,7 +20,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart' show compute, kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter/services.dart'
     show HardwareKeyboard, KeyEvent, KeyDownEvent, rootBundle;
 import 'package:flutter/material.dart';
@@ -69,7 +69,6 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_client.dart'
     show OcrWorkerClient;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_progress.dart'
     show OcrRealignProgressSnapshot, OcrRealignProgressTracker;
-import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_words.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_walk.dart'
     show OcrRealignWalk, OcrRealignWalkSummary;
 /* Lot 523: the direct DCT road of the realign reads the budgets and the
@@ -85,7 +84,7 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_raster.dart'
     show kOcrRasterDpi, ocrRasterScale;
 import 'package:lestang_outils/pdf_editor/ui/dialogs/ocr_languages_dialog.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_protocol.dart'
-    show OcrRealignResult, OcrWorkerWord;
+    show OcrWorkerWord;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
     show PageOcrWord, ocrEndKey, ocrKeepConfident, ocrPagesToWalk,
     ocrPageText, ocrWalkEnd, ocrWordToPage;

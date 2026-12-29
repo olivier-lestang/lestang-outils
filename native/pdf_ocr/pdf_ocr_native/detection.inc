@@ -169,16 +169,6 @@ static int axisExtent(int size) {
 
 DetGrid detGrid(int w, int h) {
   DetGrid g;
-  /* A small physical page is read as ONE band. The decision uses the
-     current page dimensions in points, never the original document page or
-     the raster DPI. Other formats keep the measured area budget below. */
-  if (pageAreaBelow90PercentA5(gPageWidthPt, gPageHeightPt)) {
-    g.ex = w;
-    g.ey = h;
-    g.cols = 1;
-    g.rows = 1;
-    return g;
-  }
   const long budget = (long)gDetCap * (long)gDetCap;
   g.ex = axisExtent(w);
   g.ey = axisExtent(h);
@@ -336,21 +326,13 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
       int pW = 0;
       int pH = 0;
       double ratio = 1.0;
-      if (gPageTimingEnabled) gPageTiming.detectionTiles++;
-      int detNeed = 0;
-      {
-        PdfoStageTimer timer(&PdfoPageTiming::detectionPreprocessUs);
-        detNeed = prepDetRect(rgb, w, h, x0, y0, tw, th, side, nullptr, 0,
-                              &pW, &pH, &ratio);
-      }
+      const int detNeed = prepDetRect(rgb, w, h, x0, y0, tw, th, side,
+                                      nullptr, 0, &pW, &pH, &ratio);
       if (detNeed <= 0) return -2;
       detIn.resize((size_t)detNeed);
-      {
-        PdfoStageTimer timer(&PdfoPageTiming::detectionPreprocessUs);
-        if (prepDetRect(rgb, w, h, x0, y0, tw, th, side, detIn.data(), detNeed,
-                        &pW, &pH, &ratio) != detNeed) {
-          return -2;
-        }
+      if (prepDetRect(rgb, w, h, x0, y0, tw, th, side, detIn.data(), detNeed,
+                      &pW, &pH, &ratio) != detNeed) {
+        return -2;
       }
       const float* prob = nullptr;
       int probLength = 0;
@@ -358,31 +340,20 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
       int mH = 0;
       size_t probNeeded = 0;
       const bool probShape = pdfoTensorLength(pW, pH, 1, &probNeeded);
-      int detCode = 0;
-      {
-        PdfoStageTimer timer(&PdfoPageTiming::detectionInferenceUs);
-        detCode = det(detCtx, detIn.data(), pW, pH, &prob, &probLength, &mW,
-                      &mH);
-      }
-      if (detCode != 0 || mW != pW || mH != pH || prob == nullptr ||
-          !probShape || probLength < 0 ||
-          (size_t)probLength != probNeeded) {
+      if (det(detCtx, detIn.data(), pW, pH, &prob, &probLength,
+              &mW, &mH) != 0 ||
+          mW != pW || mH != pH || prob == nullptr || !probShape ||
+          probLength < 0 || (size_t)probLength != probNeeded) {
         return -3;
       }
-      int boxNeed = 0;
-      {
-        PdfoStageTimer timer(&PdfoPageTiming::detectionPostprocessUs);
-        boxNeed = pdfo_boxes_from_map_ex(prob, pW, pH, probLength, nullptr, 0);
-      }
+      const int boxNeed =
+          pdfo_boxes_from_map_ex(prob, pW, pH, probLength, nullptr, 0);
       if (boxNeed < 0) return -2;
       tileBoxes.resize((size_t)boxNeed);
-      {
-        PdfoStageTimer timer(&PdfoPageTiming::detectionPostprocessUs);
-        if (boxNeed > 0 &&
-            pdfo_boxes_from_map_ex(prob, pW, pH, probLength, tileBoxes.data(),
-                                   boxNeed) != boxNeed) {
-          return -2;
-        }
+      if (boxNeed > 0 && pdfo_boxes_from_map_ex(prob, pW, pH, probLength,
+                                             tileBoxes.data(),
+                                             boxNeed) != boxNeed) {
+        return -2;
       }
       /* lot 425: the cell of this tile, the half open rectangle the
          page gives it; a word belongs to the tile whose cell holds
@@ -444,8 +415,6 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
      of them carries the line whole and the rec reads it ONCE. A box
      the cell refused with no partner is still dropped the way the
      cell rule always dropped it: nothing of the page enters twice. */
-  PdfoPageClock::time_point detectionPostStarted;
-  if (gPageTimingEnabled) detectionPostStarted = PdfoPageClock::now();
   for (const PdfoBox& lost : deferred) {
     for (PdfoBox& kept : *boxes) {
       if (!sameBand(kept, lost)) continue;
@@ -480,10 +449,5 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
   /* the tiles answer tile after tile, the text layer reads the page
      top to bottom and left to right ( lot 425 ) */
   sortReadingOrder(*boxes);
-  if (gPageTimingEnabled) {
-    gPageTiming.detectionPostprocessUs +=
-        pdfoPageElapsedUs(detectionPostStarted);
-    gPageTiming.detectionBoxes = static_cast<int>(boxes->size());
-  }
   return 0;
 }

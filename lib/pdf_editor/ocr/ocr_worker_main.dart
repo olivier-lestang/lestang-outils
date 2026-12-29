@@ -39,12 +39,8 @@ import 'ocr_deskew_native.dart'
 import 'ocr_dict.dart' show loadRecDict;
 import 'ocr_engine.dart';
 import 'ocr_native.dart'
-    show NativeOcrWord, OcrNativeInference, nativePageTiming,
-        nativeRecognizeWords, setNativeDetCap, setNativePageGeometry,
-        setNativePageTimingEnabled;
+    show NativeOcrWord, OcrNativeInference, nativeRecognizeWords, setNativeDetCap;
 import 'ocr_onnx.dart';
-import 'ocr_page_metrics.dart'
-    show ocrDocumentLogName, ocrPageMetricsJson, ocrProviderLog, ocrVramLog;
 import 'ocr_winml.dart';
 import 'ocr_winml_config.dart';
 import 'ocr_realign_plan.dart';
@@ -243,8 +239,6 @@ class _OcrWorkerContext {
 
   OcrEngine? engine;
   String? engineError;
-  _OcrProductionEngine? productionEngine;
-  bool engineGpuRequested = false;
 
   String? benchmarkKey;
   OcrEngine? benchmarkCpuEngine;
@@ -361,11 +355,12 @@ Future<void> runOcrWorker(List<String> args) async {
     requestedBenchmarkGpuVariant: requestedBenchmarkGpuVariant,
   );
 
-  Future<Map<String, dynamic>> buildEngine() => context.buildEngine();
-
-  Future<Map<String, dynamic>> recognizePage(
-          int id, Map<String, dynamic> r) =>
-      context.recognizePage(id, r);
+  OcrEngine? engine;
+  Future<Map<String, dynamic>> buildEngine() async {
+    final result = await context.buildEngine();
+    engine = context.engine;
+    return result;
+  }
 
   Future<Map<String, dynamic>> benchmarkPage(
           int id, Map<String, dynamic> r) =>
@@ -430,7 +425,39 @@ Future<void> runOcrWorker(List<String> args) async {
         return {'ok': false, 'error': 'compare: $e'};
       }
     }
-    if (cmd == 'recognize') return recognizePage(id, r);
+    if (cmd == 'recognize') {
+      final boot = await buildEngine();
+      if (boot['ok'] != true) return boot;
+      /* the raster of the page rides the sidecar of the request,
+         the bytes leave with the answer. Lot 598: the auto-detect
+         decoder reads the JPEG of the confined pool route and the
+         bitmap of the native macOS channel route the same way */
+      final sidecar =
+          File('${inDir.path}/${ocrRequestPayloadName(token, id)}');
+      Uint8List? jpeg;
+      try {
+        jpeg = sidecar.readAsBytesSync();
+        sidecar.deleteSync();
+      } catch (_) {
+        /* a request without its image answers its error */
+      }
+      if (jpeg == null) return {'ok': false, 'error': 'no image'};
+      final page = decodeImage(jpeg);
+      if (page == null) return {'ok': false, 'error': 'no image'};
+      try {
+        final res = await engine!.recognize(page);
+        return {
+          'ok': true,
+          'words': [
+            for (final w in res.words)
+              OcrWorkerWord(w.text, w.score, w.box.x, w.box.y,
+                  w.box.w, w.box.h).toMap(),
+          ],
+        };
+      } catch (e) {
+        return {'ok': false, 'error': '$e'};
+      }
+    }
     return {'ok': false, 'error': 'unknown cmd'};
   }
 

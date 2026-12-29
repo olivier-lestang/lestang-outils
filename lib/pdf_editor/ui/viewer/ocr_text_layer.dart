@@ -20,12 +20,11 @@ import 'package:flutter/rendering.dart'
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
     show
         PageOcrWord,
-        kOcrWordHitPadding,
         ocrLayerFrame,
         ocrLayerPositions,
         ocrLayerReadingOrder,
         ocrLayerStrings,
-        ocrQuadContainsPadded;
+        ocrQuadContains;
 
 /// The invisible selectable words of one page.
 class OcrTextLayer extends StatelessWidget {
@@ -72,32 +71,16 @@ class OcrTextLayer extends StatelessWidget {
 
       Widget tile(int i) {
         final frame = ocrLayerFrame(ordered[i]);
-        final visible = texts[i].trim();
-        final baseStyle = TextStyle(
-          fontSize: frame.fontSize,
-          height: 1.0,
-          color: Colors.transparent,
-        );
-        var letterSpacing = 0.0;
-        if (visible.length > 1) {
-          final painter = TextPainter(
-            text: TextSpan(text: visible, style: baseStyle),
-            textDirection: TextDirection.ltr,
-            textScaler: TextScaler.noScaling,
-            maxLines: 1,
-          )..layout();
-          if (painter.width > 0) {
-            letterSpacing =
-                (frame.width - painter.width) / (visible.length - 1);
-          }
-        }
         Widget child = Text(
           texts[i],
           maxLines: 1,
           softWrap: false,
           overflow: TextOverflow.clip,
-          textScaler: TextScaler.noScaling,
-          style: baseStyle.copyWith(letterSpacing: letterSpacing),
+          style: TextStyle(
+            fontSize: frame.fontSize,
+            height: 1.0,
+            color: Colors.transparent,
+          ),
         );
         if (frame.hasQuad) {
           /* vector_math stores columns: x axis at 0/1, y axis at 4/5. */
@@ -219,16 +202,9 @@ class _RenderWordHitGate extends RenderProxyBox {
     }
     for (var i = 0; i < _rects.length; i++) {
       final quad = i < _quads.length ? _quads[i] : null;
-      final rect = _rects[i];
       final inside = quad == null
-          ? Rect.fromLTRB(
-                  rect.left - kOcrWordHitPadding,
-                  rect.top - kOcrWordHitPadding,
-                  rect.right + kOcrWordHitPadding,
-                  rect.bottom + kOcrWordHitPadding)
-              .contains(position)
-          : ocrQuadContainsPadded(
-              quad, position.dx, position.dy, kOcrWordHitPadding);
+          ? _rects[i].contains(position)
+          : ocrQuadContains(quad, position.dx, position.dy);
       if (inside) {
         return child.hitTest(result, position: position);
       }
@@ -236,4 +212,3 @@ class _RenderWordHitGate extends RenderProxyBox {
     return false;
   }
 }
-

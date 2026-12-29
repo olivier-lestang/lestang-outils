@@ -5,225 +5,6 @@
 part of 'ocr_worker_main.dart';
 
 extension _OcrWorkerOperations on _OcrWorkerContext {
-  /// One interactive page, with an optional structured performance record.
-  /// The record is attached to the response and mirrored to worker-debug.log;
-  /// it never contains recognised words or a full document path.
-  Future<Map<String, dynamic>> recognizePage(
-      int id, Map<String, dynamic> r) async {
-    final metricsRequested = r['metrics'] == true;
-    final rawDocument = r['document'];
-    final rawPage = r['page'];
-    final rawWidthPt = r['pageWidthPt'];
-    final rawHeightPt = r['pageHeightPt'];
-    final pageWidthPt = rawWidthPt is num && rawWidthPt.isFinite &&
-            rawWidthPt > 0
-        ? rawWidthPt.toDouble()
-        : null;
-    final pageHeightPt = rawHeightPt is num && rawHeightPt.isFinite &&
-            rawHeightPt > 0
-        ? rawHeightPt.toDouble()
-        : null;
-    final document =
-        ocrDocumentLogName(rawDocument is String ? rawDocument : null);
-    final page = rawPage is int ? rawPage : 0;
-    final total = Stopwatch()..start();
-    final stages = <String, int>{};
-    final stageMemory = <String, Map<String, int>>{};
-    final rssBefore = processRssBytes();
-    final cpuBefore = processCpuTimeMs();
-    final systemBefore = systemMemory();
-    var status = 'error';
-    var provider = <String, dynamic>{'status': 'unavailable'};
-    Map<String, dynamic>? vramBefore;
-    Map<String, dynamic>? vramAfter;
-    Map<String, dynamic>? nativeTiming;
-    var wordCount = 0;
-    var jpegBytes = 0;
-    var imageWidth = 0;
-    var imageHeight = 0;
-
-    void snapshot(String stage) {
-      if (!metricsRequested) return;
-      stageMemory[stage] = <String, int>{
-        'rssBytes': processRssBytes(),
-        'cpuTimeMs': processCpuTimeMs(),
-      };
-    }
-
-    Map<String, dynamic> readProvider() {
-      final built = productionEngine;
-      if (built == null) {
-        if (engine == null) return <String, dynamic>{'status': 'unavailable'};
-        return <String, dynamic>{
-          'status': 'ok',
-          'runtime': 'onnxruntime',
-          'actual_provider': 'cpu',
-          'gpu_fp16_opt_in': engineGpuRequested ? 1 : 0,
-        };
-      }
-      try {
-        if (built.winmlRunner != null) {
-          final info = ocrProviderLog(built.providerInfo());
-          info['runtime'] = 'winml';
-          return info;
-        }
-        return <String, dynamic>{
-          'status': 'ok',
-          'runtime': 'onnxruntime',
-          'actual_provider': 'cpu',
-          'gpu_fp16_opt_in': 0,
-        };
-      } catch (_) {
-        return <String, dynamic>{'status': 'unavailable'};
-      }
-    }
-
-    Map<String, dynamic> readVram() {
-      final runner = productionEngine?.winmlRunner;
-      if (runner == null) return <String, dynamic>{'status': 'not_applicable'};
-      try {
-        return ocrVramLog(runner.vramInfo());
-      } catch (_) {
-        return <String, dynamic>{'status': 'unavailable'};
-      }
-    }
-
-    Future<Map<String, dynamic>> run() async {
-      final bootWatch = Stopwatch()..start();
-      final boot = await buildEngine();
-      stages['engineBuildMs'] = bootWatch.elapsedMilliseconds;
-      snapshot('engine');
-      if (boot['ok'] != true) return boot;
-      if (metricsRequested) {
-        provider = readProvider();
-        vramBefore = readVram();
-      }
-
-      final sidecarWatch = Stopwatch()..start();
-      final sidecar =
-          File('${inDir.path}/${ocrRequestPayloadName(token, id)}');
-      Uint8List? jpeg;
-      try {
-        jpeg = sidecar.readAsBytesSync();
-        sidecar.deleteSync();
-      } catch (_) {
-        /* a request without its image answers its error */
-      }
-      stages['sidecarReadMs'] = sidecarWatch.elapsedMilliseconds;
-      snapshot('sidecar');
-      if (jpeg == null) return <String, dynamic>{'ok': false, 'error': 'no image'};
-      jpegBytes = jpeg.length;
-
-      final decodeWatch = Stopwatch()..start();
-      final pageImage = decodeImage(jpeg);
-      stages['jpegDecodeMs'] = decodeWatch.elapsedMilliseconds;
-      snapshot('decode');
-      if (pageImage == null) {
-        return <String, dynamic>{'ok': false, 'error': 'no image'};
-      }
-      imageWidth = pageImage.width;
-      imageHeight = pageImage.height;
-
-      final conversionWatch = Stopwatch()..start();
-      final rgb = ocrImageRgb(pageImage);
-      stages['rgbConversionMs'] = conversionWatch.elapsedMilliseconds;
-      snapshot('rgb');
-
-      /* Zero clears a previous page when the request has no geometry. */
-      final geometrySet = setNativePageGeometry(
-          pageWidthPt ?? 0, pageHeightPt ?? 0);
-      final timingEnabled =
-          metricsRequested && setNativePageTimingEnabled(true);
-      final nativeWatch = Stopwatch()..start();
-      try {
-        final res = await engine!.recognizeRgb(
-            rgb, pageImage.width, pageImage.height);
-        stages['nativeRecognitionMs'] = nativeWatch.elapsedMilliseconds;
-        if (timingEnabled) nativeTiming = nativePageTiming();
-        wordCount = res.words.length;
-        return <String, dynamic>{
-          'ok': true,
-          'words': <Map<String, dynamic>>[
-            for (final w in res.words)
-              OcrWorkerWord(w.text, w.score, w.box.x, w.box.y, w.box.w,
-                      w.box.h)
-                  .toMap(),
-          ],
-        };
-      } catch (e) {
-        stages['nativeRecognitionMs'] = nativeWatch.elapsedMilliseconds;
-        if (timingEnabled) nativeTiming = nativePageTiming();
-        rethrow;
-      } finally {
-        if (geometrySet) setNativePageGeometry(0, 0);
-        if (timingEnabled) setNativePageTimingEnabled(false);
-        if (metricsRequested) vramAfter = readVram();
-        snapshot('native');
-      }
-    }
-
-    late Map<String, dynamic> response;
-    try {
-      response = await run();
-      status = response['ok'] == true ? 'ok' : 'error';
-    } catch (e) {
-      status = 'error';
-      response = <String, dynamic>{'ok': false, 'error': '$e'};
-    } finally {
-      total.stop();
-      stages['totalMs'] = total.elapsedMilliseconds;
-      snapshot('end');
-      if (metricsRequested) {
-        final systemAfter = systemMemory();
-        final metrics = <String, dynamic>{
-          'document': document,
-          'page': page,
-          'requestId': id,
-          'status': status,
-          'stagesMs': stages,
-          'words': wordCount,
-          'image': <String, dynamic>{
-            'jpegBytes': jpegBytes,
-            'width': imageWidth,
-            'height': imageHeight,
-          },
-          'memory': <String, dynamic>{
-            'rssBeforeBytes': rssBefore,
-            'rssAfterBytes': processRssBytes(),
-            'peakRssBytes': ProcessInfo.maxRss,
-            'cpuBeforeMs': cpuBefore,
-            'cpuAfterMs': processCpuTimeMs(),
-            'systemTotalBytes': systemBefore?.totalBytes,
-            'systemAvailableBeforeBytes': systemBefore?.availableBytes,
-            'systemAvailableAfterBytes': systemAfter?.availableBytes,
-            'byStage': stageMemory,
-          },
-          'provider': provider,
-          'gpu': <String, dynamic>{
-            'requested': engineGpuRequested,
-            'used': provider['actual_provider'] == 'dml' ||
-                    provider['actual_provider'] == 'gpu'
-                ? true
-                : provider['actual_provider'] == 'cpu'
-                    ? false
-                    : null,
-            'vramBefore':
-                vramBefore ?? <String, dynamic>{'status': 'unavailable'},
-            'vramAfter':
-                vramAfter ?? <String, dynamic>{'status': 'unavailable'},
-            'attribution': 'process_adapter_node_not_system_wide',
-            'gpuMemoryBytes': null,
-            'gpuUtilizationPercent': null,
-          },
-          'native': nativeTiming ?? <String, dynamic>{'status': 'unavailable'},
-        };
-        response['metrics'] = metrics;
-        wlog('ocr_page_metrics ${ocrPageMetricsJson(metrics)}');
-      }
-    }
-    return response;
-  }
-
   Future<Map<String, dynamic>> buildEngine() async {
     if (engine != null) return {'ok': true};
     if (engineError != null) {
@@ -278,7 +59,6 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
       return {'ok': false, 'error': engineError!};
     }
     final useWinml = Platform.environment['OCR_WINML'] == '1';
-    engineGpuRequested = gpuOptIn != null;
     try {
       final built = _createProductionEngine(
         detModel: det,
@@ -289,7 +69,6 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         gpuOptIn: gpuOptIn,
       );
       engine = built.engine;
-      productionEngine = built;
     } catch (e) {
       /* the onnxruntime that never opens answers here, the
          message rides the error of the start */
@@ -992,10 +771,6 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
               inlier: z.inlier,
             ),
         ],
-        toDeskewed:
-            cache == null ? null : List<double>.of(cache.toDeskewed),
-        toOriginal:
-            cache == null ? null : List<double>.of(cache.toOriginal),
       );
       completed = true;
       return {
@@ -1088,13 +863,6 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
     final decodeRssBytes = processRssBytes();
     logMemory('compare-decode ${page.width}x${page.height}');
     final rgb = page.rgb;
-    final dpiW = page.width * 72.0 / pageWidthPt.toDouble();
-    final dpiH = page.height * 72.0 / pageHeightPt.toDouble();
-    if (!(dpiW > 0) || !(dpiH > 0) ||
-        (dpiW - dpiH).abs() > dpiW * 0.02) {
-      return {'ok': false, 'error': 'compare page aspect ratio'};
-    }
-    final dpi = (dpiW + dpiH) / 2.0;
     final variants = <String, dynamic>{};
     final conversionMs = <String, int>{};
     final conversionRssBytes = <String, int>{'rgb': decodeRssBytes};
@@ -1126,19 +894,8 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         final outputHeight = cache?.height ?? page.height;
         final ocrRgb = cache?.rgb ?? inputRgb;
         final ocrWatch = Stopwatch()..start();
-        /* Recognition runs on the deskewed raster when a cache exists. Its
-           physical geometry follows that raster, never the source PDF page. */
-        final outputPageWidthPt = outputWidth * 72.0 / dpi;
-        final outputPageHeightPt = outputHeight * 72.0 / dpi;
-        final geometrySet = setNativePageGeometry(
-            outputPageWidthPt, outputPageHeightPt);
-        late final List<NativeOcrWord> nativeWords;
-        try {
-          nativeWords = recognize(
-              ocrRgb, outputWidth, outputHeight, ocr.yml, ocr.infer);
-        } finally {
-          if (geometrySet) setNativePageGeometry(0, 0);
-        }
+        final nativeWords = recognize(
+            ocrRgb, outputWidth, outputHeight, ocr.yml, ocr.infer);
         final ocrMs = ocrWatch.elapsedMilliseconds;
         final ocrRssBytes = processRssBytes();
         var words = <OcrWorkerWord>[

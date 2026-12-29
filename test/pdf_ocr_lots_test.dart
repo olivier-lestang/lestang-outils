@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (1 pins of 311-620).
+   the living comment walks here too (1 pins of 311-619).
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -350,7 +350,6 @@ String _pdfOcrNativeSource() {
     'foundation',
     'legacy_exports',
     'detection',
-    'coverage',
     'recognition',
   ];
   for (final fragment in fragments) {
@@ -431,11 +430,6 @@ void main() {
       'pdfo_prep_det_ex', // lot 497
       'pdfo_prep_rec_ex', // lot 497
       'pdfo_recognize_rgb_ex', // lot 497
-      'pdfo_set_page_timing_enabled', // lot 621: interactive page diagnostics
-      'pdfo_last_page_timing', // lot 621: interactive page diagnostics
-      'pdfo_set_page_geometry', // lot 622: processed page geometry
-      'pdfo_small_page_single_band', // lot 622: small-page band rule
-      'pdfo_plan_coverage_ex', // lot 622: uncovered-area planner
     ];
     /// The names prefixed by the export macro of [src]: the regex walks
     /// the macro, skips what separates it from the name ( a return type,
@@ -489,11 +483,11 @@ void main() {
                 'internal, the runner then exports $bare for nothing');
       });
 
-      test('the C API keeps its thirty names ( lots 421 to 622 )', () {
+      test('the C API keeps its twenty-five names ( lots 421 to 497 )', () {
         /* every name is a contract: the Dart binding looks up
            pdfo_recognize_rgb, the smoke calls the other thirteen. A rename
            without its callers is a dead lot, the count is the alarm. */
-        expect(_exports.length, 30); // lot 497, lot 621 and lot 622 exports
+        expect(_exports.length, 25); // lot 497: ten capacity-checked _ex variants
         expect(_exportedIn(header).length, _exports.length);
       });
   });
@@ -524,27 +518,15 @@ void main() {
           expect(texts, ["L'ensemble ", 'sera\n']);
         });
 
-        test('one paragraph joins its lines without gluing words', () {
+        test('a newline at the end of each line, never a glue', () {
           final texts = ocrLayerStrings([
             word('premiere', 0, 0),
             word('ligne', 80, 0),
             word('seconde', 0, 20),
             word('ligne', 80, 20),
           ]);
-          expect(texts, ['premiere ', 'ligne ', 'seconde ', 'ligne\n']);
-          expect(texts.join(), 'premiere ligne seconde ligne\n');
-        });
-
-        test('a real paragraph break keeps a space before its newline', () {
-          final texts = ocrLayerStrings([
-            word('premiere', 0, 0),
-            word('ligne', 80, 0),
-            word('nouveau', 0, 60),
-            word('paragraphe', 80, 60),
-          ]);
-          expect(texts, ['premiere ', 'ligne \n', 'nouveau ', 'paragraphe\n']);
-          expect(texts.join().replaceAll('\n', ''),
-              'premiere ligne nouveau paragraphe');
+          expect(texts, ['premiere ', 'ligne\n', 'seconde ', 'ligne\n']);
+          expect(texts.join(), 'premiere ligne\nseconde ligne\n');
         });
 
         test('a space the recognition emitted never doubles', () {
@@ -2220,7 +2202,7 @@ void main() {
         expect(probe, contains('final scale = asked;'),
             reason: 'lot 610: the measure maps its layer and its boxes through '
                 'the asked scale, the pool renders it as it is ( ADR 0018 )');
-        expect(probe, contains('client.renderJpeg(cfg.doc, page, asked, annotations: false);'),
+        expect(probe, contains('client.renderJpeg(cfg.doc, page, asked);'),
             reason: 'lot 610: the probe asks the pool the scale it measures, '
                 'nothing lightens the ask on the road anymore');
         final pool =
@@ -2537,17 +2519,8 @@ void main() {
           expect(native.contains(gone), isFalse,
               reason: 'the old output copy $gone remains in the bridge');
         }
-        for (final signature in <String>[
-          'pdfo_recognize_rgb(',
-          'pdfo_recognize_rgb_ex(',
-        ]) {
-          final at = header.indexOf(signature);
-          final end = header.indexOf(');', at);
-          expect(at >= 0 && end > at, isTrue,
-              reason: 'the recognition export $signature is missing');
-          expect(header.substring(at, end).contains('outCap'), isFalse,
-              reason: 'the recognition API still carries an output cap');
-        }
+        expect(header.contains('outCap'), isFalse,
+            reason: 'the C API still carries an output cap');
       });
 
       test('the core reads the borrowed maps and logits directly', () {
@@ -2990,7 +2963,7 @@ void main() {
       test('the probe writes the client cause into the JSONL note', () {
         final probe =
             File('lib/pdf_editor/ocr/ocr_probe.dart').readAsStringSync();
-        final callAt = probe.indexOf('words = await worker.recognizePage(jpeg, page: page, pageWidthPt: width, pageHeightPt: height);');
+        final callAt = probe.indexOf('words = await worker.recognize(jpeg);');
         final noteAt = probe.indexOf(
             'note = ocrProbeRecognizeNote(worker.lastRecognizeError);');
         expect(callAt >= 0, isTrue);
@@ -3523,7 +3496,7 @@ void main() {
       test('every export wraps its body in try / catch', () {
         final chunks = cpp.split(RegExp(r'^PDFO_EXPORT', multiLine: true));
         final exports = chunks.skip(1).toList();
-        expect(exports.length, 30);
+        expect(exports.length, 25);
         for (final c in exports) {
           if (c.contains('pdfo_last_error(void)')) continue;
           expect(c, contains('pdfoClearError();'));
@@ -3535,9 +3508,8 @@ void main() {
 
       test('the header and the CI list the error accessor', () {
         expect(head, contains('PDFO_EXPORT const char* pdfo_last_error(void);'));
-        expect(ci, contains('pdfo_recognize_rgb pdfo_last_error'));
-        expect(ci, contains('pdfo_last_error pdfo_set_page_geometry'));
-        expect(ci, contains('pdfo_plan_coverage_ex) do @findstr'));
+        expect(ci, contains('pdfo_recognize_rgb pdfo_last_error; do'));
+        expect(ci, contains('pdfo_recognize_rgb pdfo_last_error) do @findstr'));
       });
 
       test('the core refuses a short buffer before any copy', () {
@@ -3602,9 +3574,9 @@ void main() {
         final s = File('lib/pdf_editor/ocr/ocr_ort.dart').readAsStringSync();
         expect(s, contains('while (n < capacity && p[n] != 0)'));
         expect(s, contains('nativeProduct(shape, kOrtMaxTensorBytes ~/ 4)'));
-        expect(s, contains('final expected = nativeProduct(b.shape, kOrtMaxTensorBytes ~/ 4);'));
-        expect(s, contains('if (expected != b.length)'));
-        expect(s, contains('nativeProduct([b.length, 4], kOrtMaxTensorBytes);'));
+        expect(s, contains('final expected = nativeProduct(inputShape, length);'));
+        expect(s, contains('if (expected != length)'));
+        expect(s, contains('nativeProduct([length, 4], kOrtMaxTensorBytes);'));
         expect(s, contains('_releaseStatus(status);'));
         expect(s, contains('if (_closed) return;'));
       });
@@ -3808,9 +3780,8 @@ void main() {
         expect(words.map((w) => w.text), ['first', 'line', 'second']);
         expect(words.map((w) => w.lineId), [0, 0, 1]);
         expect(words.map((w) => w.lineIndex), [0, 1, 0]);
-        expect(words.map((w) => w.paragraphBreakBefore), [false, false, true]);
         final text = ocrPageText(words);
-        expect(text, 'first line \nsecond');
+        expect(text, 'first line\nsecond');
 
         final quads = [
           for (var i = 0; i < words.length; i++)
@@ -3822,8 +3793,6 @@ void main() {
         expect(restored.singleWhere((w) => w.text == 'first').w, 5);
         expect(restored.singleWhere((w) => w.text == 'first').h, 5);
         expect(restored.map((w) => w.lineId), words.map((w) => w.lineId));
-        expect(restored.map((w) => w.paragraphBreakBefore),
-            words.map((w) => w.paragraphBreakBefore));
         expect(ocrPageText(restored), text);
         expect(() => ocrRestoreDeskewedWords(words, []), throwsStateError);
         expect(
@@ -4128,16 +4097,6 @@ void main() {
         expect(ocrQuadContains(const [1, 2], 5, 5), isFalse);
       });
 
-      test('the padded hit test keeps distant polygon corners outside',
-          () {
-        const diamond = [50.0, 0.0, 100.0, 50.0, 50.0, 100.0, 0.0, 50.0];
-        expect(ocrQuadContainsPadded(diamond, 50, 50), isTrue);
-        expect(ocrQuadContainsPadded(diamond, 40, 5), isTrue);
-        expect(ocrQuadContainsPadded(diamond, 10, 10), isFalse);
-        expect(ocrQuadContainsPadded(diamond, 40, 5, 0), isFalse);
-        expect(ocrQuadContainsPadded(null, 40, 5), isFalse);
-      });
-
       test('the affine frame maps a rotated quad', () {
         const quad = [0.0, 0.0, 0.0, 10.0, -5.0, 10.0, -5.0, 0.0];
         const word = PageOcrWord('tourne', -5, 0, 5, 10, quad: quad);
@@ -4202,7 +4161,7 @@ void main() {
           PageOcrWord('c', 20, 1, 10, 10, lineId: 0, lineIndex: 1),
         ];
         final placed = ocrLayerPositions(words, 100, 100, 100, 100);
-        expect(ocrLayerStrings(placed), const ['a ', 'b\n', 'c ']);
+        expect(ocrLayerStrings(placed), const ['a ', 'b\n', 'c\n']);
         expect(ocrLayerReadingOrder(placed), const [0, 2, 1]);
 
         final mixed = ocrLayerPositions(const [
@@ -4252,27 +4211,6 @@ void main() {
                   (w) => w is Transform && w.alignment == Alignment.topLeft),
             ),
             findsOneWidget);
-      });
-
-      testWidgets('the transparent word ignores system text scaling and fits',
-          (tester) async {
-        const word = PageOcrWord('mmmm', 40, 40, 10, 20);
-        await tester.pumpWidget(MaterialApp(
-          home: Scaffold(
-            body: MediaQuery(
-              data: const MediaQueryData(textScaler: TextScaler.linear(2)),
-              child: OcrTextLayer(words: [word], pdfW: 100, pdfH: 100),
-            ),
-          ),
-        ));
-        await tester.pumpAndSettle();
-        final transparent = tester
-            .widgetList<Text>(find.byType(Text))
-            .where((w) => w.style?.color == Colors.transparent)
-            .toList();
-        expect(transparent, hasLength(1));
-        expect(transparent.single.textScaler, TextScaler.noScaling);
-        expect(transparent.single.style!.letterSpacing, isNot(0.0));
       });
   });
 
@@ -5016,7 +4954,7 @@ void main() {
            ceiling, the pin walks with the living comment, the lot 531
            moved it the same way, the lot 533 moved it once more, the
            lot 534 moves it again */
-        expect(ci, contains('311-620'));
+        expect(ci, contains('311-619'));
       });
 
       testWidgets('the options dialog answers the chosen quality',
@@ -5049,4 +4987,3 @@ void main() {
       });
   });
 }
-

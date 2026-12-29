@@ -3,53 +3,6 @@
 // Textually included inside the anonymous namespace; not a standalone translation unit.
 // Keep the original statement order when editing this fragment.
 
-/* Optional thread-local page timing. The guard is inactive during normal
-   recognition, so the production path keeps its original statement order and
-   pays only one predictable branch per instrumented stage. */
-using PdfoPageClock = std::chrono::steady_clock;
-thread_local bool gPageTimingEnabled = false;
-thread_local bool gPageTimingHasPage = false;
-thread_local PdfoPageTiming gPageTiming = {};
-
-long long pdfoPageElapsedUs(PdfoPageClock::time_point started) {
-  return std::chrono::duration_cast<std::chrono::microseconds>(
-             PdfoPageClock::now() - started)
-      .count();
-}
-
-void pdfoPageTimingReset() {
-  gPageTiming = PdfoPageTiming();
-  gPageTiming.status = -1;
-  gPageTimingHasPage = true;
-}
-
-struct PdfoPageTimingGuard {
-  PdfoPageClock::time_point started;
-  bool active;
-  PdfoPageTimingGuard() : started(), active(gPageTimingEnabled) {
-    if (active) {
-      started = PdfoPageClock::now();
-      pdfoPageTimingReset();
-    }
-  }
-  ~PdfoPageTimingGuard() {
-    if (active) gPageTiming.totalUs = pdfoPageElapsedUs(started);
-  }
-};
-
-struct PdfoStageTimer {
-  long long PdfoPageTiming::*field;
-  PdfoPageClock::time_point started;
-  bool active;
-  explicit PdfoStageTimer(long long PdfoPageTiming::*target)
-      : field(target), started(), active(gPageTimingEnabled) {
-    if (active) started = PdfoPageClock::now();
-  }
-  ~PdfoStageTimer() {
-    if (active) gPageTiming.*field += pdfoPageElapsedUs(started);
-  }
-};
-
 /* the constants of ppocrv6.dart, the yml configs of the pinned
    PP-OCRv6 small models */
 /* lot 476: the cap of ONE inference of the detector, 1568 pixels by
@@ -389,23 +342,3 @@ void sortReadingOrder(std::vector<PdfoBox>& boxes) {
   boxes.swap(out);
 }
 
-
-
-/* A small physical page keeps one recognition band. The comparison uses
-   area, not pixels: rotation and the chosen raster DPI cannot change it. */
-bool pageAreaBelow90PercentA5(double widthPt, double heightPt) {
-  if (!std::isfinite(widthPt) || !std::isfinite(heightPt) ||
-      widthPt <= 0.0 || heightPt <= 0.0) return false;
-  const double a5WidthPt = 148.0 * 72.0 / 25.4;
-  const double a5HeightPt = 210.0 * 72.0 / 25.4;
-  const double area = widthPt * heightPt;
-  const double a5Area = a5WidthPt * a5HeightPt;
-  return std::isfinite(area) && area < 0.90 * a5Area;
-}
-
-
-/* Physical dimensions of the page currently decoded. Zero means that the
-   caller did not provide them; pixel dimensions alone are not used to infer
-   an ISO paper format. */
-thread_local double gPageWidthPt = 0.0;
-thread_local double gPageHeightPt = 0.0;

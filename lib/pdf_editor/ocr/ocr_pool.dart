@@ -138,49 +138,13 @@ class OcrWorkerPool {
   /// a fresh one, a pool at its ceiling queues the call. Null
   /// answers a refusal, a spent pool or a worker that died twice
   /// for the same page, the caller answers its honest dialog.
-  Future<List<OcrWorkerWord>?> recognize(Uint8List jpeg) =>
-      _recognize(jpeg);
-
-  /// Page-aware recognition keeps the document name and page number on the
-  /// worker request. Scripted OcrPoolWorker fakes without [OcrPageWorker]
-  /// retain the original recognize call.
-  Future<List<OcrWorkerWord>?> recognizePage(Uint8List jpeg,
-      {String? document,
-      int? page,
-      bool metrics = false,
-      double? pageWidthPt,
-      double? pageHeightPt}) =>
-      _recognize(jpeg,
-          document: document,
-          page: page,
-          metrics: metrics,
-          pageWidthPt: pageWidthPt,
-          pageHeightPt: pageHeightPt);
-
-  Future<List<OcrWorkerWord>?> _recognize(Uint8List jpeg,
-      {String? document,
-      int? page,
-      bool metrics = false,
-      double? pageWidthPt,
-      double? pageHeightPt}) async {
+  Future<List<OcrWorkerWord>?> recognize(Uint8List jpeg) async {
     if (_dead) return null;
-    Future<List<OcrWorkerWord>?> run(OcrPoolWorker worker) {
-      if (worker is OcrPageWorker) {
-        return (worker as OcrPageWorker).recognizePage(jpeg,
-            document: document,
-            page: page,
-            metrics: metrics,
-            pageWidthPt: pageWidthPt,
-            pageHeightPt: pageHeightPt);
-      }
-      return worker.recognize(jpeg);
-    }
-
     final first = await _acquire();
     if (first == null) return null;
     List<OcrWorkerWord>? words;
     try {
-      words = await run(first);
+      words = await first.recognize(jpeg);
     } finally {
       _release(first);
     }
@@ -193,7 +157,7 @@ class OcrWorkerPool {
     final second = await _acquire();
     if (second == null) return null;
     try {
-      return await run(second);
+      return await second.recognize(jpeg);
     } finally {
       _release(second);
     }

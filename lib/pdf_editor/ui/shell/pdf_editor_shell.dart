@@ -273,7 +273,6 @@ class PdfEditorShell extends StatelessWidget {
                 actions: actions,
                 wheelMode: wheelMode,
                 onWheelModeChanged: onWheelModeChanged,
-                pageSizeOf: pageSizeOf,
               )),
     ]);
     if (backstage == null || !backstageOpen) {

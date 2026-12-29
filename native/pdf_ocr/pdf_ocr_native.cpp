@@ -10,7 +10,6 @@
 #include "pdf_ocr_checked.h"
 
 #include <algorithm>
-#include <chrono>
 #include <climits>
 #include <cmath>
 #include <cstring>
@@ -20,8 +19,6 @@
 #include <cstdio>
 #include <exception>
 
-#include "pdf_ocr_native/page_format.h"
-
 using namespace pdfo_checked;
 
 namespace {
@@ -29,5 +26,4 @@ namespace {
 }  // namespace
 #include "pdf_ocr_native/legacy_exports.inc"
 #include "pdf_ocr_native/detection.inc"
-#include "pdf_ocr_native/coverage.inc"
 #include "pdf_ocr_native/recognition.inc"

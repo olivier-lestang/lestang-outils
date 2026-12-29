@@ -87,15 +87,10 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
                        int* wordsNeeded, int* textNeeded) {
   pdfoClearError();
   try {
-    PdfoPageTimingGuard pageTimingGuard;
     if (wordsNeeded) *wordsNeeded = 0;
     if (textNeeded) *textNeeded = 0;
     if (!rgb || w <= 0 || h <= 0 || !yml || !det || !rec) return -2;
-    std::vector<std::string> dict;
-    {
-      PdfoStageTimer timer(&PdfoPageTiming::dictionaryUs);
-      dict = loadRecDict(yml);
-    }
+    const std::vector<std::string> dict = loadRecDict(yml);
     if (dict.size() <= 1) return -5;
     /* lot 446: a fallback of the frame never outlives the page */
     const RecCapGuard recCapGuard;
@@ -105,21 +100,12 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
     std::vector<PdfoBox> boxes;
     const int detEnd = detectPage(rgb, w, h, det, detCtx, &boxes);
     if (detEnd != 0) return detEnd;
-    /* New callers provide the physical page geometry. In that mode the
-       planner adds the uncovered rectangles; legacy probes without geometry
-       keep the detection-only path while the real-page A/B is measured. */
-    std::vector<PdfoBox> recognitionBoxes;
-    if (gPageWidthPt > 0.0 && gPageHeightPt > 0.0) {
-      if (!coveragePlan(boxes, w, h, &recognitionBoxes)) return -2;
-    } else {
-      recognitionBoxes = boxes;
-    }
     /* every box answers its words */
     std::vector<PdfoWord> outWords;
     std::string text;
     std::vector<float> recFrame;
     std::vector<int> idx;
-    for (const PdfoBox& b : recognitionBoxes) {
+    for (const PdfoBox& b : boxes) {
       /* lot 442: the unclip of pdfo_boxes_from_map already grew the
          box by the distance the DB postprocess gives its polygon
          ( kDetUnclipRatio ), so the crop IS the box. The 40 % above
@@ -138,41 +124,29 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
       const size_t wordsMark = outWords.size();
       const size_t textMark = text.size();
       for (int attempt = 0; attempt < 2; attempt++) {
-        int segNeed = 0;
-        {
-          PdfoStageTimer timer(&PdfoPageTiming::recognitionPreprocessUs);
-          segNeed = pdfo_split_band(rgb, w, h, cx, cy, cw, chh, nullptr, 0);
-        }
+        const int segNeed =
+            pdfo_split_band(rgb, w, h, cx, cy, cw, chh, nullptr, 0);
         if (segNeed < 0) return -2;
         if (segNeed == 0) break;
         std::vector<PdfoBox> segs((size_t)segNeed);
-        {
-          PdfoStageTimer timer(&PdfoPageTiming::recognitionPreprocessUs);
-          if (pdfo_split_band(rgb, w, h, cx, cy, cw, chh, segs.data(),
-                              segNeed) != segNeed) {
-            return -2;
-          }
+        if (pdfo_split_band(rgb, w, h, cx, cy, cw, chh, segs.data(),
+                            segNeed) != segNeed) {
+          return -2;
         }
         bool refused = false;
         for (const PdfoBox& seg : segs) {
           int recW = 0;
-          int frameNeed = 0;
-          {
-            PdfoStageTimer timer(&PdfoPageTiming::recognitionPreprocessUs);
-            frameNeed = pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h,
-                                      nullptr, 0, &recW);
-          }
+          const int frameNeed =
+              pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h, nullptr,
+                            0, &recW);
           if (frameNeed <= 0) return -2;
           if (recFrame.size() < (size_t)frameNeed) {
             recFrame.resize((size_t)frameNeed);
           }
-          {
-            PdfoStageTimer timer(&PdfoPageTiming::recognitionPreprocessUs);
-            if (pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h,
-                              recFrame.data(), frameNeed, &recW) !=
-                frameNeed) {
-              return -2;
-            }
+          if (pdfo_prep_rec(rgb, w, h, seg.x, seg.y, seg.w, seg.h,
+                            recFrame.data(), frameNeed, &recW) !=
+              frameNeed) {
+            return -2;
           }
           /* lot 481: the head owns its output tensor. The callback
              lends its pointer, its length and the real shape, so the
@@ -192,16 +166,8 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
           trace.h = seg.h;
           trace.attempt = attempt;
           trace.fallback = (gRecMaxWidth == kRecMaxWidth) ? 1 : 0;
-          int code = 0;
-          {
-            PdfoStageTimer timer(&PdfoPageTiming::recognitionInferenceUs);
-            code = rec(recCtx, recFrame.data(), recW, kRecHeight,
+          const int code = rec(recCtx, recFrame.data(), recW, kRecHeight,
                                &logits, &logitsLength, &steps, &classes, &trace);
-          }
-          if (gPageTimingEnabled) {
-            gPageTiming.recognitionFrames++;
-            gPageTiming.recognitionFallbacks += trace.fallback;
-          }
           size_t logitsNeeded = 0;
           const bool logitsShape =
               pdfoTensorLength(steps, classes, 1, &logitsNeeded);
@@ -220,34 +186,31 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
             refused = true;
             break;
           }
-          std::string word;
-          {
-            PdfoStageTimer timer(&PdfoPageTiming::recognitionDecodeUs);
-            /* the argmax of every step */
-            idx.assign((size_t)steps, 0);
-            for (int st = 0; st < steps; st++) {
-              const float* row = &logits[(size_t)st * classes];
-              int best = 0;
-              float bestV = row[0];
-              for (int c = 1; c < classes; c++) {
-                const float v = row[c];
-                if (v > bestV) {
-                  bestV = v;
-                  best = c;
-                }
+          /* the argmax of every step */
+          idx.assign((size_t)steps, 0);
+          for (int st = 0; st < steps; st++) {
+            const float* row = &logits[(size_t)st * classes];
+            int best = 0;
+            float bestV = row[0];
+            for (int c = 1; c < classes; c++) {
+              const float v = row[c];
+              if (v > bestV) {
+                bestV = v;
+                best = c;
               }
-              idx[(size_t)st] = best;
             }
-            /* the greedy CTC over the dictionary */
-            int prev = -1;
-            for (int st = 0; st < steps; st++) {
-              const int c = idx[(size_t)st];
-              if (c == prev) continue;
-              prev = c;
-              if (c == 0) continue;
-              if (c >= 1 && (size_t)(c - 1) < dict.size()) {
-                word += dict[(size_t)(c - 1)];
-              }
+            idx[(size_t)st] = best;
+          }
+          /* the greedy CTC over the dictionary */
+          std::string word;
+          int prev = -1;
+          for (int st = 0; st < steps; st++) {
+            const int c = idx[(size_t)st];
+            if (c == prev) continue;
+            prev = c;
+            if (c == 0) continue;
+            if (c >= 1 && (size_t)(c - 1) < dict.size()) {
+              word += dict[(size_t)(c - 1)];
             }
           }
           if (word.empty()) continue;
@@ -293,30 +256,23 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
     }
     int wordCount = 0;
     int textCount = 0;
-    {
-      PdfoStageTimer timer(&PdfoPageTiming::outputUs);
-      if (wordsCap < 0 || textCap < 0 ||
-          !pdfoNarrowInt(outWords.size(), &wordCount) ||
-          !pdfoNarrowInt(text.size(), &textCount)) {
-        return -2;
-      }
-      if (wordsNeeded) *wordsNeeded = wordCount;
-      if (textNeeded) *textNeeded = textCount;
-      if (!words || !pdfoCapCovers(wordsCap, outWords.size()) || !textBuf ||
-          !pdfoCapCovers(textCap, text.size())) {
-        return -1;
-      }
-      if (!outWords.empty()) {
-        std::memcpy(words, outWords.data(),
-                    outWords.size() * sizeof(PdfoWord));
-      }
-      if (!text.empty()) {
-        std::memcpy(textBuf, text.data(), text.size());
-      }
-      if (gPageTimingEnabled) {
-        gPageTiming.words = wordCount;
-        gPageTiming.status = 0;
-      }
+    if (wordsCap < 0 || textCap < 0 ||
+        !pdfoNarrowInt(outWords.size(), &wordCount) ||
+        !pdfoNarrowInt(text.size(), &textCount)) {
+      return -2;
+    }
+    if (wordsNeeded) *wordsNeeded = wordCount;
+    if (textNeeded) *textNeeded = textCount;
+    if (!words || !pdfoCapCovers(wordsCap, outWords.size()) || !textBuf ||
+        !pdfoCapCovers(textCap, text.size())) {
+      return -1;
+    }
+    if (!outWords.empty()) {
+      std::memcpy(words, outWords.data(),
+                  outWords.size() * sizeof(PdfoWord));
+    }
+    if (!text.empty()) {
+      std::memcpy(textBuf, text.data(), text.size());
     }
     return wordCount;
   } catch (const std::exception& e) {

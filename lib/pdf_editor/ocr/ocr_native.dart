@@ -77,40 +77,6 @@ final class PdfoWordNative extends ffi.Struct {
   external int textLen;
 }
 
-/// Layout of PdfoPageTiming in pdf_ocr_native.h. All durations are microseconds.
-final class PdfoPageTimingNative extends ffi.Struct {
-  @ffi.Int64()
-  external int totalUs;
-  @ffi.Int64()
-  external int dictionaryUs;
-  @ffi.Int64()
-  external int detectionPreprocessUs;
-  @ffi.Int64()
-  external int detectionInferenceUs;
-  @ffi.Int64()
-  external int detectionPostprocessUs;
-  @ffi.Int64()
-  external int recognitionPreprocessUs;
-  @ffi.Int64()
-  external int recognitionInferenceUs;
-  @ffi.Int64()
-  external int recognitionDecodeUs;
-  @ffi.Int64()
-  external int outputUs;
-  @ffi.Int32()
-  external int detectionTiles;
-  @ffi.Int32()
-  external int detectionBoxes;
-  @ffi.Int32()
-  external int recognitionFrames;
-  @ffi.Int32()
-  external int recognitionFallbacks;
-  @ffi.Int32()
-  external int words;
-  @ffi.Int32()
-  external int status;
-}
-
 /* int f(void* ctx, const float* chw, int w, int h,
    const float** out, int* outLength, int* outW, int* outH) */
 typedef PdfoDetFnC = ffi.Int32 Function(
@@ -552,83 +518,5 @@ bool setNativeDetCap(int cap) {
   } catch (_) {
     _detCapReady = false;
     return false;
-  }
-}
-
-/* The physical dimensions of the page currently decoded. The symbol is
-   optional on targets without the native OCR core. */
-typedef _SetPageGeometryC = ffi.Void Function(ffi.Double, ffi.Double);
-typedef _SetPageGeometryD = void Function(double, double);
-bool? _pageGeometryReady;
-
-bool setNativePageGeometry(double widthPt, double heightPt) {
-  if (_pageGeometryReady == false) return false;
-  try {
-    ffi.DynamicLibrary.process()
-        .lookupFunction<_SetPageGeometryC, _SetPageGeometryD>(
-            'pdfo_set_page_geometry')(widthPt, heightPt);
-    _pageGeometryReady = true;
-    return true;
-  } catch (_) {
-    _pageGeometryReady = false;
-    return false;
-  }
-}
-
-/* Optional per-page native timing. The symbols are absent on targets that do
-   not link the OCR core; both functions fail closed and leave the page result
-   untouched. */
-typedef _SetPageTimingC = ffi.Void Function(ffi.Int32);
-typedef _SetPageTimingD = void Function(int);
-typedef _LastPageTimingC = ffi.Int32 Function(
-    ffi.Pointer<PdfoPageTimingNative>);
-typedef _LastPageTimingD = int Function(
-    ffi.Pointer<PdfoPageTimingNative>);
-
-bool setNativePageTimingEnabled(bool enabled) {
-  try {
-    ffi.DynamicLibrary.process()
-        .lookupFunction<_SetPageTimingC, _SetPageTimingD>(
-            'pdfo_set_page_timing_enabled')(enabled ? 1 : 0);
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
-/// Copies the last native snapshot without copying any recognised text.
-Map<String, dynamic>? nativePageTiming() {
-  try {
-    final scope = NativeBufferScope();
-    try {
-      final p = scope.allocate<PdfoPageTimingNative>(
-          ffi.sizeOf<PdfoPageTimingNative>());
-      final rc = ffi.DynamicLibrary.process()
-          .lookupFunction<_LastPageTimingC, _LastPageTimingD>(
-              'pdfo_last_page_timing')(p);
-      if (rc != 1) return null;
-      final v = p.ref;
-      return <String, dynamic>{
-        'totalUs': v.totalUs,
-        'dictionaryUs': v.dictionaryUs,
-        'detectionPreprocessUs': v.detectionPreprocessUs,
-        'detectionInferenceUs': v.detectionInferenceUs,
-        'detectionPostprocessUs': v.detectionPostprocessUs,
-        'recognitionPreprocessUs': v.recognitionPreprocessUs,
-        'recognitionInferenceUs': v.recognitionInferenceUs,
-        'recognitionDecodeUs': v.recognitionDecodeUs,
-        'outputUs': v.outputUs,
-        'detectionTiles': v.detectionTiles,
-        'detectionBoxes': v.detectionBoxes,
-        'recognitionFrames': v.recognitionFrames,
-        'recognitionFallbacks': v.recognitionFallbacks,
-        'words': v.words,
-        'status': v.status,
-      };
-    } finally {
-      scope.close();
-    }
-  } catch (_) {
-    return null;
   }
 }

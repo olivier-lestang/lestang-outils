@@ -3194,26 +3194,10 @@ void main() {
         _w('tion', 0.9, 10, 120),
         _w('pub', 0.2, 300, 40), /* dropped: under the cut */
       ];
-      expect(ocrPageText(words), 'démonstra- \ntion');
+      expect(ocrPageText(words), 'démonstra-\ntion');
       /* an empty page answers an empty text */
       expect(ocrPageText([]), '');
       expect(ocrPageText([_w('x', 0.1, 0, 0)]), '');
-    });
-
-    test('the page text joins one paragraph and pads a real paragraph break',
-        () {
-      final words = [
-        _w('premiere', 0.9, 10, 40),
-        _w('ligne', 0.9, 100, 40),
-        _w('seconde', 0.9, 10, 60),
-        _w('ligne', 0.9, 100, 60),
-        _w('nouveau', 0.9, 10, 140),
-        _w('paragraphe', 0.9, 100, 140),
-      ];
-      expect(ocrPageText(words),
-          'premiere ligne seconde ligne \nnouveau paragraphe');
-      expect(ocrPageText(words).replaceAll('\n', ''),
-          'premiere ligne seconde ligne nouveau paragraphe');
     });
 
     test('the words of a render map back to the points of the page '
@@ -3295,22 +3279,6 @@ void main() {
       expect(b.y, 20);
       expect(b.w, 30);
       expect(b.h, 40);
-    });
-
-    test('the paragraph marker walks to its map and back', () {
-      const w = OcrWorkerWord('abc', 0.9, 10, 20, 30, 40,
-          lineId: 1, lineIndex: 0, paragraphBreakBefore: true);
-      final back = OcrWorkerWord.fromMap(w.toMap());
-      expect(back!.paragraphBreakBefore, isTrue);
-      expect(OcrWorkerWord.fromMap({
-        'text': 'abc',
-        'score': 0.9,
-        'x': 10,
-        'y': 20,
-        'w': 30,
-        'h': 40,
-        'paragraphBreakBefore': 'yes',
-      }), isNull);
     });
 
     test('a broken word answers null, never a crash', () {
@@ -4813,4 +4781,3 @@ void main() {
     });
   });
 }
-
