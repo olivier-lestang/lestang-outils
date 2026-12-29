@@ -1018,6 +1018,21 @@ int main() {
     pdfo_set_page_geometry(0.0, 0.0);
   }
 
+  /* lot 623: the three-band minimum belongs to the A4 window only.
+     An A3 page with one logical zone keeps one band. */
+  {
+    const double ptPerMm = 72.0 / 25.4;
+    const int pageW = 100;
+    const int pageH = 1200;
+    PdfoBox zone = {0, 100, pageW, 100, 0.9};
+    pdfo_set_page_geometry(297.0 * ptPerMm, 420.0 * ptPerMm);
+    PDFO_CHECK(pdfo_set_layout_boxes(&zone, 1) == 0);
+    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, &zone, 1, 1,
+                                     NULL, 0) == 1);
+    PDFO_CHECK(pdfo_set_layout_boxes(NULL, 0) == 0);
+    pdfo_set_page_geometry(0.0, 0.0);
+  }
+
   if (g_fails == 0) {
     std::puts("pdfocr smoke OK");
     return 0;

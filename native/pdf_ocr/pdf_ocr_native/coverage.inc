@@ -247,10 +247,14 @@ static int coverageDesiredBandCount(int w, int h, bool layoutMode,
   if (memoryBudget < 1) memoryBudget = 1;
   const long long needed = (area + memoryBudget - 1) / memoryBudget;
   if (layoutMode) {
-    /* PP-Layout supplies the logical zones. A4 targets three to ten
-       bands, while the physical format ceiling remains authoritative.
-       The memory guard can only raise the target inside that ceiling. */
-    const int minimum = formatBudget >= 3 ? 3 : 1;
+    /* PP-Layout supplies the logical zones. Only the A4 window has a
+       three-band minimum; A3, A5 and non-standard pages keep their
+       physical ceiling without inventing a minimum. The memory guard
+       can only raise the target inside that ceiling. */
+    const int minimum = pdfo_page_format::matchesA4Window(gPageWidthPt,
+                                                          gPageHeightPt)
+                            ? 3
+                            : 1;
     int target = std::max(minimum, layoutZoneCount);
     target = std::min(target, formatBudget);
     const long long memoryTarget = std::min<long long>(needed, formatBudget);
