@@ -475,3 +475,17 @@ PDFO_EXPORT int pdfo_split_band(const unsigned char* rgb, int w, int h,
     return -7;
   }
 }
+
+
+PDFO_EXPORT int pdfo_small_page_single_band(double widthPt, double heightPt) {
+  pdfoClearError();
+  try {
+    return pageAreaBelow90PercentA5(widthPt, heightPt) ? 1 : 0;
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_small_page_single_band", e.what());
+    return 0;
+  } catch (...) {
+    pdfoFail("pdfo_small_page_single_band", "unknown exception");
+    return 0;
+  }
+}

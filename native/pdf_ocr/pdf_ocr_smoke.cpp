@@ -808,6 +808,16 @@ int main() {
       &checkedWordsNeeded, &checkedTextNeeded) == -2);
   PDFO_CHECK(checkedDet.calls == callsBeforeRefusal);
 
+  const double a5WidthPt = 148.0 * 72.0 / 25.4;
+  const double a5HeightPt = 210.0 * 72.0 / 25.4;
+  PDFO_CHECK(pdfo_small_page_single_band(a5WidthPt, a5HeightPt) == 0);
+  PDFO_CHECK(pdfo_small_page_single_band(a5WidthPt * 0.89, a5HeightPt) == 1);
+  PDFO_CHECK(pdfo_small_page_single_band(a5WidthPt * 0.90, a5HeightPt) == 0);
+  PDFO_CHECK(pdfo_small_page_single_band(a5HeightPt, a5WidthPt * 0.89) == 1);
+  PDFO_CHECK(pdfo_small_page_single_band(595.28, 841.89) == 0);
+  PDFO_CHECK(pdfo_small_page_single_band(0.0, a5HeightPt) == 0);
+  PDFO_CHECK(pdfo_small_page_single_band(-1.0, a5HeightPt) == 0);
+
   if (g_fails == 0) {
     std::puts("pdfocr smoke OK");
     return 0;

@@ -27,6 +27,11 @@
 #define PDFO_EXPORT extern "C" __declspec(dllexport)
 #else
 #define PDFO_EXPORT extern "C" __attribute__((visibility("default")))
+/* Returns 1 when the physical page area is strictly below 90 % of an
+   A5 page, 0 otherwise. Invalid dimensions safely answer 0. The rule is
+   orientation independent and is deliberately separate from raster pixels. */
+PDFO_EXPORT int pdfo_small_page_single_band(double widthPt, double heightPt);
+
 #endif
 
 /* One detected text box, in the coordinates of the probability

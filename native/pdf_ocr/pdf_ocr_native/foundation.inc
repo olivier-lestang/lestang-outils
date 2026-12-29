@@ -389,3 +389,16 @@ void sortReadingOrder(std::vector<PdfoBox>& boxes) {
   boxes.swap(out);
 }
 
+
+
+/* A small physical page keeps one recognition band. The comparison uses
+   area, not pixels: rotation and the chosen raster DPI cannot change it. */
+bool pageAreaBelow90PercentA5(double widthPt, double heightPt) {
+  if (!std::isfinite(widthPt) || !std::isfinite(heightPt) ||
+      widthPt <= 0.0 || heightPt <= 0.0) return false;
+  const double a5WidthPt = 148.0 * 72.0 / 25.4;
+  const double a5HeightPt = 210.0 * 72.0 / 25.4;
+  const double area = widthPt * heightPt;
+  const double a5Area = a5WidthPt * a5HeightPt;
+  return std::isfinite(area) && area < 0.90 * a5Area;
+}
