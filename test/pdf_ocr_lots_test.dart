@@ -3535,8 +3535,9 @@ void main() {
 
       test('the header and the CI list the error accessor', () {
         expect(head, contains('PDFO_EXPORT const char* pdfo_last_error(void);'));
-        expect(ci, contains('pdfo_recognize_rgb pdfo_last_error; do'));
-        expect(ci, contains('pdfo_recognize_rgb pdfo_last_error) do @findstr'));
+        expect(ci, contains('pdfo_recognize_rgb pdfo_last_error'));
+        expect(ci, contains('pdfo_last_error pdfo_set_page_geometry'));
+        expect(ci, contains('pdfo_plan_coverage_ex) do @findstr'));
       });
 
       test('the core refuses a short buffer before any copy', () {

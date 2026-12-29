@@ -78,6 +78,9 @@ void main() {
     final result = _realignResult(
         forward: <double>[0, -1, 200, 1, 0, 0]);
     final map = result.toMap();
+    // The JSON answer carries the JPEG as a sidecar; the client injects
+    // those bytes before decoding, just like the production road.
+    map['jpegBytes'] = result.jpegBytes;
     final back = OcrRealignResult.fromMap(map);
 
     expect(back, isNotNull);
