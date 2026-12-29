@@ -209,25 +209,31 @@ static std::vector<CoverageBand> coverageSafeBands(
   ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
   std::vector<CoverageBand> bands;
   int active = 0;
-  int start = 0;
   size_t event = 0;
-  for (size_t i = 0; i < ys.size();) {
-    const int y = ys[i];
+  size_t index = 0;
+  while (index < ys.size() && ys[index] == 0) ++index;
+  while (event < events.size() && events[event].first == 0) {
+    active += events[event].second;
+    ++event;
+  }
+  int previous = 0;
+  for (; index < ys.size();) {
+    const int y = ys[index];
+    /* active describes the open interval [previous, y). Only that
+       interval can be emitted as a safe band. */
+    if (active == 0 && previous < y) {
+      CoverageBand band = {previous, y};
+      bands.push_back(band);
+    }
     while (event < events.size() && events[event].first == y) {
       active += events[event].second;
       ++event;
     }
-    if (y > 0 && y < h && active == 0) {
-      if (start < y) {
-        CoverageBand band = {start, y};
-        bands.push_back(band);
-      }
-      start = y;
-    }
-    while (i < ys.size() && ys[i] == y) ++i;
+    previous = y;
+    while (index < ys.size() && ys[index] == y) ++index;
   }
-  if (start < h) {
-    CoverageBand band = {start, h};
+  if (active == 0 && previous < h) {
+    CoverageBand band = {previous, h};
     bands.push_back(band);
   }
   if (bands.empty()) {
@@ -319,7 +325,7 @@ static void coverageColumnBounds(const std::vector<PdfoBox>& boxes, int w,
     start = cut;
   }
   if (start < w) out->push_back(std::make_pair(start, w));
-  if (out->size() == 1) out->push_back(std::make_pair(0, w));
+  if (out->empty()) out->push_back(std::make_pair(0, w));
 }
 
 const size_t kCoverageMaxRectangles = 100000;
@@ -334,7 +340,8 @@ static bool coverageAppendSubdivided(int x0, int y0, int x1, int y1,
     return false;
   }
   const long long area = (long long)(x1 - x0) * (y1 - y0);
-  const long long memoryBudget = (long long)gDetCap * gDetCap;
+  long long memoryBudget = (long long)gDetCap * gDetCap;
+  if (memoryBudget < 1) memoryBudget = 1;
   const bool tooWide = x1 - x0 > kDetLongLimit;
   const bool tooTall = y1 - y0 > kDetLongLimit;
   if (area <= memoryBudget && !tooWide && !tooTall) {
@@ -374,17 +381,19 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
     return coveragePlanLegacy(input, w, h, out);
   }
   out->clear();
-  if (pageAreaBelow90PercentA5(gPageWidthPt, gPageHeightPt)) {
-    out->push_back(coverageRect(0, 0, w, h, 0.0));
-    return true;
-  }
+  const bool singleBand = pageAreaBelow90PercentA5(gPageWidthPt, gPageHeightPt);
   std::vector<PdfoBox> detected;
   for (const PdfoBox& source : input) {
     PdfoBox box;
     if (coverageNormalizeBox(source, w, h, &box)) detected.push_back(box);
   }
   std::vector<CoverageBand> bands;
-  if (detected.empty()) {
+  if (singleBand) {
+    /* A small physical page is one logical band. The memory guard can
+       still subdivide it without changing its reading order. */
+    CoverageBand whole = {0, h};
+    bands.push_back(whole);
+  } else if (detected.empty()) {
     const int count = coverageDesiredBandCount(w, h);
     for (int i = 0; i < count; ++i) {
       CoverageBand band = {(int)((long long)h * i / count),
@@ -398,7 +407,11 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
     coverageMergeBands(&bands, target);
   }
   std::vector<std::pair<int, int> > columns;
-  coverageColumnBounds(detected, w, &columns);
+  if (singleBand) {
+    columns.push_back(std::make_pair(0, w));
+  } else {
+    coverageColumnBounds(detected, w, &columns);
+  }
   for (const CoverageBand& band : bands) {
     for (const std::pair<int, int>& column : columns) {
       if (!coverageAppendSubdivided(column.first, band.y0, column.second,
