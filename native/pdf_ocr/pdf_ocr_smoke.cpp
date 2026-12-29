@@ -5,6 +5,8 @@
    cost minutes. A failed check prints NOT OK and the job fails.
     */
 #include "pdf_ocr_native.h"
+#include "pdf_units.h"
+#include "pdf_units_ex.h"
 
 #include <climits>
 #include <cmath>
@@ -151,6 +153,27 @@ static void fill_rect(std::vector<unsigned char>& rgb, int w, int x0,
 }
 
 int main() {
+  /* lot 629 WP1: PDF user units, points, millimetres and pixels. The
+     pure C++ core and its C ABI answer the same values. */
+  pdfo_check_near(__LINE__, pdf_units::userUnitsToPoints(72.0), 72.0,
+                  "72 PDF units");
+  pdfo_check_near(__LINE__, pdf_units::userUnitsToPoints(72.0, 2.0), 144.0,
+                  "UserUnit 2");
+  pdfo_check_near(__LINE__, pdf_units::pointsToMillimeters(72.0), 25.4,
+                  "72 points in mm");
+  pdfo_check_near(__LINE__, pdf_units::millimetersToPoints(25.4), 72.0,
+                  "25.4 mm in points");
+  pdfo_check_near(__LINE__, pdf_units::pixelsToMillimeters(300.0, 300.0),
+                  25.4, "300 px at 300 DPI");
+  PDFO_CHECK(std::isnan(pdf_units::userUnitsToPoints(10.0, 0.0)));
+  PDFO_CHECK(std::isnan(pdf_units::pixelsToMillimeters(100.0, 0.0)));
+  pdfo_check_near(__LINE__, pdfo_units_user_units_to_points(72.0, 1.0), 72.0,
+                  "C ABI 72 PDF units");
+  pdfo_check_near(__LINE__, pdfo_units_points_to_mm(72.0), 25.4,
+                  "C ABI 72 points in mm");
+  pdfo_check_near(__LINE__, pdfo_units_pixels_to_mm(300.0, 300.0), 25.4,
+                  "C ABI 300 px at 300 DPI");
+  PDFO_CHECK(std::isnan(pdfo_units_user_units_to_points(10.0, 0.0)));
   /* the dictionary of the yml: the quotes of the digits strip,
      the doubled quote of the entry folds */
   static const char* kYmlDigits = R"(PostProcess:

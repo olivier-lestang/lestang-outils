@@ -31,6 +31,7 @@ add_executable(${BINARY_NAME} WIN32
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew_cache.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew_ex.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_units.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_units_ex.cpp"
   # lot 514: the image conversion core ( the probe, the guards, the
   # plan, the EXIF orientation bake, the box resample and the
   # vendored stb codecs ), linked into the runner so the confined

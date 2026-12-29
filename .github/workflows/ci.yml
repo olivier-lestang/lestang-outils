@@ -784,6 +784,8 @@ jobs:
             g++ -std=c++17 -O1 -Wall -Wextra \
               native/pdf_ocr/pdf_ocr_native.cpp \
               native/pdf_ocr/pdf_ocr_ex.cpp \
+              native/pdf_ocr/pdf_units.cpp \
+              native/pdf_ocr/pdf_units_ex.cpp \
               native/pdf_ocr/pdf_ocr_smoke.cpp \
               -o pdfo_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
@@ -1259,6 +1261,8 @@ jobs:
               -fno-omit-frame-pointer -Wall -Wextra \
               native/pdf_ocr/pdf_ocr_native.cpp \
               native/pdf_ocr/pdf_ocr_ex.cpp \
+              native/pdf_ocr/pdf_units.cpp \
+              native/pdf_ocr/pdf_units_ex.cpp \
               native/pdf_ocr/pdf_ocr_smoke.cpp \
               -o pdfo_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
@@ -2174,6 +2178,8 @@ jobs:
           cl /nologo /std:c++17 /EHsc /W4 /DNOMINMAX ^
             native\pdf_ocr\pdf_ocr_native.cpp ^
             native\pdf_ocr\pdf_ocr_ex.cpp ^
+            native\pdf_ocr\pdf_units.cpp ^
+            native\pdf_ocr\pdf_units_ex.cpp ^
             native\pdf_ocr\pdf_ocr_smoke.cpp /Fe:pdfo_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           pdfo_smoke.exe >> native-msvc.txt 2>&1
@@ -2207,6 +2213,8 @@ jobs:
             native\pdf_ocr\pdf_ocr_deskew_cache.cpp ^
             native\pdf_ocr\pdf_ocr_deskew_ex.cpp ^
             native\pdf_ocr\pdf_ocr_layout.cpp ^
+            native\pdf_ocr\pdf_units.cpp ^
+            native\pdf_ocr\pdf_units_ex.cpp ^
             native\pdf_ocr\pdf_ocr_layout_ex.cpp /Fe:pdfo_check.dll >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           echo ===== dumpbin /exports pdfo_check.dll >> native-msvc.txt
@@ -2220,6 +2228,7 @@ jobs:
           for %%S in (pdfo_dict_size_ex pdfo_dict_entry_ex pdfo_ctc_decode_ex pdfo_step_confidence_ex pdfo_line_confidence_ex pdfo_boxes_from_map_ex pdfo_split_band_ex pdfo_prep_det_ex pdfo_prep_rec_ex pdfo_recognize_rgb_ex) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           for %%S in (pdfo_deskew_default_options pdfo_deskew_estimate_rgb_ex pdfo_deskew_cache_rgb_ex pdfo_deskew_transform_words pdfo_deskew_free pdfo_deskew_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           for %%S in (pdfo_layout_default_options pdfo_layout_preprocess_rgb pdfo_layout_parse_boxes pdfo_layout_plan_bands pdfo_layout_owner_of_point pdfo_layout_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
+          for %%S in (pdfo_units_user_units_to_points pdfo_units_points_to_mm pdfo_units_user_units_to_mm pdfo_units_mm_to_points pdfo_units_pixels_to_mm) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           if defined MISSING (
             echo ::error::the export table of the DLL misses these names, DynamicLibrary.process would answer null:!MISSING!
             exit /b 1
