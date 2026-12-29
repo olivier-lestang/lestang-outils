@@ -11,6 +11,43 @@ import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
+/// The physical size of a PDF page, converted from points to millimetres.
+/// One decimal keeps cropped and non-standard pages readable without
+/// pretending that their dimensions are an exact ISO format.
+String pageSizeMmLabel(double widthPt, double heightPt) {
+  if (!widthPt.isFinite || !heightPt.isFinite || widthPt <= 0 || heightPt <= 0) {
+    return '';
+  }
+  const pointsToMm = 25.4 / 72.0;
+  return '${(widthPt * pointsToMm).toStringAsFixed(1)} × '
+      '${(heightPt * pointsToMm).toStringAsFixed(1)} mm';
+}
+
+/// The page dimensions chip of the editor status bar. The window chip
+/// stays independent: it describes the display, this chip describes the
+/// current PDF page.
+class PageSizeChip extends StatelessWidget {
+  const PageSizeChip({super.key, required this.pageSize, required this.palette});
+
+  final List<double>? pageSize;
+  final Palette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = pageSize;
+    if (size == null || size.length < 2) return const SizedBox.shrink();
+    final label = pageSizeMmLabel(size[0], size[1]);
+    if (label.isEmpty) return const SizedBox.shrink();
+    return Text(
+      label,
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+      style: statusText(palette),
+    );
+  }
+}
+
 /// The label of the window dimensions: the logical pixels, the
 /// physical pixels when the device scale differs from one, then
 /// the scale rate in percent.
