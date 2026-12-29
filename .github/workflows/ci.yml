@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-620.
+    # The ceiling of the living comment is 311-629.
     branches:
       - main
       - pdf-162
@@ -2688,6 +2688,11 @@ jobs:
       macostest: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.macostest == 'true' }}
       windows: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.windows == 'true' }}
     steps:
+      # lot 629: temporary 7 min delay, the self-hosted runners of the
+      # house reboot while the PC of Olivier is off. Remove this step
+      # after the first lot 629 CI run.
+      - name: Temporary 7 min delay before the first lot 629 CI
+        run: sleep 420
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
         id: filter
