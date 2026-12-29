@@ -72,7 +72,7 @@ extension _ScreenOcr on _PdfEditorScreenState {
         final size = _pageSizeOf(p);
         final asked = ocrRasterScale(size[0], size[1]);
         scales[p] = asked;
-        final jpeg = await client.renderJpeg(d.path, p, asked);
+        final jpeg = await client.renderJpeg(d.path, p, asked, annotations: false);
         if (jpeg == null) {
           /* lot 392: a page the render never answered means the
              models were never asked of it ( a copy absent from
