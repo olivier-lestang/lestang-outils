@@ -13,9 +13,9 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
     final metricsRequested = r['metrics'] == true;
     final rawDocument = r['document'];
     final rawPage = r['page'];
-    final document = ocrDocumentLogName(
-        rawDocument is String ? rawDocument as String : null);
-    final page = rawPage is int ? rawPage as int : 0;
+    final document =
+        ocrDocumentLogName(rawDocument is String ? rawDocument : null);
+    final page = rawPage is int ? rawPage : 0;
     final total = Stopwatch()..start();
     final stages = <String, int>{};
     final stageMemory = <String, Map<String, int>>{};
@@ -148,7 +148,7 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
       }
     }
 
-    Map<String, dynamic>? response;
+    late Map<String, dynamic> response;
     try {
       response = await run();
       status = response['ok'] == true ? 'ok' : 'error';
@@ -203,11 +203,11 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
           },
           'native': nativeTiming ?? <String, dynamic>{'status': 'unavailable'},
         };
-        response!['metrics'] = metrics;
+        response['metrics'] = metrics;
         wlog('ocr_page_metrics ${ocrPageMetricsJson(metrics)}');
       }
     }
-    return response!;
+    return response;
   }
 
   Future<Map<String, dynamic>> buildEngine() async {

@@ -64,12 +64,11 @@ Map<String, dynamic> ocrStartCmd() => {'cmd': 'start'};
 /// form remains valid for every existing caller.
 Map<String, dynamic> ocrRecognizeCmd(
     {String? document, int? page, bool metrics = false}) {
-  return <String, dynamic>{
-    'cmd': 'recognize',
-    if (document != null) 'document': document,
-    if (page != null) 'page': page,
-    if (metrics) 'metrics': true,
-  };
+  final command = <String, dynamic>{'cmd': 'recognize'};
+  if (document != null) command['document'] = document;
+  if (page != null) command['page'] = page;
+  if (metrics) command['metrics'] = true;
+  return command;
 }
 
 /// The diagnostic comparison request: one JPEG sidecar is decoded once,

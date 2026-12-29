@@ -434,7 +434,8 @@ int detectPage(const unsigned char* rgb, int w, int h, PdfoDetFn det,
      of them carries the line whole and the rec reads it ONCE. A box
      the cell refused with no partner is still dropped the way the
      cell rule always dropped it: nothing of the page enters twice. */
-  const auto detectionPostStarted = PdfoPageClock::now();
+  PdfoPageClock::time_point detectionPostStarted;
+  if (gPageTimingEnabled) detectionPostStarted = PdfoPageClock::now();
   for (const PdfoBox& lost : deferred) {
     for (PdfoBox& kept : *boxes) {
       if (!sameBand(kept, lost)) continue;

@@ -8,7 +8,11 @@ PDFO_EXPORT void pdfo_set_page_timing_enabled(int enabled) {
   pdfoClearError();
   try {
     gPageTimingEnabled = enabled != 0;
-    if (!gPageTimingEnabled) gPageTimingHasPage = false;
+    /* A new page must never inherit the previous page snapshot when the
+       native call is refused before its guard is constructed. */
+    gPageTimingHasPage = false;
+    gPageTiming = PdfoPageTiming();
+    gPageTiming.status = -1;
   } catch (const std::exception& e) {
     pdfoFail("pdfo_set_page_timing_enabled", e.what());
   } catch (...) {

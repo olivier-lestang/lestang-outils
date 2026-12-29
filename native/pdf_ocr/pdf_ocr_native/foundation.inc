@@ -26,9 +26,11 @@ void pdfoPageTimingReset() {
 struct PdfoPageTimingGuard {
   PdfoPageClock::time_point started;
   bool active;
-  PdfoPageTimingGuard()
-      : started(PdfoPageClock::now()), active(gPageTimingEnabled) {
-    if (active) pdfoPageTimingReset();
+  PdfoPageTimingGuard() : started(), active(gPageTimingEnabled) {
+    if (active) {
+      started = PdfoPageClock::now();
+      pdfoPageTimingReset();
+    }
   }
   ~PdfoPageTimingGuard() {
     if (active) gPageTiming.totalUs = pdfoPageElapsedUs(started);
@@ -38,10 +40,13 @@ struct PdfoPageTimingGuard {
 struct PdfoStageTimer {
   long long PdfoPageTiming::*field;
   PdfoPageClock::time_point started;
+  bool active;
   explicit PdfoStageTimer(long long PdfoPageTiming::*target)
-      : field(target), started(PdfoPageClock::now()) {}
+      : field(target), started(), active(gPageTimingEnabled) {
+    if (active) started = PdfoPageClock::now();
+  }
   ~PdfoStageTimer() {
-    if (gPageTimingEnabled) gPageTiming.*field += pdfoPageElapsedUs(started);
+    if (active) gPageTiming.*field += pdfoPageElapsedUs(started);
   }
 };
 

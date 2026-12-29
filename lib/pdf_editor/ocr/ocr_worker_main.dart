@@ -360,12 +360,7 @@ Future<void> runOcrWorker(List<String> args) async {
     requestedBenchmarkGpuVariant: requestedBenchmarkGpuVariant,
   );
 
-  OcrEngine? engine;
-  Future<Map<String, dynamic>> buildEngine() async {
-    final result = await context.buildEngine();
-    engine = context.engine;
-    return result;
-  }
+  Future<Map<String, dynamic>> buildEngine() => context.buildEngine();
 
   Future<Map<String, dynamic>> recognizePage(
           int id, Map<String, dynamic> r) =>

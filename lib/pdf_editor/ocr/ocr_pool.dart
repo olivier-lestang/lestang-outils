@@ -154,7 +154,7 @@ class OcrWorkerPool {
     if (_dead) return null;
     Future<List<OcrWorkerWord>?> run(OcrPoolWorker worker) {
       if (worker is OcrPageWorker) {
-        return worker.recognizePage(jpeg,
+        return (worker as OcrPageWorker).recognizePage(jpeg,
             document: document, page: page, metrics: metrics);
       }
       return worker.recognize(jpeg);

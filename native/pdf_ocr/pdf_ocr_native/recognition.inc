@@ -211,33 +211,34 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
             refused = true;
             break;
           }
+          std::string word;
           {
             PdfoStageTimer timer(&PdfoPageTiming::recognitionDecodeUs);
             /* the argmax of every step */
             idx.assign((size_t)steps, 0);
-          for (int st = 0; st < steps; st++) {
-            const float* row = &logits[(size_t)st * classes];
-            int best = 0;
-            float bestV = row[0];
-            for (int c = 1; c < classes; c++) {
-              const float v = row[c];
-              if (v > bestV) {
-                bestV = v;
-                best = c;
+            for (int st = 0; st < steps; st++) {
+              const float* row = &logits[(size_t)st * classes];
+              int best = 0;
+              float bestV = row[0];
+              for (int c = 1; c < classes; c++) {
+                const float v = row[c];
+                if (v > bestV) {
+                  bestV = v;
+                  best = c;
+                }
               }
+              idx[(size_t)st] = best;
             }
-            idx[(size_t)st] = best;
-          }
-          /* the greedy CTC over the dictionary */
-          std::string word;
-          int prev = -1;
-          for (int st = 0; st < steps; st++) {
-            const int c = idx[(size_t)st];
-            if (c == prev) continue;
-            prev = c;
-            if (c == 0) continue;
-            if (c >= 1 && (size_t)(c - 1) < dict.size()) {
-              word += dict[(size_t)(c - 1)];
+            /* the greedy CTC over the dictionary */
+            int prev = -1;
+            for (int st = 0; st < steps; st++) {
+              const int c = idx[(size_t)st];
+              if (c == prev) continue;
+              prev = c;
+              if (c == 0) continue;
+              if (c >= 1 && (size_t)(c - 1) < dict.size()) {
+                word += dict[(size_t)(c - 1)];
+              }
             }
           }
           if (word.empty()) continue;
@@ -265,9 +266,8 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
           }
           wordOut.textOff = textOff;
           wordOut.textLen = textLen;
-            text += word;
-            outWords.push_back(wordOut);
-          }
+          text += word;
+          outWords.push_back(wordOut);
         }
         if (!refused) break;
         /* the wide attempt wrote nothing the page keeps */
@@ -287,20 +287,20 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
     {
       PdfoStageTimer timer(&PdfoPageTiming::outputUs);
       if (wordsCap < 0 || textCap < 0 ||
-        !pdfoNarrowInt(outWords.size(), &wordCount) ||
-        !pdfoNarrowInt(text.size(), &textCount)) {
-      return -2;
-    }
-    if (wordsNeeded) *wordsNeeded = wordCount;
-    if (textNeeded) *textNeeded = textCount;
-    if (!words || !pdfoCapCovers(wordsCap, outWords.size()) || !textBuf ||
-        !pdfoCapCovers(textCap, text.size())) {
-      return -1;
-    }
-    if (!outWords.empty()) {
-      std::memcpy(words, outWords.data(),
-                  outWords.size() * sizeof(PdfoWord));
-    }
+          !pdfoNarrowInt(outWords.size(), &wordCount) ||
+          !pdfoNarrowInt(text.size(), &textCount)) {
+        return -2;
+      }
+      if (wordsNeeded) *wordsNeeded = wordCount;
+      if (textNeeded) *textNeeded = textCount;
+      if (!words || !pdfoCapCovers(wordsCap, outWords.size()) || !textBuf ||
+          !pdfoCapCovers(textCap, text.size())) {
+        return -1;
+      }
+      if (!outWords.empty()) {
+        std::memcpy(words, outWords.data(),
+                    outWords.size() * sizeof(PdfoWord));
+      }
       if (!text.empty()) {
         std::memcpy(textBuf, text.data(), text.size());
       }
