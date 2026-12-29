@@ -27,6 +27,12 @@
 #define PDFO_EXPORT extern "C" __declspec(dllexport)
 #else
 #define PDFO_EXPORT extern "C" __attribute__((visibility("default")))
+/* Plans the detected boxes plus the complementary rectangles that cover
+   the rest of the page. The input and output rectangles use page pixels. */
+PDFO_EXPORT int pdfo_plan_coverage_ex(int w, int h, const PdfoBox* boxes,
+                                      int boxesCap, int boxCount,
+                                      PdfoBox* out, int outCap);
+
 /* Returns 1 when the physical page area is strictly below 90 % of an
    A5 page, 0 otherwise. Invalid dimensions safely answer 0. The rule is
    orientation independent and is deliberately separate from raster pixels. */

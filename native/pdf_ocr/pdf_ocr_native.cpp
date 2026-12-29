@@ -27,4 +27,5 @@ namespace {
 }  // namespace
 #include "pdf_ocr_native/legacy_exports.inc"
 #include "pdf_ocr_native/detection.inc"
+#include "pdf_ocr_native/coverage.inc"
 #include "pdf_ocr_native/recognition.inc"

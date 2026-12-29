@@ -818,6 +818,32 @@ int main() {
   PDFO_CHECK(pdfo_small_page_single_band(0.0, a5HeightPt) == 0);
   PDFO_CHECK(pdfo_small_page_single_band(-1.0, a5HeightPt) == 0);
 
+  {
+    const int pageW = 100;
+    const int pageH = 80;
+    PdfoBox detected = {10, 10, 20, 20, 0.9};
+    const int needed = pdfo_plan_coverage_ex(
+        pageW, pageH, &detected, 1, 1, NULL, 0);
+    PDFO_CHECK(needed > 1);
+    if (needed > 0 && needed <= 1024) {
+      std::vector<PdfoBox> plan((size_t)needed);
+      PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, &detected, 1, 1,
+                                       plan.data(), needed) == needed);
+      long long area = 0;
+      for (int i = 0; i < needed; ++i) {
+        area += (long long)plan[(size_t)i].w * plan[(size_t)i].h;
+      }
+      PDFO_CHECK(area == (long long)pageW * pageH);
+    }
+    pdfo_set_page_geometry(148.0 * 72.0 / 25.4 * 0.8,
+                           210.0 * 72.0 / 25.4 * 0.8);
+    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, &detected, 1, 1,
+                                     NULL, 0) == 1);
+    pdfo_set_page_geometry(0.0, 0.0);
+    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, NULL, 0, 1,
+                                     NULL, 0) == -2);
+  }
+
   if (g_fails == 0) {
     std::puts("pdfocr smoke OK");
     return 0;
