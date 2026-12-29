@@ -51,6 +51,27 @@ typedef struct PdfoWord {
   int textLen;
 } PdfoWord;
 
+/* Optional per-page performance snapshot. Durations are microseconds from a
+   monotonic clock; counters describe work, never recognised text. status is
+   0 for a completed page and -1 for a refused or failed page. */
+typedef struct PdfoPageTiming {
+  long long totalUs;
+  long long dictionaryUs;
+  long long detectionPreprocessUs;
+  long long detectionInferenceUs;
+  long long detectionPostprocessUs;
+  long long recognitionPreprocessUs;
+  long long recognitionInferenceUs;
+  long long recognitionDecodeUs;
+  long long outputUs;
+  int detectionTiles;
+  int detectionBoxes;
+  int recognitionFrames;
+  int recognitionFallbacks;
+  int words;
+  int status;
+} PdfoPageTiming;
+
 /* The detection inference: reads the normalized CHW BGR input
    ( 3 * w * h floats ), answers the probability map of the SAME
    w and h, row major. Lot 481: the callback lends the pointer and
@@ -273,6 +294,12 @@ PDFO_EXPORT int pdfo_recognize_rgb_ex(const unsigned char* rgb, int w, int h,
                                       PdfoWord* words, int wordsCap,
                                       char* textBuf, int textCap,
                                       int* wordsNeeded, int* textNeeded);
+
+/* Optional interactive-page timing. The setter is thread-local, the getter
+   copies the last snapshot and answers 1, 0 when no page was measured, or
+   -2 for a null output. No text or path crosses this API. */
+PDFO_EXPORT void pdfo_set_page_timing_enabled(int enabled);
+PDFO_EXPORT int pdfo_last_page_timing(PdfoPageTiming* out);
 
 /* lot 492: the reason of the last refusal of the calling thread,
    read after a negative answer. Never freed, never null. */

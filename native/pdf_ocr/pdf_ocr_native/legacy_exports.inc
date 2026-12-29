@@ -4,6 +4,37 @@
 // Keep the original statement order when editing this fragment.
 
 
+PDFO_EXPORT void pdfo_set_page_timing_enabled(int enabled) {
+  pdfoClearError();
+  try {
+    gPageTimingEnabled = enabled != 0;
+    /* A new page must never inherit the previous page snapshot when the
+       native call is refused before its guard is constructed. */
+    gPageTimingHasPage = false;
+    gPageTiming = PdfoPageTiming();
+    gPageTiming.status = -1;
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_set_page_timing_enabled", e.what());
+  } catch (...) {
+    pdfoFail("pdfo_set_page_timing_enabled", "unknown exception");
+  }
+}
+
+PDFO_EXPORT int pdfo_last_page_timing(PdfoPageTiming* out) {
+  pdfoClearError();
+  try {
+    if (!out) return -2;
+    if (!gPageTimingHasPage) return 0;
+    *out = gPageTiming;
+    return 1;
+  } catch (const std::exception& e) {
+    pdfoFail("pdfo_last_page_timing", e.what());
+    return -7;
+  } catch (...) {
+    pdfoFail("pdfo_last_page_timing", "unknown exception");
+    return -7;
+  }
+}
 
 PDFO_EXPORT void pdfo_set_rec_max_width(int w) {
   pdfoClearError();

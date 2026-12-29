@@ -430,6 +430,8 @@ void main() {
       'pdfo_prep_det_ex', // lot 497
       'pdfo_prep_rec_ex', // lot 497
       'pdfo_recognize_rgb_ex', // lot 497
+      'pdfo_set_page_timing_enabled', // lot 621: interactive page diagnostics
+      'pdfo_last_page_timing', // lot 621: interactive page diagnostics
     ];
     /// The names prefixed by the export macro of [src]: the regex walks
     /// the macro, skips what separates it from the name ( a return type,
@@ -483,11 +485,11 @@ void main() {
                 'internal, the runner then exports $bare for nothing');
       });
 
-      test('the C API keeps its twenty-five names ( lots 421 to 497 )', () {
+      test('the C API keeps its twenty-seven names ( lots 421 to 621 )', () {
         /* every name is a contract: the Dart binding looks up
            pdfo_recognize_rgb, the smoke calls the other thirteen. A rename
            without its callers is a dead lot, the count is the alarm. */
-        expect(_exports.length, 25); // lot 497: ten capacity-checked _ex variants
+        expect(_exports.length, 27); // lot 497 + lot 621 page timing exports
         expect(_exportedIn(header).length, _exports.length);
       });
   });
@@ -3508,7 +3510,7 @@ void main() {
       test('every export wraps its body in try / catch', () {
         final chunks = cpp.split(RegExp(r'^PDFO_EXPORT', multiLine: true));
         final exports = chunks.skip(1).toList();
-        expect(exports.length, 25);
+        expect(exports.length, 27);
         for (final c in exports) {
           if (c.contains('pdfo_last_error(void)')) continue;
           expect(c, contains('pdfoClearError();'));
