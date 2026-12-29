@@ -27,21 +27,6 @@
 #define PDFO_EXPORT extern "C" __declspec(dllexport)
 #else
 #define PDFO_EXPORT extern "C" __attribute__((visibility("default")))
-/* Plans the detected boxes plus the complementary rectangles that cover
-   the rest of the page. The input and output rectangles use page pixels. */
-PDFO_EXPORT int pdfo_plan_coverage_ex(int w, int h, const PdfoBox* boxes,
-                                      int boxesCap, int boxCount,
-                                      PdfoBox* out, int outCap);
-
-/* Returns 1 when the physical page area is strictly below 90 % of an
-   A5 page, 0 otherwise. Invalid dimensions safely answer 0. The rule is
-   orientation independent and is deliberately separate from raster pixels. */
-PDFO_EXPORT int pdfo_small_page_single_band(double widthPt, double heightPt);
-
-/* Sets the physical size of the page currently decoded by the OCR worker.
-   Zero clears it. The values are thread-local and never logged. */
-PDFO_EXPORT void pdfo_set_page_geometry(double widthPt, double heightPt);
-
 #endif
 
 /* One detected text box, in the coordinates of the probability
@@ -326,4 +311,19 @@ PDFO_EXPORT const char* pdfo_last_error(void);
    it wrote. Lot 492: -7 reports an internal exception of the core,
    the reason stays in pdfo_last_error, and no exception crosses
    the C boundary any more. */
+/* Plans the detected boxes plus the complementary rectangles that cover
+   the rest of the page. The input and output rectangles use page pixels. */
+PDFO_EXPORT int pdfo_plan_coverage_ex(int w, int h, const PdfoBox* boxes,
+                                      int boxesCap, int boxCount,
+                                      PdfoBox* out, int outCap);
+
+/* Returns 1 when the physical page area is strictly below 90 % of an
+   A5 page, 0 otherwise. Invalid dimensions safely answer 0. The rule is
+   orientation independent and is deliberately separate from raster pixels. */
+PDFO_EXPORT int pdfo_small_page_single_band(double widthPt, double heightPt);
+
+/* Sets the physical size of the page currently decoded by the OCR worker.
+   Zero clears it. The values are thread-local and never logged. */
+PDFO_EXPORT void pdfo_set_page_geometry(double widthPt, double heightPt);
+
 #endif
