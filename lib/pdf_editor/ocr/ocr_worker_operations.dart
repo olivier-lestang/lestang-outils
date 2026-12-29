@@ -137,8 +137,6 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         var recognitionRgb = rgb;
         var recognitionWidth = pageImage.width;
         var recognitionHeight = pageImage.height;
-        double? recognitionWidthPt = pageWidthPt;
-        double? recognitionHeightPt = pageHeightPt;
 
         /* Deskew is a page transform, not a silent zero-degree fallback.
            The affine correction is applied only beyond the absolute 0.5
@@ -167,16 +165,6 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
               recognitionRgb = created.rgb;
               recognitionWidth = created.width;
               recognitionHeight = created.height;
-              if (pageWidthPt != null && pageHeightPt != null) {
-                final dpiW = pageImage.width * 72.0 / pageWidthPt;
-                final dpiH = pageImage.height * 72.0 / pageHeightPt;
-                if (dpiW > 0 && dpiH > 0 &&
-                    (dpiW - dpiH).abs() <= dpiW * 0.02) {
-                  final dpi = (dpiW + dpiH) / 2.0;
-                  recognitionWidthPt = recognitionWidth * 72.0 / dpi;
-                  recognitionHeightPt = recognitionHeight * 72.0 / dpi;
-                }
-              }
             }
           } catch (e) {
             /* A deskew failure never prevents the ordinary OCR walk. */
@@ -185,8 +173,6 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
             recognitionRgb = rgb;
             recognitionWidth = pageImage.width;
             recognitionHeight = pageImage.height;
-            recognitionWidthPt = pageWidthPt;
-            recognitionHeightPt = pageHeightPt;
             deskewInfo
               ..['status'] = 'error'
               ..['applied'] = false
@@ -238,9 +224,11 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
             'angle=${deskewInfo['angleDeg']} layout=${layoutInfo['status']} '
             'zones=${layoutInfo['zones']} applied=${layoutInfo['applied']}');
 
-        /* Zero clears a previous page when the request has no geometry. */
+        /* Zero clears a previous page when the request has no geometry.
+           The planner classifies the physical PDF page, never the expanded
+           deskewed raster, so the original points stay unchanged. */
         final geometrySet = setNativePageGeometry(
-            recognitionWidthPt ?? 0, recognitionHeightPt ?? 0);
+            pageWidthPt ?? 0, pageHeightPt ?? 0);
         final timingEnabled =
             metricsRequested && setNativePageTimingEnabled(true);
         final nativeWatch = Stopwatch()..start();
