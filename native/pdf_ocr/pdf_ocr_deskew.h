@@ -1,12 +1,9 @@
 /* Lot 502: deterministic page deskew for the OCR worker.
    The estimator reads lower ink edges ( a dark pixel whose lower
-   neighbour is light ). The default search first covers -5..+5 degrees
-   with a 1 degree coarse pass and a 0.1 degree fine pass; a boundary
-   refusal can fall back to [-15, -5] or [+5, +15] degrees. Six
-   independent zones are then combined with a robust, inverse-variance
-   weighted consensus. Corrections inside the inclusive +/-0.3 degree
-   deadband are reported as zero. The RGB source is never modified.
-   A separate RAII cache holds the single resampled RGB page.
+   neighbour is light ), searches -5..+5 degrees with a 1 degree coarse
+   pass and a 0.1 degree fine pass, then combines six independent zones
+   with an inverse-variance weighted consensus. The RGB source is never
+   modified. A separate RAII cache holds the single resampled RGB page.
     */
 #ifndef PDF_OCR_DESKEW_H
 #define PDF_OCR_DESKEW_H
@@ -53,8 +50,6 @@ namespace pdfo_deskew {
 static const int kZoneCount = 6;
 
 struct Options {
-  /* The default [-5, +5] range is the fast first stage. Non-default
-     custom ranges remain single-stage and keep their historical meaning. */
   double minAngleDeg = -5.0;
   double maxAngleDeg = 5.0;
   double coarseStepDeg = 1.0;
@@ -63,9 +58,6 @@ struct Options {
   double marginFraction = 0.05;
   /* Zero derives the tolerance as two fine steps. */
   double consensusToleranceDeg = 0.0;
-  /* Inclusive no-correction interval around zero. The public FFI keeps
-     this native default; it does not add a field to the stable ABI. */
-  double correctionDeadbandDeg = 0.3;
   int luminanceThreshold = 140;
   int analysisMaxSide = 1100;
   int minInlierZones = 3;
@@ -102,10 +94,6 @@ struct Estimate {
 
 Options defaultOptions();
 bool validOptions(const Options& options);
-
-/* Public angular values use two decimals. The consensus applies the same
-   quantization before its deadband so native and Dart make the same decision. */
-double roundDegrees(double value);
 
 /* Maximum-weight consistent subset on the angle line. Invalid zones
    carry no zero angle and no weight. Acceptance requires at least

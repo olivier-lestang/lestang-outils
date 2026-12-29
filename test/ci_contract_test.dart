@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (81 pins of 311-620).
+   the living comment walks here too (82 pins of 311-620).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
@@ -4925,4 +4925,47 @@ void main() {
     });
   });
 
+  group('Lot 620 CI pins the native layout module and its assets', () {
+    final header =
+        File('native/pdf_ocr/pdf_ocr_layout.h').readAsStringSync();
+    final core =
+        File('native/pdf_ocr/pdf_ocr_layout.cpp').readAsStringSync();
+    final ffi =
+        File('native/pdf_ocr/pdf_ocr_layout_ex.cpp').readAsStringSync();
+    final smoke =
+        File('native/pdf_ocr/pdf_ocr_layout_smoke.cpp').readAsStringSync();
+    final ort = File('lib/pdf_editor/ocr/ocr_ort.dart').readAsStringSync();
+    final assets =
+        File('lib/pdf_editor/ocr/ocr_assets.dart').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+
+    test('the native core owns the layout geometry', () {
+      expect(header, contains('typedef int (*PdfoLayoutFn)'));
+      expect(core, contains('int preprocessRgb('));
+      expect(core, contains('int parseBoxes('));
+      expect(core, contains('int planBands('));
+      expect(ffi, contains('pdfo_layout_last_error'));
+      expect(smoke, contains('layout smoke: OK'));
+      expect(ci, contains('pdf_ocr_layout_smoke.cpp'));
+      expect(ci, contains('./pdfo_layout_smoke'));
+      expect(ci, contains('./pdfo_layout_san'));
+      expect(ci, contains('pdfo_layout_parse_boxes'));
+    });
+
+    test('the Dart bridge keeps the multi input session and the pins', () {
+      expect(ort, contains('class OrtModelInputBuffer'));
+      expect(ort, contains('List<OrtTensor> runMulti('));
+      expect(assets, contains('ocrLayoutFile'));
+      expect(assets, contains('assets/ocr/ppdoclayout_s.onnx'));
+      expect(assets, contains('ocrLayoutConfigFile'));
+    });
+
+    test('the CI graph and the lot ceiling stay intact', () {
+      expect(ci, contains('311-620'));
+      expect(ci, isNot(contains('311-619')));
+      expect(ci.split('    needs: [changes, runners]').length - 1, 9);
+      expect(pubspec, contains('1.7.27+312'));
+    });
+  });
 }

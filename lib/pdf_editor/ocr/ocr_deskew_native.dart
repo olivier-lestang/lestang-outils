@@ -105,9 +105,6 @@ final class PdfoQuadWordNative extends ffi.Struct {
   external int textLen;
 }
 
-/// Central search options. The native default range [-5, +5] can fall
-/// back to the two outer ranges up to +/-15 degrees; custom ranges stay
-/// single-stage. The FFI struct is intentionally unchanged.
 class DeskewOptions {
   const DeskewOptions({
     this.minAngleDeg = -5.0,
@@ -183,12 +180,10 @@ class DeskewEstimate {
   final double inlierWeightRatio;
   final List<DeskewZone> zones;
 
-  /// A positive status is a safe refusal, not an exception. Corrections inside
-  /// the inclusive +/-0.3° deadband need no resampling.
+  /// A positive status is a safe refusal, not an exception. Zero correction
+  /// needs no resampling and is reported as an already aligned page.
   bool get canApply =>
-      status == deskewStatusOk &&
-      correctionDeg.abs() > 0.3 &&
-      correctionDeg.isFinite;
+      status == deskewStatusOk && correctionDeg.isFinite && correctionDeg != 0;
 }
 
 class DeskewQuad {

@@ -6,7 +6,7 @@ then the deskew with its cache. The core never links
 onnxruntime: the inference rides the two callbacks the host
 passes, so the audit reads the whole pixel work line by line.
 
-## Files
+## Layout
 
     native/pdf_ocr/
       pdf_ocr_native.h / .cpp        the legacy core ( det, rec, CTC )
@@ -17,39 +17,40 @@ passes, so the audit reads the whole pixel work line by line.
       pdf_ocr_deskew_ex.cpp          the checked deskew exports
       pdf_ocr_smoke.cpp              the deterministic smoke, synthetic fakes
       pdf_ocr_deskew_smoke.cpp       the deskew smoke
+      pdf_ocr_layout.h / .cpp        the PP-DocLayout-S geometry and bands plan ( lot 620 )
+      pdf_ocr_layout_ex.cpp          the checked layout exports
+      pdf_ocr_layout_smoke.cpp       the deterministic layout smoke
+
+## Layout analysis ( lot 620 )
+
+The layout core keeps the model inference behind `PdfoLayoutFn`, like the
+detection and recognition callbacks. It owns the official 480 x 480 cubic
+preprocessing, the raw box parsing, the uncovered-rectangle plan and the
+point ownership. A degraded layout answers the whole page through the
+default band method; small uncovered rectangles stay out of the OCR walk.
+The pinned model and its yml config ride `assets/ocr/ppdoclayout_s.onnx`
+and `assets/ocr/ppdoclayout_s.yml`. The Dart side only carries the
+multi-input ONNX Runtime session and the asset pins. The standalone smoke
+is compiled and run by the Linux and Windows CI bands. The production worker
+wiring remains a validation gate for this lot.
 
 ## The deskew
 
-The lower edge answers the angle. Lot 625 first searches the fast
-central range [-5, +5] degrees; a boundary refusal or an unstable
-estimate can fall back to [-15, -5] or [+5, +15], reusing the same
-edge points. The shared +/-5 degree boundary is accepted by the outer
-ranges, while +/-15 is the hard limit. Each zone rejects line-angle
-outliers with a median/MAD strict-majority filter before the six zones
-vote their inverse-variance consensus ( lot 502 ). The inclusive
-+/-0.3 degree deadband is applied in the native consensus and in the
-Dart worker, so no resampling is requested for a smaller correction.
-The same native rounding helper quantizes public angles to two decimals:
-the consensus applies it before the deadband, and the FFI carries rounded
-zone angles so the Dart protocol and logs show identical values.
-The pixels ride ONE lanczos3 resampling ( lot 523, the LUT of six taps,
-the window of the sinc ): the bilinear of the detector stays pinned to
-the reference cv2 INTER_LINEAR ( the angle must not move ), only the
-resampling of the cache gained the sharper window.
+The lower edge answers the angle, the six zones vote their
+consensus ( lot 502 ), the pixels ride ONE lanczos3 resampling
+( lot 523, the LUT of six taps, the window of the sinc ): the
+bilinear of the detector stays pinned to the reference cv2
+INTER_LINEAR ( the angle must not move ), only the resampling of
+the cache gained the sharper window.
 
 ```mermaid
 flowchart TD
-    A["the RGB lines of the scan"] --> B["the lower edge, central [-5, +5] search"]
-    B --> C{"central OK?"}
-    C -- "boundary or unstable" --> B2["outer [-15, -5] or [+5, +15], same edge points"]
-    B2 --> C2{"outer consensus OK?"}
-    C -- "yes" --> D{"|angle| > 0.3 degree?"}
-    C2 -- "yes" --> D
+    A["the RGB lines of the scan"] --> B["the lower edge, the six zones vote"]
+    B --> C{"|angle| <= maxAngleDeg ?"}
     C -- "no" --> Z["the honest refusal, no byte is built"]
-    C2 -- "no" --> Z
-    D -- "no" --> F["keep the original raster"]
-    D -- "yes" --> E["deskewExpandedDimensions and one lanczos3 pass"]
-    E --> F2["the deskewed RGB, the words ride the boxes transform"]
+    C -- "yes" --> D["deskewExpandedDimensions: the sides of the rotation"]
+    D --> E["the lanczos3 cache: one pass, six taps, the LUT"]
+    E --> F["the deskewed RGB, the words ride the boxes transform"]
 ```
 
 The exports walk `PDFO_EXPORT` and the `_ex` wrappers carry the

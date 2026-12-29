@@ -20,6 +20,7 @@ import 'package:lestang_outils/core/native_buffer.dart'
    the 512 MiB ceiling; the worker memory policy remains unchanged. */
 const int kOrtMaxCStringBytes = 64 * 1024;
 const int kOrtMaxDims = 16;
+const int kOrtMaxGraphInputs = 16;
 const int kOrtMaxGraphOutputs = 64;
 const int kOrtMaxTensorBytes = 512 << 20;
 
@@ -172,6 +173,36 @@ class OrtTensorPointer {
   /// The dims of the tensor, the batch included when the graph
   /// answers one.
   final List<int> dims;
+}
+
+/// One input of the graph: its runtime name and its index, in the
+/// order the runtime answers them. Lot 620: the layout graph answers
+/// two inputs, image and scale_factor, the single input sessions of
+/// the detection and the recognition keep walking index 0.
+class OrtModelInput {
+  const OrtModelInput(this.name, this.index);
+
+  /// The name the Run call expects.
+  final String name;
+
+  /// The index of the input in the graph.
+  final int index;
+}
+
+/// One input tensor of a multi input run: the floats already in
+/// native memory, their length and their shape. The bytes stay owned
+/// by the caller for the duration of the synchronous Run.
+class OrtModelInputBuffer {
+  const OrtModelInputBuffer(this.data, this.length, this.shape);
+
+  /// The floats of the caller, row major, never copied into Dart.
+  final ffi.Pointer<ffi.Float> data;
+
+  /// The number of floats the shape describes.
+  final int length;
+
+  /// The dims of the tensor, the batch included.
+  final List<int> shape;
 }
 
 /* the native signatures of the entries the runner walks, the index
@@ -627,6 +658,11 @@ class OrtModelSession {
   /// its ctc by name.
   late final List<String> outputNames;
 
+  /// The inputs of the graph, in the runtime order. One entry for
+  /// the detection and the recognition, two for the layout model
+  /// of the lot 620.
+  late final List<OrtModelInput> inputs;
+
   void _loadNames() {
     final ort = _ort;
     final scope = NativeBufferScope();
@@ -635,14 +671,23 @@ class OrtModelSession {
       final name = scope.allocate<ffi.Pointer<ffi.Uint8>>(ffi.sizeOf<ffi.Pointer<ffi.Uint8>>());
       name.value = ffi.nullptr;
       ort._check(ort._getInputCount(_session, count));
-      if (count.value != 1) {
-        throw StateError('the graph answers ${count.value} inputs, '
-            'one was wanted');
+      final inputCount = count.value;
+      if (inputCount < 1 || inputCount > kOrtMaxGraphInputs) {
+        throw StateError('the graph answers $inputCount inputs');
       }
-      final inputStatus =
-          ort._getInputName(_session, 0, ort._allocator!, name);
-      if (name.value != ffi.nullptr) _inputNames.add(name.value);
-      ort._check(inputStatus);
+      final inputStrings = <String>[];
+      for (var i = 0; i < inputCount; i++) {
+        name.value = ffi.nullptr;
+        final inputStatus =
+            ort._getInputName(_session, i, ort._allocator!, name);
+        if (name.value != ffi.nullptr) _inputNames.add(name.value);
+        ort._check(inputStatus);
+        inputStrings.add(_readCString(name.value));
+      }
+      inputs = List.unmodifiable([
+        for (var i = 0; i < inputCount; i++)
+          OrtModelInput(inputStrings[i], i)
+      ]);
       ort._check(ort._getOutputCount(_session, count));
       if (count.value < 1 || count.value > kOrtMaxGraphOutputs) {
         throw StateError('the graph answers ${count.value} outputs');
@@ -765,8 +810,47 @@ class OrtModelSession {
   /// them on success; this helper releases them on every failed path.
   List<OrtHandle> _runPointerHandles(ffi.Pointer<ffi.Float> data,
       int length, List<int> inputShape, List<int> outputs) {
+    if (inputs.length != 1) {
+      throw StateError('the graph answers ${inputs.length} inputs, '
+          'use runMulti');
+    }
+    return _runHandles([
+      OrtModelInputBuffer(data, length, List<int>.from(inputShape))
+    ], outputs);
+  }
+
+  /// Lot 620: runs a multi input graph, one [OrtModelInputBuffer]
+  /// per graph input in the index order of [inputs], and answers
+  /// Dart owned copies of the [outputs]. The single input API of
+  /// the detection and the recognition is unchanged.
+  List<OrtTensor> runMulti(List<OrtModelInputBuffer> buffers,
+      List<int> outputs) {
+    final values = _runHandles(buffers, outputs);
+    try {
+      final out = <OrtTensor>[];
+      for (final value in values) {
+        out.add(_ort._readTensor(value));
+      }
+      return out;
+    } finally {
+      for (final value in values) {
+        _ort._releaseValue(value);
+      }
+    }
+  }
+
+  /// Runs the graph and answers its output handles for [buffers].
+  /// The caller owns them on success; this helper releases them on
+  /// every failed path. Single input callers walk
+  /// _runPointerHandles.
+  List<OrtHandle> _runHandles(List<OrtModelInputBuffer> buffers,
+      List<int> outputs) {
     final ort = _ort;
     if (_closed) throw StateError('the model session is closed');
+    if (buffers.length != inputs.length) {
+      throw ArgumentError('the graph answers ${inputs.length} inputs, '
+          '${buffers.length} buffers answered');
+    }
     if (outputs.isEmpty || outputs.length > kOrtMaxGraphOutputs) {
       throw RangeError('the graph answers ${outputs.length} asked outputs');
     }
@@ -775,58 +859,72 @@ class OrtModelSession {
         throw RangeError('the output $o sits outside the graph');
       }
     }
-    if (length <= 0 || length > kOrtMaxTensorBytes ~/ 4) {
-      throw RangeError('the input answers $length floats');
+    for (final b in buffers) {
+      if (b.length <= 0 || b.length > kOrtMaxTensorBytes ~/ 4) {
+        throw RangeError('the input answers ${b.length} floats');
+      }
+      if (b.data == ffi.nullptr) {
+        throw ArgumentError('the input answers a null pointer');
+      }
+      if (b.shape.isEmpty || b.shape.length > kOrtMaxDims) {
+        throw RangeError('the input answers the rank ${b.shape.length}');
+      }
+      final expected = nativeProduct(b.shape, kOrtMaxTensorBytes ~/ 4);
+      if (expected != b.length) {
+        throw ArgumentError('the input shape ${b.shape.join(' x ')} '
+            'describes $expected floats, not ${b.length}');
+      }
+      /* the byte size is checked before it crosses the IntPtr ABI */
+      nativeProduct([b.length, 4], kOrtMaxTensorBytes);
     }
-    if (data == ffi.nullptr) {
-      throw ArgumentError('the input answers a null pointer');
-    }
-    if (inputShape.isEmpty || inputShape.length > kOrtMaxDims) {
-      throw RangeError('the input answers the rank ${inputShape.length}');
-    }
-    final expected = nativeProduct(inputShape, kOrtMaxTensorBytes ~/ 4);
-    if (expected != length) {
-      throw ArgumentError('the input shape ${inputShape.join(' x ')} '
-          'describes $expected floats, not $length');
-    }
-    /* the byte size is checked before it crosses the IntPtr ABI */
-    nativeProduct([length, 4], kOrtMaxTensorBytes);
     final scope = NativeBufferScope();
     final outHandles = List<OrtHandle>.filled(outputs.length, ffi.nullptr);
-    var tensorValue = ffi.nullptr.cast<ffi.Void>();
+    final tensors = List<OrtHandle>.filled(buffers.length, ffi.nullptr);
     var success = false;
     try {
-      final shape = scope.allocate<ffi.Int64>(nativeAllocationBytes(
-          inputShape.length, ffi.sizeOf<ffi.Int64>()));
-      for (var i = 0; i < inputShape.length; i++) {
-        shape[i] = inputShape[i];
-      }
-      final inNames = scope.allocate<ffi.Pointer<ffi.Uint8>>(ffi.sizeOf<ffi.Pointer<ffi.Uint8>>());
-      final inValues = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
-      final tensor = scope.allocate<ffi.Pointer<ffi.Void>>(ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+      final count = buffers.length;
+      final inNames = scope.allocate<ffi.Pointer<ffi.Uint8>>(
+          nativeAllocationBytes(
+              count, ffi.sizeOf<ffi.Pointer<ffi.Uint8>>()));
+      final inValues = scope.allocate<ffi.Pointer<ffi.Void>>(
+          nativeAllocationBytes(
+              count, ffi.sizeOf<ffi.Pointer<ffi.Void>>()));
       final outNames =
           scope.allocate<ffi.Pointer<ffi.Uint8>>(nativeAllocationBytes(
           outputs.length, ffi.sizeOf<ffi.Pointer<ffi.Uint8>>()));
       final outValues =
           scope.allocate<ffi.Pointer<ffi.Void>>(nativeAllocationBytes(
           outputs.length, ffi.sizeOf<ffi.Pointer<ffi.Void>>()));
-      tensor.value = ffi.nullptr;
+      for (var i = 0; i < count; i++) {
+        inNames[i] = ffi.nullptr;
+        inValues[i] = ffi.nullptr;
+      }
       for (var i = 0; i < outputs.length; i++) {
         outValues[i] = ffi.nullptr;
       }
-      /* the bytes of the CALLER, length floats of four bytes each:
-         the runtime reads them, it never owns them ( lot 479 ) */
-      final tensorStatus = ort._createTensor(ort._memoryInfo!, data.cast(),
-          length * 4, shape, inputShape.length, 1, tensor);
-      tensorValue = tensor.value;
-      ort._check(tensorStatus);
-      inNames.value = _inputNames[0];
-      inValues.value = tensor.value;
+      for (var i = 0; i < count; i++) {
+        final b = buffers[i];
+        final shape = scope.allocate<ffi.Int64>(nativeAllocationBytes(
+            b.shape.length, ffi.sizeOf<ffi.Int64>()));
+        for (var j = 0; j < b.shape.length; j++) {
+          shape[j] = b.shape[j];
+        }
+        final tensor = scope.allocate<ffi.Pointer<ffi.Void>>(
+            ffi.sizeOf<ffi.Pointer<ffi.Void>>());
+        tensor.value = ffi.nullptr;
+        /* the bytes of the CALLER, floats of four bytes each:
+           the runtime reads them, it never owns them ( lot 479 ) */
+        ort._check(ort._createTensor(ort._memoryInfo!, b.data.cast(),
+            b.length * 4, shape, b.shape.length, 1, tensor));
+        tensors[i] = tensor.value;
+        inNames[i] = _inputNames[i];
+        inValues[i] = tensors[i];
+      }
       for (var i = 0; i < outputs.length; i++) {
         outNames[i] = _outputNames[outputs[i]];
       }
       final runStatus = ort._run(_session, ffi.nullptr, inNames, inValues,
-          1, outNames, outputs.length, outValues);
+          count, outNames, outputs.length, outValues);
       for (var i = 0; i < outputs.length; i++) {
         outHandles[i] = outValues[i];
       }
@@ -841,8 +939,8 @@ class OrtModelSession {
       success = true;
       return values;
     } finally {
-      if (tensorValue != ffi.nullptr) {
-        ort._releaseValue(tensorValue);
+      for (final tensor in tensors) {
+        if (tensor != ffi.nullptr) ort._releaseValue(tensor);
       }
       if (!success) {
         for (final value in outHandles) {
