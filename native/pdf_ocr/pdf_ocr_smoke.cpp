@@ -5,6 +5,7 @@
    cost minutes. A failed check prints NOT OK and the job fails.
     */
 #include "pdf_ocr_native.h"
+#include "pdf_ocr_native/page_format.h"
 
 #include <climits>
 #include <cmath>
@@ -807,6 +808,141 @@ int main() {
       checkedPageText, (int)sizeof(checkedPageText),
       &checkedWordsNeeded, &checkedTextNeeded) == -2);
   PDFO_CHECK(checkedDet.calls == callsBeforeRefusal);
+
+  const double a5WidthPt = 148.0 * 72.0 / 25.4;
+  const double a5HeightPt = 210.0 * 72.0 / 25.4;
+  PDFO_CHECK(pdfo_small_page_single_band(a5WidthPt, a5HeightPt) == 0);
+  PDFO_CHECK(pdfo_small_page_single_band(a5WidthPt * 0.89, a5HeightPt) == 1);
+  PDFO_CHECK(pdfo_small_page_single_band(a5WidthPt * 0.91, a5HeightPt) == 0);
+  PDFO_CHECK(pdfo_small_page_single_band(a5HeightPt, a5WidthPt * 0.89) == 1);
+  PDFO_CHECK(pdfo_small_page_single_band(595.28, 841.89) == 0);
+  PDFO_CHECK(pdfo_small_page_single_band(0.0, a5HeightPt) == 0);
+  PDFO_CHECK(pdfo_small_page_single_band(-1.0, a5HeightPt) == 0);
+
+  {
+    const int pageW = 100;
+    const int pageH = 80;
+    PdfoBox detected = {10, 10, 20, 20, 0.9};
+    const int needed = pdfo_plan_coverage_ex(
+        pageW, pageH, &detected, 1, 1, NULL, 0);
+    PDFO_CHECK(needed > 1);
+    if (needed > 0 && needed <= 1024) {
+      std::vector<PdfoBox> plan((size_t)needed);
+      PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, &detected, 1, 1,
+                                       plan.data(), needed) == needed);
+      long long area = 0;
+      for (int i = 0; i < needed; ++i) {
+        area += (long long)plan[(size_t)i].w * plan[(size_t)i].h;
+      }
+      PDFO_CHECK(area == (long long)pageW * pageH);
+    }
+    pdfo_set_page_geometry(148.0 * 72.0 / 25.4 * 0.8,
+                           210.0 * 72.0 / 25.4 * 0.8);
+    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, &detected, 1, 1,
+                                     NULL, 0) == 1);
+    pdfo_set_page_geometry(0.0, 0.0);
+    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, NULL, 0, 1,
+                                     NULL, 0) == -2);
+  }
+
+  /* lot 622: the A4 family window uses normalized physical sides.
+     US Letter minus ten percent is the lower bound and US Legal plus
+     ten percent is the upper bound, in either page orientation. */
+  {
+    const double ptPerMm = pdfo_page_format::kPointsPerMm;
+    const double a4W = 210.0 * ptPerMm;
+    const double a4H = 297.0 * ptPerMm;
+    const double letterW = 215.9 * ptPerMm;
+    const double letterH = 279.4 * ptPerMm;
+    const double legalW = 215.9 * ptPerMm;
+    const double legalH = 355.6 * ptPerMm;
+    PDFO_CHECK(pdfo_page_format::matchesA4Window(a4W, a4H));
+    PDFO_CHECK(pdfo_page_format::matchesA4Window(a4H, a4W));
+    PDFO_CHECK(pdfo_page_format::matchesA4Window(
+        letterW * 0.90, letterH * 0.90));
+    PDFO_CHECK(pdfo_page_format::matchesA4Window(
+        legalW * 1.10, legalH * 1.10));
+    PDFO_CHECK(!pdfo_page_format::matchesA4Window(
+        letterW * 0.89, letterH * 0.90));
+    PDFO_CHECK(!pdfo_page_format::matchesA4Window(
+        legalW * 1.11, legalH * 1.11));
+    PDFO_CHECK(!pdfo_page_format::matchesA4Window(0.0, a4H));
+  }
+
+  /* lot 622: the physical planner covers the raster exactly once.
+     Pairwise overlap plus the area sum is a compact exact-partition
+     check for these small deterministic plans. */
+  {
+    const double ptPerMm = 72.0 / 25.4;
+    const double a4W = 210.0 * ptPerMm;
+    const double a4H = 297.0 * ptPerMm;
+    const double a5W = 148.0 * ptPerMm;
+    const double a5H = 210.0 * ptPerMm;
+    const int pageW = 1800;
+    const int pageH = 1800;
+    PdfoBox detected[2] = {
+      {100, 100, 400, 200, 0.9},
+      {1300, 100, 400, 200, 0.8}
+    };
+    pdfo_set_page_geometry(a4W, a4H);
+    const int needed = pdfo_plan_coverage_ex(
+        pageW, pageH, detected, 2, 2, NULL, 0);
+    PDFO_CHECK(needed == 4);
+    if (needed > 0 && needed <= 1024) {
+      std::vector<PdfoBox> plan((size_t)needed);
+      PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, detected, 2, 2,
+                                       plan.data(), needed) == needed);
+      long long area = 0;
+      bool valid = true;
+      for (int i = 0; i < needed; ++i) {
+        const PdfoBox& b = plan[(size_t)i];
+        if (b.x < 0 || b.y < 0 || b.w <= 0 || b.h <= 0 ||
+            b.x + b.w > pageW || b.y + b.h > pageH) valid = false;
+        area += (long long)b.w * b.h;
+      }
+      for (int i = 0; i < needed; ++i) {
+        for (int j = i + 1; j < needed; ++j) {
+          const PdfoBox& a = plan[(size_t)i];
+          const PdfoBox& b = plan[(size_t)j];
+          if (a.x < b.x + b.w && b.x < a.x + a.w &&
+              a.y < b.y + b.h && b.y < a.y + a.h) valid = false;
+        }
+      }
+      PDFO_CHECK(valid);
+      PDFO_CHECK(area == (long long)pageW * pageH);
+      /* Two persistent columns are read top-to-bottom on the left
+         first, then top-to-bottom on the right. */
+      PDFO_CHECK(plan[0].x == 0 && plan[1].x == 0);
+      PDFO_CHECK(plan[2].x == 900 && plan[3].x == 900);
+      PDFO_CHECK(plan[0].y < plan[1].y);
+      PDFO_CHECK(plan[2].y < plan[3].y);
+      for (int d = 0; d < 2; ++d) {
+        bool intact = false;
+        for (int i = 0; i < needed; ++i) {
+          const PdfoBox& b = plan[(size_t)i];
+          if (b.x <= detected[d].x && b.y <= detected[d].y &&
+              b.x + b.w >= detected[d].x + detected[d].w &&
+              b.y + b.h >= detected[d].y + detected[d].h) intact = true;
+        }
+        PDFO_CHECK(intact);
+      }
+    }
+    const int smallW = 100;
+    const int smallH = 80;
+    PdfoBox smallBox = {10, 10, 20, 20, 0.9};
+    pdfo_set_page_geometry(a5W * 0.89, a5H);
+    const int smallNeeded = pdfo_plan_coverage_ex(
+        smallW, smallH, &smallBox, 1, 1, NULL, 0);
+    PDFO_CHECK(smallNeeded == 1);
+    if (smallNeeded == 1) {
+      PdfoBox whole;
+      PDFO_CHECK(pdfo_plan_coverage_ex(smallW, smallH, &smallBox, 1, 1,
+                                       &whole, 1) == 1);
+      PDFO_CHECK(whole.x == 0 && whole.y == 0 &&
+                 whole.w == smallW && whole.h == smallH);
+    }
+    pdfo_set_page_geometry(0.0, 0.0);
+  }
 
   if (g_fails == 0) {
     std::puts("pdfocr smoke OK");

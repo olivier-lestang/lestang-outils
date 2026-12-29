@@ -13,6 +13,16 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
     final metricsRequested = r['metrics'] == true;
     final rawDocument = r['document'];
     final rawPage = r['page'];
+    final rawWidthPt = r['pageWidthPt'];
+    final rawHeightPt = r['pageHeightPt'];
+    final pageWidthPt = rawWidthPt is num && rawWidthPt.isFinite &&
+            rawWidthPt > 0
+        ? rawWidthPt.toDouble()
+        : null;
+    final pageHeightPt = rawHeightPt is num && rawHeightPt.isFinite &&
+            rawHeightPt > 0
+        ? rawHeightPt.toDouble()
+        : null;
     final document =
         ocrDocumentLogName(rawDocument is String ? rawDocument : null);
     final page = rawPage is int ? rawPage : 0;
@@ -119,6 +129,9 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
       stages['rgbConversionMs'] = conversionWatch.elapsedMilliseconds;
       snapshot('rgb');
 
+      /* Zero clears a previous page when the request has no geometry. */
+      final geometrySet = setNativePageGeometry(
+          pageWidthPt ?? 0, pageHeightPt ?? 0);
       final timingEnabled =
           metricsRequested && setNativePageTimingEnabled(true);
       final nativeWatch = Stopwatch()..start();
@@ -142,6 +155,7 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         if (timingEnabled) nativeTiming = nativePageTiming();
         rethrow;
       } finally {
+        if (geometrySet) setNativePageGeometry(0, 0);
         if (timingEnabled) setNativePageTimingEnabled(false);
         if (metricsRequested) vramAfter = readVram();
         snapshot('native');
@@ -978,6 +992,10 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
               inlier: z.inlier,
             ),
         ],
+        toDeskewed:
+            cache == null ? null : List<double>.of(cache.toDeskewed),
+        toOriginal:
+            cache == null ? null : List<double>.of(cache.toOriginal),
       );
       completed = true;
       return {
@@ -1070,6 +1088,13 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
     final decodeRssBytes = processRssBytes();
     logMemory('compare-decode ${page.width}x${page.height}');
     final rgb = page.rgb;
+    final dpiW = page.width * 72.0 / pageWidthPt.toDouble();
+    final dpiH = page.height * 72.0 / pageHeightPt.toDouble();
+    if (!(dpiW > 0) || !(dpiH > 0) ||
+        (dpiW - dpiH).abs() > dpiW * 0.02) {
+      return {'ok': false, 'error': 'compare page aspect ratio'};
+    }
+    final dpi = (dpiW + dpiH) / 2.0;
     final variants = <String, dynamic>{};
     final conversionMs = <String, int>{};
     final conversionRssBytes = <String, int>{'rgb': decodeRssBytes};
@@ -1101,8 +1126,19 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         final outputHeight = cache?.height ?? page.height;
         final ocrRgb = cache?.rgb ?? inputRgb;
         final ocrWatch = Stopwatch()..start();
-        final nativeWords = recognize(
-            ocrRgb, outputWidth, outputHeight, ocr.yml, ocr.infer);
+        /* Recognition runs on the deskewed raster when a cache exists. Its
+           physical geometry follows that raster, never the source PDF page. */
+        final outputPageWidthPt = outputWidth * 72.0 / dpi;
+        final outputPageHeightPt = outputHeight * 72.0 / dpi;
+        final geometrySet = setNativePageGeometry(
+            outputPageWidthPt, outputPageHeightPt);
+        late final List<NativeOcrWord> nativeWords;
+        try {
+          nativeWords = recognize(
+              ocrRgb, outputWidth, outputHeight, ocr.yml, ocr.infer);
+        } finally {
+          if (geometrySet) setNativePageGeometry(0, 0);
+        }
         final ocrMs = ocrWatch.elapsedMilliseconds;
         final ocrRssBytes = processRssBytes();
         var words = <OcrWorkerWord>[

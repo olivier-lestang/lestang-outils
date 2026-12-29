@@ -35,6 +35,7 @@ class PdfStatusBar extends StatelessWidget {
     required this.actions,
     this.wheelMode,
     this.onWheelModeChanged,
+    this.pageSizeOf,
   });
 
   final Translator translator;
@@ -46,10 +47,17 @@ class PdfStatusBar extends StatelessWidget {
   final WheelScrollMode? wheelMode;
   final ValueChanged<WheelScrollMode>? onWheelModeChanged;
 
+  /// The current page size in PDF points, supplied by the screen that
+  /// owns the document. Null keeps the status bar usable in isolation.
+  final List<double> Function(int page)? pageSizeOf;
+
   @override
   Widget build(BuildContext context) {
     final p = editorPalette(dark);
     final s = state;
+    final pageSize = s.hasDocument && pageSizeOf != null && s.currentPage > 0
+        ? pageSizeOf!(s.currentPage)
+        : null;
     return SizedBox(
       height: kStatusBarHeight,
       /* lot 366: the bar reads a Material, not a Container: the
@@ -97,6 +105,8 @@ class PdfStatusBar extends StatelessWidget {
                   Flexible(
                       child: WindowSizeChip(
                           translator: translator, palette: p)),
+                  _sep(context, p),
+                  Flexible(child: PageSizeChip(pageSize: pageSize, palette: p)),
                 ])
               : Row(children: [
                   Flexible(

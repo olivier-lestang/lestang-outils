@@ -60,14 +60,26 @@ Map<String, dynamic> ocrStartCmd() => {'cmd': 'start'};
 
 /// The recognize request: the image rides the sidecar of the id
 /// of the request, the answer carries the words of the page. The optional
-/// page identity and metrics flag are diagnostic only; the old no-argument
-/// form remains valid for every existing caller.
+/// page identity and metrics flag are diagnostic only. Optional page geometry
+/// describes the raster the worker will decode, not the original PDF page;
+/// the old no-argument form remains valid for every existing caller.
 Map<String, dynamic> ocrRecognizeCmd(
-    {String? document, int? page, bool metrics = false}) {
+    {String? document,
+    int? page,
+    bool metrics = false,
+    double? pageWidthPt,
+    double? pageHeightPt}) {
   final command = <String, dynamic>{'cmd': 'recognize'};
   if (document != null) command['document'] = document;
   if (page != null) command['page'] = page;
   if (metrics) command['metrics'] = true;
+  /* The geometry describes the raster the worker will decode, never the
+     original PDF page. Older callers omit both values and keep the legacy
+     request shape. */
+  if (pageWidthPt != null && pageHeightPt != null) {
+    command['pageWidthPt'] = pageWidthPt;
+    command['pageHeightPt'] = pageHeightPt;
+  }
   return command;
 }
 
@@ -368,6 +380,8 @@ class OcrRealignResult {
     required this.dpi,
     this.zones = const [],
     this.jpegBytes,
+    this.toDeskewed,
+    this.toOriginal,
   });
 
   final bool applied;
@@ -390,6 +404,12 @@ class OcrRealignResult {
   final List<OcrDeskewZone> zones;
   final Uint8List? jpegBytes;
 
+  /// Native affine matrices of an applied deskew, in source/output pixel
+  /// coordinates. They carry geometry only, never recognized text. Null for
+  /// an unapplied page or for older producers.
+  final List<double>? toDeskewed;
+  final List<double>? toOriginal;
+
   Map<String, dynamic> toMap() => {
         'applied': applied,
         'status': status,
@@ -410,6 +430,8 @@ class OcrRealignResult {
         'dpi': dpi,
         'hasJpeg': applied,
         'zones': [for (final z in zones) z.toMap()],
+        if (toDeskewed != null) 'toDeskewed': toDeskewed,
+        if (toOriginal != null) 'toOriginal': toOriginal,
       };
 
   static OcrRealignResult? fromMap(Map<String, dynamic> m) {
@@ -433,6 +455,23 @@ class OcrRealignResult {
     final outputPageH = m['outputPageHeightPt'];
     final dpi = m['dpi'];
     final rawBytes = m['jpegBytes'];
+    List<double>? matrix(String field) {
+      final raw = m[field];
+      if (raw == null) return null;
+      if (raw is! List || raw.length != 6) return null;
+      final out = <double>[];
+      for (final v in raw) {
+        if (v is! num || !v.toDouble().isFinite) return null;
+        out.add(v.toDouble());
+      }
+      return out;
+    }
+    final toDeskewed = matrix('toDeskewed');
+    final toOriginal = matrix('toOriginal');
+    if ((m.containsKey('toDeskewed') && toDeskewed == null) ||
+        (m.containsKey('toOriginal') && toOriginal == null)) {
+      return null;
+    }
     if (applied is! bool ||
         status is! int ||
         !finite(angle) ||
@@ -499,6 +538,8 @@ class OcrRealignResult {
       dpi: dpi.toDouble(),
       zones: zones,
       jpegBytes: jpegBytes,
+      toDeskewed: toDeskewed,
+      toOriginal: toOriginal,
     );
   }
 }
@@ -546,7 +587,11 @@ abstract class OcrDeskewWorker {
 /// interface and the pool can fall back to [OcrPoolWorker.recognize].
 abstract class OcrPageWorker {
   Future<List<OcrWorkerWord>?> recognizePage(Uint8List jpeg,
-      {String? document, int? page, bool metrics = false});
+      {String? document,
+      int? page,
+      bool metrics = false,
+      double? pageWidthPt,
+      double? pageHeightPt});
 }
 
 /// The surface the pool of the lot 339 drives: the client of the

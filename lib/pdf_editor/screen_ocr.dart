@@ -72,7 +72,7 @@ extension _ScreenOcr on _PdfEditorScreenState {
         final size = _pageSizeOf(p);
         final asked = ocrRasterScale(size[0], size[1]);
         scales[p] = asked;
-        final jpeg = await client.renderJpeg(d.path, p, asked);
+        final jpeg = await client.renderJpeg(d.path, p, asked, annotations: false);
         if (jpeg == null) {
           /* lot 392: a page the render never answered means the
              models were never asked of it ( a copy absent from
@@ -85,7 +85,11 @@ extension _ScreenOcr on _PdfEditorScreenState {
         }
         rendered++;
         answers.add(MapEntry(p, ocr.recognizePage(jpeg,
-                document: d.name, page: p, metrics: kDebugMode)
+                document: d.name,
+                page: p,
+                metrics: kDebugMode,
+                pageWidthPt: size[0],
+                pageHeightPt: size[1])
             .then((words) {
           if (words == null || words.isEmpty) return words;
           /* lot 397: the scores of the page tell the story of the
@@ -317,6 +321,7 @@ extension _ScreenOcr on _PdfEditorScreenState {
       final progressView = ValueNotifier<OcrRealignProgressSnapshot>(tracker.snapshot);
       progress = progressView;
       final replacements = <int, List<dynamic>>{};
+      final realignedResults = <int, OcrRealignResult>{};
       final walk = OcrRealignWalk(
         pages: pages,
         pageSizeOf: _pageSizeOf,
@@ -363,6 +368,7 @@ extension _ScreenOcr on _PdfEditorScreenState {
             sha256.convert(jpeg).toString(),
             covered.contains(page),
           ];
+          realignedResults[page] = result;
         },
         cancelPool: ocr.cancelRealign,
         tracker: tracker,
@@ -414,7 +420,16 @@ extension _ScreenOcr on _PdfEditorScreenState {
             ocrWords: d.ocrWords,
           );
           for (final page in replacements.keys) {
-            d.ocrWords.remove(page);
+            final result = realignedResults[page];
+            final previous = d.ocrWords[page] ?? const <PageOcrWord>[];
+            final transformed = result == null
+                ? const <PageOcrWord>[]
+                : ocrRealignWords(previous, result);
+            if (transformed.isEmpty) {
+              d.ocrWords.remove(page);
+            } else {
+              d.ocrWords[page] = transformed;
+            }
           }
           /* The new temporary file is locked before the old handle leaves. */
           final newLock = FileWriteLock.acquire(tmp.path);

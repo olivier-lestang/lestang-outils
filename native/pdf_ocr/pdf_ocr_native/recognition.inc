@@ -105,12 +105,21 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
     std::vector<PdfoBox> boxes;
     const int detEnd = detectPage(rgb, w, h, det, detCtx, &boxes);
     if (detEnd != 0) return detEnd;
+    /* New callers provide the physical page geometry. In that mode the
+       planner adds the uncovered rectangles; legacy probes without geometry
+       keep the detection-only path while the real-page A/B is measured. */
+    std::vector<PdfoBox> recognitionBoxes;
+    if (gPageWidthPt > 0.0 && gPageHeightPt > 0.0) {
+      if (!coveragePlan(boxes, w, h, &recognitionBoxes)) return -2;
+    } else {
+      recognitionBoxes = boxes;
+    }
     /* every box answers its words */
     std::vector<PdfoWord> outWords;
     std::string text;
     std::vector<float> recFrame;
     std::vector<int> idx;
-    for (const PdfoBox& b : boxes) {
+    for (const PdfoBox& b : recognitionBoxes) {
       /* lot 442: the unclip of pdfo_boxes_from_map already grew the
          box by the distance the DB postprocess gives its polygon
          ( kDetUnclipRatio ), so the crop IS the box. The 40 % above

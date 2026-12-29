@@ -169,6 +169,16 @@ static int axisExtent(int size) {
 
 DetGrid detGrid(int w, int h) {
   DetGrid g;
+  /* A small physical page is read as ONE band. The decision uses the
+     current page dimensions in points, never the original document page or
+     the raster DPI. Other formats keep the measured area budget below. */
+  if (pageAreaBelow90PercentA5(gPageWidthPt, gPageHeightPt)) {
+    g.ex = w;
+    g.ey = h;
+    g.cols = 1;
+    g.rows = 1;
+    return g;
+  }
   const long budget = (long)gDetCap * (long)gDetCap;
   g.ex = axisExtent(w);
   g.ey = axisExtent(h);

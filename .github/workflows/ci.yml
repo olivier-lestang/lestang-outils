@@ -1834,7 +1834,9 @@ jobs:
           for sym in pdfo_dict_size pdfo_dict_entry pdfo_ctc_decode \
                      pdfo_step_confidence pdfo_boxes_from_map \
                      pdfo_split_band pdfo_prep_det pdfo_prep_rec \
-                     pdfo_recognize_rgb pdfo_last_error; do
+                     pdfo_recognize_rgb pdfo_last_error \
+                     pdfo_set_page_geometry pdfo_small_page_single_band \
+                     pdfo_plan_coverage_ex; do
             if ! x86_64-w64-mingw32-objdump -p pdfo_check.dll \
                 | grep -qE "[[:space:]]${sym}([[:space:]]|$)"; then
               echo "::error::the OCR core exports no ${sym}, DynamicLibrary.process() answers null ( PDFO_EXPORT )"
@@ -2215,7 +2217,7 @@ jobs:
           type native-msvc.txt
           set MISSING=
           setlocal enabledelayedexpansion
-          for %%S in (pdfo_dict_size pdfo_dict_entry pdfo_ctc_decode pdfo_step_confidence pdfo_boxes_from_map pdfo_split_band pdfo_prep_det pdfo_prep_rec pdfo_recognize_rgb pdfo_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
+          for %%S in (pdfo_dict_size pdfo_dict_entry pdfo_ctc_decode pdfo_step_confidence pdfo_boxes_from_map pdfo_split_band pdfo_prep_det pdfo_prep_rec pdfo_recognize_rgb pdfo_last_error pdfo_set_page_geometry pdfo_small_page_single_band pdfo_plan_coverage_ex) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           for %%S in (pdfo_set_page_timing_enabled pdfo_last_page_timing) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           for %%S in (pdfo_dict_size_ex pdfo_dict_entry_ex pdfo_ctc_decode_ex pdfo_step_confidence_ex pdfo_line_confidence_ex pdfo_boxes_from_map_ex pdfo_split_band_ex pdfo_prep_det_ex pdfo_prep_rec_ex pdfo_recognize_rgb_ex) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           for %%S in (pdfo_deskew_default_options pdfo_deskew_estimate_rgb_ex pdfo_deskew_cache_rgb_ex pdfo_deskew_transform_words pdfo_deskew_free pdfo_deskew_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S

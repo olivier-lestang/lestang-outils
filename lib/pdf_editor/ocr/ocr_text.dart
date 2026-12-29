@@ -150,7 +150,8 @@ List<OcrWorkerWord> ocrAssignLineIds(List<OcrWorkerWord> words) {
     final band = bands[lineId];
     final paragraphBreak = lineId == 0
         ? false
-        : _ocrParagraphBreakBetweenWorkerLines(bands[lineId - 1], band);
+        : _ocrParagraphBreakBetweenWorkerLines(
+            bands[lineId - 1], band, honorQuad: false);
     for (var lineIndex = 0; lineIndex < band.length; lineIndex++) {
       final w = band[lineIndex];
       out.add(OcrWorkerWord(
@@ -234,13 +235,16 @@ List<List<OcrWorkerWord>> _ocrIdentifiedWorkerLines(
 /// A blank taller than one printed line opens a real paragraph. Ordinary
 /// leading, including double spacing, stays inside the same paragraph.
 bool _ocrParagraphBreakBetweenWorkerLines(
-    List<OcrWorkerWord> previous, List<OcrWorkerWord> next) {
+    List<OcrWorkerWord> previous, List<OcrWorkerWord> next,
+    {bool honorQuad = true}) {
   final marked = next.first.paragraphBreakBefore;
   if (marked != null) return marked;
   /* An inverse-deskew quad no longer describes the OCR-space vertical
      spacing. Without the frozen marker, keep the historical line break
-     instead of reflowing text from restored coordinates. */
-  if (next.any((w) => w.quad != null)) return true;
+     instead of reflowing text from restored coordinates. Line assignment
+     before a forward transform opts out: its quads are the new OCR-space
+     geometry, not an inverse-transform artifact. */
+  if (honorQuad && next.any((w) => w.quad != null)) return true;
   var previousBottom = previous.first.y + previous.first.h;
   var nextTop = next.first.y;
   var height = (previous.first.h > next.first.h

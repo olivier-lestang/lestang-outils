@@ -40,7 +40,8 @@ import 'ocr_dict.dart' show loadRecDict;
 import 'ocr_engine.dart';
 import 'ocr_native.dart'
     show NativeOcrWord, OcrNativeInference, nativePageTiming,
-        nativeRecognizeWords, setNativeDetCap, setNativePageTimingEnabled;
+        nativeRecognizeWords, setNativeDetCap, setNativePageGeometry,
+        setNativePageTimingEnabled;
 import 'ocr_onnx.dart';
 import 'ocr_page_metrics.dart'
     show ocrDocumentLogName, ocrPageMetricsJson, ocrProviderLog, ocrVramLog;
