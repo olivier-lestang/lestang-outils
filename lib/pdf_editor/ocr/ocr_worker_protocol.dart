@@ -59,8 +59,18 @@ String ocrRequestPayloadName(String token, int id) =>
 Map<String, dynamic> ocrStartCmd() => {'cmd': 'start'};
 
 /// The recognize request: the image rides the sidecar of the id
-/// of the request, the answer carries the words of the page.
-Map<String, dynamic> ocrRecognizeCmd() => {'cmd': 'recognize'};
+/// of the request, the answer carries the words of the page. The optional
+/// page identity and metrics flag are diagnostic only; the old no-argument
+/// form remains valid for every existing caller.
+Map<String, dynamic> ocrRecognizeCmd(
+    {String? document, int? page, bool metrics = false}) {
+  return <String, dynamic>{
+    'cmd': 'recognize',
+    if (document != null) 'document': document,
+    if (page != null) 'page': page,
+    if (metrics) 'metrics': true,
+  };
+}
 
 /// The diagnostic comparison request: one JPEG sidecar is decoded once,
 /// then the RGB, 140-level gray and threshold-140 roads run in the same
@@ -530,6 +540,14 @@ abstract class OcrDeskewWorker {
   /// Stops native work by killing the confined worker. Completed answers are
   /// not revoked; the pool prevents any retry of a cancelled generation.
   Future<void> cancelRealign();
+}
+
+/// Optional page-aware surface implemented by the real client. Keeping it
+/// separate from [OcrPoolWorker] means existing scripted fakes keep their old
+/// interface and the pool can fall back to [OcrPoolWorker.recognize].
+abstract class OcrPageWorker {
+  Future<List<OcrWorkerWord>?> recognizePage(Uint8List jpeg,
+      {String? document, int? page, bool metrics = false});
 }
 
 /// The surface the pool of the lot 339 drives: the client of the

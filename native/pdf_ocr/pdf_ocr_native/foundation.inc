@@ -3,6 +3,48 @@
 // Textually included inside the anonymous namespace; not a standalone translation unit.
 // Keep the original statement order when editing this fragment.
 
+/* Optional thread-local page timing. The guard is inactive during normal
+   recognition, so the production path keeps its original statement order and
+   pays only one predictable branch per instrumented stage. */
+using PdfoPageClock = std::chrono::steady_clock;
+thread_local bool gPageTimingEnabled = false;
+thread_local bool gPageTimingHasPage = false;
+thread_local PdfoPageTiming gPageTiming = {};
+
+long long pdfoPageElapsedUs(PdfoPageClock::time_point started) {
+  return std::chrono::duration_cast<std::chrono::microseconds>(
+             PdfoPageClock::now() - started)
+      .count();
+}
+
+void pdfoPageTimingReset() {
+  gPageTiming = PdfoPageTiming();
+  gPageTiming.status = -1;
+  gPageTimingHasPage = true;
+}
+
+struct PdfoPageTimingGuard {
+  PdfoPageClock::time_point started;
+  bool active;
+  PdfoPageTimingGuard()
+      : started(PdfoPageClock::now()), active(gPageTimingEnabled) {
+    if (active) pdfoPageTimingReset();
+  }
+  ~PdfoPageTimingGuard() {
+    if (active) gPageTiming.totalUs = pdfoPageElapsedUs(started);
+  }
+};
+
+struct PdfoStageTimer {
+  long long PdfoPageTiming::*field;
+  PdfoPageClock::time_point started;
+  explicit PdfoStageTimer(long long PdfoPageTiming::*target)
+      : field(target), started(PdfoPageClock::now()) {}
+  ~PdfoStageTimer() {
+    if (gPageTimingEnabled) gPageTiming.*field += pdfoPageElapsedUs(started);
+  }
+};
+
 /* the constants of ppocrv6.dart, the yml configs of the pinned
    PP-OCRv6 small models */
 /* lot 476: the cap of ONE inference of the detector, 1568 pixels by

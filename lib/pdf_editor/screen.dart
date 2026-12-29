@@ -20,7 +20,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart' show compute, kIsWeb;
+import 'package:flutter/foundation.dart' show compute, kDebugMode, kIsWeb;
 import 'package:flutter/services.dart'
     show HardwareKeyboard, KeyEvent, KeyDownEvent, rootBundle;
 import 'package:flutter/material.dart';

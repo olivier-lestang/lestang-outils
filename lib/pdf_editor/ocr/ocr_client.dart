@@ -23,6 +23,7 @@ import 'package:lestang_outils/core/os_sandbox/sandbox_lifecycle.dart'
     show markSandboxAlive;
 import 'package:lestang_outils/core/workers.dart' show AppWorkers;
 
+import 'ocr_page_metrics.dart' show ocrPageMetricsJson;
 import 'ocr_realign_plan.dart' show kRealignJpegQuality;
 import 'ocr_winml_config.dart'
     show ocrProductionAbMemoryOverrideAllowed;
@@ -52,7 +53,7 @@ const Duration kOcrBenchmarkCallTimeout = Duration(minutes: 30);
 /// but keeps its own timeout and error channel.
 const Duration kOcrProductionAbCallTimeout = Duration(minutes: 30);
 
-class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
+class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker, OcrPageWorker {
   OcrWorkerClient._(this.process, this.workDir, this.token,
       {this.memoryMb}) {
     Directory('$workDir/in').createSync(recursive: true);
@@ -497,6 +498,72 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker {
     _schedule();
     try {
       final res = await c.future.timeout(kOcrCallTimeout);
+      if (res['ok'] != true) {
+        final rawError = res['error'];
+        final error = rawError == null || rawError.toString().isEmpty
+            ? 'refused'
+            : rawError.toString();
+        _lastRecognizeError = error;
+        designDebugLog('ocr worker: recognize refused: $error');
+        return null;
+      }
+      final words = res['words'];
+      if (words is! List) {
+        _lastRecognizeError = 'malformed response';
+        designDebugLog(
+            'ocr worker: recognize refused: malformed response');
+        return null;
+      }
+      final out = <OcrWorkerWord>[];
+      for (final w in words) {
+        if (w is Map<String, dynamic>) {
+          final one = OcrWorkerWord.fromMap(w);
+          if (one != null) out.add(one);
+        }
+      }
+      return out;
+    } catch (e) {
+      _lastRecognizeError = '$e';
+      designDebugLog('ocr worker: recognize failed ( timeout of '
+          'the mute worker or dead worker ): $e');
+      return null;
+    }
+  }
+
+  /// Page-aware variant used by the editor for per-page debug metrics.
+  /// Recognizes the words of one page image ( the JPEG bytes the
+  /// render worker answered ), null when the worker refuses, dies
+  /// or stays mute: the caller answers its honest dialog.
+  @override
+  Future<List<OcrWorkerWord>?> recognizePage(Uint8List jpeg,
+      {String? document, int? page, bool metrics = false}) async {
+    _lastRecognizeError = null;
+    if (_dead) {
+      _lastRecognizeError = 'worker died';
+      return null;
+    }
+    final id = ++_id;
+    final r = ocrRecognizeCmd(
+        document: document, page: page, metrics: metrics);
+    r['id'] = id;
+    r['token'] = token;
+    r['v'] = channelProtocolVersion;
+    /* the image lands in its sidecar BEFORE the request that
+       names it, the worker never reads a half written jpeg */
+    File('$workDir/in/${ocrRequestPayloadName(token, id)}')
+        .writeAsBytesSync(jpeg);
+    final c = Completer<Map<String, dynamic>>();
+    _pending[id] = c;
+    File('$workDir/in/${requestFileName(token, id)}')
+        .writeAsStringSync(encodeRequest(r));
+    _schedule();
+    try {
+      final res = await c.future.timeout(kOcrCallTimeout);
+      final rawMetrics = res['metrics'];
+      if (metrics && rawMetrics is Map<String, dynamic>) {
+        designDebugLog('ocr page metrics '
+            '${ocrPageMetricsJson(rawMetrics)}');
+      }
       if (res['ok'] != true) {
         final rawError = res['error'];
         final error = rawError == null || rawError.toString().isEmpty

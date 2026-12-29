@@ -84,7 +84,9 @@ extension _ScreenOcr on _PdfEditorScreenState {
           continue;
         }
         rendered++;
-        answers.add(MapEntry(p, ocr.recognize(jpeg).then((words) {
+        answers.add(MapEntry(p, ocr.recognizePage(jpeg,
+                document: d.name, page: p, metrics: kDebugMode)
+            .then((words) {
           if (words == null || words.isEmpty) return words;
           /* lot 397: the scores of the page tell the story of the
              cut: a clean print answers 0.9+, a crop the head
