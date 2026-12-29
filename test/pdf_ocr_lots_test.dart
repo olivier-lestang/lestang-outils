@@ -2220,7 +2220,7 @@ void main() {
         expect(probe, contains('final scale = asked;'),
             reason: 'lot 610: the measure maps its layer and its boxes through '
                 'the asked scale, the pool renders it as it is ( ADR 0018 )');
-        expect(probe, contains('client.renderJpeg(cfg.doc, page, asked);'),
+        expect(probe, contains('client.renderJpeg(cfg.doc, page, asked, annotations: false);'),
             reason: 'lot 610: the probe asks the pool the scale it measures, '
                 'nothing lightens the ask on the road anymore');
         final pool =
@@ -2990,7 +2990,7 @@ void main() {
       test('the probe writes the client cause into the JSONL note', () {
         final probe =
             File('lib/pdf_editor/ocr/ocr_probe.dart').readAsStringSync();
-        final callAt = probe.indexOf('words = await worker.recognize(jpeg);');
+        final callAt = probe.indexOf('words = await worker.recognizePage(jpeg, page: page, pageWidthPt: width, pageHeightPt: height);');
         final noteAt = probe.indexOf(
             'note = ocrProbeRecognizeNote(worker.lastRecognizeError);');
         expect(callAt >= 0, isTrue);
