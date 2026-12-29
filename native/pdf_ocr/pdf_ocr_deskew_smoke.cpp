@@ -125,48 +125,6 @@ static void testConsensus() {
                     PDFO_DESKEW_OK);
   checkNear(__LINE__, out.angleDeg, 1.10, 1e-12,
             "inverse-variance weighted mean");
-
-  emptyZones(zones);
-  for (int i = 0; i < 6; ++i) zones[i] = zone(i / 2, i % 2, 0.20, 0.001);
-  PDFO_DESKEW_CHECK(pdfo_deskew::consensus(zones, 6, options, &out) ==
-                    PDFO_DESKEW_OK);
-  checkNear(__LINE__, out.angleDeg, 0.0, 1e-12, "deadband zeroes angle");
-  checkNear(__LINE__, out.correctionDeg, 0.0, 1e-12,
-            "deadband zeroes correction");
-
-  emptyZones(zones);
-  for (int i = 0; i < 6; ++i) zones[i] = zone(i / 2, i % 2, 0.30, 0.001);
-  PDFO_DESKEW_CHECK(pdfo_deskew::consensus(zones, 6, options, &out) ==
-                    PDFO_DESKEW_OK);
-  checkNear(__LINE__, out.angleDeg, 0.0, 1e-12,
-            "positive deadband boundary is inclusive");
-  checkNear(__LINE__, out.correctionDeg, 0.0, 1e-12,
-            "positive deadband boundary has no correction");
-
-  emptyZones(zones);
-  for (int i = 0; i < 6; ++i) zones[i] = zone(i / 2, i % 2, 0.304, 0.001);
-  PDFO_DESKEW_CHECK(pdfo_deskew::consensus(zones, 6, options, &out) ==
-                    PDFO_DESKEW_OK);
-  checkNear(__LINE__, out.angleDeg, 0.0, 1e-12,
-            "rounded angle enters the same deadband");
-  checkNear(__LINE__, out.correctionDeg, 0.0, 1e-12,
-            "rounded correction enters the same deadband");
-
-  emptyZones(zones);
-  for (int i = 0; i < 6; ++i) zones[i] = zone(i / 2, i % 2, -0.30, 0.001);
-  PDFO_DESKEW_CHECK(pdfo_deskew::consensus(zones, 6, options, &out) ==
-                    PDFO_DESKEW_OK);
-  checkNear(__LINE__, out.angleDeg, 0.0, 1e-12,
-            "negative deadband boundary is inclusive");
-
-  emptyZones(zones);
-  for (int i = 0; i < 6; ++i) zones[i] = zone(i / 2, i % 2, 0.31, 0.001);
-  PDFO_DESKEW_CHECK(pdfo_deskew::consensus(zones, 6, options, &out) ==
-                    PDFO_DESKEW_OK);
-  checkNear(__LINE__, out.angleDeg, 0.31, 1e-12,
-            "angle outside deadband is retained");
-  checkNear(__LINE__, out.correctionDeg, -0.31, 1e-12,
-            "angle outside deadband is corrected");
 }
 
 static void setPixel(std::vector<unsigned char>* page, int width, int height,
@@ -209,8 +167,7 @@ static void checkSyntheticAngle(double angleDeg) {
   PDFO_DESKEW_CHECK(out.validZones >= 3);
   PDFO_DESKEW_CHECK(out.inlierZones >= 3);
   PDFO_DESKEW_CHECK(out.angleEvaluations >= 96);
-  /* Central stage plus both outer stages, when the fallback is needed. */
-  PDFO_DESKEW_CHECK(out.angleEvaluations <= 576);
+  PDFO_DESKEW_CHECK(out.angleEvaluations <= 192);
   PDFO_DESKEW_CHECK(out.analysisWidth == width);
   PDFO_DESKEW_CHECK(out.analysisHeight == height);
 }
@@ -218,8 +175,6 @@ static void checkSyntheticAngle(double angleDeg) {
 static void testSyntheticPages() {
   checkSyntheticAngle(1.2);
   checkSyntheticAngle(-1.7);
-  checkSyntheticAngle(10.0);
-  checkSyntheticAngle(-10.0);
 
   const int width = 720;
   const int height = 960;
@@ -343,17 +298,6 @@ static void testFFI() {
                         &result) == PDFO_DESKEW_OK);
   PDFO_DESKEW_CHECK(result.status == PDFO_DESKEW_OK);
   checkNear(__LINE__, result.angleDeg, 1.2, 0.25, "FFI synthetic angle");
-  checkNear(__LINE__, result.angleDeg,
-            std::round(result.angleDeg * 100.0) / 100.0, 1e-12,
-            "FFI angle uses two decimals");
-  checkNear(__LINE__, result.correctionDeg,
-            std::round(result.correctionDeg * 100.0) / 100.0, 1e-12,
-            "FFI correction uses two decimals");
-  for (int i = 0; i < 6; ++i) {
-    checkNear(__LINE__, result.zoneAngleDeg[i],
-              std::round(result.zoneAngleDeg[i] * 100.0) / 100.0, 1e-12,
-              "FFI zone angle uses two decimals");
-  }
   PDFO_DESKEW_CHECK(result.angleEvaluations >= 96);
   PDFO_DESKEW_CHECK(std::strlen(pdfo_deskew_last_error()) == 0);
 

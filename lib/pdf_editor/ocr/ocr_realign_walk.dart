@@ -159,8 +159,8 @@ class OcrRealignWalk {
         if (result.applied) _applied++;
         _log('v2 realign page $pageId: status ${result.status}, '
             'applied ${result.applied}, angle '
-            '${result.angleDeg.toStringAsFixed(2)}, correction '
-            '${result.correctionDeg.toStringAsFixed(2)}, '
+            '${result.angleDeg.toStringAsFixed(3)}, correction '
+            '${result.correctionDeg.toStringAsFixed(3)}, '
             'zones ${result.inlierZones}/${result.validZones}, '
             'jpeg ${result.jpegBytes?.length ?? 0}');
       }

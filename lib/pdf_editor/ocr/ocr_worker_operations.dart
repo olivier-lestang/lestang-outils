@@ -129,115 +129,36 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
       stages['rgbConversionMs'] = conversionWatch.elapsedMilliseconds;
       snapshot('rgb');
 
-      DeskewPageCache? deskewCache;
-      DeskewNative? deskew;
-      final deskewInfo = <String, dynamic>{'status': 'unavailable'};
+      /* Zero clears a previous page when the request has no geometry. */
+      final geometrySet = setNativePageGeometry(
+          pageWidthPt ?? 0, pageHeightPt ?? 0);
+      final timingEnabled =
+          metricsRequested && setNativePageTimingEnabled(true);
+      final nativeWatch = Stopwatch()..start();
       try {
-        var recognitionRgb = rgb;
-        var recognitionWidth = pageImage.width;
-        var recognitionHeight = pageImage.height;
-
-        /* Deskew is a page transform, not a silent zero-degree fallback.
-           DeskewEstimate.canApply owns the inclusive +/-0.3 degree deadband,
-           shared with the native consensus, so both layers make the same
-           correction decision. */
-        final deskewWatch = Stopwatch()..start();
-        deskew = nativeDeskew();
-        if (deskew != null) {
-          try {
-            final estimate = deskew.estimate(
-                rgb, pageImage.width, pageImage.height);
-            final apply = estimate.canApply;
-            deskewInfo
-              ..['status'] = estimate.status
-              ..['angleDeg'] = estimate.angleDeg
-              ..['correctionDeg'] = estimate.correctionDeg
-              ..['applied'] = apply
-              ..['validZones'] = estimate.validZones
-              ..['inlierZones'] = estimate.inlierZones;
-            if (apply) {
-              final created = deskew.createCache(
-                  rgb, pageImage.width, pageImage.height,
-                  estimate.correctionDeg);
-              deskewCache = created;
-              recognitionRgb = created.rgb;
-              recognitionWidth = created.width;
-              recognitionHeight = created.height;
-            }
-          } catch (e) {
-            /* A deskew failure never prevents the ordinary OCR walk. */
-            deskewCache?.dispose();
-            deskewCache = null;
-            recognitionRgb = rgb;
-            recognitionWidth = pageImage.width;
-            recognitionHeight = pageImage.height;
-            deskewInfo
-              ..['status'] = 'error'
-              ..['applied'] = false
-              ..['error'] = e.toString();
-            wlog('ocr deskew fallback id=$id: $e');
-          }
-        }
-        stages['deskewMs'] = deskewWatch.elapsedMilliseconds;
-        snapshot('deskew');
-
-        final deskewAngle = deskewInfo['angleDeg'];
-        final deskewAngleText = deskewAngle is num
-            ? deskewAngle.toDouble().toStringAsFixed(2)
-            : 'unavailable';
-        wlog('ocr page id=$id deskew=${deskewInfo['status']} '
-            'angle=$deskewAngleText');
-
-        /* Zero clears a previous page when the request has no geometry.
-           The planner classifies the physical PDF page, never the expanded
-           deskewed raster, so the original points stay unchanged. */
-        final geometrySet = setNativePageGeometry(
-            pageWidthPt ?? 0, pageHeightPt ?? 0);
-        final timingEnabled =
-            metricsRequested && setNativePageTimingEnabled(true);
-        final nativeWatch = Stopwatch()..start();
-        try {
-          final res = await engine!.recognizeRgb(
-              recognitionRgb, recognitionWidth, recognitionHeight);
-          stages['nativeRecognitionMs'] = nativeWatch.elapsedMilliseconds;
-          if (timingEnabled) nativeTiming = nativePageTiming();
-          var words = <OcrWorkerWord>[
+        final res = await engine!.recognizeRgb(
+            rgb, pageImage.width, pageImage.height);
+        stages['nativeRecognitionMs'] = nativeWatch.elapsedMilliseconds;
+        if (timingEnabled) nativeTiming = nativePageTiming();
+        wordCount = res.words.length;
+        return <String, dynamic>{
+          'ok': true,
+          'words': <Map<String, dynamic>>[
             for (final w in res.words)
               OcrWorkerWord(w.text, w.score, w.box.x, w.box.y, w.box.w,
-                  w.box.h)
-          ];
-          words = ocrAssignLineIds(words);
-          final currentCache = deskewCache;
-          if (currentCache != null) {
-            final nativeForTransform = <NativeOcrWord>[
-              for (final word in words)
-                (text: word.text, score: word.score, x: word.x, y: word.y,
-                    w: word.w, h: word.h),
-            ];
-            final quads = deskew!.transformWords(
-                nativeForTransform, currentCache.toOriginal);
-            words = ocrRestoreDeskewedWords(words, quads);
-          }
-          wordCount = words.length;
-          return <String, dynamic>{
-            'ok': true,
-            'words': <Map<String, dynamic>>[
-              for (final w in words) w.toMap(),
-            ],
-            'deskew': deskewInfo,
-          };
-        } catch (e) {
-          stages['nativeRecognitionMs'] = nativeWatch.elapsedMilliseconds;
-          if (timingEnabled) nativeTiming = nativePageTiming();
-          rethrow;
-        } finally {
-          if (geometrySet) setNativePageGeometry(0, 0);
-          if (timingEnabled) setNativePageTimingEnabled(false);
-          if (metricsRequested) vramAfter = readVram();
-          snapshot('native');
-        }
+                      w.box.h)
+                  .toMap(),
+          ],
+        };
+      } catch (e) {
+        stages['nativeRecognitionMs'] = nativeWatch.elapsedMilliseconds;
+        if (timingEnabled) nativeTiming = nativePageTiming();
+        rethrow;
       } finally {
-        deskewCache?.dispose();
+        if (geometrySet) setNativePageGeometry(0, 0);
+        if (timingEnabled) setNativePageTimingEnabled(false);
+        if (metricsRequested) vramAfter = readVram();
+        snapshot('native');
       }
     }
 
@@ -964,15 +885,14 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
       final estimate = native.estimate(rgb, page.width, page.height, options);
       progress('estimate', 0.25);
       mark('estimate status=${estimate.status} '
-          'angle=${estimate.angleDeg.toStringAsFixed(2)} '
-          'correction=${estimate.correctionDeg.toStringAsFixed(2)} '
+          'angle=${estimate.angleDeg} correction=${estimate.correctionDeg} '
           'validZones=${estimate.validZones} '
           'inlierZones=${estimate.inlierZones} '
           'evaluations=${estimate.angleEvaluations}');
       for (var i = 0; i < estimate.zones.length; i++) {
         final z = estimate.zones[i];
         wlog('realign id=$id zone=$i valid=${z.valid} inlier=${z.inlier} '
-            'lines=${z.lineCount} angle=${z.angleDeg.toStringAsFixed(2)} '
+            'lines=${z.lineCount} angle=${z.angleDeg} '
             'variance=${z.varianceDeg2} weight=${z.weight} score=${z.score}');
       }
 

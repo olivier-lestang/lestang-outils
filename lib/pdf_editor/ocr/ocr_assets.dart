@@ -72,6 +72,26 @@ const ocrBenchmarkFp16RecFile = ocrGpuFp16RecFile;
    variants, and no pin may name a file the package no longer
    carries. */
 
+/* Lot 620: the PP-DocLayout-S layout model, the community ONNX
+   export m92/pp-doclayout-s-onnx ( Apache-2.0 ), verified for
+   parity against the Paddle graph on the 9 pages of PDF Tests:
+   identical counts and labels at the 0.3 and 0.5 thresholds, mean
+   IoU 0.9999996. Two graph inputs, image and scale_factor, so the
+   session walks runMulti of ocr_ort.dart. The native core does the
+   geometry, this pin only guarantees the bytes of the model. */
+const ocrLayoutFile = OcrPinnedFile(
+    'assets/ocr/ppdoclayout_s.onnx',
+    4917852,
+    '5e1c67a1624fcb6073762f7b0f1950144e21b97e7bb74312b41849c961e8ea96');
+
+/// The official inference config of the layout model: the 480 x 480
+/// stretch, the ImageNet normalization and the 23 labels in their
+/// order. The native module quotes it, the pin freezes it.
+const ocrLayoutConfigFile = OcrPinnedFile(
+    'assets/ocr/ppdoclayout_s.yml',
+    1579,
+    '6f690098c438214c67822239a568f0bc2bbe97a8f02fba93e492d4f2c47523c3');
+
 /// One script pack beyond the base bundle: its own recognition
 /// model, its own dictionary, the languages it answers for.
 class OcrPack {
@@ -164,6 +184,8 @@ List<OcrPinnedFile> get ocrAllPinnedFiles => <OcrPinnedFile>[
       ocrBaseDictFile,
       ocrGpuFp16DetFile,
       ocrGpuFp16RecFile,
+      ocrLayoutFile,
+      ocrLayoutConfigFile,
       for (final p in ocrPacks) ...[p.model, p.dict],
     ];
 

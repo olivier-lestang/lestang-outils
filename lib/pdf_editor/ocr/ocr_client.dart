@@ -866,9 +866,8 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker, OcrPageWorker {
         return null;
       }
       designDebugLog('ocr worker: realign id=$id applied=${result.applied} '
-          'status=${result.status} '
-          'angle=${result.angleDeg.toStringAsFixed(2)} '
-          'correction=${result.correctionDeg.toStringAsFixed(2)} '
+          'status=${result.status} angle=${result.angleDeg} '
+          'correction=${result.correctionDeg} '
           'jpeg=${result.jpegBytes?.length ?? 0}');
       return result;
     } on TimeoutException {

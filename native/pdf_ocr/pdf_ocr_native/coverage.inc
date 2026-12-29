@@ -189,23 +189,6 @@ static bool coverageNormalizeBox(const PdfoBox& source, int w, int h,
   return true;
 }
 
-/* Pad only the vertical ink interval used to plan horizontal bands.
-   lot 626: a band keeps kInkMarginPx white rows around the detected
-   ink whenever the page offers them, so recognition never reads a
-   line glued to the top or the bottom of its crop. The original boxes
-   stay untouched for the column detection and the memory subdivision,
-   and the padding is clamped to the raster so the partition remains
-   exact. */
-static PdfoBox coveragePadInkBox(const PdfoBox& box, int h) {
-  PdfoBox padded = box;
-  const long long y0 = std::max(0LL, (long long)box.y - kInkMarginPx);
-  const long long y1 = std::min(
-      (long long)h, (long long)box.y + box.h + kInkMarginPx);
-  padded.y = (int)y0;
-  padded.h = (int)(y1 - y0);
-  return padded;
-}
-
 /* A boundary inside a detected box is not allowed: recognition must
    not cut a printed line in two. Boundaries in a white gap are safe.
    The event sweep keeps this linear after sorting, even for a dense
@@ -343,100 +326,11 @@ static void coverageColumnBounds(const std::vector<PdfoBox>& boxes, int w,
 
 const size_t kCoverageMaxRectangles = 100000;
 
-/* Project the boxes crossing the rectangle onto the cut axis. A cut
-   through one of these intervals would slice a detected ink box in two,
-   which is forbidden: a printed line must stay in a single crop. */
-static void coverageBlockedIntervals(
-    const std::vector<PdfoBox>& boxes, int x0, int y0, int x1, int y1,
-    bool splitX, std::vector<std::pair<int, int> >* blocked) {
-  blocked->clear();
-  for (size_t i = 0; i < boxes.size(); ++i) {
-    const PdfoBox& box = boxes[i];
-    int a = 0;
-    int b = 0;
-    if (splitX) {
-      if (box.y >= y1 || box.y + box.h <= y0) continue;
-      a = std::max(x0, box.x);
-      b = std::min(x1, box.x + box.w);
-    } else {
-      if (box.x >= x1 || box.x + box.w <= x0) continue;
-      a = std::max(y0, box.y);
-      b = std::min(y1, box.y + box.h);
-    }
-    if (b > a) blocked->push_back(std::make_pair(a, b));
-  }
-  std::sort(blocked->begin(), blocked->end());
-}
-
-/* Cut at the middle of the largest free interval. With requireMargin,
-   the interval must offer kInkMarginPx blank pixels on each side of the
-   cut, so the crop keeps a white border around its ink. Without it, any
-   blank interval qualifies: the cut still never crosses a box, the
-   margin is simply bounded by the available white. Overlapping blocked
-   intervals are skipped through the running cursor. */
-static bool coverageCutPosition(
-    int start, int end, const std::vector<std::pair<int, int> >& blocked,
-    bool requireMargin, int* position) {
-  if (!position || end - start < 2) return false;
-  const int minLength = requireMargin ? 2 * kInkMarginPx : 1;
-  int bestPosition = -1;
-  int bestLength = 0;
-  int cursor = start;
-  for (size_t i = 0; i <= blocked.size(); ++i) {
-    const int gapEnd = i < blocked.size() ? blocked[i].first : end;
-    if (gapEnd > cursor) {
-      const int length = gapEnd - cursor;
-      if (length >= minLength) {
-        const int candidate = cursor + length / 2;
-        if (candidate > cursor && candidate < gapEnd &&
-            length > bestLength) {
-          bestLength = length;
-          bestPosition = candidate;
-        }
-      }
-    }
-    if (i < blocked.size()) {
-      cursor = std::max(cursor, blocked[i].second);
-    }
-  }
-  if (bestPosition < 0) return false;
-  *position = bestPosition;
-  return true;
-}
-
-/* Choose a subdivision cut that never crosses ink. The preferred axis
-   is tried first, then the other one; each axis first looks for a cut
-   with the full white margin, then for any blank gap. */
-static bool coverageSubdivisionCut(int x0, int y0, int x1, int y1,
-                                   bool splitX,
-                                   const std::vector<PdfoBox>& boxes,
-                                   bool* outSplitX, int* outCut) {
-  for (int attempt = 0; attempt < 2; ++attempt) {
-    const bool axisX = attempt == 0 ? splitX : !splitX;
-    const int start = axisX ? x0 : y0;
-    const int end = axisX ? x1 : y1;
-    if (end - start < 2) continue;
-    std::vector<std::pair<int, int> > blocked;
-    coverageBlockedIntervals(boxes, x0, y0, x1, y1, axisX, &blocked);
-    for (int pass = 0; pass < 2; ++pass) {
-      int cut = -1;
-      if (coverageCutPosition(start, end, blocked, pass == 0, &cut)) {
-        *outSplitX = axisX;
-        *outCut = cut;
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 /* Keep one recognition rectangle inside the detector area budget and
    inside the model side limit. Horizontal subdivision is preferred for
    ordinary pages so a printed line keeps its full width whenever the
-   memory guard allows it. Every cut lies in a white gap between the
-   original boxes, never inside a detected line. */
+   memory guard allows it. */
 static bool coverageAppendSubdivided(int x0, int y0, int x1, int y1,
-                                     const std::vector<PdfoBox>& boxes,
                                      std::vector<PdfoBox>* out) {
   if (!out || x1 <= x0 || y1 <= y0 || out->size() >= kCoverageMaxRectangles) {
     return false;
@@ -456,33 +350,22 @@ static bool coverageAppendSubdivided(int x0, int y0, int x1, int y1,
   }
   /* Otherwise split the height first: recognition reads horizontal
      lines and a full-width crop is more useful than a narrow one. */
-  bool cutAxisX = splitX;
-  int cut = -1;
-  if (!coverageSubdivisionCut(x0, y0, x1, y1, splitX, boxes, &cutAxisX,
-                              &cut)) {
-    /* Last resort when the boxes touch with no blank pixel left on
-       either axis: keep the historical midpoint cut so the page plan
-       still completes instead of dropping the page. */
-    cutAxisX = splitX;
-    if (cutAxisX && x1 - x0 > 1) {
-      cut = x0 + (x1 - x0) / 2;
-    } else if (!cutAxisX && y1 - y0 > 1) {
-      cut = y0 + (y1 - y0) / 2;
-    } else if (x1 - x0 > 1) {
-      cutAxisX = true;
-      cut = x0 + (x1 - x0) / 2;
-    } else if (y1 - y0 > 1) {
-      cut = y0 + (y1 - y0) / 2;
-    } else {
-      return false;
-    }
+  if (!splitX && y1 - y0 > 1) {
+    const int mid = y0 + (y1 - y0) / 2;
+    return coverageAppendSubdivided(x0, y0, x1, mid, out) &&
+           coverageAppendSubdivided(x0, mid, x1, y1, out);
   }
-  if (cutAxisX) {
-    return coverageAppendSubdivided(x0, y0, cut, y1, boxes, out) &&
-           coverageAppendSubdivided(cut, y0, x1, y1, boxes, out);
+  if (x1 - x0 > 1) {
+    const int mid = x0 + (x1 - x0) / 2;
+    return coverageAppendSubdivided(x0, y0, mid, y1, out) &&
+           coverageAppendSubdivided(mid, y0, x1, y1, out);
   }
-  return coverageAppendSubdivided(x0, y0, x1, cut, boxes, out) &&
-         coverageAppendSubdivided(x0, cut, x1, y1, boxes, out);
+  if (y1 - y0 > 1) {
+    const int mid = y0 + (y1 - y0) / 2;
+    return coverageAppendSubdivided(x0, y0, x1, mid, out) &&
+           coverageAppendSubdivided(x0, mid, x1, y1, out);
+  }
+  return false;
 }
 
 /* Processed-page planner. The legacy planner remains the compatibility
@@ -496,13 +379,9 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
   out->clear();
   const bool singleBand = pageAreaBelow90PercentA5(gPageWidthPt, gPageHeightPt);
   std::vector<PdfoBox> detected;
-  std::vector<PdfoBox> bandBoxes;
   for (const PdfoBox& source : input) {
     PdfoBox box;
-    if (coverageNormalizeBox(source, w, h, &box)) {
-      detected.push_back(box);
-      bandBoxes.push_back(coveragePadInkBox(box, h));
-    }
+    if (coverageNormalizeBox(source, w, h, &box)) detected.push_back(box);
   }
   std::vector<CoverageBand> bands;
   if (singleBand) {
@@ -518,9 +397,10 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
       if (band.y1 > band.y0) bands.push_back(band);
     }
   } else {
-    bands = coverageSafeBands(bandBoxes, h);
-    const int target = coverageDesiredBandCount(w, h);
-    coverageMergeBands(&bands, std::min(target, (int)bands.size()));
+    bands = coverageSafeBands(detected, h);
+    const int target = std::min(coverageDesiredBandCount(w, h),
+                                (int)bands.size());
+    coverageMergeBands(&bands, target);
   }
   std::vector<std::pair<int, int> > columns;
   if (singleBand) {
@@ -535,7 +415,7 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
     for (const std::pair<int, int>& column : columns) {
       for (const CoverageBand& band : bands) {
         if (!coverageAppendSubdivided(column.first, band.y0, column.second,
-                                      band.y1, detected, out)) {
+                                      band.y1, out)) {
           out->clear();
           return false;
         }
@@ -545,7 +425,7 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
     for (const CoverageBand& band : bands) {
       for (const std::pair<int, int>& column : columns) {
         if (!coverageAppendSubdivided(column.first, band.y0, column.second,
-                                      band.y1, detected, out)) {
+                                      band.y1, out)) {
           out->clear();
           return false;
         }
@@ -571,8 +451,7 @@ PDFO_EXPORT int pdfo_plan_coverage_ex(int w, int h, const PdfoBox* boxes,
     std::vector<PdfoBox> input;
     if (boxCount > 0) input.assign(boxes, boxes + boxCount);
     std::vector<PdfoBox> plan;
-    if (!coveragePlan(input, w, h, &plan) ||
-        plan.size() > (size_t)INT_MAX) {
+    if (!coveragePlan(input, w, h, &plan) || plan.size() > (size_t)INT_MAX) {
       return -2;
     }
     const int needed = (int)plan.size();
