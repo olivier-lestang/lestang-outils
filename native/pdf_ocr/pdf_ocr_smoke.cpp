@@ -187,14 +187,14 @@ static void testRealignWords() {
   PDFO_CHECK(placed == 2);
   PDFO_CHECK(out[0].sourceIndex == 0);
   PDFO_CHECK(out[1].sourceIndex == 2);
-  pdfo_check_near(__LINE__, out[0].x, 77.0, 1e-9, "realign x");
-  pdfo_check_near(__LINE__, out[0].y, 154.0, 1e-9, "realign y");
-  pdfo_check_near(__LINE__, out[0].w, 72.0, 1e-9, "realign w");
-  pdfo_check_near(__LINE__, out[0].h, 36.0, 1e-9, "realign h");
-  pdfo_check_near(__LINE__, out[0].quad[0], 77.0, 1e-9, "realign quad x0");
-  pdfo_check_near(__LINE__, out[0].quad[1], 154.0, 1e-9, "realign quad y0");
-  pdfo_check_near(__LINE__, out[0].quad[4], 149.0, 1e-9, "realign quad x2");
-  pdfo_check_near(__LINE__, out[0].quad[5], 190.0, 1e-9, "realign quad y2");
+  pdfo_check_near(__LINE__, out[0].x, 77.0, "realign x");
+  pdfo_check_near(__LINE__, out[0].y, 154.0, "realign y");
+  pdfo_check_near(__LINE__, out[0].w, 72.0, "realign w");
+  pdfo_check_near(__LINE__, out[0].h, 36.0, "realign h");
+  pdfo_check_near(__LINE__, out[0].quad[0], 77.0, "realign quad x0");
+  pdfo_check_near(__LINE__, out[0].quad[1], 154.0, "realign quad y0");
+  pdfo_check_near(__LINE__, out[0].quad[4], 149.0, "realign quad x2");
+  pdfo_check_near(__LINE__, out[0].quad[5], 190.0, "realign quad y2");
   PDFO_CHECK(pdf_realign::transformWords(geometry, translate, words, 3, out, 2) ==
              PDF_REALIGN_SHORT_BUFFER);
   PdfRealignGeometry bad = geometry;
@@ -210,7 +210,7 @@ static void testRealignWords() {
              PDF_REALIGN_OK);
   PDFO_CHECK(outCount == 1);
   PDFO_CHECK(cOut[0].sourceIndex == 0);
-  pdfo_check_near(__LINE__, cOut[0].x, 77.0, 1e-9, "C ABI realign x");
+  pdfo_check_near(__LINE__, cOut[0].x, 77.0, "C ABI realign x");
 }
 
 int main() {
