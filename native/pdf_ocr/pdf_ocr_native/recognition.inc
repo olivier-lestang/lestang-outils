@@ -186,8 +186,8 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
           int code = 0;
           {
             PdfoStageTimer timer(&PdfoPageTiming::recognitionInferenceUs);
-            code = rec(recCtx, recFrame.data(), recW, kRecHeight, &logits,
-                       &logitsLength, &steps, &classes, &trace);
+            code = rec(recCtx, recFrame.data(), recW, kRecHeight,
+                               &logits, &logitsLength, &steps, &classes, &trace);
           }
           if (gPageTimingEnabled) {
             gPageTiming.recognitionFrames++;
