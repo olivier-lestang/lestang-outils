@@ -71,8 +71,7 @@ $expectedModified = @(
     ' M test/misc_lots_test.dart',
     ' M test/pdf_crypt_lots_test.dart',
     ' M test/pdf_lots_test.dart',
-    ' M test/pdf_ocr_lots_test.dart',
-    ' D LOT-618-GIT.bat'
+    ' M test/pdf_ocr_lots_test.dart'
 )
 $expectedUntracked = @(
     '?? LOT-620-GIT.bat',
@@ -95,7 +94,6 @@ $requiredPaths = @(
     'test/pdf_crypt_lots_test.dart',
     'test/pdf_lots_test.dart',
     'test/pdf_ocr_lots_test.dart',
-    'LOT-618-GIT.bat',
     'LOT-620-GIT.bat',
     'assets/ocr/ppdoclayout_s.onnx',
     'assets/ocr/ppdoclayout_s.yml',
@@ -263,7 +261,6 @@ $lotPaths = @(
     'test/pdf_crypt_lots_test.dart',
     'test/pdf_lots_test.dart',
     'test/pdf_ocr_lots_test.dart',
-    'LOT-618-GIT.bat',
     'LOT-620-GIT.bat'
 )
 git add -A -- $lotPaths
