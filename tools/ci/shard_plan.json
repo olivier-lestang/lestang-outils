@@ -73,6 +73,7 @@
     "pdf_chrome_test.dart",
     "worker_test.dart",
     "pdf_worker_protocol_test.dart",
+    "pdf_units_test.dart",
     "prefs_test.dart",
     "editor_launcher_test.dart",
     "pdf_image_test.dart",
