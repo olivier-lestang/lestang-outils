@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-619.
+    # The ceiling of the living comment is 311-620.
     branches:
       - main
       - pdf-162
@@ -803,6 +803,18 @@ jobs:
           if [ "$rc" -eq 0 ]; then
             timeout 180 ./pdfo_deskew_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
+          # lot 620: the layout geometry, its checked FFI and the
+          # deterministic inference fake run without onnxruntime.
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O1 -Wall -Wextra \
+              native/pdf_ocr/pdf_ocr_layout.cpp \
+              native/pdf_ocr/pdf_ocr_layout_ex.cpp \
+              native/pdf_ocr/pdf_ocr_layout_smoke.cpp \
+              -o pdfo_layout_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            timeout 180 ./pdfo_layout_smoke >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
           # lot 527: the vendored libwebp answers WebP. The third party
           # sources compile as C with gcc: no -Wall of ours rides the
           # vendor, and no WEBP_HAVE_* or WEBP_USE_* define rides the
@@ -877,6 +889,13 @@ jobs:
           # lot 512: the native image conversion core: the magic bytes,
           # the JPEG segment walk with the trailing bytes after the EOI,
           # the bomb guards and the conversion plan answer their smoke.
+          # lot 532: miniz is compiled as C, never as C++, then linked
+          # into the same smoke as the core.
+          if [ "$rc" -eq 0 ]; then
+            gcc -std=c99 -O1 -Wall -Wextra \
+              -c native/image_convert/internal/imgc_miniz.c \
+              -o imgc_miniz.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
           if [ "$rc" -eq 0 ]; then
             g++ -std=c++17 -O1 -Wall -Wextra \
               -I native/image_convert/vendor/libwebp \
@@ -895,6 +914,7 @@ jobs:
               native/image_convert/internal/imgc_codec_avif.cpp \
               native/image_convert/internal/imgc_codec_jxl.cpp \
               native/image_convert/internal/imgc_stb.cpp \
+              imgc_miniz.o \
               native/image_convert/image_convert_smoke.cpp \
               webp_obj/*.o \
               avif_obj/*.o \
@@ -1261,6 +1281,20 @@ jobs:
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
               timeout 180 ./pdfo_deskew_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
+          # lot 620: the layout smoke also walks the sanitizers, the
+          # cubic window and the rectangle subtraction included.
+          if [ "$rc" -eq 0 ]; then
+            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+              -fno-omit-frame-pointer -Wall -Wextra \
+              native/pdf_ocr/pdf_ocr_layout.cpp \
+              native/pdf_ocr/pdf_ocr_layout_ex.cpp \
+              native/pdf_ocr/pdf_ocr_layout_smoke.cpp \
+              -o pdfo_layout_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              timeout 180 ./pdfo_layout_san >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
           # lot 512: the segment walk and the dimension reads of the
           # image core walk offsets a hostile file derives: the probe
           # smoke runs under the sanitizers too.
@@ -1331,6 +1365,12 @@ jobs:
             cmake --build jxl_san_build --parallel 2 --target jxl >> native.txt 2>&1 || rc=1
           fi
           if [ "$rc" -eq 0 ]; then
+            gcc -std=c99 -O1 -g -fsanitize=address,undefined \
+              -fno-omit-frame-pointer -Wall -Wextra \
+              -c native/image_convert/internal/imgc_miniz.c \
+              -o imgc_miniz_san.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
             g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
               -fno-omit-frame-pointer -Wall -Wextra \
               -I native/image_convert/vendor/libwebp \
@@ -1349,6 +1389,7 @@ jobs:
               native/image_convert/internal/imgc_codec_avif.cpp \
               native/image_convert/internal/imgc_codec_jxl.cpp \
               native/image_convert/internal/imgc_stb.cpp \
+              imgc_miniz_san.o \
               native/image_convert/image_convert_smoke.cpp \
               webp_san_obj/*.o \
               avif_san_obj/*.o \
@@ -1720,6 +1761,16 @@ jobs:
               -c native/image_convert/internal/imgc_stb.cpp \
               -o imgc_stb_win.o >> native.txt 2>&1 && rc=0 || rc=$?
           fi
+          if [ "$rc" -eq 0 ]; then
+            i686-w64-mingw32-gcc -std=c99 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_miniz.c \
+              -o imgc_miniz_win32.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-gcc -std=c99 -Wall -Wextra -DNOMINMAX \
+              -c native/image_convert/internal/imgc_miniz.c \
+              -o imgc_miniz_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
           # lot 527: the WebP codec unit answers both Windows word
           # sizes too. The -c compile reads only the headers of the
           # vendor, the objects of the library never link here.
@@ -1907,6 +1958,7 @@ jobs:
               native/image_convert/internal/imgc_codec_avif.cpp \
               native/image_convert/internal/imgc_codec_jxl.cpp \
               native/image_convert/internal/imgc_stb.cpp \
+              imgc_miniz_win.o \
               webp_win_obj/*.o \
               avif_win_obj/*.o \
               yuv_win_obj/*.o \
@@ -1919,7 +1971,7 @@ jobs:
               jxl_win_build/third_party/brotli/libbrotlicommon.a \
               -o imgc_check.dll >> native.txt 2>&1 && rc=0 || rc=$?
           fi
-          for sym in imgc_probe imgc_decode_rgb imgc_convert imgc_convert_plan imgc_encode_rgb imgc_encode_rgb_plan imgc_resize_plan imgc_resize_rgb imgc_last_error; do
+          for sym in imgc_probe imgc_decode_rgb imgc_convert imgc_convert_plan imgc_encode_rgb imgc_encode_rgb_plan imgc_inject_jpeg_metadata imgc_inject_png_metadata imgc_resize_plan imgc_resize_rgb imgc_last_error; do
             if ! x86_64-w64-mingw32-objdump -p imgc_check.dll \
                 | grep -qE "[[:space:]]${sym}([[:space:]]|$)"; then
               echo "::error::the image core exports no ${sym}, DynamicLibrary.process() answers null ( IMGC_EXPORT )"
@@ -2128,6 +2180,14 @@ jobs:
           if errorlevel 1 exit /b 1
           pdfo_deskew_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
+          echo ===== the layout core and its smoke, cl /W4 >> native-msvc.txt
+          cl /nologo /std:c++17 /EHsc /W4 /DNOMINMAX ^
+            native\pdf_ocr\pdf_ocr_layout.cpp ^
+            native\pdf_ocr\pdf_ocr_layout_ex.cpp ^
+            native\pdf_ocr\pdf_ocr_layout_smoke.cpp /Fe:pdfo_layout_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          pdfo_layout_smoke.exe >> native-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
           type native-msvc.txt
       - name: Prove the export table of the OCR core with dumpbin
         shell: cmd
@@ -2138,7 +2198,9 @@ jobs:
             native\pdf_ocr\pdf_ocr_ex.cpp ^
             native\pdf_ocr\pdf_ocr_deskew.cpp ^
             native\pdf_ocr\pdf_ocr_deskew_cache.cpp ^
-            native\pdf_ocr\pdf_ocr_deskew_ex.cpp /Fe:pdfo_check.dll >> native-msvc.txt 2>&1
+            native\pdf_ocr\pdf_ocr_deskew_ex.cpp ^
+            native\pdf_ocr\pdf_ocr_layout.cpp ^
+            native\pdf_ocr\pdf_ocr_layout_ex.cpp /Fe:pdfo_check.dll >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           echo ===== dumpbin /exports pdfo_check.dll >> native-msvc.txt
           dumpbin /exports pdfo_check.dll >> native-msvc.txt 2>&1
@@ -2149,6 +2211,7 @@ jobs:
           for %%S in (pdfo_dict_size pdfo_dict_entry pdfo_ctc_decode pdfo_step_confidence pdfo_boxes_from_map pdfo_split_band pdfo_prep_det pdfo_prep_rec pdfo_recognize_rgb pdfo_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           for %%S in (pdfo_dict_size_ex pdfo_dict_entry_ex pdfo_ctc_decode_ex pdfo_step_confidence_ex pdfo_line_confidence_ex pdfo_boxes_from_map_ex pdfo_split_band_ex pdfo_prep_det_ex pdfo_prep_rec_ex pdfo_recognize_rgb_ex) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           for %%S in (pdfo_deskew_default_options pdfo_deskew_estimate_rgb_ex pdfo_deskew_cache_rgb_ex pdfo_deskew_transform_words pdfo_deskew_free pdfo_deskew_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
+          for %%S in (pdfo_layout_default_options pdfo_layout_preprocess_rgb pdfo_layout_parse_boxes pdfo_layout_plan_bands pdfo_layout_owner_of_point pdfo_layout_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           if defined MISSING (
             echo ::error::the export table of the DLL misses these names, DynamicLibrary.process would answer null:!MISSING!
             exit /b 1
@@ -2500,7 +2563,9 @@ jobs:
             echo ===== what the jxl_build really answers >> native-msvc-image.txt
             dir /s /b jxl_build\*.lib >> native-msvc-image.txt 2>&1
           )
-          echo ===== the image core and its smoke, cl /W4 /WX >> native-msvc-image.txt
+          echo ===== miniz compiled as C, then the image core and its smoke >> native-msvc-image.txt
+          cl /nologo /W4 /WX /DNOMINMAX /c native\image_convert\internal\imgc_miniz.c /Fo:imgc_miniz.obj >> native-msvc-image.txt 2>&1
+          if errorlevel 1 exit /b 1
           cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX /DJXL_STATIC_DEFINE ^
             /I native\image_convert\vendor\libwebp ^
             /I native\image_convert\vendor\libavif\include ^
@@ -2518,6 +2583,7 @@ jobs:
             native\image_convert\internal\imgc_codec_avif.cpp ^
             native\image_convert\internal\imgc_codec_jxl.cpp ^
             native\image_convert\internal\imgc_stb.cpp ^
+            imgc_miniz.obj ^
             native\image_convert\image_convert_smoke.cpp @webp.rsp @avif.rsp @yuv.rsp libaom.lib jxl_build\lib\jxl.lib jxl_build\lib\jxl_cms.lib jxl_build\third_party\highway\hwy.lib jxl_build\third_party\brotli\brotlienc.lib jxl_build\third_party\brotli\brotlidec.lib jxl_build\third_party\brotli\brotlicommon.lib /Fe:imgc_smoke.exe >> native-msvc-image.txt 2>&1
           if errorlevel 1 exit /b 1
           imgc_smoke.exe >> native-msvc-image.txt 2>&1
@@ -2543,7 +2609,7 @@ jobs:
             native\image_convert\internal\imgc_codec_webp.cpp ^
             native\image_convert\internal\imgc_codec_avif.cpp ^
             native\image_convert\internal\imgc_codec_jxl.cpp ^
-            native\image_convert\internal\imgc_stb.cpp @webp.rsp @avif.rsp @yuv.rsp libaom.lib jxl_build\lib\jxl.lib jxl_build\lib\jxl_cms.lib jxl_build\third_party\highway\hwy.lib jxl_build\third_party\brotli\brotlienc.lib jxl_build\third_party\brotli\brotlidec.lib jxl_build\third_party\brotli\brotlicommon.lib /Fe:imgc_check.dll >> native-msvc-image.txt 2>&1
+            native\image_convert\internal\imgc_stb.cpp imgc_miniz.obj @webp.rsp @avif.rsp @yuv.rsp libaom.lib jxl_build\lib\jxl.lib jxl_build\lib\jxl_cms.lib jxl_build\third_party\highway\hwy.lib jxl_build\third_party\brotli\brotlienc.lib jxl_build\third_party\brotli\brotlidec.lib jxl_build\third_party\brotli\brotlicommon.lib /Fe:imgc_check.dll >> native-msvc-image.txt 2>&1
           if errorlevel 1 exit /b 1
           echo ===== dumpbin /exports imgc_check.dll >> native-msvc-image.txt
           dumpbin /exports imgc_check.dll >> native-msvc-image.txt 2>&1
@@ -2551,7 +2617,7 @@ jobs:
           type native-msvc-image.txt
           set MISSING=
           setlocal enabledelayedexpansion
-          for %%S in (imgc_probe imgc_decode_rgb imgc_convert imgc_convert_plan imgc_encode_rgb imgc_encode_rgb_plan imgc_resize_plan imgc_resize_rgb imgc_last_error) do @findstr /C:"%%S" native-msvc-image.txt > nul || set MISSING=!MISSING! %%S
+          for %%S in (imgc_probe imgc_decode_rgb imgc_convert imgc_convert_plan imgc_encode_rgb imgc_encode_rgb_plan imgc_inject_jpeg_metadata imgc_inject_png_metadata imgc_resize_plan imgc_resize_rgb imgc_last_error) do @findstr /C:"%%S" native-msvc-image.txt > nul || set MISSING=!MISSING! %%S
           if defined MISSING (
             echo ::error::the export table of the DLL misses these names, DynamicLibrary.process would answer null:!MISSING!
             exit /b 1
@@ -2942,6 +3008,8 @@ jobs:
               -I native/image_convert/vendor/libavif/include \
             "$f" >> clang.txt 2>&1 || rc=1
           done
+          clang -std=c99 -Wall -Wextra -fsyntax-only \
+            native/image_convert/internal/imgc_miniz.c >> clang.txt 2>&1 || rc=1
           tail -40 clang.txt
           # the refusal of the dialect becomes a public annotation
           # of the run, nobody downloads the logs
@@ -3008,6 +3076,11 @@ jobs:
             rc=1
           fi
           if [ "$rc" -eq 0 ]; then
+            clang -std=c99 -O1 -Wall -Wextra \
+              -c native/image_convert/internal/imgc_miniz.c \
+              -o imgc_miniz_mac.o >> native-worker-self-test.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
             clang++ -std=c++17 -O1 -Wall -Wextra \
               -DIMGC_WITH_WEBP=0 -DIMGC_WITH_AVIF=0 -DIMGC_WITH_JXL=0 \
               native/worker/main.cpp native/worker/job.cpp \
@@ -3024,6 +3097,7 @@ jobs:
               native/image_convert/internal/imgc_plan.cpp \
               native/image_convert/internal/imgc_resample.cpp \
               native/image_convert/internal/imgc_stb.cpp \
+              imgc_miniz_mac.o \
               -o native_worker_self_test >> native-worker-self-test.txt 2>&1 && rc=0 || rc=$?
           fi
           if [ "$rc" -eq 0 ]; then
