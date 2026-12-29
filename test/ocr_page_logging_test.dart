@@ -61,6 +61,15 @@ void main() {
       expect(vram['local']['usageBytes'], 123);
     });
 
+    test('interactive recognition reads the sidecar in the input directory', () {
+      final operations =
+          File('lib/pdf_editor/ocr/ocr_worker_operations.dart')
+              .readAsStringSync();
+      expect(operations,
+          contains(r"File('${inDir.path}/${ocrRequestPayloadName(token, id)}')"));
+      expect(operations, isNot(contains(r'$inDir.path/')));
+    });
+
     test('the native timing API and Dart binding stay paired', () {
       final header =
           File('native/pdf_ocr/pdf_ocr_native.h').readAsStringSync();
