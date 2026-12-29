@@ -4047,7 +4047,7 @@ void main() {
         const side = 1000.0;
         final ordinary = ocrRasterScale(side, side);
         final asked = ocrRealignRasterScale(side, side);
-        const angle = 5.0 * math.pi / 180.0;
+        const angle = 15.0 * math.pi / 180.0;
         final expandedLong = side * (math.cos(angle) + math.sin(angle));
         expect(asked, lessThan(ordinary));
         expect(asked * expandedLong, closeTo(kRealignMaxSide, 1e-6));
@@ -4058,7 +4058,7 @@ void main() {
         const factor = 1.25;
         final asked = ocrRealignRasterScale(side, side,
             renderScaleFactor: factor);
-        const angle = 5.0 * math.pi / 180.0;
+        const angle = 15.0 * math.pi / 180.0;
         final expandedLong = side * (math.cos(angle) + math.sin(angle));
         expect(asked * factor * expandedLong,
             closeTo(kRealignMaxSide, 1e-6));
@@ -5048,6 +5048,54 @@ void main() {
         await tester.pumpAndSettle();
         expect(answered, 60);
       });
+  });
+
+  group('Lot 625', () {
+    DeskewEstimate estimateWithCorrection(double correction) {
+      return DeskewEstimate(
+        status: deskewStatusOk,
+        validZones: 6,
+        inlierZones: 6,
+        analysisWidth: 100,
+        analysisHeight: 100,
+        angleEvaluations: 0,
+        angleDeg: -correction,
+        correctionDeg: correction,
+        varianceDeg2: 0.001,
+        dispersionDeg: 0.0,
+        inlierWeightRatio: 1.0,
+        zones: const <DeskewZone>[],
+      );
+    }
+
+    test('the inclusive deadband is shared by native and Dart', () {
+      expect(estimateWithCorrection(0.20).canApply, isFalse);
+      expect(estimateWithCorrection(0.30).canApply, isFalse);
+      expect(estimateWithCorrection(-0.30).canApply, isFalse);
+      expect(estimateWithCorrection(0.31).canApply, isTrue);
+      expect(estimateWithCorrection(-0.31).canApply, isTrue);
+    });
+
+    test('a refused native estimate is never applied by the worker', () {
+      final estimate = DeskewEstimate(
+        status: 4,
+        validZones: 2,
+        inlierZones: 0,
+        analysisWidth: 100,
+        analysisHeight: 100,
+        angleEvaluations: 10,
+        angleDeg: 10.0,
+        correctionDeg: -10.0,
+        varianceDeg2: 0.0,
+        dispersionDeg: 0.0,
+        inlierWeightRatio: 0.0,
+        zones: const <DeskewZone>[],
+      );
+      expect(estimate.canApply, isFalse);
+      final worker = File('lib/pdf_editor/ocr/ocr_worker_operations.dart')
+          .readAsStringSync();
+      expect(worker, contains('final apply = estimate.canApply;'));
+    });
   });
 }
 

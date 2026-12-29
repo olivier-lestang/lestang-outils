@@ -69,7 +69,7 @@ double ocrRasterScale(double widthPt, double heightPt) {
 /// multiplier already applied by the render client; the returned value is the
 /// scale to ASK, so callers still map words through asked * factor.
 double ocrRealignRasterScale(double widthPt, double heightPt,
-    {double renderScaleFactor = 1.0, double maxAngleDeg = 5.0}) {
+    {double renderScaleFactor = 1.0, double maxAngleDeg = 15.0}) {
   final ordinary = ocrRasterScale(widthPt, heightPt);
   if (!(widthPt > 0) ||
       !(heightPt > 0) ||

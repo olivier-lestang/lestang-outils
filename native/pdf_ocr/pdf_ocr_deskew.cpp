@@ -14,6 +14,12 @@ namespace {
 const double kPi = 3.141592653589793238462643383279502884;
 const double kEpsilon = 1e-9;
 
+/* Lot 625: fast central search first, then two outer half-ranges. */
+const double kCentralMinAngleDeg = -5.0;
+const double kCentralMaxAngleDeg = 5.0;
+const double kOuterMinAngleDeg = -15.0;
+const double kOuterMaxAngleDeg = 15.0;
+
 struct Rect {
   int x = 0;
   int y = 0;
@@ -49,6 +55,14 @@ double degrees(double radiansValue) { return radiansValue * 180.0 / kPi; }
 bool nearlyEqual(double a, double b) {
   const double scale = std::max(1.0, std::max(std::fabs(a), std::fabs(b)));
   return std::fabs(a - b) <= 1e-12 * scale;
+}
+
+double medianValue(std::vector<double> values) {
+  if (values.empty()) return 0.0;
+  std::sort(values.begin(), values.end());
+  const std::size_t middle = values.size() / 2;
+  if (values.size() % 2 != 0) return values[middle];
+  return (values[middle - 1] + values[middle]) * 0.5;
 }
 
 bool addSize(std::size_t a, std::size_t b, std::size_t* out) {
@@ -292,6 +306,7 @@ bool fitPeak(const std::vector<EdgePoint>& points, const Workspace& workspace,
 bool estimateZone(const std::vector<EdgePoint>& points,
                   const Options& options, std::size_t maxBins,
                   Workspace* workspace, Zone* zone, int* evaluations,
+                  bool minBoundaryIsLimit, bool maxBoundaryIsLimit,
                   bool* outOfRange, bool* unstable) {
   if (points.size() < 3) return true;
   std::vector<double> coarse;
@@ -307,8 +322,10 @@ bool estimateZone(const std::vector<EdgePoint>& points,
     ++(*evaluations);
     considerAngle(coarse[i], score, &bestCoarse, &bestCoarseScore);
   }
-  if (nearlyEqual(bestCoarse, options.minAngleDeg) ||
-      nearlyEqual(bestCoarse, options.maxAngleDeg)) {
+  const bool coarseAtMin = nearlyEqual(bestCoarse, options.minAngleDeg);
+  const bool coarseAtMax = nearlyEqual(bestCoarse, options.maxAngleDeg);
+  if ((coarseAtMin && minBoundaryIsLimit) ||
+      (coarseAtMax && maxBoundaryIsLimit)) {
     *outOfRange = true;
     zone->score = bestCoarseScore;
     return true;
@@ -334,8 +351,10 @@ bool estimateZone(const std::vector<EdgePoint>& points,
     zone->score = bestFineScore;
     return true;
   }
-  if (nearlyEqual(bestFine, options.minAngleDeg) ||
-      nearlyEqual(bestFine, options.maxAngleDeg)) {
+  const bool fineAtMin = nearlyEqual(bestFine, options.minAngleDeg);
+  const bool fineAtMax = nearlyEqual(bestFine, options.maxAngleDeg);
+  if ((fineAtMin && minBoundaryIsLimit) ||
+      (fineAtMax && maxBoundaryIsLimit)) {
     *outOfRange = true;
     zone->score = bestFineScore;
     return true;
@@ -354,25 +373,61 @@ bool estimateZone(const std::vector<EdgePoint>& points,
   zone->score = bestFineScore;
   if (lines.empty()) return true;
 
-  /* Every independent line counts once. Raw bottom-edge pixel votes decide
-     where to look, but they do not give a long table line six times the
-     weight of a short text line in the page consensus. */
+  /* A single bad line must not pull a whole zone away from the page.
+     Start with the median, estimate MAD, and keep a strict majority of
+     line angles around it. The tolerance has a 2*fineStep floor and a
+     coarseStep ceiling: a large MAD must not turn two conflicting
+     clusters into one accepted average. */
+  std::vector<double> lineAngles;
+  lineAngles.reserve(lines.size());
+  for (std::size_t i = 0; i < lines.size(); ++i) {
+    lineAngles.push_back(lines[i].angleDeg);
+  }
+  const double median = medianValue(lineAngles);
+  std::vector<double> absoluteDeviations;
+  absoluteDeviations.reserve(lines.size());
+  for (std::size_t i = 0; i < lines.size(); ++i) {
+    absoluteDeviations.push_back(std::fabs(lines[i].angleDeg - median));
+  }
+  const double mad = medianValue(absoluteDeviations);
+  const double robustSigma = 1.4826 * mad;
+  const double tolerance = std::min(
+      options.coarseStepDeg,
+      std::max(2.0 * options.fineStepDeg, 3.0 * robustSigma));
+  std::vector<double> inlierAngles;
+  inlierAngles.reserve(lines.size());
+  for (std::size_t i = 0; i < lines.size(); ++i) {
+    if (std::fabs(lines[i].angleDeg - median) <= tolerance + kEpsilon) {
+      inlierAngles.push_back(lines[i].angleDeg);
+    }
+  }
+  const std::size_t strictMajority = lines.size() / 2 + 1;
+  if (inlierAngles.size() < strictMajority) {
+    *unstable = true;
+    return true;
+  }
+
+  /* Every retained independent line counts once. Raw bottom-edge pixel
+     votes decide where to look, but do not give a long table line six
+     times the weight of a short text line in the page consensus. */
   double mean = 0.0;
-  for (std::size_t i = 0; i < lines.size(); ++i) mean += lines[i].angleDeg;
-  mean /= static_cast<double>(lines.size());
+  for (std::size_t i = 0; i < inlierAngles.size(); ++i) {
+    mean += inlierAngles[i];
+  }
+  mean /= static_cast<double>(inlierAngles.size());
   double sampleVariance = 0.0;
-  if (lines.size() > 1) {
-    for (std::size_t i = 0; i < lines.size(); ++i) {
-      const double delta = lines[i].angleDeg - mean;
+  if (inlierAngles.size() > 1) {
+    for (std::size_t i = 0; i < inlierAngles.size(); ++i) {
+      const double delta = inlierAngles[i] - mean;
       sampleVariance += delta * delta;
     }
-    sampleVariance /= static_cast<double>(lines.size() - 1);
+    sampleVariance /= static_cast<double>(inlierAngles.size() - 1);
   }
   const double quantizationVariance =
       options.fineStepDeg * options.fineStepDeg / 12.0;
   const double zoneVariance =
       (sampleVariance + quantizationVariance) /
-      static_cast<double>(lines.size());
+      static_cast<double>(inlierAngles.size());
   if (!(zoneVariance > 0.0) || !std::isfinite(zoneVariance)) return false;
   zone->valid = 1;
   zone->lineCount = static_cast<int>(lines.size());
@@ -467,6 +522,69 @@ bool spatialGradient(const Candidate& candidate, const Zone* zones,
   return false;
 }
 
+bool betterEstimate(const Estimate& candidate, const Estimate& current) {
+  if (candidate.inlierZones != current.inlierZones) {
+    return candidate.inlierZones > current.inlierZones;
+  }
+  if (!nearlyEqual(candidate.inlierWeightRatio, current.inlierWeightRatio)) {
+    return candidate.inlierWeightRatio > current.inlierWeightRatio;
+  }
+  if (!nearlyEqual(candidate.dispersionDeg, current.dispersionDeg)) {
+    return candidate.dispersionDeg < current.dispersionDeg;
+  }
+  if (candidate.validZones != current.validZones) {
+    return candidate.validZones > current.validZones;
+  }
+  return std::fabs(candidate.angleDeg) < std::fabs(current.angleDeg);
+}
+
+/* Reuse the grayscale-derived edge points for every search stage. */
+bool estimateFromPoints(const std::vector<EdgePoint>* points,
+                        const Options& options, std::size_t maxBins,
+                        Workspace* workspace, int analysisWidth,
+                        int analysisHeight, bool minBoundaryIsLimit,
+                        bool maxBoundaryIsLimit, Estimate* out) {
+  if (!points || !workspace || !out) return false;
+  *out = Estimate();
+  for (int row = 0; row < 3; ++row) {
+    for (int column = 0; column < 2; ++column) {
+      Zone& zone = out->zones[row * 2 + column];
+      zone.row = row;
+      zone.column = column;
+    }
+  }
+  out->analysisWidth = analysisWidth;
+  out->analysisHeight = analysisHeight;
+  bool outOfRange = false;
+  bool unstable = false;
+  for (int i = 0; i < kZoneCount; ++i) {
+    if (!estimateZone(points[i], options, maxBins, workspace, &out->zones[i],
+                      &out->angleEvaluations, minBoundaryIsLimit,
+                      maxBoundaryIsLimit, &outOfRange, &unstable)) {
+      return false;
+    }
+  }
+  for (int i = 0; i < kZoneCount; ++i) {
+    if (out->zones[i].valid == 1) ++out->validZones;
+  }
+  if (outOfRange) {
+    out->status = PDFO_DESKEW_ANGLE_OUT_OF_RANGE;
+    return true;
+  }
+  if (unstable) {
+    out->status = PDFO_DESKEW_UNSTABLE_ESTIMATE;
+    return true;
+  }
+  Estimate combined;
+  const int status = consensus(out->zones, kZoneCount, options, &combined);
+  combined.analysisWidth = analysisWidth;
+  combined.analysisHeight = analysisHeight;
+  combined.angleEvaluations = out->angleEvaluations;
+  combined.status = status;
+  *out = combined;
+  return true;
+}
+
 }  // namespace
 
 Options defaultOptions() { return Options(); }
@@ -477,7 +595,8 @@ bool validOptions(const Options& options) {
       !std::isfinite(options.coarseStepDeg) ||
       !std::isfinite(options.fineStepDeg) ||
       !std::isfinite(options.marginFraction) ||
-      !std::isfinite(options.consensusToleranceDeg)) {
+      !std::isfinite(options.consensusToleranceDeg) ||
+      !std::isfinite(options.correctionDeadbandDeg)) {
     return false;
   }
   if (options.minAngleDeg <= -89.0 || options.maxAngleDeg >= 89.0 ||
@@ -486,6 +605,8 @@ bool validOptions(const Options& options) {
       options.fineStepDeg > options.coarseStepDeg ||
       options.marginFraction < 0.0 || options.marginFraction >= 0.45 ||
       options.consensusToleranceDeg < 0.0 ||
+      options.correctionDeadbandDeg < 0.0 ||
+      options.correctionDeadbandDeg >= 89.0 ||
       options.luminanceThreshold < 0 || options.luminanceThreshold > 255 ||
       options.analysisMaxSide < 64 || options.minInlierZones < 2 ||
       options.minInlierZones > kZoneCount || options.maxAnalysisBytes == 0) {
@@ -616,7 +737,8 @@ int consensus(const Zone* zones, int zoneCount, const Options& options,
     return result.status;
   }
   result.status = PDFO_DESKEW_OK;
-  if (std::fabs(result.angleDeg) < options.fineStepDeg * 0.5) {
+  /* The deadband is inclusive: +/-0.3 degrees is already aligned. */
+  if (std::fabs(result.angleDeg) <= options.correctionDeadbandDeg) {
     result.angleDeg = 0.0;
     result.correctionDeg = 0.0;
   }
@@ -740,33 +862,63 @@ Estimate estimateRgb(const unsigned char* rgb, int width, int height,
     workspace.projected.reserve(maxReserve);
     workspace.pointBins.reserve(maxReserve);
     workspace.histogram.reserve(maxBins);
-    bool outOfRange = false;
-    bool unstable = false;
-    for (int i = 0; i < kZoneCount; ++i) {
-      if (!estimateZone(points[i], options, maxBins, &workspace, &out.zones[i],
-                        &out.angleEvaluations, &outOfRange, &unstable)) {
-        out.status = PDFO_DESKEW_MEMORY_LIMIT;
-        return out;
-      }
-    }
-    for (int i = 0; i < kZoneCount; ++i) {
-      if (out.zones[i].valid == 1) ++out.validZones;
-    }
-    if (outOfRange) {
-      out.status = PDFO_DESKEW_ANGLE_OUT_OF_RANGE;
+
+    Estimate central;
+    if (!estimateFromPoints(points, options, maxBins, &workspace,
+                            analysisWidth, analysisHeight, true, true,
+                            &central)) {
+      out.status = PDFO_DESKEW_MEMORY_LIMIT;
+      out.angleEvaluations = central.angleEvaluations;
       return out;
     }
-    if (unstable) {
-      out.status = PDFO_DESKEW_UNSTABLE_ESTIMATE;
-      return out;
+    const bool isCentralRange =
+        nearlyEqual(options.minAngleDeg, kCentralMinAngleDeg) &&
+        nearlyEqual(options.maxAngleDeg, kCentralMaxAngleDeg);
+    if (!isCentralRange ||
+        (central.status != PDFO_DESKEW_ANGLE_OUT_OF_RANGE &&
+         central.status != PDFO_DESKEW_UNSTABLE_ESTIMATE)) {
+      return central;
     }
-    Estimate combined;
-    const int status = consensus(out.zones, kZoneCount, options, &combined);
-    combined.analysisWidth = analysisWidth;
-    combined.analysisHeight = analysisHeight;
-    combined.angleEvaluations = out.angleEvaluations;
-    combined.status = status;
-    return combined;
+
+    /* The shared +/-5 degree boundary belongs to both outer ranges. Only
+       the outer +/-15 degree boundaries are hard limits. */
+    Options leftOptions = options;
+    leftOptions.minAngleDeg = kOuterMinAngleDeg;
+    leftOptions.maxAngleDeg = kCentralMinAngleDeg;
+    Estimate left;
+    if (!estimateFromPoints(points, leftOptions, maxBins, &workspace,
+                            analysisWidth, analysisHeight, true, false,
+                            &left)) {
+      left.status = PDFO_DESKEW_MEMORY_LIMIT;
+      left.angleEvaluations += central.angleEvaluations;
+      return left;
+    }
+    Options rightOptions = options;
+    rightOptions.minAngleDeg = kCentralMaxAngleDeg;
+    rightOptions.maxAngleDeg = kOuterMaxAngleDeg;
+    Estimate right;
+    if (!estimateFromPoints(points, rightOptions, maxBins, &workspace,
+                            analysisWidth, analysisHeight, false, true,
+                            &right)) {
+      right.status = PDFO_DESKEW_MEMORY_LIMIT;
+      right.angleEvaluations += central.angleEvaluations + left.angleEvaluations;
+      return right;
+    }
+
+    Estimate selected = central;
+    bool haveOuter = false;
+    if (left.status == PDFO_DESKEW_OK) {
+      selected = left;
+      haveOuter = true;
+    }
+    if (right.status == PDFO_DESKEW_OK &&
+        (!haveOuter || betterEstimate(right, selected))) {
+      selected = right;
+      haveOuter = true;
+    }
+    selected.angleEvaluations =
+        central.angleEvaluations + left.angleEvaluations + right.angleEvaluations;
+    return selected;
   } catch (const std::bad_alloc&) {
     out.status = PDFO_DESKEW_MEMORY_LIMIT;
     return out;

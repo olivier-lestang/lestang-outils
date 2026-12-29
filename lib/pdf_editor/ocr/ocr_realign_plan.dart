@@ -25,10 +25,10 @@ const int kRealignMaxCacheBytes = 64 * 1024 * 1024;
 /// At most four confined native deskew calls run at once.
 const int kRealignMaxNativeCalls = 4;
 
-/// Lot 523: the widest correction the default deskew grid can answer
-/// ( the maxAngleDeg of the core options ): the direct DCT road checks
+/// Lot 625: the widest correction the two-stage deskew search can answer
+/// (the outer fallback reaches +/-15 degrees): the direct DCT road checks
 /// its worst-case expanded cache against it.
-const double kRealignMaxCorrectionDeg = 5.0;
+const double kRealignMaxCorrectionDeg = 15.0;
 
 /// Lot 523: the direct DCT road of a page whose embedded scan answers
 /// the pixels itself. The image must read like the page ( the worker
