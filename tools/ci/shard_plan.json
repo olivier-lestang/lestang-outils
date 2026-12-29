@@ -31,8 +31,6 @@
   "2": [
     "pdf_ocr_lots_test.dart",
     "ocr_page_logging_test.dart",
-    "ocr_page_geometry_test.dart",
-    "ocr_realign_words_test.dart",
     "net_test.dart",
     "os_sandbox_test.dart",
     "pdf_stamper_test.dart",
@@ -73,7 +71,6 @@
     "pdf_chrome_test.dart",
     "worker_test.dart",
     "pdf_worker_protocol_test.dart",
-    "pdf_units_test.dart",
     "prefs_test.dart",
     "editor_launcher_test.dart",
     "pdf_image_test.dart",

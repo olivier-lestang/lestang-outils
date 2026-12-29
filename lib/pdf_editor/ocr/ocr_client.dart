@@ -536,11 +536,7 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker, OcrPageWorker {
   /// or stays mute: the caller answers its honest dialog.
   @override
   Future<List<OcrWorkerWord>?> recognizePage(Uint8List jpeg,
-      {String? document,
-      int? page,
-      bool metrics = false,
-      double? pageWidthPt,
-      double? pageHeightPt}) async {
+      {String? document, int? page, bool metrics = false}) async {
     _lastRecognizeError = null;
     if (_dead) {
       _lastRecognizeError = 'worker died';
@@ -548,11 +544,7 @@ class OcrWorkerClient implements OcrPoolWorker, OcrDeskewWorker, OcrPageWorker {
     }
     final id = ++_id;
     final r = ocrRecognizeCmd(
-        document: document,
-        page: page,
-        metrics: metrics,
-        pageWidthPt: pageWidthPt,
-        pageHeightPt: pageHeightPt);
+        document: document, page: page, metrics: metrics);
     r['id'] = id;
     r['token'] = token;
     r['v'] = channelProtocolVersion;

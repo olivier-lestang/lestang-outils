@@ -217,12 +217,6 @@ void main() {
           windowSizeLabel('Window', 'Scale', 800, 600, 0),
           'Window : 800 × 600');
     });
-
-    test('the current PDF page reads its physical dimensions in mm', () {
-      expect(pageSizeMmLabel(595.28, 841.89), '210.0 × 297.0 mm');
-      expect(pageSizeMmLabel(419.53, 595.28), '148.0 × 210.0 mm');
-      expect(pageSizeMmLabel(0, 841.89), '');
-    });
   });
 
   group('window spawn', () {

@@ -277,9 +277,7 @@ Future<void> ocrProbeCap(
     List<OcrWorkerWord>? words;
     var note = '';
     try {
-      /* Mirror the interactive road: the bare raster of the page
-         actually rendered, with its physical dimensions. */
-      jpeg = await client.renderJpeg(cfg.doc, page, asked, annotations: false);
+      jpeg = await client.renderJpeg(cfg.doc, page, asked);
     } catch (e) {
       note = 'render: $e';
     }
@@ -287,7 +285,7 @@ Future<void> ocrProbeCap(
       if (note.isEmpty) note = 'render: no jpeg';
     } else {
       try {
-        words = await worker.recognizePage(jpeg, page: page, pageWidthPt: width, pageHeightPt: height);
+        words = await worker.recognize(jpeg);
       } catch (e) {
         note = 'recognize: $e';
       }

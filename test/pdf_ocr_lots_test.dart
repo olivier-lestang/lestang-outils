@@ -350,7 +350,6 @@ String _pdfOcrNativeSource() {
     'foundation',
     'legacy_exports',
     'detection',
-    'coverage',
     'recognition',
   ];
   for (final fragment in fragments) {
@@ -433,9 +432,6 @@ void main() {
       'pdfo_recognize_rgb_ex', // lot 497
       'pdfo_set_page_timing_enabled', // lot 621: interactive page diagnostics
       'pdfo_last_page_timing', // lot 621: interactive page diagnostics
-      'pdfo_set_page_geometry', // lot 622: processed page geometry
-      'pdfo_small_page_single_band', // lot 622: small-page band rule
-      'pdfo_plan_coverage_ex', // lot 622: uncovered-area planner
     ];
     /// The names prefixed by the export macro of [src]: the regex walks
     /// the macro, skips what separates it from the name ( a return type,
@@ -489,11 +485,11 @@ void main() {
                 'internal, the runner then exports $bare for nothing');
       });
 
-      test('the C API keeps its thirty names ( lots 421 to 622 )', () {
+      test('the C API keeps its twenty-seven names ( lots 421 to 621 )', () {
         /* every name is a contract: the Dart binding looks up
            pdfo_recognize_rgb, the smoke calls the other thirteen. A rename
            without its callers is a dead lot, the count is the alarm. */
-        expect(_exports.length, 30); // lot 497, lot 621 and lot 622 exports
+        expect(_exports.length, 27); // lot 497 + lot 621 page timing exports
         expect(_exportedIn(header).length, _exports.length);
       });
   });
@@ -2220,7 +2216,7 @@ void main() {
         expect(probe, contains('final scale = asked;'),
             reason: 'lot 610: the measure maps its layer and its boxes through '
                 'the asked scale, the pool renders it as it is ( ADR 0018 )');
-        expect(probe, contains('client.renderJpeg(cfg.doc, page, asked, annotations: false);'),
+        expect(probe, contains('client.renderJpeg(cfg.doc, page, asked);'),
             reason: 'lot 610: the probe asks the pool the scale it measures, '
                 'nothing lightens the ask on the road anymore');
         final pool =
@@ -2537,17 +2533,8 @@ void main() {
           expect(native.contains(gone), isFalse,
               reason: 'the old output copy $gone remains in the bridge');
         }
-        for (final signature in <String>[
-          'pdfo_recognize_rgb(',
-          'pdfo_recognize_rgb_ex(',
-        ]) {
-          final at = header.indexOf(signature);
-          final end = header.indexOf(');', at);
-          expect(at >= 0 && end > at, isTrue,
-              reason: 'the recognition export $signature is missing');
-          expect(header.substring(at, end).contains('outCap'), isFalse,
-              reason: 'the recognition API still carries an output cap');
-        }
+        expect(header.contains('outCap'), isFalse,
+            reason: 'the C API still carries an output cap');
       });
 
       test('the core reads the borrowed maps and logits directly', () {
@@ -2990,7 +2977,7 @@ void main() {
       test('the probe writes the client cause into the JSONL note', () {
         final probe =
             File('lib/pdf_editor/ocr/ocr_probe.dart').readAsStringSync();
-        final callAt = probe.indexOf('words = await worker.recognizePage(jpeg, page: page, pageWidthPt: width, pageHeightPt: height);');
+        final callAt = probe.indexOf('words = await worker.recognize(jpeg);');
         final noteAt = probe.indexOf(
             'note = ocrProbeRecognizeNote(worker.lastRecognizeError);');
         expect(callAt >= 0, isTrue);
@@ -3523,7 +3510,7 @@ void main() {
       test('every export wraps its body in try / catch', () {
         final chunks = cpp.split(RegExp(r'^PDFO_EXPORT', multiLine: true));
         final exports = chunks.skip(1).toList();
-        expect(exports.length, 30);
+        expect(exports.length, 27);
         for (final c in exports) {
           if (c.contains('pdfo_last_error(void)')) continue;
           expect(c, contains('pdfoClearError();'));
@@ -3535,9 +3522,8 @@ void main() {
 
       test('the header and the CI list the error accessor', () {
         expect(head, contains('PDFO_EXPORT const char* pdfo_last_error(void);'));
-        expect(ci, contains('pdfo_recognize_rgb pdfo_last_error'));
-        expect(ci, contains('pdfo_last_error pdfo_set_page_geometry'));
-        expect(ci, contains('pdfo_plan_coverage_ex) do @findstr'));
+        expect(ci, contains('pdfo_recognize_rgb pdfo_last_error; do'));
+        expect(ci, contains('pdfo_recognize_rgb pdfo_last_error) do @findstr'));
       });
 
       test('the core refuses a short buffer before any copy', () {
