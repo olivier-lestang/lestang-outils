@@ -13,7 +13,10 @@ import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/ui/viewer/wheel_scroll.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
+import 'package:lestang_outils/pdf_editor/ocr/ocr_units.dart'
+    show pdfUnitsNative, pdfPageSizePtLabelMm;
 import 'file_meta.dart';
+import 'page_size.dart';
 import 'fit_buttons.dart';
 import 'mem_workers.dart';
 import 'layout_switch.dart';
@@ -33,6 +36,7 @@ class PdfStatusBar extends StatelessWidget {
     required this.dark,
     required this.state,
     required this.actions,
+    this.pageSizeOf,
     this.wheelMode,
     this.onWheelModeChanged,
   });
@@ -42,6 +46,9 @@ class PdfStatusBar extends StatelessWidget {
   final PdfEditorViewState state;
   final PdfEditorActions actions;
 
+  /// The size of a 1-based page in PDF points, when the screen has one.
+  final List<double> Function(int page)? pageSizeOf;
+
   /// Lot 501: temporary wheel mode selector of the test branch.
   final WheelScrollMode? wheelMode;
   final ValueChanged<WheelScrollMode>? onWheelModeChanged;
@@ -50,6 +57,9 @@ class PdfStatusBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = editorPalette(dark);
     final s = state;
+    final pageSizeText = pageSizeOf == null
+        ? ''
+        : pdfPageSizePtLabelMm(pageSizeOf!(s.currentPage), pdfUnitsNative());
     return SizedBox(
       height: kStatusBarHeight,
       /* lot 366: the bar reads a Material, not a Container: the
@@ -97,6 +107,12 @@ class PdfStatusBar extends StatelessWidget {
                   Flexible(
                       child: WindowSizeChip(
                           translator: translator, palette: p)),
+                  if (pageSizeText.isNotEmpty) ...[
+                    _sep(context, p),
+                    Flexible(
+                        child: PageSizeChip(
+                            label: pageSizeText, palette: p)),
+                  ],
                 ])
               : Row(children: [
                   Flexible(

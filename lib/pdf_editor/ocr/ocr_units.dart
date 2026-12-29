@@ -57,3 +57,40 @@ class PdfUnitsNative {
   double pixelsToMillimeters(double pixels, double dpi) =>
       _pixelsToMillimeters(pixels, dpi);
 }
+
+PdfUnitsNative? _pdfUnitsCache;
+bool _pdfUnitsDone = false;
+
+/// Null when the runner does not export the units boundary, notably on the
+/// pure Dart CI runner and on the web target.
+PdfUnitsNative? pdfUnitsNative() {
+  if (!_pdfUnitsDone) {
+    _pdfUnitsDone = true;
+    try {
+      _pdfUnitsCache = PdfUnitsNative.open();
+    } catch (_) {
+      _pdfUnitsCache = null;
+    }
+  }
+  return _pdfUnitsCache;
+}
+
+/// Formats a page size already converted to millimetres. This is display
+/// only: the conversion itself stays in the native C++ core.
+String pdfPageSizeMmLabel(double widthMm, double heightMm) {
+  if (!widthMm.isFinite ||
+      !heightMm.isFinite ||
+      widthMm <= 0 ||
+      heightMm <= 0) {
+    return '';
+  }
+  return '${widthMm.toStringAsFixed(2)} × ${heightMm.toStringAsFixed(2)} mm';
+}
+
+/// Page size in PDF points to the status bar label, in millimetres with two
+/// decimals. An unavailable native core or an invalid size hides the label.
+String pdfPageSizePtLabelMm(List<double> sizePt, PdfUnitsNative? units) {
+  if (units == null || sizePt.length < 2) return '';
+  return pdfPageSizeMmLabel(
+      units.pointsToMillimeters(sizePt[0]), units.pointsToMillimeters(sizePt[1]));
+}
