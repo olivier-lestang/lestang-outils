@@ -1,5 +1,5 @@
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_protocol.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('recognize geometry stays optional and paired', () {

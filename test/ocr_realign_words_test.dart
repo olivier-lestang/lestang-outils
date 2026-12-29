@@ -3,7 +3,7 @@ import 'dart:typed_data' show Uint8List;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_words.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_protocol.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 OcrRealignResult _realignResult(
     {required List<double> forward,
