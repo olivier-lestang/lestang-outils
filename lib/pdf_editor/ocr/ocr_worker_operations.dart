@@ -1084,6 +1084,13 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
     final decodeRssBytes = processRssBytes();
     logMemory('compare-decode ${page.width}x${page.height}');
     final rgb = page.rgb;
+    final dpiW = page.width * 72.0 / pageWidthPt.toDouble();
+    final dpiH = page.height * 72.0 / pageHeightPt.toDouble();
+    if (!(dpiW > 0) || !(dpiH > 0) ||
+        (dpiW - dpiH).abs() > dpiW * 0.02) {
+      return {'ok': false, 'error': 'compare page aspect ratio'};
+    }
+    final dpi = (dpiW + dpiH) / 2.0;
     final variants = <String, dynamic>{};
     final conversionMs = <String, int>{};
     final conversionRssBytes = <String, int>{'rgb': decodeRssBytes};
@@ -1115,8 +1122,19 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         final outputHeight = cache?.height ?? page.height;
         final ocrRgb = cache?.rgb ?? inputRgb;
         final ocrWatch = Stopwatch()..start();
-        final nativeWords = recognize(
-            ocrRgb, outputWidth, outputHeight, ocr.yml, ocr.infer);
+        /* Recognition runs on the deskewed raster when a cache exists. Its
+           physical geometry follows that raster, never the source PDF page. */
+        final outputPageWidthPt = outputWidth * 72.0 / dpi;
+        final outputPageHeightPt = outputHeight * 72.0 / dpi;
+        final geometrySet = setNativePageGeometry(
+            outputPageWidthPt, outputPageHeightPt);
+        late final List<NativeOcrWord> nativeWords;
+        try {
+          nativeWords = recognize(
+              ocrRgb, outputWidth, outputHeight, ocr.yml, ocr.infer);
+        } finally {
+          if (geometrySet) setNativePageGeometry(0, 0);
+        }
         final ocrMs = ocrWatch.elapsedMilliseconds;
         final ocrRssBytes = processRssBytes();
         var words = <OcrWorkerWord>[
