@@ -237,8 +237,11 @@ class OcrLayoutRunner {
   /// Runs layout on one packed RGB page and answers its text zones.
   List<OcrLayoutBlock> recognize(Uint8List rgb, int width, int height) {
     if (_closed) throw StateError('the layout runner is closed');
+    if (width <= 0 || height <= 0) {
+      throw ArgumentError('the RGB page dimensions are invalid');
+    }
     final expected = nativeProduct(<int>[width, height, 3], 0x7fffffff);
-    if (width <= 0 || height <= 0 || rgb.length != expected) {
+    if (rgb.length != expected) {
       throw ArgumentError('the RGB page answers ${rgb.length} bytes for '
           '${width}x$height');
     }
@@ -247,8 +250,10 @@ class OcrLayoutRunner {
       final rgbP = scope.allocate<ffi.Uint8>(rgb.length);
       nativeView(rgbP, rgb.length, rgb.length).setAll(0, rgb);
       final chwLength = 3 * kOcrLayoutSide * kOcrLayoutSide;
-      final chw = scope.allocate<ffi.Float>(chwLength);
-      final scale = scope.allocate<ffi.Float>(2);
+      final chw = scope.allocate<ffi.Float>(nativeAllocationBytes(
+          chwLength, ffi.sizeOf<ffi.Float>()));
+      final scale = scope.allocate<ffi.Float>(
+          nativeAllocationBytes(2, ffi.sizeOf<ffi.Float>()));
       final options = scope.allocate<PdfoLayoutOptionsNative>(
           ffi.sizeOf<PdfoLayoutOptionsNative>());
       var rc = _native._defaultOptions(options);
@@ -272,9 +277,10 @@ class OcrLayoutRunner {
       if (raw.length % 6 != 0) {
         throw StateError('the layout graph answered ${raw.length} floats');
       }
-      final rawP = scope.allocate<ffi.Float>(raw.length);
-      nativeView(rawP, raw.length, raw.length).setAll(0, raw);
-      var needed = _native._parse(rawP, raw.length, width, height, options,
+      final rawP = scope.allocate<ffi.Float>(nativeAllocationBytes(
+          raw.length, ffi.sizeOf<ffi.Float>()));
+      rawP.asTypedList(raw.length).setAll(0, raw);
+      final needed = _native._parse(rawP, raw.length, width, height, options,
           ffi.nullptr, 0);
       if (needed < 0 || needed > kOcrLayoutMaxBlocks) {
         throw StateError('native layout parsing answered $needed: $_error');
