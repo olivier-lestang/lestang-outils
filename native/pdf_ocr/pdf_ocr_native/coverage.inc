@@ -239,12 +239,24 @@ static std::vector<CoverageBand> coverageSafeBands(
   return bands;
 }
 
-static int coverageDesiredBandCount(int w, int h) {
+static int coverageDesiredBandCount(int w, int h, bool layoutMode,
+                                    int layoutZoneCount) {
   const int formatBudget = coverageFormatBandBudget();
   const long long area = (long long)w * h;
   long long memoryBudget = (long long)gDetCap * gDetCap;
   if (memoryBudget < 1) memoryBudget = 1;
   const long long needed = (area + memoryBudget - 1) / memoryBudget;
+  if (layoutMode) {
+    /* PP-Layout supplies the logical zones. A4 targets three to ten
+       bands, while the physical format ceiling remains authoritative.
+       The memory guard can only raise the target inside that ceiling. */
+    const int minimum = formatBudget >= 3 ? 3 : 1;
+    int target = std::max(minimum, layoutZoneCount);
+    target = std::min(target, formatBudget);
+    const long long memoryTarget = std::min<long long>(needed, formatBudget);
+    target = std::max(target, (int)memoryTarget);
+    return clampInt(target, 1, formatBudget);
+  }
   const long long bounded = std::max(1LL, std::min<long long>(needed,
                                                                formatBudget));
   return (int)bounded;
@@ -269,6 +281,71 @@ static void coverageMergeBands(std::vector<CoverageBand>* bands, int target) {
     }
     (*bands)[best].y1 = (*bands)[best + 1].y1;
     bands->erase(bands->begin() + best + 1);
+  }
+}
+
+/* A layout page can answer fewer zones than the logical minimum. Split
+   only through a vertical interval that no layout zone crosses. A zone
+   that fills its band is never cut in two just to reach the target. */
+static bool coverageLayoutSplitPosition(const CoverageBand& band,
+                                        const std::vector<PdfoBox>& boxes,
+                                        int* position) {
+  if (!position || band.y1 - band.y0 < 2) return false;
+  std::vector<std::pair<int, int> > blocked;
+  for (size_t i = 0; i < boxes.size(); ++i) {
+    const PdfoBox& box = boxes[i];
+    const int y0 = std::max(band.y0, box.y);
+    const int y1 = std::min(band.y1, box.y + box.h);
+    if (y1 > y0) blocked.push_back(std::make_pair(y0, y1));
+  }
+  std::sort(blocked.begin(), blocked.end());
+  int bestPosition = -1;
+  int bestLength = 0;
+  int cursor = band.y0;
+  for (size_t i = 0; i <= blocked.size(); ++i) {
+    const int gapEnd = i < blocked.size() ? blocked[i].first : band.y1;
+    if (gapEnd > cursor && gapEnd - cursor >= 2) {
+      const int candidate = cursor + (gapEnd - cursor) / 2;
+      if (candidate > cursor && candidate < gapEnd &&
+          gapEnd - cursor > bestLength) {
+        bestLength = gapEnd - cursor;
+        bestPosition = candidate;
+      }
+    }
+    if (i < blocked.size()) {
+      cursor = std::max(cursor, blocked[i].second);
+    }
+  }
+  if (bestPosition < 0) return false;
+  *position = bestPosition;
+  return true;
+}
+
+static void coverageSplitLayoutBands(std::vector<CoverageBand>* bands,
+                                     const std::vector<PdfoBox>& boxes,
+                                     int target) {
+  if (!bands || target < 1) return;
+  while (bands->size() < (size_t)target) {
+    size_t bestBand = bands->size();
+    int bestPosition = -1;
+    int bestLength = 0;
+    for (size_t i = 0; i < bands->size(); ++i) {
+      int position = -1;
+      if (!coverageLayoutSplitPosition((*bands)[i], boxes, &position)) {
+        continue;
+      }
+      const int length = (*bands)[i].y1 - (*bands)[i].y0;
+      if (bestBand == bands->size() || length > bestLength) {
+        bestBand = i;
+        bestPosition = position;
+        bestLength = length;
+      }
+    }
+    if (bestBand == bands->size()) break;
+    const CoverageBand band = (*bands)[bestBand];
+    (*bands)[bestBand].y1 = bestPosition;
+    bands->insert(bands->begin() + bestBand + 1,
+                  CoverageBand{bestPosition, band.y1});
   }
 }
 
@@ -371,9 +448,9 @@ static bool coverageAppendSubdivided(int x0, int y0, int x1, int y1,
 /* Processed-page planner. The legacy planner remains the compatibility
    path for callers that do not know the physical page size. */
 static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
-                         std::vector<PdfoBox>* out) {
+                         std::vector<PdfoBox>* out, bool layoutMode = false) {
   if (!out || w <= 0 || h <= 0) return false;
-  if (gPageWidthPt <= 0.0 || gPageHeightPt <= 0.0) {
+  if (!layoutMode && (gPageWidthPt <= 0.0 || gPageHeightPt <= 0.0)) {
     return coveragePlanLegacy(input, w, h, out);
   }
   out->clear();
@@ -390,7 +467,8 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
     CoverageBand whole = {0, h};
     bands.push_back(whole);
   } else if (detected.empty()) {
-    const int count = coverageDesiredBandCount(w, h);
+    const int count = coverageDesiredBandCount(w, h, layoutMode,
+                                                (int)detected.size());
     for (int i = 0; i < count; ++i) {
       CoverageBand band = {(int)((long long)h * i / count),
                            (int)((long long)h * (i + 1) / count)};
@@ -398,9 +476,12 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
     }
   } else {
     bands = coverageSafeBands(detected, h);
-    const int target = std::min(coverageDesiredBandCount(w, h),
-                                (int)bands.size());
-    coverageMergeBands(&bands, target);
+    const int target = coverageDesiredBandCount(
+        w, h, layoutMode, (int)detected.size());
+    if (layoutMode) {
+      coverageSplitLayoutBands(&bands, detected, target);
+    }
+    coverageMergeBands(&bands, std::min(target, (int)bands.size()));
   }
   std::vector<std::pair<int, int> > columns;
   if (singleBand) {
@@ -451,7 +532,9 @@ PDFO_EXPORT int pdfo_plan_coverage_ex(int w, int h, const PdfoBox* boxes,
     std::vector<PdfoBox> input;
     if (boxCount > 0) input.assign(boxes, boxes + boxCount);
     std::vector<PdfoBox> plan;
-    if (!coveragePlan(input, w, h, &plan) || plan.size() > (size_t)INT_MAX) {
+    const bool layoutMode = !gLayoutBoxes.empty();
+    if (!coveragePlan(input, w, h, &plan, layoutMode) ||
+        plan.size() > (size_t)INT_MAX) {
       return -2;
     }
     const int needed = (int)plan.size();
