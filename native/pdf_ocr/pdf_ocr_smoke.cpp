@@ -862,7 +862,7 @@ int main() {
     pdfo_set_page_geometry(a4W, a4H);
     const int needed = pdfo_plan_coverage_ex(
         pageW, pageH, detected, 2, 2, NULL, 0);
-    PDFO_CHECK(needed >= 2);
+    PDFO_CHECK(needed == 4);
     if (needed > 0 && needed <= 1024) {
       std::vector<PdfoBox> plan((size_t)needed);
       PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, detected, 2, 2,
@@ -885,6 +885,12 @@ int main() {
       }
       PDFO_CHECK(valid);
       PDFO_CHECK(area == (long long)pageW * pageH);
+      /* Two persistent columns are read top-to-bottom on the left
+         first, then top-to-bottom on the right. */
+      PDFO_CHECK(plan[0].x == 0 && plan[1].x == 0);
+      PDFO_CHECK(plan[2].x == 900 && plan[3].x == 900);
+      PDFO_CHECK(plan[0].y < plan[1].y);
+      PDFO_CHECK(plan[2].y < plan[3].y);
       for (int d = 0; d < 2; ++d) {
         bool intact = false;
         for (int i = 0; i < needed; ++i) {
