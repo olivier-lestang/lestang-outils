@@ -944,150 +944,32 @@ int main() {
     pdfo_set_page_geometry(0.0, 0.0);
   }
 
-  /* lot 623: PP-Layout zones drive the logical coverage plan. The
-     planner splits only through free vertical space and merges down to
-     the physical format ceiling, while the union stays exact. */
-  {
-    const double ptPerMm = 72.0 / 25.4;
-    const double a4W = 210.0 * ptPerMm;
-    const double a4H = 297.0 * ptPerMm;
-    const int pageW = 100;
-    const int pageH = 1200;
-    pdfo_set_page_geometry(a4W, a4H);
-
-    PdfoBox oneZone = {0, 100, pageW, 100, 0.9};
-    PDFO_CHECK(pdfo_set_layout_boxes(&oneZone, 1) == 0);
-    int needed = pdfo_plan_coverage_ex(pageW, pageH, &oneZone, 1, 1,
-                                       NULL, 0);
-    PDFO_CHECK(needed == 3);
-    if (needed == 3) {
-      PdfoBox plan[3];
-      PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, &oneZone, 1, 1,
-                                       plan, 3) == 3);
-      long long area = 0;
-      bool intact = false;
-      for (int i = 0; i < 3; ++i) {
-        area += (long long)plan[i].w * plan[i].h;
-        if (plan[i].y <= oneZone.y &&
-            plan[i].y + plan[i].h >= oneZone.y + oneZone.h) {
-          intact = true;
-        }
-      }
-      PDFO_CHECK(area == (long long)pageW * pageH);
-      PDFO_CHECK(intact);
-    }
-
-    PdfoBox manyZones[12];
-    for (int i = 0; i < 12; ++i) {
-      manyZones[i].x = 0;
-      manyZones[i].y = 10 + i * 90;
-      manyZones[i].w = pageW;
-      manyZones[i].h = 20;
-      manyZones[i].score = 0.9;
-    }
-    PDFO_CHECK(pdfo_set_layout_boxes(manyZones, 12) == 0);
-    needed = pdfo_plan_coverage_ex(pageW, pageH, manyZones, 12, 12,
-                                   NULL, 0);
-    PDFO_CHECK(needed == 10);
-    if (needed == 10) {
-      std::vector<PdfoBox> plan((size_t)needed);
-      PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, manyZones, 12, 12,
-                                       plan.data(), needed) == needed);
-      long long area = 0;
-      for (int i = 0; i < needed; ++i) {
-        area += (long long)plan[(size_t)i].w * plan[(size_t)i].h;
-      }
-      PDFO_CHECK(area == (long long)pageW * pageH);
-    }
-
-    PdfoBox wholePage = {0, 0, 1200, 800, 0.9};
-    PDFO_CHECK(pdfo_set_layout_boxes(&wholePage, 1) == 0);
-    FakeDet layoutDet;
-    PdfoWord layoutWords[8];
-    char layoutText[256];
-    int layoutWordsNeeded = 0;
-    int layoutTextNeeded = 0;
-    PDFO_CHECK(pdfo_recognize_rgb(
-                   doc.data(), 1200, 800, kYmlHi, fake_det, &layoutDet,
-                   fake_rec, nullptr, layoutWords, 8, layoutText,
-                   (int)sizeof(layoutText), &layoutWordsNeeded,
-                   &layoutTextNeeded) >= 0);
-    PDFO_CHECK(layoutDet.calls == 0);
-    PDFO_CHECK(pdfo_set_layout_boxes(NULL, 0) == 0);
-    PDFO_CHECK(pdfo_set_layout_boxes(NULL, 1) == -2);
-    pdfo_set_page_geometry(0.0, 0.0);
-  }
-
-  /* lot 624: layout merge priority keeps a paragraph title with its text.
-     The page-number-only band has priority zero and must not win the merge. */
-  {
-    const double ptPerMm = 72.0 / 25.4;
-    const int pageW = 100;
-    const int pageH = 1200;
-    pdfo_set_page_geometry(210.0 * ptPerMm, 297.0 * ptPerMm);
-    PdfoBox zones[3] = {
-        {0, 100, pageW, 20, 5.0},
-        {0, 200, pageW, 20, 4.0},
-        {0, 1100, pageW, 10, 0.0},
-    };
-    PDFO_CHECK(pdfo_set_layout_boxes(zones, 3) == 0);
-    PdfoBox plan[3];
-    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, zones, 3, 3, plan, 3) == 3);
-    /* lot 626: the band boundaries carry the two pixel ink margin, so
-       they sit at 222 and 1112 instead of 220 and 1110: each band owns
-       the whole padded ink interval of the zones it carries. */
-    PDFO_CHECK(plan[0].y == 0 && plan[0].h == 222);
-    PDFO_CHECK(plan[1].y == 222 && plan[1].h == 890);
-    PDFO_CHECK(plan[2].y == 1112 && plan[2].h == 88);
-    long long area = 0;
-    for (int i = 0; i < 3; ++i) area += (long long)plan[i].w * plan[i].h;
-    PDFO_CHECK(area == (long long)pageW * pageH);
-    PDFO_CHECK(pdfo_set_layout_boxes(NULL, 0) == 0);
-    pdfo_set_page_geometry(0.0, 0.0);
-  }
-
-  /* lot 623: the three-band minimum belongs to the A4 window only.
-     An A3 page with one logical zone keeps one band. */
-  {
-    const double ptPerMm = 72.0 / 25.4;
-    const int pageW = 100;
-    const int pageH = 1200;
-    PdfoBox zone = {0, 100, pageW, 100, 0.9};
-    pdfo_set_page_geometry(297.0 * ptPerMm, 420.0 * ptPerMm);
-    PDFO_CHECK(pdfo_set_layout_boxes(&zone, 1) == 0);
-    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, &zone, 1, 1,
-                                     NULL, 0) == 1);
-    PDFO_CHECK(pdfo_set_layout_boxes(NULL, 0) == 0);
-    pdfo_set_page_geometry(0.0, 0.0);
-  }
-
   /* lot 626: a band keeps a white margin around the detected ink. The
-     planner pads the vertical ink interval of every box by two pixels
-     (kInkMarginPx), so the crop that owns a line contains the whole
-     padded interval instead of stopping on the ink row. The original
-     boxes stay intact and the page partition remains exact. */
+     generic planner pads the vertical ink interval of every box by two
+     pixels (kInkMarginPx). This raster is large enough for the memory
+     budget to require two bands, so the padded intervals stay in
+     separate recognition crops and the page partition remains exact. */
   {
     const double ptPerMm = 72.0 / 25.4;
-    const int pageW = 100;
-    const int pageH = 1200;
+    const int pageW = 2000;
+    const int pageH = 2000;
     pdfo_set_page_geometry(210.0 * ptPerMm, 297.0 * ptPerMm);
-    PdfoBox zones[2] = {
-        {0, 100, pageW, 20, 0.9},
-        {0, 300, pageW, 20, 0.9},
+    PdfoBox boxes[2] = {
+        {0, 400, pageW, 200, 0.9},
+        {0, 1200, pageW, 200, 0.9},
     };
-    PDFO_CHECK(pdfo_set_layout_boxes(zones, 2) == 0);
     PdfoBox plan[3];
-    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, zones, 2, 2, plan, 3) == 3);
-    PDFO_CHECK(plan[0].y == 0 && plan[0].h == 122);
-    PDFO_CHECK(plan[1].y == 122 && plan[1].h == 200);
-    PDFO_CHECK(plan[2].y == 322 && plan[2].h == 878);
+    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, boxes, 2, 2, plan, 3) == 3);
+    PDFO_CHECK(plan[0].y == 0 && plan[0].h == 602);
+    PDFO_CHECK(plan[1].y == 602 && plan[1].h == 1098);
+    PDFO_CHECK(plan[2].y == 1700 && plan[2].h == 300);
     long long area = 0;
     for (int i = 0; i < 3; ++i) area += (long long)plan[i].w * plan[i].h;
     PDFO_CHECK(area == (long long)pageW * pageH);
     bool paddedKept = true;
     for (int z = 0; z < 2; ++z) {
-      const int padTop = zones[z].y > 2 ? zones[z].y - 2 : 0;
-      const int inkBottom = zones[z].y + zones[z].h;
+      const int padTop = boxes[z].y > 2 ? boxes[z].y - 2 : 0;
+      const int inkBottom = boxes[z].y + boxes[z].h;
       const int padBottom = inkBottom + 2 < pageH ? inkBottom + 2 : pageH;
       bool kept = false;
       for (int i = 0; i < 3; ++i) {
@@ -1098,7 +980,6 @@ int main() {
       if (!kept) paddedKept = false;
     }
     PDFO_CHECK(paddedKept);
-    PDFO_CHECK(pdfo_set_layout_boxes(NULL, 0) == 0);
     pdfo_set_page_geometry(0.0, 0.0);
   }
 

@@ -803,18 +803,6 @@ jobs:
           if [ "$rc" -eq 0 ]; then
             timeout 180 ./pdfo_deskew_smoke >> native.txt 2>&1 && rc=0 || rc=$?
           fi
-          # lot 620: the layout geometry, its checked FFI and the
-          # deterministic inference fake run without onnxruntime.
-          if [ "$rc" -eq 0 ]; then
-            g++ -std=c++17 -O1 -Wall -Wextra \
-              native/pdf_ocr/pdf_ocr_layout.cpp \
-              native/pdf_ocr/pdf_ocr_layout_ex.cpp \
-              native/pdf_ocr/pdf_ocr_layout_smoke.cpp \
-              -o pdfo_layout_smoke >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
-          if [ "$rc" -eq 0 ]; then
-            timeout 180 ./pdfo_layout_smoke >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
           # lot 527: the vendored libwebp answers WebP. The third party
           # sources compile as C with gcc: no -Wall of ours rides the
           # vendor, and no WEBP_HAVE_* or WEBP_USE_* define rides the
@@ -1280,20 +1268,6 @@ jobs:
           if [ "$rc" -eq 0 ]; then
             ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
               timeout 180 ./pdfo_deskew_san >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
-          # lot 620: the layout smoke also walks the sanitizers, the
-          # cubic window and the rectangle subtraction included.
-          if [ "$rc" -eq 0 ]; then
-            g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
-              -fno-omit-frame-pointer -Wall -Wextra \
-              native/pdf_ocr/pdf_ocr_layout.cpp \
-              native/pdf_ocr/pdf_ocr_layout_ex.cpp \
-              native/pdf_ocr/pdf_ocr_layout_smoke.cpp \
-              -o pdfo_layout_san >> native.txt 2>&1 && rc=0 || rc=$?
-          fi
-          if [ "$rc" -eq 0 ]; then
-            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
-              timeout 180 ./pdfo_layout_san >> native.txt 2>&1 && rc=0 || rc=$?
           fi
           # lot 512: the segment walk and the dimension reads of the
           # image core walk offsets a hostile file derives: the probe
@@ -1836,7 +1810,7 @@ jobs:
                      pdfo_split_band pdfo_prep_det pdfo_prep_rec \
                      pdfo_recognize_rgb pdfo_last_error \
                      pdfo_set_page_geometry pdfo_small_page_single_band \
-                     pdfo_plan_coverage_ex pdfo_set_layout_boxes; do
+                     pdfo_plan_coverage_ex; do
             if ! x86_64-w64-mingw32-objdump -p pdfo_check.dll \
                 | grep -qE "[[:space:]]${sym}([[:space:]]|$)"; then
               echo "::error::the OCR core exports no ${sym}, DynamicLibrary.process() answers null ( PDFO_EXPORT )"
@@ -2189,14 +2163,6 @@ jobs:
           if errorlevel 1 exit /b 1
           pdfo_deskew_smoke.exe >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
-          echo ===== the layout core and its smoke, cl /W4 >> native-msvc.txt
-          cl /nologo /std:c++17 /EHsc /W4 /DNOMINMAX ^
-            native\pdf_ocr\pdf_ocr_layout.cpp ^
-            native\pdf_ocr\pdf_ocr_layout_ex.cpp ^
-            native\pdf_ocr\pdf_ocr_layout_smoke.cpp /Fe:pdfo_layout_smoke.exe >> native-msvc.txt 2>&1
-          if errorlevel 1 exit /b 1
-          pdfo_layout_smoke.exe >> native-msvc.txt 2>&1
-          if errorlevel 1 exit /b 1
           type native-msvc.txt
       - name: Prove the export table of the OCR core with dumpbin
         shell: cmd
@@ -2207,9 +2173,7 @@ jobs:
             native\pdf_ocr\pdf_ocr_ex.cpp ^
             native\pdf_ocr\pdf_ocr_deskew.cpp ^
             native\pdf_ocr\pdf_ocr_deskew_cache.cpp ^
-            native\pdf_ocr\pdf_ocr_deskew_ex.cpp ^
-            native\pdf_ocr\pdf_ocr_layout.cpp ^
-            native\pdf_ocr\pdf_ocr_layout_ex.cpp /Fe:pdfo_check.dll >> native-msvc.txt 2>&1
+            native\pdf_ocr\pdf_ocr_deskew_ex.cpp /Fe:pdfo_check.dll >> native-msvc.txt 2>&1
           if errorlevel 1 exit /b 1
           echo ===== dumpbin /exports pdfo_check.dll >> native-msvc.txt
           dumpbin /exports pdfo_check.dll >> native-msvc.txt 2>&1
@@ -2218,11 +2182,9 @@ jobs:
           set MISSING=
           setlocal enabledelayedexpansion
           for %%S in (pdfo_dict_size pdfo_dict_entry pdfo_ctc_decode pdfo_step_confidence pdfo_boxes_from_map pdfo_split_band pdfo_prep_det pdfo_prep_rec pdfo_recognize_rgb pdfo_last_error pdfo_set_page_geometry pdfo_small_page_single_band pdfo_plan_coverage_ex) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
-          for %%S in (pdfo_set_layout_boxes) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           for %%S in (pdfo_set_page_timing_enabled pdfo_last_page_timing) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           for %%S in (pdfo_dict_size_ex pdfo_dict_entry_ex pdfo_ctc_decode_ex pdfo_step_confidence_ex pdfo_line_confidence_ex pdfo_boxes_from_map_ex pdfo_split_band_ex pdfo_prep_det_ex pdfo_prep_rec_ex pdfo_recognize_rgb_ex) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           for %%S in (pdfo_deskew_default_options pdfo_deskew_estimate_rgb_ex pdfo_deskew_cache_rgb_ex pdfo_deskew_transform_words pdfo_deskew_free pdfo_deskew_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
-          for %%S in (pdfo_layout_default_options pdfo_layout_preprocess_rgb pdfo_layout_parse_boxes pdfo_layout_plan_bands pdfo_layout_owner_of_point pdfo_layout_last_error) do @findstr /C:"%%S" native-msvc.txt > nul || set MISSING=!MISSING! %%S
           if defined MISSING (
             echo ::error::the export table of the DLL misses these names, DynamicLibrary.process would answer null:!MISSING!
             exit /b 1

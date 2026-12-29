@@ -99,7 +99,6 @@
     "respawn_policy_test.dart",
     "disk_test.dart",
     "numerals_test.dart",
-    "pdf_selection_test.dart",
-    "ocr_layout_test.dart"
+    "pdf_selection_test.dart"
   ]
 }

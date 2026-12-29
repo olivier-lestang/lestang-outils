@@ -414,12 +414,3 @@ bool pageAreaBelow90PercentA5(double widthPt, double heightPt) {
    an ISO paper format. */
 thread_local double gPageWidthPt = 0.0;
 thread_local double gPageHeightPt = 0.0;
-
-/* PP-Layout zones of the page currently recognized. The worker sets them
-   after the layout inference and the recognition guard clears them on every
-   exit, so a failed page can never leak zones into the next one. */
-thread_local std::vector<PdfoBox> gLayoutBoxes;
-
-struct PdfoLayoutBoxesReset {
-  ~PdfoLayoutBoxesReset() { gLayoutBoxes.clear(); }
-};

@@ -30,10 +30,6 @@ add_executable(${BINARY_NAME} WIN32
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew_cache.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_deskew_ex.cpp"
-  # lot 623: PP-DocLayout preprocessing, parsing and the optional
-  # layout session boundary resolved by the OCR worker
-  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_layout.cpp"
-  "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_layout_ex.cpp"
   # lot 514: the image conversion core ( the probe, the guards, the
   # plan, the EXIF orientation bake, the box resample and the
   # vendored stb codecs ), linked into the runner so the confined
