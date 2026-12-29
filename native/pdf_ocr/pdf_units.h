@@ -27,6 +27,12 @@ double millimetersToPoints(double millimeters);
 /* Pixels to millimetres when the render DPI is known. */
 double pixelsToMillimeters(double pixels, double dpi);
 
+/* Points to pixels when the render DPI is known. */
+double pointsToPixels(double points, double dpi);
+
+/* Pixels to points when the render DPI is known. */
+double pixelsToPoints(double pixels, double dpi);
+
 }  // namespace pdf_units
 
 #endif  // LESTANG_OUTILS_PDF_UNITS_H_

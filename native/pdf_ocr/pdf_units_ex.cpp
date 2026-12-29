@@ -23,3 +23,11 @@ PDFO_EXPORT double pdfo_units_mm_to_points(double millimeters) {
 PDFO_EXPORT double pdfo_units_pixels_to_mm(double pixels, double dpi) {
   return pdf_units::pixelsToMillimeters(pixels, dpi);
 }
+
+PDFO_EXPORT double pdfo_units_points_to_pixels(double points, double dpi) {
+  return pdf_units::pointsToPixels(points, dpi);
+}
+
+PDFO_EXPORT double pdfo_units_pixels_to_points(double pixels, double dpi) {
+  return pdf_units::pixelsToPoints(pixels, dpi);
+}

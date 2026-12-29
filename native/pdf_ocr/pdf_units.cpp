@@ -45,4 +45,18 @@ double pixelsToMillimeters(double pixels, double dpi) {
   return pixels * kMillimetersPerInch / dpi;
 }
 
+double pointsToPixels(double points, double dpi) {
+  if (kInvalid(points) || kInvalid(dpi) || dpi <= 0.0) {
+    return kNaN();
+  }
+  return points * dpi / kPointsPerInch;
+}
+
+double pixelsToPoints(double pixels, double dpi) {
+  if (kInvalid(pixels) || kInvalid(dpi) || dpi <= 0.0) {
+    return kNaN();
+  }
+  return pixels * kPointsPerInch / dpi;
+}
+
 }  // namespace pdf_units

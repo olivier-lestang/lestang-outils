@@ -7,6 +7,7 @@
 #include "pdf_ocr_native.h"
 #include "pdf_units.h"
 #include "pdf_units_ex.h"
+#include "pdf_realign.h"
 
 #include <climits>
 #include <cmath>
@@ -152,7 +153,68 @@ static void fill_rect(std::vector<unsigned char>& rgb, int w, int x0,
   }
 }
 
+static void testRealignWords() {
+  PdfRealignGeometry geometry = {};
+  geometry.sourceWidth = 1224.0;
+  geometry.sourceHeight = 1584.0;
+  geometry.sourcePageWidthPt = 612.0;
+  geometry.sourcePageHeightPt = 792.0;
+  geometry.outputWidth = 1260.0;
+  geometry.outputHeight = 1600.0;
+  geometry.outputPageWidthPt = 630.0;
+  geometry.outputPageHeightPt = 800.0;
+  const double translate[6] = {1.0, 0.0, 10.0, 0.0, 1.0, 20.0};
+
+  PdfRealignWord words[3] = {};
+  words[0].x = 72.0;
+  words[0].y = 144.0;
+  words[0].w = 72.0;
+  words[0].h = 36.0;
+  words[2] = words[0];
+  words[2].hasQuad = 1;
+  words[2].quad[0] = 72.0;
+  words[2].quad[1] = 144.0;
+  words[2].quad[2] = 144.0;
+  words[2].quad[3] = 144.0;
+  words[2].quad[4] = 144.0;
+  words[2].quad[5] = 180.0;
+  words[2].quad[6] = 72.0;
+  words[2].quad[7] = 180.0;
+
+  PdfPlacedWord out[3] = {};
+  const int placed =
+      pdf_realign::transformWords(geometry, translate, words, 3, out, 3);
+  PDFO_CHECK(placed == 2);
+  PDFO_CHECK(out[0].sourceIndex == 0);
+  PDFO_CHECK(out[1].sourceIndex == 2);
+  pdfo_check_near(__LINE__, out[0].x, 77.0, 1e-9, "realign x");
+  pdfo_check_near(__LINE__, out[0].y, 154.0, 1e-9, "realign y");
+  pdfo_check_near(__LINE__, out[0].w, 72.0, 1e-9, "realign w");
+  pdfo_check_near(__LINE__, out[0].h, 36.0, 1e-9, "realign h");
+  pdfo_check_near(__LINE__, out[0].quad[0], 77.0, 1e-9, "realign quad x0");
+  pdfo_check_near(__LINE__, out[0].quad[1], 154.0, 1e-9, "realign quad y0");
+  pdfo_check_near(__LINE__, out[0].quad[4], 149.0, 1e-9, "realign quad x2");
+  pdfo_check_near(__LINE__, out[0].quad[5], 190.0, 1e-9, "realign quad y2");
+  PDFO_CHECK(pdf_realign::transformWords(geometry, translate, words, 3, out, 2) ==
+             PDF_REALIGN_SHORT_BUFFER);
+  PdfRealignGeometry bad = geometry;
+  bad.outputWidth = 0.0;
+  PDFO_CHECK(pdf_realign::transformWords(bad, translate, words, 3, out, 3) ==
+             PDF_REALIGN_INVALID_ARGUMENT);
+
+  PdfRealignWord cWord = words[0];
+  PdfPlacedWord cOut[1] = {};
+  int outCount = -1;
+  PDFO_CHECK(pdfo_realign_transform_words(&geometry, translate, &cWord, 1, 1,
+                                          cOut, 1, &outCount) ==
+             PDF_REALIGN_OK);
+  PDFO_CHECK(outCount == 1);
+  PDFO_CHECK(cOut[0].sourceIndex == 0);
+  pdfo_check_near(__LINE__, cOut[0].x, 77.0, 1e-9, "C ABI realign x");
+}
+
 int main() {
+  testRealignWords();
   /* lot 629 WP1: PDF user units, points, millimetres and pixels. The
      pure C++ core and its C ABI answer the same values. */
   pdfo_check_near(__LINE__, pdf_units::userUnitsToPoints(72.0), 72.0,
@@ -174,6 +236,15 @@ int main() {
   pdfo_check_near(__LINE__, pdfo_units_pixels_to_mm(300.0, 300.0), 25.4,
                   "C ABI 300 px at 300 DPI");
   PDFO_CHECK(std::isnan(pdfo_units_user_units_to_points(10.0, 0.0)));
+  pdfo_check_near(__LINE__, pdf_units::pointsToPixels(72.0, 300.0), 300.0,
+                  "72 points at 300 DPI");
+  pdfo_check_near(__LINE__, pdf_units::pixelsToPoints(300.0, 300.0), 72.0,
+                  "300 px at 300 DPI");
+  PDFO_CHECK(std::isnan(pdf_units::pointsToPixels(10.0, 0.0)));
+  pdfo_check_near(__LINE__, pdfo_units_points_to_pixels(72.0, 300.0), 300.0,
+                  "C ABI 72 points at 300 DPI");
+  pdfo_check_near(__LINE__, pdfo_units_pixels_to_points(300.0, 300.0), 72.0,
+                  "C ABI 300 px at 300 DPI");
   /* the dictionary of the yml: the quotes of the digits strip,
      the doubled quote of the entry folds */
   static const char* kYmlDigits = R"(PostProcess:
