@@ -223,18 +223,10 @@ if (-not (Test-Path -LiteralPath $vcvars)) {
 }
 New-Item -ItemType Directory -Path (Join-Path $root 'build') -Force | Out-Null
 $smokeExe = Join-Path $root 'build\pdfo_layout_smoke.exe'
-$compileScript = Join-Path $root 'build\lot-620-layout-smoke.cmd'
-$compileLines = @(
-    '@echo off',
-    'call "' + $vcvars + '" >nul',
-    'if errorlevel 1 exit /b 1',
-    'cl /nologo /std:c++17 /EHsc /W4 /DNOMINMAX native\pdf_ocr\pdf_ocr_layout.cpp native\pdf_ocr\pdf_ocr_layout_ex.cpp native\pdf_ocr\pdf_ocr_layout_smoke.cpp /Fe:' + $smokeExe,
-    'if errorlevel 1 exit /b 1'
-)
-[System.IO.File]::WriteAllLines($compileScript, $compileLines, [System.Text.Encoding]::ASCII)
-& cmd /d /c $compileScript
+$q = [char]34
+$compileCommand = $q + $vcvars + $q + ' >nul && cl /nologo /std:c++17 /EHsc /W4 /DNOMINMAX native\pdf_ocr\pdf_ocr_layout.cpp native\pdf_ocr\pdf_ocr_layout_ex.cpp native\pdf_ocr\pdf_ocr_layout_smoke.cpp /Fe:' + $smokeExe
+& cmd /d /c $compileCommand
 $compileExit = $LASTEXITCODE
-Remove-Item -LiteralPath $compileScript -Force -ErrorAction SilentlyContinue
 if ($compileExit -ne 0) { throw "The native layout smoke compilation failed with exit code $compileExit" }
 & $smokeExe
 if ($LASTEXITCODE -ne 0) { throw "The native layout smoke failed with exit code $LASTEXITCODE" }
