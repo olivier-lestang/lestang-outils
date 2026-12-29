@@ -145,33 +145,17 @@ class OcrWorkerPool {
   /// worker request. Scripted OcrPoolWorker fakes without [OcrPageWorker]
   /// retain the original recognize call.
   Future<List<OcrWorkerWord>?> recognizePage(Uint8List jpeg,
-      {String? document,
-      int? page,
-      bool metrics = false,
-      double? pageWidthPt,
-      double? pageHeightPt}) =>
+      {String? document, int? page, bool metrics = false}) =>
       _recognize(jpeg,
-          document: document,
-          page: page,
-          metrics: metrics,
-          pageWidthPt: pageWidthPt,
-          pageHeightPt: pageHeightPt);
+          document: document, page: page, metrics: metrics);
 
   Future<List<OcrWorkerWord>?> _recognize(Uint8List jpeg,
-      {String? document,
-      int? page,
-      bool metrics = false,
-      double? pageWidthPt,
-      double? pageHeightPt}) async {
+      {String? document, int? page, bool metrics = false}) async {
     if (_dead) return null;
     Future<List<OcrWorkerWord>?> run(OcrPoolWorker worker) {
       if (worker is OcrPageWorker) {
         return (worker as OcrPageWorker).recognizePage(jpeg,
-            document: document,
-            page: page,
-            metrics: metrics,
-            pageWidthPt: pageWidthPt,
-            pageHeightPt: pageHeightPt);
+            document: document, page: page, metrics: metrics);
       }
       return worker.recognize(jpeg);
     }
