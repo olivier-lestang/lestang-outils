@@ -1,7 +1,7 @@
 //
 // Textually included at global scope after detection.inc. The planner is a
-// pure rectangle partition: detected boxes stay intact and the complementary
-// rectangles cover every other pixel of the page exactly once.
+// pure rectangle partition: detected boxes stay intact and the planned
+// bands cover the whole page exactly once.
 
 static PdfoBox coverageRect(int x0, int y0, int x1, int y1, double score) {
   PdfoBox out;
@@ -207,33 +207,28 @@ static std::vector<CoverageBand> coverageSafeBands(
   std::sort(events.begin(), events.end());
   std::sort(ys.begin(), ys.end());
   ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
+  /* A band ends only when no detected box crosses its lower edge.
+     The band therefore contains complete detected boxes and every
+     intervening free pixel; no recognized region is dropped. */
   std::vector<CoverageBand> bands;
   int active = 0;
+  int start = 0;
   size_t event = 0;
-  size_t index = 0;
-  while (index < ys.size() && ys[index] == 0) ++index;
-  while (event < events.size() && events[event].first == 0) {
-    active += events[event].second;
-    ++event;
-  }
-  int previous = 0;
-  for (; index < ys.size();) {
-    const int y = ys[index];
-    /* active describes the open interval [previous, y). Only that
-       interval can be emitted as a safe band. */
-    if (active == 0 && previous < y) {
-      CoverageBand band = {previous, y};
-      bands.push_back(band);
-    }
+  for (size_t i = 0; i < ys.size();) {
+    const int y = ys[i];
     while (event < events.size() && events[event].first == y) {
       active += events[event].second;
       ++event;
     }
-    previous = y;
-    while (index < ys.size() && ys[index] == y) ++index;
+    if (active == 0 && start < y) {
+      CoverageBand band = {start, y};
+      bands.push_back(band);
+      start = y;
+    }
+    while (i < ys.size() && ys[i] == y) ++i;
   }
-  if (active == 0 && previous < h) {
-    CoverageBand band = {previous, h};
+  if (start < h) {
+    CoverageBand band = {start, h};
     bands.push_back(band);
   }
   if (bands.empty()) {
