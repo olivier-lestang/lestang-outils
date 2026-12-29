@@ -402,3 +402,10 @@ bool pageAreaBelow90PercentA5(double widthPt, double heightPt) {
   const double a5Area = a5WidthPt * a5HeightPt;
   return std::isfinite(area) && area < 0.90 * a5Area;
 }
+
+
+/* Physical dimensions of the page currently decoded. Zero means that the
+   caller did not provide them; pixel dimensions alone are not used to infer
+   an ISO paper format. */
+thread_local double gPageWidthPt = 0.0;
+thread_local double gPageHeightPt = 0.0;

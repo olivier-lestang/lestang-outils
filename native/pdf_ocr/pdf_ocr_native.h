@@ -32,6 +32,10 @@
    orientation independent and is deliberately separate from raster pixels. */
 PDFO_EXPORT int pdfo_small_page_single_band(double widthPt, double heightPt);
 
+/* Sets the physical size of the page currently decoded by the OCR worker.
+   Zero clears it. The values are thread-local and never logged. */
+PDFO_EXPORT void pdfo_set_page_geometry(double widthPt, double heightPt);
+
 #endif
 
 /* One detected text box, in the coordinates of the probability
