@@ -992,6 +992,10 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
               inlier: z.inlier,
             ),
         ],
+        toDeskewed:
+            cache == null ? null : List<double>.of(cache.toDeskewed),
+        toOriginal:
+            cache == null ? null : List<double>.of(cache.toOriginal),
       );
       completed = true;
       return {
