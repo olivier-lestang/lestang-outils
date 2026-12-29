@@ -261,6 +261,11 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         ? ocrGpuFp16RecFile
         : (pack?.model ?? ocrBaseRecFile));
     final yml = await _verifiedAsset(pack?.dict ?? ocrBaseDictFile);
+    final layout = await _verifiedAsset(ocrLayoutFile);
+    final layoutConfig = await _verifiedAsset(ocrLayoutConfigFile);
+    if (layout == null || layoutConfig == null) {
+      wlog('layout asset unavailable, default coverage fallback');
+    }
     if (det == null || rec == null || yml == null) {
       engineError = 'a pinned OCR asset failed its check '
           '( det=${det != null} rec=${rec != null} '
@@ -285,11 +290,15 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
         recModel: rec,
         yml: ymlText,
         recClasses: dict.length + 1,
+        layoutModel: layout,
         useWinml: useWinml || useGpuFp16,
         gpuOptIn: gpuOptIn,
       );
       engine = built.engine;
       productionEngine = built;
+      if (built.layoutError != null) {
+        wlog('layout unavailable: ${built.layoutError}');
+      }
     } catch (e) {
       /* the onnxruntime that never opens answers here, the
          message rides the error of the start */
