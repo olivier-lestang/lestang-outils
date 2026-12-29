@@ -39,6 +39,7 @@ List<OcrWorkerWord> ocrRestoreDeskewedWords(
           quad: [q.x0, q.y0, q.x1, q.y1, q.x2, q.y2, q.x3, q.y3],
           lineId: word.lineId,
           lineIndex: word.lineIndex,
+          paragraphBreakBefore: word.paragraphBreakBefore,
         );
       }(),
   ];
