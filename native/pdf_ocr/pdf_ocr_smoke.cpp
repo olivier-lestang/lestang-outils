@@ -1033,9 +1033,12 @@ int main() {
     PDFO_CHECK(pdfo_set_layout_boxes(zones, 3) == 0);
     PdfoBox plan[3];
     PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, zones, 3, 3, plan, 3) == 3);
-    PDFO_CHECK(plan[0].y == 0 && plan[0].h == 220);
-    PDFO_CHECK(plan[1].y == 220 && plan[1].h == 890);
-    PDFO_CHECK(plan[2].y == 1110 && plan[2].h == 90);
+    /* lot 626: the band boundaries carry the two pixel ink margin, so
+       they sit at 222 and 1112 instead of 220 and 1110: each band owns
+       the whole padded ink interval of the zones it carries. */
+    PDFO_CHECK(plan[0].y == 0 && plan[0].h == 222);
+    PDFO_CHECK(plan[1].y == 222 && plan[1].h == 890);
+    PDFO_CHECK(plan[2].y == 1112 && plan[2].h == 88);
     long long area = 0;
     for (int i = 0; i < 3; ++i) area += (long long)plan[i].w * plan[i].h;
     PDFO_CHECK(area == (long long)pageW * pageH);
@@ -1055,6 +1058,130 @@ int main() {
     PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, &zone, 1, 1,
                                      NULL, 0) == 1);
     PDFO_CHECK(pdfo_set_layout_boxes(NULL, 0) == 0);
+    pdfo_set_page_geometry(0.0, 0.0);
+  }
+
+  /* lot 626: a band keeps a white margin around the detected ink. The
+     planner pads the vertical ink interval of every box by two pixels
+     (kInkMarginPx), so the crop that owns a line contains the whole
+     padded interval instead of stopping on the ink row. The original
+     boxes stay intact and the page partition remains exact. */
+  {
+    const double ptPerMm = 72.0 / 25.4;
+    const int pageW = 100;
+    const int pageH = 1200;
+    pdfo_set_page_geometry(210.0 * ptPerMm, 297.0 * ptPerMm);
+    PdfoBox zones[2] = {
+        {0, 100, pageW, 20, 0.9},
+        {0, 300, pageW, 20, 0.9},
+    };
+    PDFO_CHECK(pdfo_set_layout_boxes(zones, 2) == 0);
+    PdfoBox plan[3];
+    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, zones, 2, 2, plan, 3) == 3);
+    PDFO_CHECK(plan[0].y == 0 && plan[0].h == 122);
+    PDFO_CHECK(plan[1].y == 122 && plan[1].h == 200);
+    PDFO_CHECK(plan[2].y == 322 && plan[2].h == 878);
+    long long area = 0;
+    for (int i = 0; i < 3; ++i) area += (long long)plan[i].w * plan[i].h;
+    PDFO_CHECK(area == (long long)pageW * pageH);
+    bool paddedKept = true;
+    for (int z = 0; z < 2; ++z) {
+      const int padTop = zones[z].y > 2 ? zones[z].y - 2 : 0;
+      const int inkBottom = zones[z].y + zones[z].h;
+      const int padBottom = inkBottom + 2 < pageH ? inkBottom + 2 : pageH;
+      bool kept = false;
+      for (int i = 0; i < 3; ++i) {
+        if (plan[i].y <= padTop && plan[i].y + plan[i].h >= padBottom) {
+          kept = true;
+        }
+      }
+      if (!kept) paddedKept = false;
+    }
+    PDFO_CHECK(paddedKept);
+    PDFO_CHECK(pdfo_set_layout_boxes(NULL, 0) == 0);
+    pdfo_set_page_geometry(0.0, 0.0);
+  }
+
+  /* lot 626: the memory guard never cuts a detected line in two. A page
+     taller than the model side limit used to be split at the raster
+     midpoint, right through the box of the middle of the page. The
+     subdivision now cuts in the largest blank gap instead, and the box
+     stays entirely inside one recognition crop. */
+  {
+    const double ptPerMm = 72.0 / 25.4;
+    const int pageW = 100;
+    const int pageH = 5000;
+    pdfo_set_page_geometry(210.0 * ptPerMm, 297.0 * ptPerMm);
+    PdfoBox middle = {0, 2400, pageW, 200, 0.9};
+    PdfoBox plan[2];
+    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, &middle, 1, 1, plan, 2) == 2);
+    PDFO_CHECK(plan[0].y == 0 && plan[0].h == 1200);
+    PDFO_CHECK(plan[1].y == 1200 && plan[1].h == 3800);
+    long long area = 0;
+    bool intact = false;
+    for (int i = 0; i < 2; ++i) {
+      area += (long long)plan[i].w * plan[i].h;
+      if (plan[i].y <= middle.y &&
+          plan[i].y + plan[i].h >= middle.y + middle.h) {
+        intact = true;
+      }
+    }
+    PDFO_CHECK(area == (long long)pageW * pageH);
+    PDFO_CHECK(intact);
+    pdfo_set_page_geometry(0.0, 0.0);
+  }
+
+  /* lot 626: the subdivision cut lands in the middle of the LARGEST
+     blank gap, with at least the two pixel ink margin on each side,
+     where the raster midpoint would land somewhere else entirely. */
+  {
+    const double ptPerMm = 72.0 / 25.4;
+    const int pageW = 100;
+    const int pageH = 5000;
+    pdfo_set_page_geometry(210.0 * ptPerMm, 297.0 * ptPerMm);
+    PdfoBox boxes[2] = {
+        {0, 100, pageW, 200, 0.9},
+        {0, 4000, pageW, 200, 0.9},
+    };
+    PdfoBox plan[2];
+    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, boxes, 2, 2, plan, 2) == 2);
+    PDFO_CHECK(plan[0].y == 0 && plan[0].h == 2150);
+    PDFO_CHECK(plan[1].y == 2150 && plan[1].h == 2850);
+    /* the cut keeps the ink margin of both neighbouring lines */
+    PDFO_CHECK(plan[0].h - 300 >= 2 && 4000 - plan[0].h >= 2);
+    long long area = 0;
+    bool intact = true;
+    for (int i = 0; i < 2; ++i) area += (long long)plan[i].w * plan[i].h;
+    PDFO_CHECK(area == (long long)pageW * pageH);
+    for (int z = 0; z < 2; ++z) {
+      bool kept = false;
+      for (int i = 0; i < 2; ++i) {
+        if (plan[i].y <= boxes[z].y &&
+            plan[i].y + plan[i].h >= boxes[z].y + boxes[z].h) {
+          kept = true;
+        }
+      }
+      if (!kept) intact = false;
+    }
+    PDFO_CHECK(intact);
+    pdfo_set_page_geometry(0.0, 0.0);
+  }
+
+  /* lot 626: when no blank gap exists at all, as with a single box
+     taller than the model side limit, the planner keeps its historical
+     midpoint fallback so the page plan still completes instead of
+     dropping the page. */
+  {
+    const double ptPerMm = 72.0 / 25.4;
+    const int pageW = 100;
+    const int pageH = 5000;
+    pdfo_set_page_geometry(210.0 * ptPerMm, 297.0 * ptPerMm);
+    PdfoBox whole = {0, 0, pageW, pageH, 0.9};
+    PdfoBox plan[2];
+    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, &whole, 1, 1, plan, 2) == 2);
+    long long area = 0;
+    for (int i = 0; i < 2; ++i) area += (long long)plan[i].w * plan[i].h;
+    PDFO_CHECK(area == (long long)pageW * pageH);
     pdfo_set_page_geometry(0.0, 0.0);
   }
 

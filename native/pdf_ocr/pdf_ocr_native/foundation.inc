@@ -133,6 +133,11 @@ const int kRecHeight = 48;
 const int kRecMaxWidth = 320;
 const double kRecGapRatio = 0.18;
 const int kRecInkThreshold = 160;
+/* lot 626: the white margin a band keeps around the detected ink.
+   Two pixels at the raster scale, always bounded by the blank rows
+   available: a band boundary never sits inside a detected box and the
+   page partition stays disjoint, so no printed line is cut in two. */
+const int kInkMarginPx = 2;
 /* lot 442: the frame of the recognition takes the NATURAL width of
    the printed line, the way resize_norm_img of Paddle builds it:
    imgW = kRecHeight * max( w / h ) of the batch, the line never
