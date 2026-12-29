@@ -63,11 +63,22 @@ Map<String, dynamic> ocrStartCmd() => {'cmd': 'start'};
 /// page identity and metrics flag are diagnostic only; the old no-argument
 /// form remains valid for every existing caller.
 Map<String, dynamic> ocrRecognizeCmd(
-    {String? document, int? page, bool metrics = false}) {
+    {String? document,
+    int? page,
+    bool metrics = false,
+    double? pageWidthPt,
+    double? pageHeightPt}) {
   final command = <String, dynamic>{'cmd': 'recognize'};
   if (document != null) command['document'] = document;
   if (page != null) command['page'] = page;
   if (metrics) command['metrics'] = true;
+  /* The geometry describes the raster the worker will decode, never the
+     original PDF page. Older callers omit both values and keep the legacy
+     request shape. */
+  if (pageWidthPt != null && pageHeightPt != null) {
+    command['pageWidthPt'] = pageWidthPt;
+    command['pageHeightPt'] = pageHeightPt;
+  }
   return command;
 }
 
@@ -546,7 +557,11 @@ abstract class OcrDeskewWorker {
 /// interface and the pool can fall back to [OcrPoolWorker.recognize].
 abstract class OcrPageWorker {
   Future<List<OcrWorkerWord>?> recognizePage(Uint8List jpeg,
-      {String? document, int? page, bool metrics = false});
+      {String? document,
+      int? page,
+      bool metrics = false,
+      double? pageWidthPt,
+      double? pageHeightPt});
 }
 
 /// The surface the pool of the lot 339 drives: the client of the

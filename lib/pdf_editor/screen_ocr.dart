@@ -85,7 +85,11 @@ extension _ScreenOcr on _PdfEditorScreenState {
         }
         rendered++;
         answers.add(MapEntry(p, ocr.recognizePage(jpeg,
-                document: d.name, page: p, metrics: kDebugMode)
+                document: d.name,
+                page: p,
+                metrics: kDebugMode,
+                pageWidthPt: size[0],
+                pageHeightPt: size[1])
             .then((words) {
           if (words == null || words.isEmpty) return words;
           /* lot 397: the scores of the page tell the story of the
