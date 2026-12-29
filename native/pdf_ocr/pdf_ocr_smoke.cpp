@@ -5,6 +5,7 @@
    cost minutes. A failed check prints NOT OK and the job fails.
     */
 #include "pdf_ocr_native.h"
+#include "pdf_ocr_native/page_format.h"
 
 #include <climits>
 #include <cmath>
@@ -842,6 +843,30 @@ int main() {
     pdfo_set_page_geometry(0.0, 0.0);
     PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, NULL, 0, 1,
                                      NULL, 0) == -2);
+  }
+
+  /* lot 622: the A4 family window uses normalized physical sides.
+     US Letter minus ten percent is the lower bound and US Legal plus
+     ten percent is the upper bound, in either page orientation. */
+  {
+    const double ptPerMm = pdfo_page_format::kPointsPerMm;
+    const double a4W = 210.0 * ptPerMm;
+    const double a4H = 297.0 * ptPerMm;
+    const double letterW = 215.9 * ptPerMm;
+    const double letterH = 279.4 * ptPerMm;
+    const double legalW = 215.9 * ptPerMm;
+    const double legalH = 355.6 * ptPerMm;
+    PDFO_CHECK(pdfo_page_format::matchesA4Window(a4W, a4H));
+    PDFO_CHECK(pdfo_page_format::matchesA4Window(a4H, a4W));
+    PDFO_CHECK(pdfo_page_format::matchesA4Window(
+        letterW * 0.90, letterH * 0.90));
+    PDFO_CHECK(pdfo_page_format::matchesA4Window(
+        legalW * 1.10, legalH * 1.10));
+    PDFO_CHECK(!pdfo_page_format::matchesA4Window(
+        letterW * 0.89, letterH * 0.90));
+    PDFO_CHECK(!pdfo_page_format::matchesA4Window(
+        legalW * 1.11, legalH * 1.11));
+    PDFO_CHECK(!pdfo_page_format::matchesA4Window(0.0, a4H));
   }
 
   /* lot 622: the physical planner covers the raster exactly once.

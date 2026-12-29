@@ -20,6 +20,8 @@
 #include <cstdio>
 #include <exception>
 
+#include "pdf_ocr_native/page_format.h"
+
 using namespace pdfo_checked;
 
 namespace {

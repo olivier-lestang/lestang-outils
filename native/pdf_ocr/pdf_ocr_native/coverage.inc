@@ -130,8 +130,8 @@ struct CoverageBand {
 };
 
 /* ISO dimensions are compared in points, never inferred from pixels.
-   The ten percent tolerance keeps a slightly cropped A4 in the A4
-   family without turning an A3 into an A4. */
+   A5 and A3 keep their ten percent tolerance; A4 uses the explicit
+   US Letter/US Legal window in page_format.h. */
 static bool coverageNearDimension(double value, double reference) {
   return std::isfinite(value) &&
          std::fabs(value - reference) <= reference * 0.10;
@@ -155,14 +155,15 @@ static int coverageFormatBandBudget() {
   if (!std::isfinite(w) || !std::isfinite(h) || w <= 0.0 || h <= 0.0) {
     return 10;
   }
-  const double ptPerMm = 72.0 / 25.4;
-  const double a4W = 210.0 * ptPerMm;
-  const double a4H = 297.0 * ptPerMm;
-  if (coverageMatchesFormat(w, h, a4W, a4H)) return 10;
-  if (coverageMatchesFormat(w, h, 148.0 * ptPerMm, 210.0 * ptPerMm)) {
+  const double a4W = pdfo_page_format::mmToPoints(210.0);
+  const double a4H = pdfo_page_format::mmToPoints(297.0);
+  if (pdfo_page_format::matchesA4Window(w, h)) return 10;
+  if (coverageMatchesFormat(w, h, pdfo_page_format::mmToPoints(148.0),
+                            pdfo_page_format::mmToPoints(210.0))) {
     return 6;
   }
-  if (coverageMatchesFormat(w, h, 297.0 * ptPerMm, 420.0 * ptPerMm)) {
+  if (coverageMatchesFormat(w, h, pdfo_page_format::mmToPoints(297.0),
+                            pdfo_page_format::mmToPoints(420.0))) {
     /* A3 is two A4 pages: its budget stays a multiple of the A4 one. */
     return 20;
   }
