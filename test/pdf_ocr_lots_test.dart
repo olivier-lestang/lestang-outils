@@ -4949,7 +4949,10 @@ void main() {
       });
 
       test('the eligibility gate mirrors the worker budgets', () {
-        expect(ocrRealignDirectEligible(2480, 3507, 595.28, 841.89), isTrue);
+        expect(ocrRealignDirectEligible(1240, 1753, 595.28, 841.89), isTrue);
+        /* At the 15 degree fallback, this A4 scan exceeds the expanded
+           cache budget and must use the ordinary render road. */
+        expect(ocrRealignDirectEligible(2480, 3507, 595.28, 841.89), isFalse);
         /* the aspect of the image must read like the page */
         expect(ocrRealignDirectEligible(2480, 2000, 595.28, 841.89), isFalse);
         /* the worst-case expanded cache of a 3999 square leaves the
