@@ -100,26 +100,83 @@ List<PageOcrWord> ocrRealignWords(
     ));
   }
 
-  /* Assign lines after the forward transform. The helper deliberately
-     ignores quads for paragraph detection here: these quads describe the
-     new OCR-space page, not an inverse-transform artifact. */
-  final workerWords = <OcrWorkerWord>[
-    for (final word in placed)
-      OcrWorkerWord(word.text, 1.0, word.x, word.y, word.w, word.h,
-          quad: word.quad),
-  ];
-  return <PageOcrWord>[
-    for (final word in ocrAssignLineIds(workerWords))
-      PageOcrWord(
-        word.text,
-        word.x,
-        word.y,
-        word.w,
-        word.h,
-        quad: word.quad,
-        lineId: word.lineId,
-        lineIndex: word.lineIndex,
-        paragraphBreakBefore: word.paragraphBreakBefore,
-      ),
-  ];
+  /* Assign lines after the forward transform, in the page points of
+     the deskewed raster. PageOcrWord keeps double geometry and quads:
+     the worker protocol's integer pixel boxes are not a lossless
+     intermediate for this pure geometry step. */
+  return _ocrAssignPageLines(placed);
+}
+
+List<List<PageOcrWord>> _ocrPageLineBands(List<PageOcrWord> words) {
+  final sorted = [...words]..sort((a, b) {
+      final ca = a.y + a.h / 2.0;
+      final cb = b.y + b.h / 2.0;
+      if (ca != cb) return ca.compareTo(cb);
+      return a.x.compareTo(b.x);
+    });
+  final bands = <List<PageOcrWord>>[];
+  for (final w in sorted) {
+    final c = w.y + w.h / 2.0;
+    if (bands.isNotEmpty) {
+      final head = bands.last.first;
+      final ref = head.y + head.h / 2.0;
+      final tol = (w.h > head.h ? w.h : head.h) / 2.0;
+      if ((c - ref).abs() <= tol) {
+        bands.last.add(w);
+        continue;
+      }
+    }
+    bands.add([w]);
+  }
+  for (final band in bands) {
+    band.sort((a, b) => a.x.compareTo(b.x));
+  }
+  return bands;
+}
+
+bool _ocrPageParagraphBreakBetweenLines(
+    List<PageOcrWord> previous, List<PageOcrWord> next) {
+  final marked = next.first.paragraphBreakBefore;
+  if (marked != null) return marked;
+  var previousBottom = previous.first.y + previous.first.h;
+  var nextTop = next.first.y;
+  var height = (previous.first.h > next.first.h
+      ? previous.first.h
+      : next.first.h);
+  for (final w in previous) {
+    final bottom = w.y + w.h;
+    if (bottom > previousBottom) previousBottom = bottom;
+    if (w.h > height) height = w.h;
+  }
+  for (final w in next) {
+    if (w.y < nextTop) nextTop = w.y;
+    if (w.h > height) height = w.h;
+  }
+  return nextTop - previousBottom > height;
+}
+
+List<PageOcrWord> _ocrAssignPageLines(List<PageOcrWord> words) {
+  final bands = _ocrPageLineBands(words);
+  final out = <PageOcrWord>[];
+  for (var lineId = 0; lineId < bands.length; lineId++) {
+    final band = bands[lineId];
+    final paragraphBreak = lineId == 0
+        ? false
+        : _ocrPageParagraphBreakBetweenLines(bands[lineId - 1], band);
+    for (var lineIndex = 0; lineIndex < band.length; lineIndex++) {
+      final w = band[lineIndex];
+      out.add(PageOcrWord(
+        w.text,
+        w.x,
+        w.y,
+        w.w,
+        w.h,
+        quad: w.quad,
+        lineId: lineId,
+        lineIndex: lineIndex,
+        paragraphBreakBefore: paragraphBreak,
+      ));
+    }
+  }
+  return out;
 }
