@@ -1,3 +1,4 @@
+successfully downloaded text file (SHA: 5932c753e48c9ca7e4204cd78871594e82638dbd)
 # CI of Lestang Outils ( lot 147, the trigger of the lot 206nonier ):
 # on every push and pull request on main, plus every push of the
 # working branch pdf-162, the analyzer and the test suite run on a
@@ -2705,11 +2706,6 @@ jobs:
       macostest: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.macostest == 'true' }}
       windows: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.windows == 'true' }}
     steps:
-      # lot 629: temporary 7 min delay, the self-hosted runners of the
-      # house reboot while the PC of Olivier is off. Remove this step
-      # after the first lot 629 CI run.
-      - name: Temporary 7 min delay before the first lot 629 CI
-        run: sleep 420
       - uses: actions/checkout@v5
       - uses: dorny/paths-filter@v3
         id: filter
