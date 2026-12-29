@@ -376,7 +376,7 @@ bool estimateZone(const std::vector<EdgePoint>& points,
   if (!(zoneVariance > 0.0) || !std::isfinite(zoneVariance)) return false;
   zone->valid = 1;
   zone->lineCount = static_cast<int>(lines.size());
-  zone->angleDeg = mean;
+  zone->angleDeg = roundPublicAngle(mean);
   zone->varianceDeg2 = zoneVariance;
   zone->weight = 1.0 / zoneVariance;
   return true;
@@ -469,6 +469,11 @@ bool spatialGradient(const Candidate& candidate, const Zone* zones,
 
 }  // namespace
 
+double roundPublicAngle(double value) {
+  if (!std::isfinite(value)) return value;
+  return std::round(value * 100.0) / 100.0;
+}
+
 Options defaultOptions() { return Options(); }
 
 bool validOptions(const Options& options) {
@@ -516,6 +521,7 @@ int consensus(const Zone* zones, int zoneCount, const Options& options,
   Estimate result;
   for (int i = 0; i < kZoneCount; ++i) {
     result.zones[i] = zones[i];
+    result.zones[i].angleDeg = roundPublicAngle(result.zones[i].angleDeg);
     result.zones[i].inlier = 0;
     if (result.zones[i].valid && result.zones[i].varianceDeg2 > 0.0 &&
         std::isfinite(result.zones[i].varianceDeg2)) {
@@ -605,8 +611,8 @@ int consensus(const Zone* zones, int zoneCount, const Options& options,
     return result.status;
   }
 
-  result.angleDeg = best.mean;
-  result.correctionDeg = -best.mean;
+  result.angleDeg = roundPublicAngle(best.mean);
+  result.correctionDeg = -result.angleDeg;
   result.varianceDeg2 = 1.0 / best.weight;
   result.dispersionDeg = std::sqrt(std::max(0.0, best.variance));
   if (spatialGradient(best, result.zones, options.fineStepDeg)) {

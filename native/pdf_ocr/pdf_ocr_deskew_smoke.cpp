@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <vector>
 
 static int g_fails = 0;
@@ -298,6 +299,12 @@ static void testFFI() {
                         &result) == PDFO_DESKEW_OK);
   PDFO_DESKEW_CHECK(result.status == PDFO_DESKEW_OK);
   checkNear(__LINE__, result.angleDeg, 1.2, 0.25, "FFI synthetic angle");
+  PDFO_DESKEW_CHECK(result.angleDeg ==
+                    pdfo_deskew::roundPublicAngle(result.angleDeg));
+  for (int i = 0; i < 6; ++i) {
+    PDFO_DESKEW_CHECK(result.zoneAngleDeg[i] ==
+                      pdfo_deskew::roundPublicAngle(result.zoneAngleDeg[i]));
+  }
   PDFO_DESKEW_CHECK(result.angleEvaluations >= 96);
   PDFO_DESKEW_CHECK(std::strlen(pdfo_deskew_last_error()) == 0);
 
@@ -348,8 +355,58 @@ static void testFFI() {
   cache = nullptr;
 }
 
+static void testPublicRounding() {
+  checkNear(__LINE__, pdfo_deskew::roundPublicAngle(1.234), 1.23, 1e-12,
+            "public angle rounds down");
+  checkNear(__LINE__, pdfo_deskew::roundPublicAngle(1.235), 1.24, 1e-12,
+            "public angle rounds half away from zero");
+  checkNear(__LINE__, pdfo_deskew::roundPublicAngle(-1.235), -1.24, 1e-12,
+            "public angle rounds negative");
+  PDFO_DESKEW_CHECK(std::isnan(
+      pdfo_deskew::roundPublicAngle(std::numeric_limits<double>::quiet_NaN())));
+
+  const pdfo_deskew::Options options = pdfo_deskew::defaultOptions();
+  pdfo_deskew::Zone zones[6];
+  pdfo_deskew::Estimate out;
+
+  emptyZones(zones);
+  zones[0] = zone(0, 0, 1.004, 0.001);
+  zones[2] = zone(1, 0, 1.004, 0.001);
+  zones[4] = zone(2, 0, 1.004, 0.001);
+  PDFO_DESKEW_CHECK(pdfo_deskew::consensus(zones, 6, options, &out) ==
+                    PDFO_DESKEW_OK);
+  checkNear(__LINE__, out.zones[0].angleDeg, 1.00, 1e-12,
+            "zone angle is public rounded");
+  checkNear(__LINE__, out.angleDeg, 1.00, 1e-12, "public angle rounded");
+  checkNear(__LINE__, out.correctionDeg, -1.00, 1e-12,
+            "public correction rounded");
+
+  emptyZones(zones);
+  zones[0] = zone(0, 0, 0.049, 0.001);
+  zones[2] = zone(1, 0, 0.049, 0.001);
+  zones[4] = zone(2, 0, 0.049, 0.001);
+  PDFO_DESKEW_CHECK(pdfo_deskew::consensus(zones, 6, options, &out) ==
+                    PDFO_DESKEW_OK);
+  checkNear(__LINE__, out.angleDeg, 0.05, 1e-12,
+            "rounding happens before the consensus deadband");
+  checkNear(__LINE__, out.correctionDeg, -0.05, 1e-12,
+            "rounded correction before the deadband");
+
+  emptyZones(zones);
+  zones[0] = zone(0, 0, 0.044, 0.001);
+  zones[2] = zone(1, 0, 0.044, 0.001);
+  zones[4] = zone(2, 0, 0.044, 0.001);
+  PDFO_DESKEW_CHECK(pdfo_deskew::consensus(zones, 6, options, &out) ==
+                    PDFO_DESKEW_OK);
+  checkNear(__LINE__, out.angleDeg, 0.0, 1e-12,
+            "rounded angle inside the deadband is zero");
+  checkNear(__LINE__, out.correctionDeg, 0.0, 1e-12,
+            "rounded correction inside the deadband is zero");
+}
+
 int main() {
   testConsensus();
+  testPublicRounding();
   testSyntheticPages();
   testCache();
   testFFI();
