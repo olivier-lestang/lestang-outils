@@ -288,6 +288,53 @@ static void coverageMergeBands(std::vector<CoverageBand>* bands, int target) {
   }
 }
 
+/* In layout mode, PdfoBox.score carries the merge priority assigned by
+   Dart. The strongest band of a horizontal interval wins; page numbers
+   have priority zero and therefore never raise the priority of a pair. */
+static double coverageLayoutBandPriority(
+    const CoverageBand& band, const std::vector<PdfoBox>& boxes) {
+  double priority = 0.0;
+  for (size_t i = 0; i < boxes.size(); ++i) {
+    const PdfoBox& box = boxes[i];
+    const int y0 = std::max(band.y0, box.y);
+    const int y1 = std::min(band.y1, box.y + box.h);
+    if (y1 > y0 && box.score > priority) priority = box.score;
+  }
+  return priority;
+}
+
+/* Merge the highest-priority adjacent pair first. A paragraph title and
+   its paragraph text therefore fuse before unrelated bands, while a
+   page-number-only band stays neutral. Equal priorities keep the legacy
+   smallest-height tie break. */
+static void coverageMergeLayoutBands(std::vector<CoverageBand>* bands,
+                                     int target,
+                                     const std::vector<PdfoBox>& boxes) {
+  if (!bands || target < 1) return;
+  while (bands->size() > (size_t)target) {
+    size_t best = 0;
+    double bestPriority = -1.0;
+    long long bestHeight = -1;
+    for (size_t i = 0; i + 1 < bands->size(); ++i) {
+      const double priority =
+          coverageLayoutBandPriority((*bands)[i], boxes) +
+          coverageLayoutBandPriority((*bands)[i + 1], boxes);
+      const long long a = (*bands)[i].y1 - (*bands)[i].y0;
+      const long long b = (*bands)[i + 1].y1 - (*bands)[i + 1].y0;
+      const long long height = std::min(a, b);
+      if (priority > bestPriority ||
+          (priority == bestPriority &&
+           (bestHeight < 0 || height < bestHeight))) {
+        best = i;
+        bestPriority = priority;
+        bestHeight = height;
+      }
+    }
+    (*bands)[best].y1 = (*bands)[best + 1].y1;
+    bands->erase(bands->begin() + best + 1);
+  }
+}
+
 /* A layout page can answer fewer zones than the logical minimum. Split
    only through a vertical interval that no layout zone crosses. A zone
    that fills its band is never cut in two just to reach the target. */
@@ -484,8 +531,12 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
         w, h, layoutMode, (int)detected.size());
     if (layoutMode) {
       coverageSplitLayoutBands(&bands, detected, target);
+      coverageMergeLayoutBands(&bands,
+                               std::min(target, (int)bands.size()),
+                               detected);
+    } else {
+      coverageMergeBands(&bands, std::min(target, (int)bands.size()));
     }
-    coverageMergeBands(&bands, std::min(target, (int)bands.size()));
   }
   std::vector<std::pair<int, int> > columns;
   if (singleBand) {

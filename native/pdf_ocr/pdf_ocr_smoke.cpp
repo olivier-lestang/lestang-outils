@@ -1018,6 +1018,31 @@ int main() {
     pdfo_set_page_geometry(0.0, 0.0);
   }
 
+  /* lot 624: layout merge priority keeps a paragraph title with its text.
+     The page-number-only band has priority zero and must not win the merge. */
+  {
+    const double ptPerMm = 72.0 / 25.4;
+    const int pageW = 100;
+    const int pageH = 1200;
+    pdfo_set_page_geometry(210.0 * ptPerMm, 297.0 * ptPerMm);
+    PdfoBox zones[3] = {
+        {0, 100, pageW, 20, 5.0},
+        {0, 200, pageW, 20, 4.0},
+        {0, 1100, pageW, 10, 0.0},
+    };
+    PDFO_CHECK(pdfo_set_layout_boxes(zones, 3) == 0);
+    PdfoBox plan[3];
+    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, zones, 3, 3, plan, 3) == 3);
+    PDFO_CHECK(plan[0].y == 0 && plan[0].h == 220);
+    PDFO_CHECK(plan[1].y == 220 && plan[1].h == 890);
+    PDFO_CHECK(plan[2].y == 1110 && plan[2].h == 90);
+    long long area = 0;
+    for (int i = 0; i < 3; ++i) area += (long long)plan[i].w * plan[i].h;
+    PDFO_CHECK(area == (long long)pageW * pageH);
+    PDFO_CHECK(pdfo_set_layout_boxes(NULL, 0) == 0);
+    pdfo_set_page_geometry(0.0, 0.0);
+  }
+
   /* lot 623: the three-band minimum belongs to the A4 window only.
      An A3 page with one logical zone keeps one band. */
   {
