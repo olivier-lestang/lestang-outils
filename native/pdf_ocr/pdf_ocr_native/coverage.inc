@@ -407,12 +407,27 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
   } else {
     coverageColumnBounds(detected, w, &columns);
   }
-  for (const CoverageBand& band : bands) {
+  /* A genuine gutter makes this a column page: read one complete
+     column from top to bottom before the next one. A single column
+     keeps the ordinary band order. */
+  if (columns.size() > 1) {
     for (const std::pair<int, int>& column : columns) {
-      if (!coverageAppendSubdivided(column.first, band.y0, column.second,
-                                    band.y1, out)) {
-        out->clear();
-        return false;
+      for (const CoverageBand& band : bands) {
+        if (!coverageAppendSubdivided(column.first, band.y0, column.second,
+                                      band.y1, out)) {
+          out->clear();
+          return false;
+        }
+      }
+    }
+  } else {
+    for (const CoverageBand& band : bands) {
+      for (const std::pair<int, int>& column : columns) {
+        if (!coverageAppendSubdivided(column.first, band.y0, column.second,
+                                      band.y1, out)) {
+          out->clear();
+          return false;
+        }
       }
     }
   }
