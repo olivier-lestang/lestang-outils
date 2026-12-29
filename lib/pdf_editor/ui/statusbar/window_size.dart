@@ -10,6 +10,7 @@
 import 'package:flutter/material.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
+import 'package:lestang_outils/shared/pdf_units.dart';
 
 /// The physical size of a PDF page, converted from points to millimetres.
 /// One decimal keeps cropped and non-standard pages readable without
@@ -18,9 +19,8 @@ String pageSizeMmLabel(double widthPt, double heightPt) {
   if (!widthPt.isFinite || !heightPt.isFinite || widthPt <= 0 || heightPt <= 0) {
     return '';
   }
-  const pointsToMm = 25.4 / 72.0;
-  return '${(widthPt * pointsToMm).toStringAsFixed(1)} × '
-      '${(heightPt * pointsToMm).toStringAsFixed(1)} mm';
+  return '${pdfPointsToMm(widthPt).toStringAsFixed(1)} × '
+      '${pdfPointsToMm(heightPt).toStringAsFixed(1)} mm';
 }
 
 /// The page dimensions chip of the editor status bar. The window chip
