@@ -103,6 +103,10 @@ struct Estimate {
 Options defaultOptions();
 bool validOptions(const Options& options);
 
+/* Public angular values use two decimals. The consensus applies the same
+   quantization before its deadband so native and Dart make the same decision. */
+double roundDegrees(double value);
+
 /* Maximum-weight consistent subset on the angle line. Invalid zones
    carry no zero angle and no weight. Acceptance requires at least
    minInlierZones, a strict weighted majority and no significant spatial

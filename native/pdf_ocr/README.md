@@ -29,6 +29,9 @@ outliers with a median/MAD strict-majority filter before the six zones
 vote their inverse-variance consensus ( lot 502 ). The inclusive
 +/-0.3 degree deadband is applied in the native consensus and in the
 Dart worker, so no resampling is requested for a smaller correction.
+The same native rounding helper quantizes public angles to two decimals:
+the consensus applies it before the deadband, and the FFI carries rounded
+zone angles so the Dart protocol and logs show identical values.
 The pixels ride ONE lanczos3 resampling ( lot 523, the LUT of six taps,
 the window of the sinc ): the bilinear of the detector stays pinned to
 the reference cv2 INTER_LINEAR ( the angle must not move ), only the

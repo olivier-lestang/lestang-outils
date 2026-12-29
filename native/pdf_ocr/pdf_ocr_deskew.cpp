@@ -606,6 +606,12 @@ bool estimateFromPoints(const std::vector<EdgePoint>* points,
 
 }  // namespace
 
+double roundDegrees(double value) {
+  if (!std::isfinite(value)) return value;
+  const double rounded = std::round(value * 100.0) / 100.0;
+  return rounded == 0.0 ? 0.0 : rounded;
+}
+
 Options defaultOptions() { return Options(); }
 
 bool validOptions(const Options& options) {
@@ -745,8 +751,8 @@ int consensus(const Zone* zones, int zoneCount, const Options& options,
     return result.status;
   }
 
-  result.angleDeg = best.mean;
-  result.correctionDeg = -best.mean;
+  result.angleDeg = roundDegrees(best.mean);
+  result.correctionDeg = -result.angleDeg;
   result.varianceDeg2 = 1.0 / best.weight;
   result.dispersionDeg = std::sqrt(std::max(0.0, best.variance));
   if (spatialGradient(best, result.zones, options.fineStepDeg)) {

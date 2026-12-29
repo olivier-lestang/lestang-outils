@@ -111,13 +111,14 @@ void fromPureEstimate(const pdfo_deskew::Estimate& source,
   out->analysisWidth = source.analysisWidth;
   out->analysisHeight = source.analysisHeight;
   out->angleEvaluations = source.angleEvaluations;
-  out->angleDeg = source.angleDeg;
-  out->correctionDeg = source.correctionDeg;
+  out->angleDeg = pdfo_deskew::roundDegrees(source.angleDeg);
+  out->correctionDeg = pdfo_deskew::roundDegrees(source.correctionDeg);
   out->varianceDeg2 = source.varianceDeg2;
   out->dispersionDeg = source.dispersionDeg;
   out->inlierWeightRatio = source.inlierWeightRatio;
   for (int i = 0; i < pdfo_deskew::kZoneCount; ++i) {
-    out->zoneAngleDeg[i] = source.zones[i].angleDeg;
+    out->zoneAngleDeg[i] =
+        pdfo_deskew::roundDegrees(source.zones[i].angleDeg);
     out->zoneVarianceDeg2[i] = source.zones[i].varianceDeg2;
     out->zoneWeight[i] = source.zones[i].weight;
     out->zoneScore[i] = source.zones[i].score;
