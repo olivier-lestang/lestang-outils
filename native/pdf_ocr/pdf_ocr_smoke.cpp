@@ -944,6 +944,95 @@ int main() {
     pdfo_set_page_geometry(0.0, 0.0);
   }
 
+  /* lot 623: PP-Layout zones drive the logical coverage plan. The
+     planner splits only through free vertical space and merges down to
+     the physical format ceiling, while the union stays exact. */
+  {
+    const double ptPerMm = 72.0 / 25.4;
+    const double a4W = 210.0 * ptPerMm;
+    const double a4H = 297.0 * ptPerMm;
+    const int pageW = 100;
+    const int pageH = 1200;
+    pdfo_set_page_geometry(a4W, a4H);
+
+    PdfoBox oneZone = {0, 100, pageW, 100, 0.9};
+    PDFO_CHECK(pdfo_set_layout_boxes(&oneZone, 1) == 0);
+    int needed = pdfo_plan_coverage_ex(pageW, pageH, &oneZone, 1, 1,
+                                       NULL, 0);
+    PDFO_CHECK(needed == 3);
+    if (needed == 3) {
+      PdfoBox plan[3];
+      PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, &oneZone, 1, 1,
+                                       plan, 3) == 3);
+      long long area = 0;
+      bool intact = false;
+      for (int i = 0; i < 3; ++i) {
+        area += (long long)plan[i].w * plan[i].h;
+        if (plan[i].y <= oneZone.y &&
+            plan[i].y + plan[i].h >= oneZone.y + oneZone.h) {
+          intact = true;
+        }
+      }
+      PDFO_CHECK(area == (long long)pageW * pageH);
+      PDFO_CHECK(intact);
+    }
+
+    PdfoBox manyZones[12];
+    for (int i = 0; i < 12; ++i) {
+      manyZones[i].x = 0;
+      manyZones[i].y = 10 + i * 90;
+      manyZones[i].w = pageW;
+      manyZones[i].h = 20;
+      manyZones[i].score = 0.9;
+    }
+    PDFO_CHECK(pdfo_set_layout_boxes(manyZones, 12) == 0);
+    needed = pdfo_plan_coverage_ex(pageW, pageH, manyZones, 12, 12,
+                                   NULL, 0);
+    PDFO_CHECK(needed == 10);
+    if (needed == 10) {
+      std::vector<PdfoBox> plan((size_t)needed);
+      PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, manyZones, 12, 12,
+                                       plan.data(), needed) == needed);
+      long long area = 0;
+      for (int i = 0; i < needed; ++i) {
+        area += (long long)plan[(size_t)i].w * plan[(size_t)i].h;
+      }
+      PDFO_CHECK(area == (long long)pageW * pageH);
+    }
+
+    PdfoBox wholePage = {0, 0, 1200, 800, 0.9};
+    PDFO_CHECK(pdfo_set_layout_boxes(&wholePage, 1) == 0);
+    FakeDet layoutDet;
+    PdfoWord layoutWords[8];
+    char layoutText[256];
+    int layoutWordsNeeded = 0;
+    int layoutTextNeeded = 0;
+    PDFO_CHECK(pdfo_recognize_rgb(
+                   doc.data(), 1200, 800, kYmlHi, fake_det, &layoutDet,
+                   fake_rec, nullptr, layoutWords, 8, layoutText,
+                   (int)sizeof(layoutText), &layoutWordsNeeded,
+                   &layoutTextNeeded) >= 0);
+    PDFO_CHECK(layoutDet.calls == 0);
+    PDFO_CHECK(pdfo_set_layout_boxes(NULL, 0) == 0);
+    PDFO_CHECK(pdfo_set_layout_boxes(NULL, 1) == -2);
+    pdfo_set_page_geometry(0.0, 0.0);
+  }
+
+  /* lot 623: the three-band minimum belongs to the A4 window only.
+     An A3 page with one logical zone keeps one band. */
+  {
+    const double ptPerMm = 72.0 / 25.4;
+    const int pageW = 100;
+    const int pageH = 1200;
+    PdfoBox zone = {0, 100, pageW, 100, 0.9};
+    pdfo_set_page_geometry(297.0 * ptPerMm, 420.0 * ptPerMm);
+    PDFO_CHECK(pdfo_set_layout_boxes(&zone, 1) == 0);
+    PDFO_CHECK(pdfo_plan_coverage_ex(pageW, pageH, &zone, 1, 1,
+                                     NULL, 0) == 1);
+    PDFO_CHECK(pdfo_set_layout_boxes(NULL, 0) == 0);
+    pdfo_set_page_geometry(0.0, 0.0);
+  }
+
   if (g_fails == 0) {
     std::puts("pdfocr smoke OK");
     return 0;

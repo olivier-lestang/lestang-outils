@@ -88,6 +88,7 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
   pdfoClearError();
   try {
     PdfoPageTimingGuard pageTimingGuard;
+    PdfoLayoutBoxesReset layoutBoxesReset;
     if (wordsNeeded) *wordsNeeded = 0;
     if (textNeeded) *textNeeded = 0;
     if (!rgb || w <= 0 || h <= 0 || !yml || !det || !rec) return -2;
@@ -100,16 +101,24 @@ PDFO_EXPORT int pdfo_recognize_rgb(const unsigned char* rgb, int w, int h,
     /* lot 446: a fallback of the frame never outlives the page */
     const RecCapGuard recCapGuard;
     (void)recCapGuard;
-    /* lot 424: the detection walks the page in tiles, the boxes
-       come back in the pixels of the page */
+    /* PP-Layout zones replace the detector coverage input when the worker
+       supplied them. The detector is then unnecessary for this page; its
+       legacy path remains unchanged for every other caller. */
     std::vector<PdfoBox> boxes;
-    const int detEnd = detectPage(rgb, w, h, det, detCtx, &boxes);
-    if (detEnd != 0) return detEnd;
+    const bool layoutMode = !gLayoutBoxes.empty();
+    if (!layoutMode) {
+      /* lot 424: the detection walks the page in tiles, the boxes
+         come back in the pixels of the page */
+      const int detEnd = detectPage(rgb, w, h, det, detCtx, &boxes);
+      if (detEnd != 0) return detEnd;
+    }
     /* New callers provide the physical page geometry. In that mode the
        planner adds the uncovered rectangles; legacy probes without geometry
        keep the detection-only path while the real-page A/B is measured. */
     std::vector<PdfoBox> recognitionBoxes;
-    if (gPageWidthPt > 0.0 && gPageHeightPt > 0.0) {
+    if (layoutMode) {
+      if (!coveragePlan(gLayoutBoxes, w, h, &recognitionBoxes, true)) return -2;
+    } else if (gPageWidthPt > 0.0 && gPageHeightPt > 0.0) {
       if (!coveragePlan(boxes, w, h, &recognitionBoxes)) return -2;
     } else {
       recognitionBoxes = boxes;

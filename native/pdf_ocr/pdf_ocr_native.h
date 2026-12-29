@@ -326,4 +326,11 @@ PDFO_EXPORT int pdfo_small_page_single_band(double widthPt, double heightPt);
    Zero clears it. The values are thread-local and never logged. */
 PDFO_EXPORT void pdfo_set_page_geometry(double widthPt, double heightPt);
 
+/* Sets the PP-Layout text zones used as the recognition coverage input.
+   The array uses page pixels and stays owned by the caller. Zero zones
+   clears the override. The recognition guard clears the copy after the
+   page, including every error path. Returns 0 on success and -2 on a
+   invalid array or a count above the layout module maximum. */
+PDFO_EXPORT int pdfo_set_layout_boxes(const PdfoBox* boxes, int count);
+
 #endif
