@@ -91,7 +91,7 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
 
       final sidecarWatch = Stopwatch()..start();
       final sidecar =
-          File('$inDir.path/${ocrRequestPayloadName(token, id)}');
+          File('${inDir.path}/${ocrRequestPayloadName(token, id)}');
       Uint8List? jpeg;
       try {
         jpeg = sidecar.readAsBytesSync();
