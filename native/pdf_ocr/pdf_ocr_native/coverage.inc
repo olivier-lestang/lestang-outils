@@ -13,7 +13,7 @@ static PdfoBox coverageRect(int x0, int y0, int x1, int y1, double score) {
   return out;
 }
 
-static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
+static bool coveragePlanLegacy(const std::vector<PdfoBox>& input, int w, int h,
                          std::vector<PdfoBox>* out) {
   if (!out || w <= 0 || h <= 0) return false;
   out->clear();
@@ -121,6 +121,294 @@ static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
   out->insert(out->end(), coverage.begin(), coverage.end());
   sortReadingOrder(*out);
   return true;
+}
+
+
+struct CoverageBand {
+  int y0;
+  int y1;
+};
+
+/* ISO dimensions are compared in points, never inferred from pixels.
+   The ten percent tolerance keeps a slightly cropped A4 in the A4
+   family without turning an A3 into an A4. */
+static bool coverageNearDimension(double value, double reference) {
+  return std::isfinite(value) &&
+         std::fabs(value - reference) <= reference * 0.10;
+}
+
+static bool coverageMatchesFormat(double widthPt, double heightPt,
+                                  double referenceW, double referenceH) {
+  return (coverageNearDimension(widthPt, referenceW) &&
+          coverageNearDimension(heightPt, referenceH)) ||
+         (coverageNearDimension(widthPt, referenceH) &&
+          coverageNearDimension(heightPt, referenceW));
+}
+
+/* The budget counts horizontal bands. Columns can divide a band, and
+   the memory guard can divide it again; both operations preserve the
+   exact page partition. */
+static int coverageFormatBandBudget() {
+  if (pageAreaBelow90PercentA5(gPageWidthPt, gPageHeightPt)) return 1;
+  const double w = gPageWidthPt;
+  const double h = gPageHeightPt;
+  if (!std::isfinite(w) || !std::isfinite(h) || w <= 0.0 || h <= 0.0) {
+    return 10;
+  }
+  const double ptPerMm = 72.0 / 25.4;
+  const double a4W = 210.0 * ptPerMm;
+  const double a4H = 297.0 * ptPerMm;
+  if (coverageMatchesFormat(w, h, a4W, a4H)) return 10;
+  if (coverageMatchesFormat(w, h, 148.0 * ptPerMm, 210.0 * ptPerMm)) {
+    return 6;
+  }
+  if (coverageMatchesFormat(w, h, 297.0 * ptPerMm, 420.0 * ptPerMm)) {
+    /* A3 is two A4 pages: its budget stays a multiple of the A4 one. */
+    return 20;
+  }
+  const double area = w * h;
+  const double a4Area = a4W * a4H;
+  if (!std::isfinite(area) || area <= 0.0 || a4Area <= 0.0) return 10;
+  const double raw = std::ceil(area / a4Area * 10.0);
+  if (!std::isfinite(raw)) return 40;
+  return clampInt((int)std::min(raw, 40.0), 1, 40);
+}
+
+static bool coverageNormalizeBox(const PdfoBox& source, int w, int h,
+                                 PdfoBox* out) {
+  if (!out || source.w <= 0 || source.h <= 0) return false;
+  const long long x0 = std::max(0LL, (long long)source.x);
+  const long long y0 = std::max(0LL, (long long)source.y);
+  const long long x1 = std::min((long long)w,
+                                (long long)source.x + source.w);
+  const long long y1 = std::min((long long)h,
+                                (long long)source.y + source.h);
+  if (x1 <= x0 || y1 <= y0) return false;
+  *out = coverageRect((int)x0, (int)y0, (int)x1, (int)y1, source.score);
+  return true;
+}
+
+/* A boundary inside a detected box is not allowed: recognition must
+   not cut a printed line in two. Boundaries in a white gap are safe.
+   The event sweep keeps this linear after sorting, even for a dense
+   two-column page. */
+static std::vector<CoverageBand> coverageSafeBands(
+    const std::vector<PdfoBox>& boxes, int h) {
+  std::vector<std::pair<int, int> > events;
+  std::vector<int> ys;
+  ys.push_back(0);
+  ys.push_back(h);
+  for (const PdfoBox& box : boxes) {
+    events.push_back(std::make_pair(box.y, 1));
+    events.push_back(std::make_pair(box.y + box.h, -1));
+    ys.push_back(box.y);
+    ys.push_back(box.y + box.h);
+  }
+  std::sort(events.begin(), events.end());
+  std::sort(ys.begin(), ys.end());
+  ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
+  std::vector<CoverageBand> bands;
+  int active = 0;
+  int start = 0;
+  size_t event = 0;
+  for (size_t i = 0; i < ys.size();) {
+    const int y = ys[i];
+    while (event < events.size() && events[event].first == y) {
+      active += events[event].second;
+      ++event;
+    }
+    if (y > 0 && y < h && active == 0) {
+      if (start < y) {
+        CoverageBand band = {start, y};
+        bands.push_back(band);
+      }
+      start = y;
+    }
+    while (i < ys.size() && ys[i] == y) ++i;
+  }
+  if (start < h) {
+    CoverageBand band = {start, h};
+    bands.push_back(band);
+  }
+  if (bands.empty()) {
+    CoverageBand whole = {0, h};
+    bands.push_back(whole);
+  }
+  return bands;
+}
+
+static int coverageDesiredBandCount(int w, int h) {
+  const int formatBudget = coverageFormatBandBudget();
+  const long long area = (long long)w * h;
+  long long memoryBudget = (long long)gDetCap * gDetCap;
+  if (memoryBudget < 1) memoryBudget = 1;
+  const long long needed = (area + memoryBudget - 1) / memoryBudget;
+  const long long bounded = std::max(1LL, std::min<long long>(needed,
+                                                               formatBudget));
+  return (int)bounded;
+}
+
+/* Merge adjacent safe bands until the format and memory budget is
+   reached. Merging never crosses a detected box because every remaining
+   boundary was safe when the bands were built. */
+static void coverageMergeBands(std::vector<CoverageBand>* bands, int target) {
+  if (!bands || target < 1) return;
+  while (bands->size() > (size_t)target) {
+    size_t best = 0;
+    long long bestScore = -1;
+    for (size_t i = 0; i + 1 < bands->size(); ++i) {
+      const long long a = (*bands)[i].y1 - (*bands)[i].y0;
+      const long long b = (*bands)[i + 1].y1 - (*bands)[i + 1].y0;
+      const long long score = std::min(a, b);
+      if (bestScore < 0 || score < bestScore) {
+        best = i;
+        bestScore = score;
+      }
+    }
+    (*bands)[best].y1 = (*bands)[best + 1].y1;
+    bands->erase(bands->begin() + best + 1);
+  }
+}
+
+/* Detect persistent vertical gutters from the detected x projection.
+   Small word gaps are joined first; only a gutter wide enough to be a
+   column separator splits the page. Full-width boxes bridge the gutter
+   and therefore prevent a false column split. */
+static void coverageColumnBounds(const std::vector<PdfoBox>& boxes, int w,
+                                 std::vector<std::pair<int, int> >* out) {
+  out->clear();
+  out->push_back(std::make_pair(0, w));
+  if (boxes.size() < 2) return;
+  std::vector<int> heights;
+  std::vector<std::pair<int, int> > intervals;
+  for (const PdfoBox& box : boxes) {
+    heights.push_back(box.h);
+    intervals.push_back(std::make_pair(box.x, box.x + box.w));
+  }
+  std::sort(heights.begin(), heights.end());
+  const double medianHeight = heights[heights.size() / 2];
+  std::sort(intervals.begin(), intervals.end());
+  std::vector<std::pair<int, int> > merged;
+  const int joinGap = std::max(2, (int)std::ceil(medianHeight));
+  for (const std::pair<int, int>& interval : intervals) {
+    if (!merged.empty() &&
+        (long long)interval.first - merged.back().second <= joinGap) {
+      merged.back().second = std::max(merged.back().second, interval.second);
+    } else {
+      merged.push_back(interval);
+    }
+  }
+  if (merged.size() < 2) return;
+  const double minGap = std::max(4.0 * medianHeight, 0.08 * w);
+  const int minColumn = std::max(16, w / 20);
+  std::vector<int> cuts;
+  for (size_t i = 0; i + 1 < merged.size(); ++i) {
+    const double gap = (double)merged[i + 1].first - merged[i].second;
+    if (gap < minGap) continue;
+    const int cut = (merged[i].second + merged[i + 1].first) / 2;
+    if (cut < minColumn || w - cut < minColumn) continue;
+    if (!cuts.empty() && cut - cuts.back() < minColumn) continue;
+    cuts.push_back(cut);
+  }
+  if (cuts.empty()) return;
+  out->clear();
+  int start = 0;
+  for (const int cut : cuts) {
+    if (cut <= start) continue;
+    out->push_back(std::make_pair(start, cut));
+    start = cut;
+  }
+  if (start < w) out->push_back(std::make_pair(start, w));
+  if (out->size() == 1) out->push_back(std::make_pair(0, w));
+}
+
+const size_t kCoverageMaxRectangles = 100000;
+
+/* Keep one recognition rectangle inside the detector area budget and
+   inside the model side limit. Horizontal subdivision is preferred for
+   ordinary pages so a printed line keeps its full width whenever the
+   memory guard allows it. */
+static bool coverageAppendSubdivided(int x0, int y0, int x1, int y1,
+                                     std::vector<PdfoBox>* out) {
+  if (!out || x1 <= x0 || y1 <= y0 || out->size() >= kCoverageMaxRectangles) {
+    return false;
+  }
+  const long long area = (long long)(x1 - x0) * (y1 - y0);
+  const long long memoryBudget = (long long)gDetCap * gDetCap;
+  const bool tooWide = x1 - x0 > kDetLongLimit;
+  const bool tooTall = y1 - y0 > kDetLongLimit;
+  if (area <= memoryBudget && !tooWide && !tooTall) {
+    out->push_back(coverageRect(x0, y0, x1, y1, 0.0));
+    return true;
+  }
+  bool splitX = false;
+  if (tooWide || tooTall) {
+    splitX = tooWide && (!tooTall || x1 - x0 >= y1 - y0);
+  }
+  /* Otherwise split the height first: recognition reads horizontal
+     lines and a full-width crop is more useful than a narrow one. */
+  if (!splitX && y1 - y0 > 1) {
+    const int mid = y0 + (y1 - y0) / 2;
+    return coverageAppendSubdivided(x0, y0, x1, mid, out) &&
+           coverageAppendSubdivided(x0, mid, x1, y1, out);
+  }
+  if (x1 - x0 > 1) {
+    const int mid = x0 + (x1 - x0) / 2;
+    return coverageAppendSubdivided(x0, y0, mid, y1, out) &&
+           coverageAppendSubdivided(mid, y0, x1, y1, out);
+  }
+  if (y1 - y0 > 1) {
+    const int mid = y0 + (y1 - y0) / 2;
+    return coverageAppendSubdivided(x0, y0, x1, mid, out) &&
+           coverageAppendSubdivided(x0, mid, x1, y1, out);
+  }
+  return false;
+}
+
+/* Processed-page planner. The legacy planner remains the compatibility
+   path for callers that do not know the physical page size. */
+static bool coveragePlan(const std::vector<PdfoBox>& input, int w, int h,
+                         std::vector<PdfoBox>* out) {
+  if (!out || w <= 0 || h <= 0) return false;
+  if (gPageWidthPt <= 0.0 || gPageHeightPt <= 0.0) {
+    return coveragePlanLegacy(input, w, h, out);
+  }
+  out->clear();
+  if (pageAreaBelow90PercentA5(gPageWidthPt, gPageHeightPt)) {
+    out->push_back(coverageRect(0, 0, w, h, 0.0));
+    return true;
+  }
+  std::vector<PdfoBox> detected;
+  for (const PdfoBox& source : input) {
+    PdfoBox box;
+    if (coverageNormalizeBox(source, w, h, &box)) detected.push_back(box);
+  }
+  std::vector<CoverageBand> bands;
+  if (detected.empty()) {
+    const int count = coverageDesiredBandCount(w, h);
+    for (int i = 0; i < count; ++i) {
+      CoverageBand band = {(int)((long long)h * i / count),
+                           (int)((long long)h * (i + 1) / count)};
+      if (band.y1 > band.y0) bands.push_back(band);
+    }
+  } else {
+    bands = coverageSafeBands(detected, h);
+    const int target = std::min(coverageDesiredBandCount(w, h),
+                                (int)bands.size());
+    coverageMergeBands(&bands, target);
+  }
+  std::vector<std::pair<int, int> > columns;
+  coverageColumnBounds(detected, w, &columns);
+  for (const CoverageBand& band : bands) {
+    for (const std::pair<int, int>& column : columns) {
+      if (!coverageAppendSubdivided(column.first, band.y0, column.second,
+                                    band.y1, out)) {
+        out->clear();
+        return false;
+      }
+    }
+  }
+  return !out->empty();
 }
 
 /* Capacity-checked planner export. The input boxes and the output boxes use
