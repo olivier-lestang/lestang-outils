@@ -35,7 +35,7 @@ import 'ocr_compare.dart'
         ocrCompareGrayLevelsRgb, ocrCompareThresholdRgb;
 import 'ocr_deskew_geometry.dart' show ocrRestoreDeskewedWords;
 import 'ocr_deskew_native.dart'
-    show DeskewPageCache, nativeDeskew;
+    show DeskewPageCache, DeskewNative, deskewStatusOk, nativeDeskew;
 import 'ocr_dict.dart' show loadRecDict;
 import 'ocr_engine.dart';
 import 'ocr_native.dart'

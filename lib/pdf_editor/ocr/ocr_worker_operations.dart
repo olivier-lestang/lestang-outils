@@ -129,36 +129,165 @@ extension _OcrWorkerOperations on _OcrWorkerContext {
       stages['rgbConversionMs'] = conversionWatch.elapsedMilliseconds;
       snapshot('rgb');
 
-      /* Zero clears a previous page when the request has no geometry. */
-      final geometrySet = setNativePageGeometry(
-          pageWidthPt ?? 0, pageHeightPt ?? 0);
-      final timingEnabled =
-          metricsRequested && setNativePageTimingEnabled(true);
-      final nativeWatch = Stopwatch()..start();
+      DeskewPageCache? deskewCache;
+      DeskewNative? deskew;
+      final deskewInfo = <String, dynamic>{'status': 'unavailable'};
+      final layoutInfo = <String, dynamic>{'status': 'unavailable'};
       try {
-        final res = await engine!.recognizeRgb(
-            rgb, pageImage.width, pageImage.height);
-        stages['nativeRecognitionMs'] = nativeWatch.elapsedMilliseconds;
-        if (timingEnabled) nativeTiming = nativePageTiming();
-        wordCount = res.words.length;
-        return <String, dynamic>{
-          'ok': true,
-          'words': <Map<String, dynamic>>[
+        var recognitionRgb = rgb;
+        var recognitionWidth = pageImage.width;
+        var recognitionHeight = pageImage.height;
+        double? recognitionWidthPt = pageWidthPt;
+        double? recognitionHeightPt = pageHeightPt;
+
+        /* Deskew is a page transform, not a silent zero-degree fallback.
+           The affine correction is applied only beyond the absolute 0.5
+           degree gate; smaller estimates keep the original raster. */
+        final deskewWatch = Stopwatch()..start();
+        deskew = nativeDeskew();
+        if (deskew != null) {
+          try {
+            final estimate = deskew.estimate(
+                rgb, pageImage.width, pageImage.height);
+            final apply = estimate.status == deskewStatusOk &&
+                estimate.correctionDeg.isFinite &&
+                estimate.correctionDeg.abs() > 0.5;
+            deskewInfo
+              ..['status'] = estimate.status
+              ..['angleDeg'] = estimate.angleDeg
+              ..['correctionDeg'] = estimate.correctionDeg
+              ..['applied'] = apply
+              ..['validZones'] = estimate.validZones
+              ..['inlierZones'] = estimate.inlierZones;
+            if (apply) {
+              final created = deskew.createCache(
+                  rgb, pageImage.width, pageImage.height,
+                  estimate.correctionDeg);
+              deskewCache = created;
+              recognitionRgb = created.rgb;
+              recognitionWidth = created.width;
+              recognitionHeight = created.height;
+              if (pageWidthPt != null && pageHeightPt != null) {
+                final dpiW = pageImage.width * 72.0 / pageWidthPt;
+                final dpiH = pageImage.height * 72.0 / pageHeightPt;
+                if (dpiW > 0 && dpiH > 0 &&
+                    (dpiW - dpiH).abs() <= dpiW * 0.02) {
+                  final dpi = (dpiW + dpiH) / 2.0;
+                  recognitionWidthPt = recognitionWidth * 72.0 / dpi;
+                  recognitionHeightPt = recognitionHeight * 72.0 / dpi;
+                }
+              }
+            }
+          } catch (e) {
+            /* A deskew failure never prevents the ordinary OCR walk. */
+            deskewCache?.dispose();
+            deskewCache = null;
+            recognitionRgb = rgb;
+            recognitionWidth = pageImage.width;
+            recognitionHeight = pageImage.height;
+            recognitionWidthPt = pageWidthPt;
+            recognitionHeightPt = pageHeightPt;
+            deskewInfo
+              ..['status'] = 'error'
+              ..['applied'] = false
+              ..['error'] = e.toString();
+            wlog('ocr deskew fallback id=$id: $e');
+          }
+        }
+        stages['deskewMs'] = deskewWatch.elapsedMilliseconds;
+        snapshot('deskew');
+
+        /* PP-Layout reads the deskewed raster when a cache exists. Fewer
+           than three usable text zones keeps the legacy coverage path. */
+        setNativeLayoutBoxes(const <NativeLayoutBox>[]);
+        final layoutRunner = productionEngine?.layoutRunner;
+        if (layoutRunner != null) {
+          final layoutWatch = Stopwatch()..start();
+          try {
+            final blocks = layoutRunner.recognize(
+                recognitionRgb, recognitionWidth, recognitionHeight);
+            final nativeBoxes = ocrLayoutNativeBoxes(
+                blocks, recognitionWidth, recognitionHeight);
+            layoutInfo
+              ..['status'] = 'ok'
+              ..['zones'] = blocks.length
+              ..['textZones'] = nativeBoxes.length;
+            if (nativeBoxes.length >= 3) {
+              final applied = setNativeLayoutBoxes(nativeBoxes);
+              layoutInfo['applied'] = applied;
+              if (!applied) layoutInfo['status'] = 'fallback';
+            } else {
+              layoutInfo['status'] = 'fallback';
+              layoutInfo['applied'] = false;
+            }
+          } catch (e) {
+            layoutInfo
+              ..['status'] = 'error'
+              ..['applied'] = false
+              ..['error'] = e.toString();
+            wlog('ocr layout fallback id=$id: $e');
+          } finally {
+            stages['layoutMs'] = layoutWatch.elapsedMilliseconds;
+            snapshot('layout');
+          }
+        } else if (productionEngine?.layoutError != null) {
+          layoutInfo['status'] = 'error';
+          layoutInfo['error'] = productionEngine!.layoutError;
+        }
+        wlog('ocr page id=$id deskew=${deskewInfo['status']} '
+            'angle=${deskewInfo['angleDeg']} layout=${layoutInfo['status']} '
+            'zones=${layoutInfo['zones']} applied=${layoutInfo['applied']}');
+
+        /* Zero clears a previous page when the request has no geometry. */
+        final geometrySet = setNativePageGeometry(
+            recognitionWidthPt ?? 0, recognitionHeightPt ?? 0);
+        final timingEnabled =
+            metricsRequested && setNativePageTimingEnabled(true);
+        final nativeWatch = Stopwatch()..start();
+        try {
+          final res = await engine!.recognizeRgb(
+              recognitionRgb, recognitionWidth, recognitionHeight);
+          stages['nativeRecognitionMs'] = nativeWatch.elapsedMilliseconds;
+          if (timingEnabled) nativeTiming = nativePageTiming();
+          var words = <OcrWorkerWord>[
             for (final w in res.words)
               OcrWorkerWord(w.text, w.score, w.box.x, w.box.y, w.box.w,
-                      w.box.h)
-                  .toMap(),
-          ],
-        };
-      } catch (e) {
-        stages['nativeRecognitionMs'] = nativeWatch.elapsedMilliseconds;
-        if (timingEnabled) nativeTiming = nativePageTiming();
-        rethrow;
+                  w.box.h)
+          ];
+          words = ocrAssignLineIds(words);
+          final currentCache = deskewCache;
+          if (currentCache != null) {
+            final nativeForTransform = <NativeOcrWord>[
+              for (final word in words)
+                (text: word.text, score: word.score, x: word.x, y: word.y,
+                    w: word.w, h: word.h),
+            ];
+            final quads = deskew!.transformWords(
+                nativeForTransform, currentCache.toOriginal);
+            words = ocrRestoreDeskewedWords(words, quads);
+          }
+          wordCount = words.length;
+          return <String, dynamic>{
+            'ok': true,
+            'words': <Map<String, dynamic>>[
+              for (final w in words) w.toMap(),
+            ],
+            'deskew': deskewInfo,
+            'layout': layoutInfo,
+          };
+        } catch (e) {
+          stages['nativeRecognitionMs'] = nativeWatch.elapsedMilliseconds;
+          if (timingEnabled) nativeTiming = nativePageTiming();
+          rethrow;
+        } finally {
+          if (geometrySet) setNativePageGeometry(0, 0);
+          setNativeLayoutBoxes(const <NativeLayoutBox>[]);
+          if (timingEnabled) setNativePageTimingEnabled(false);
+          if (metricsRequested) vramAfter = readVram();
+          snapshot('native');
+        }
       } finally {
-        if (geometrySet) setNativePageGeometry(0, 0);
-        if (timingEnabled) setNativePageTimingEnabled(false);
-        if (metricsRequested) vramAfter = readVram();
-        snapshot('native');
+        deskewCache?.dispose();
       }
     }
 
