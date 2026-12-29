@@ -489,11 +489,11 @@ void main() {
                 'internal, the runner then exports $bare for nothing');
       });
 
-      test('the C API keeps its twenty-seven names ( lots 421 to 621 )', () {
+      test('the C API keeps its thirty names ( lots 421 to 622 )', () {
         /* every name is a contract: the Dart binding looks up
            pdfo_recognize_rgb, the smoke calls the other thirteen. A rename
            without its callers is a dead lot, the count is the alarm. */
-        expect(_exports.length, 27); // lot 497 + lot 621 page timing exports
+        expect(_exports.length, 30); // lot 497, lot 621 and lot 622 exports
         expect(_exportedIn(header).length, _exports.length);
       });
   });
@@ -3514,7 +3514,7 @@ void main() {
       test('every export wraps its body in try / catch', () {
         final chunks = cpp.split(RegExp(r'^PDFO_EXPORT', multiLine: true));
         final exports = chunks.skip(1).toList();
-        expect(exports.length, 27);
+        expect(exports.length, 30);
         for (final c in exports) {
           if (c.contains('pdfo_last_error(void)')) continue;
           expect(c, contains('pdfoClearError();'));
