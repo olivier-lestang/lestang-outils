@@ -1,4 +1,4 @@
-/* The main of the confined OCR worker ( lot 338b ): the same
+successfully downloaded text file (SHA: cfd04f83f5dc16581e77fdb83418daf718a39304)/* The main of the confined OCR worker ( lot 338b ): the same
    executable relaunched with --ocr-worker <workDir> <token>, the
    pinned PP-OCRv6 models and the onnxruntime run inside the OS
    sandbox and the UI process keeps its memory flat ( the 31 Mio
@@ -35,7 +35,7 @@ import 'ocr_compare.dart'
         ocrCompareGrayLevelsRgb, ocrCompareThresholdRgb;
 import 'ocr_deskew_geometry.dart' show ocrRestoreDeskewedWords;
 import 'ocr_deskew_native.dart'
-    show DeskewPageCache, DeskewNative, deskewStatusOk, nativeDeskew;
+    show DeskewPageCache, DeskewNative, nativeDeskew;
 import 'ocr_dict.dart' show loadRecDict;
 import 'ocr_engine.dart';
 import 'ocr_native.dart'

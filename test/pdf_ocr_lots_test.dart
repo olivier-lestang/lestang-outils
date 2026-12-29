@@ -4598,7 +4598,7 @@ void main() {
       test('A4 reserves the 15 degree cache budget and the profile stays outside',
           () {
         final a4 = ocrRealignPlanOf(595, 842);
-        final radians = kRealignMaxCorrectionDeg * math.pi / 180.0;
+        const radians = kRealignMaxCorrectionDeg * math.pi / 180.0;
         final expandedLong = math.max(
             595 * math.cos(radians) + 842 * math.sin(radians),
             595 * math.sin(radians) + 842 * math.cos(radians));
