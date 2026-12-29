@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: cfd04f83f5dc16581e77fdb83418daf718a39304)/* The main of the confined OCR worker ( lot 338b ): the same
+/* The main of the confined OCR worker ( lot 338b ): the same
    executable relaunched with --ocr-worker <workDir> <token>, the
    pinned PP-OCRv6 models and the onnxruntime run inside the OS
    sandbox and the UI process keeps its memory flat ( the 31 Mio
