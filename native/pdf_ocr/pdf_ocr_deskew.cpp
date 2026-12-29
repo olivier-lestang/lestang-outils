@@ -522,7 +522,26 @@ bool spatialGradient(const Candidate& candidate, const Zone* zones,
   return false;
 }
 
+double meanEstimateScore(const Estimate& estimate) {
+  double sum = 0.0;
+  int count = 0;
+  for (int i = 0; i < kZoneCount; ++i) {
+    if (estimate.zones[i].valid == 1) {
+      sum += estimate.zones[i].score;
+      ++count;
+    }
+  }
+  return count == 0 ? -1.0 : sum / count;
+}
+
 bool betterEstimate(const Estimate& candidate, const Estimate& current) {
+  /* A shared +/-5 degree boundary can be reached from either outer
+     range. Prefer the candidate whose actual ink alignment scored best. */
+  const double candidateScore = meanEstimateScore(candidate);
+  const double currentScore = meanEstimateScore(current);
+  if (!nearlyEqual(candidateScore, currentScore)) {
+    return candidateScore > currentScore;
+  }
   if (candidate.inlierZones != current.inlierZones) {
     return candidate.inlierZones > current.inlierZones;
   }

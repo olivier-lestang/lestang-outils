@@ -162,7 +162,8 @@ OcrRealignPlan ocrRealignPlanOf(double widthPt, double heightPt,
     pageWidthPt: widthPt,
     pageHeightPt: heightPt,
     askedScale: ocrRealignRasterScale(widthPt, heightPt,
-        renderScaleFactor: renderScaleFactor),
+        renderScaleFactor: renderScaleFactor,
+        maxAngleDeg: kRealignMaxCorrectionDeg),
   );
 }
 

@@ -4047,7 +4047,7 @@ void main() {
         const side = 1000.0;
         final ordinary = ocrRasterScale(side, side);
         final asked = ocrRealignRasterScale(side, side);
-        const angle = 15.0 * math.pi / 180.0;
+        const angle = 5.0 * math.pi / 180.0;
         final expandedLong = side * (math.cos(angle) + math.sin(angle));
         expect(asked, lessThan(ordinary));
         expect(asked * expandedLong, closeTo(kRealignMaxSide, 1e-6));
@@ -4058,7 +4058,7 @@ void main() {
         const factor = 1.25;
         final asked = ocrRealignRasterScale(side, side,
             renderScaleFactor: factor);
-        const angle = 15.0 * math.pi / 180.0;
+        const angle = 5.0 * math.pi / 180.0;
         final expandedLong = side * (math.cos(angle) + math.sin(angle));
         expect(asked * factor * expandedLong,
             closeTo(kRealignMaxSide, 1e-6));
@@ -4595,10 +4595,15 @@ void main() {
       );
     }
 
-      test('A4 keeps the 300 dpi plan and the machine profile stays outside',
+      test('A4 reserves the 15 degree cache budget and the profile stays outside',
           () {
         final a4 = ocrRealignPlanOf(595, 842);
-        expect(a4.askedScale, closeTo(300 / 72, 1e-9));
+        final radians = kRealignMaxCorrectionDeg * math.pi / 180.0;
+        final expandedLong = math.max(
+            595 * math.cos(radians) + 842 * math.sin(radians),
+            595 * math.sin(radians) + 842 * math.cos(radians));
+        expect(a4.askedScale,
+            closeTo(kOcrRasterMaxSide / expandedLong, 1e-9));
         final small = ocrRealignPlanOf(1000, 1000, renderScaleFactor: 0.75);
         expect(small.askedScale, lessThan(300 / 72));
         expect(kRealignJpegQuality, 90);
