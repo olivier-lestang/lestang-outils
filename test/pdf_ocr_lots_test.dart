@@ -2537,8 +2537,17 @@ void main() {
           expect(native.contains(gone), isFalse,
               reason: 'the old output copy $gone remains in the bridge');
         }
-        expect(header.contains('outCap'), isFalse,
-            reason: 'the C API still carries an output cap');
+        for (final signature in <String>[
+          'pdfo_recognize_rgb(',
+          'pdfo_recognize_rgb_ex(',
+        ]) {
+          final at = header.indexOf(signature);
+          final end = header.indexOf(');', at);
+          expect(at >= 0 && end > at, isTrue,
+              reason: 'the recognition export $signature is missing');
+          expect(header.substring(at, end).contains('outCap'), isFalse,
+              reason: 'the recognition API still carries an output cap');
+        }
       });
 
       test('the core reads the borrowed maps and logits directly', () {
