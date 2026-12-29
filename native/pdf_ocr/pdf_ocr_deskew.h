@@ -92,6 +92,13 @@ struct Estimate {
   Zone zones[kZoneCount];
 };
 
+/* Lot 629 WP2: unique native helper for every public deskew angle
+   ( angle, correction and zone angles ). The value is rounded to two
+   decimals before the consensus deadband, so the FFI protocol, the logs
+   and the Dart decisions read exactly the same number. Non-finite values
+   pass through unchanged. */
+double roundPublicAngle(double value);
+
 Options defaultOptions();
 bool validOptions(const Options& options);
 

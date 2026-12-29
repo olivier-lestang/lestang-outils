@@ -80,11 +80,13 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_plan.dart'
     show kRealignJpegQuality, realignDirectRoadEligible;
 /* lot 479: the scale of the raster of a page, read from its size and
    from the two budgets of the reference, never a frozen 300 dpi */
+import 'package:lestang_outils/pdf_editor/ocr/ocr_realign_native.dart'
+    show ocrRealignWordsNative;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_raster.dart'
     show kOcrRasterDpi, ocrRasterScale;
 import 'package:lestang_outils/pdf_editor/ui/dialogs/ocr_languages_dialog.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_worker_protocol.dart'
-    show OcrWorkerWord;
+    show OcrWorkerWord, OcrRealignResult;
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
     show PageOcrWord, ocrEndKey, ocrKeepConfident, ocrPagesToWalk,
     ocrPageText, ocrWalkEnd, ocrWordToPage;
