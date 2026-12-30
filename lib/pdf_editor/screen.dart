@@ -22,7 +22,7 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show compute, kDebugMode, kIsWeb;
 import 'package:flutter/services.dart'
-    show HardwareKeyboard, KeyEvent, KeyDownEvent, rootBundle;
+    show HardwareKeyboard, KeyEvent, KeyDownEvent, LogicalKeyboardKey, rootBundle;
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart' show Printing;
 import 'package:lestang_outils/core/backup.dart' show saveBytesAs;
@@ -340,6 +340,10 @@ abstract class _PdfEditorScreenState extends State<PdfEditorScreen>
      box of the bar owns the words and the tail. */
   final TextEditingController _findCtrl = TextEditingController();
   final FocusNode _findFocus = FocusNode();
+  /* Lot 633: F6 cycles the four shell zones alone. The nodes live
+     here, the shell only renders their visible focus frame. */
+  final List<FocusNode> _zoneFocus =
+      List.generate(4, (_) => FocusNode());
   List<SearchHit> _findHits = const <SearchHit>[];
   int _findAt = 0;
 
@@ -505,6 +509,19 @@ abstract class _PdfEditorScreenState extends State<PdfEditorScreen>
        well, every key down of the editor answers here, the words
        of a text field included */
     pdfViewLog('key down ${e.logicalKey.debugName ?? '?'}');
+    /* lot 633: F6 cycles ribbon -> document tabs -> viewer -> status
+       bar. Text entry keeps its own focus and its own keys. */
+    if (e.logicalKey == LogicalKeyboardKey.f6 &&
+        !_findFocus.hasFocus &&
+        !_signals.editingText.value) {
+      var current = -1;
+      for (var i = 0; i < _zoneFocus.length; i++) {
+        if (_zoneFocus[i].hasFocus) current = i;
+      }
+      final next = current < 0 ? 0 : (current + 1) % _zoneFocus.length;
+      _zoneFocus[next].requestFocus();
+      return true;
+    }
     /* lot 430: this handler no longer names a key. The table of the
        chords ( model/editor_shortcuts.dart ) answers which COMMAND
        the key carries with the modifiers down at that moment ( the
@@ -795,6 +812,9 @@ abstract class _PdfEditorScreenState extends State<PdfEditorScreen>
     HardwareKeyboard.instance.removeHandler(_onKey);
     _findFocus.removeListener(_onFindFocus);
     _findFocus.dispose();
+    for (final node in _zoneFocus) {
+      node.dispose();
+    }
     _findCtrl.dispose();
     _stageVisible.dispose();
     _signals.dispose();

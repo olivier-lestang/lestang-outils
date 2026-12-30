@@ -219,6 +219,7 @@ class _PdfEditorScreenStateImpl extends _PdfEditorScreenView {
         dark: dark,
         state: state,
         signals: _signals,
+        zoneFocusNodes: _zoneFocus,
         actions: this,
         wheelMode: _wheelMode,
         onWheelModeChanged: (mode) =>

@@ -28,6 +28,8 @@ class RibbonCategoryWidget extends StatelessWidget {
     required this.palette,
     required this.state,
     required this.actions,
+    this.keyTips = const <String, String>{},
+    this.selectedKeyTipTarget,
   });
 
   final RibbonCategorySpec category;
@@ -37,6 +39,10 @@ class RibbonCategoryWidget extends StatelessWidget {
   final Palette palette;
   final PdfEditorViewState state;
   final PdfEditorActions actions;
+
+  /// Lot 633: command id -> Alt letter, and the arrow-key selection.
+  final Map<String, String> keyTips;
+  final String? selectedKeyTipTarget;
 
   @override
   Widget build(BuildContext context) {
@@ -132,6 +138,8 @@ class RibbonCategoryWidget extends StatelessWidget {
       enabled: ribbonEnabled(spec.id, state),
       selected: selected,
       onTap: ribbonHandler(spec.id, actions, state),
+      keyTip: keyTips[spec.id],
+      keyTipSelected: selectedKeyTipTarget == spec.id,
     );
   }
 

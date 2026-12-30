@@ -20,6 +20,7 @@ import 'package:lestang_outils/pdf_editor/io/pdf_view_log.dart';
 import 'ribbon_model.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'ribbon_style.dart';
+import 'key_tip_badge.dart';
 
 /// Lot 424: the height of the Expand button ( the size of the Reply
 /// button of the comment threads ) and the inset that puts its
@@ -42,6 +43,8 @@ class RibbonTabStrip extends StatelessWidget {
     this.collapsed = false,
     this.onToggle,
     this.now = DateTime.now,
+    this.keyTips = const <String, String>{},
+    this.selectedKeyTipTarget,
   });
 
   final Translator translator;
@@ -63,6 +66,10 @@ class RibbonTabStrip extends StatelessWidget {
   /// tests do not depend on the real time of a loaded runner.
   final DateTime Function() now;
 
+  /// Lot 633: tab id -> Alt letter, and the arrow-key selection.
+  final Map<String, String> keyTips;
+  final String? selectedKeyTipTarget;
+
   @override
   Widget build(BuildContext context) {
     final p = palette;
@@ -79,13 +86,14 @@ class RibbonTabStrip extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  _tab(translator('pdf-tab-file'), fileOpen, () {
+                  _tab('tab:file', translator('pdf-tab-file'), fileOpen, () {
                     pdfViewLog('file tab: backstage');
                     onOpenFile();
                   }, p),
                   for (final entry in PdfRibbonTab.values)
                     if (entry != PdfRibbonTab.format || formatVisible)
-                      _tab(translator(entry.labelKey), entry == tab, () {
+                      _tab('tab:${entry.name}', translator(entry.labelKey),
+                          entry == tab, () {
                         pdfViewLog('tab ${entry.name}');
                         onSelectTab(entry);
                       }, p),
@@ -109,7 +117,8 @@ class RibbonTabStrip extends StatelessWidget {
     );
   }
 
-  Widget _tab(String label, bool active, VoidCallback onTap, Palette p) {
+  Widget _tab(String id, String label, bool active,
+      VoidCallback onTap, Palette p) {
     return _StripTab(
       label: label,
       active: active,
@@ -117,6 +126,8 @@ class RibbonTabStrip extends StatelessWidget {
       palette: p,
       onDoubleTap: onToggle,
       now: now,
+      keyTip: keyTips[id],
+      keyTipSelected: selectedKeyTipTarget == id,
     );
   }
 
@@ -162,6 +173,8 @@ class _StripTab extends StatefulWidget {
     required this.palette,
     this.onDoubleTap,
     required this.now,
+    this.keyTip,
+    this.keyTipSelected = false,
   });
 
   final String label;
@@ -173,6 +186,9 @@ class _StripTab extends StatefulWidget {
   final VoidCallback? onDoubleTap;
 
   final DateTime Function() now;
+
+  final String? keyTip;
+  final bool keyTipSelected;
 
   @override
   State<_StripTab> createState() => _StripTabState();
@@ -227,13 +243,26 @@ class _StripTabState extends State<_StripTab> {
             border: Border.all(color: Colors.transparent, width: 1),
           ),
           alignment: Alignment.center,
-          child: Text(
-            widget.label,
-            /* lot 425: the words of the tabs ride in 600, white on
-               the red seat, the black of the charte elsewhere */
-            style: tsScaled(context, kFsLabel,
-                weight: FontWeight.w600,
-                color: active ? kGray0 : p.ink),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.label,
+                /* lot 425: the words of the tabs ride in 600, white on
+                   the red seat, the black of the charte elsewhere */
+                style: tsScaled(context, kFsLabel,
+                    weight: FontWeight.w600,
+                    color: active ? kGray0 : p.ink),
+              ),
+              if (widget.keyTip != null) ...[
+                const SizedBox(width: 5),
+                KeyTipBadge(
+                  letter: widget.keyTip!,
+                  palette: p,
+                  selected: widget.keyTipSelected,
+                ),
+              ],
+            ],
           ),
         ),
       ),

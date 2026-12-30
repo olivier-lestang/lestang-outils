@@ -14,6 +14,7 @@ import 'package:lestang_outils/core/style.dart';
 import 'ribbon_model.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 import 'ribbon_style.dart';
+import 'key_tip_badge.dart';
 
 /// The IconData of a mockup icon name, a plain circle when the
 /// name is unknown ( the model is data, the widget owns the icon
@@ -195,6 +196,8 @@ class RibbonToolButton extends StatefulWidget {
     required this.enabled,
     required this.selected,
     required this.onTap,
+    this.keyTip,
+    this.keyTipSelected = false,
   });
 
   final RibbonButtonSpec spec;
@@ -204,6 +207,11 @@ class RibbonToolButton extends StatefulWidget {
   final bool enabled;
   final bool selected;
   final VoidCallback? onTap;
+
+  /// Lot 633: the Alt badge and the arrow-key selection, null when
+  /// the key tips are hidden.
+  final String? keyTip;
+  final bool keyTipSelected;
 
   @override
   State<RibbonToolButton> createState() => _RibbonToolButtonState();
@@ -219,7 +227,7 @@ class _RibbonToolButtonState extends State<RibbonToolButton> {
     final compact = mode == RibbonCategoryMode.compact ||
         mode == RibbonCategoryMode.compact2;
     if (!compact && widget.spec.kind == RibbonButtonKind.stack) {
-      return _stackButton(p);
+      return _withBadge(_stackButton(p));
     }
     final iconSize = mode == RibbonCategoryMode.compact2
         ? kRibbonIconSizeCompact2
@@ -259,7 +267,27 @@ class _RibbonToolButtonState extends State<RibbonToolButton> {
               message: widget.label,
               child: _splitOrFace(child, compact)),
     );
-    return button;
+    return _withBadge(button);
+  }
+
+  Widget _withBadge(Widget child) {
+    final letter = widget.keyTip;
+    if (letter == null) return child;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        child,
+        Positioned(
+          top: 0,
+          right: 0,
+          child: KeyTipBadge(
+            letter: letter,
+            palette: widget.palette,
+            selected: widget.keyTipSelected,
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _splitOrFace(Widget child, bool compact) {
