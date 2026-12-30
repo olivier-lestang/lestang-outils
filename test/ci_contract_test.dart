@@ -5325,6 +5325,12 @@ void main() {
       expect(pdfiumSmoke, contains('fnv1a='));
       expect(pdfiumSmoke, contains('PIXEL rotation='));
       expect(coreSmoke, contains('rotation one maps clockwise'));
+      expect(coreSmoke,
+          contains('rotation one maps quadrant centers clockwise'));
+      expect(coreSmoke,
+          contains('rotation three maps quadrant centers counter-clockwise'));
+      expect(core, contains('static_cast<float>(s * h - x)'));
+      expect(core, contains('static_cast<float>(s * w - y)'));
       expect(coreSmoke, contains('a missing PDFium library'));
     });
 

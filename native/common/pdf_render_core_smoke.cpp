@@ -32,6 +32,12 @@ bool MatrixIs(const RenderMatrix& matrix, float a, float b, float c, float d,
          Near(matrix.d, d) && Near(matrix.e, e) && Near(matrix.f, f);
 }
 
+bool MapsTo(const RenderMatrix& matrix, float x, float y,
+            float expected_x, float expected_y) {
+  return Near(matrix.a * x + matrix.c * y + matrix.e, expected_x) &&
+         Near(matrix.b * x + matrix.d * y + matrix.f, expected_y);
+}
+
 bool TestRotationGeometry() {
   bool ok = Pin("quarter turns normalize in both directions",
                 NormalizeQuarterTurns(0) == 0 &&
@@ -51,16 +57,31 @@ bool TestRotationGeometry() {
                     0.0f, 1.25f, -7.0f, -11.0f)) &&
        ok;
   ok = Pin("rotation one maps clockwise display coordinates",
-           MatrixIs(MakeRenderMatrix(page, 1.25, 1, crop), 0.0f, -1.25f,
-                    1.25f, 0.0f, -7.0f, 114.0f)) &&
+           MatrixIs(MakeRenderMatrix(page, 1.25, 1, crop), 0.0f, 1.25f,
+                    -1.25f, 0.0f, 118.0f, -11.0f)) &&
+       ok;
+  const RenderMatrix clockwise = MakeRenderMatrix(page, 1.0, 1, PixelCrop{});
+  ok = Pin("rotation one maps quadrant centers clockwise",
+           MapsTo(clockwise, 50.0f, 75.0f, 25.0f, 50.0f) &&
+               MapsTo(clockwise, 50.0f, 25.0f, 75.0f, 50.0f) &&
+               MapsTo(clockwise, 150.0f, 75.0f, 25.0f, 150.0f) &&
+               MapsTo(clockwise, 150.0f, 25.0f, 75.0f, 150.0f)) &&
        ok;
   ok = Pin("rotation two maps opposite display coordinates",
            MatrixIs(MakeRenderMatrix(page, 1.25, 2, crop), -1.25f, 0.0f,
                     0.0f, -1.25f, 243.0f, 114.0f)) &&
        ok;
   ok = Pin("rotation three maps counter-clockwise coordinates",
-           MatrixIs(MakeRenderMatrix(page, 1.25, 3, crop), 0.0f, 1.25f,
-                    -1.25f, 0.0f, 243.0f, -11.0f)) &&
+           MatrixIs(MakeRenderMatrix(page, 1.25, 3, crop), 0.0f, -1.25f,
+                    1.25f, 0.0f, -7.0f, 239.0f)) &&
+       ok;
+  const RenderMatrix counter_clockwise =
+      MakeRenderMatrix(page, 1.0, 3, PixelCrop{});
+  ok = Pin("rotation three maps quadrant centers counter-clockwise",
+           MapsTo(counter_clockwise, 150.0f, 25.0f, 25.0f, 50.0f) &&
+               MapsTo(counter_clockwise, 150.0f, 75.0f, 75.0f, 50.0f) &&
+               MapsTo(counter_clockwise, 50.0f, 25.0f, 25.0f, 150.0f) &&
+               MapsTo(counter_clockwise, 50.0f, 75.0f, 75.0f, 150.0f)) &&
        ok;
   ok = Pin("normalization also applies to the matrix",
            MatrixIs(MakeRenderMatrix(page, 1.25, 5, crop),

@@ -92,14 +92,14 @@ inline PageSizePoints DisplayPageSize(const PageSizePoints& page,
              : PageSizePoints{page.height, page.width};
 }
 
-// PDFium owns the native page rotation and the PDF-to-display y inversion.
-// This matrix adds the requested viewer rotation in that display frame, then
-// applies the exact scale and the integer physical crop origin. It maps the
-// rotated display point (x,y) to the unrotated display point before scaling:
+// PDFium owns the native page rotation and the PDF-to-display y inversion,
+// then composes this matrix after its native page/display matrix. This is a
+// forward map from unrotated display points to the rotated, scaled bitmap,
+// followed by subtraction of the integer physical crop origin:
 //   0: ( x,         y)
-//   1: ( y,         H-x)
+//   1: ( H-y,       x)  clockwise
 //   2: ( W-x,       H-y)
-//   3: ( W-y,       x)
+//   3: ( y,         W-x)  counter-clockwise
 // W and H are the native display dimensions returned by PDFium.
 inline RenderMatrix MakeRenderMatrix(const PageSizePoints& page, double scale,
                                      int rotation_quarter_turns,
@@ -111,19 +111,20 @@ inline RenderMatrix MakeRenderMatrix(const PageSizePoints& page, double scale,
   const double y = crop.y;
   switch (NormalizeQuarterTurns(rotation_quarter_turns)) {
     case 1:
-      return RenderMatrix{0.0f, static_cast<float>(-s), static_cast<float>(s),
-                          0.0f, static_cast<float>(-x),
-                          static_cast<float>(s * h - y)};
+      return RenderMatrix{0.0f, static_cast<float>(s),
+                          static_cast<float>(-s), 0.0f,
+                          static_cast<float>(s * h - x),
+                          static_cast<float>(-y)};
     case 2:
       return RenderMatrix{static_cast<float>(-s), 0.0f, 0.0f,
                           static_cast<float>(-s),
                           static_cast<float>(s * w - x),
                           static_cast<float>(s * h - y)};
     case 3:
-      return RenderMatrix{0.0f, static_cast<float>(s),
-                          static_cast<float>(-s), 0.0f,
-                          static_cast<float>(s * w - x),
-                          static_cast<float>(-y)};
+      return RenderMatrix{0.0f, static_cast<float>(-s),
+                          static_cast<float>(s), 0.0f,
+                          static_cast<float>(-x),
+                          static_cast<float>(s * w - y)};
     default:
       return MakeCropMatrix(scale, crop);
   }
