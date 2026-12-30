@@ -359,8 +359,8 @@
         !ParseRenderJobParams("{\"scale\":true,\"crop\":[0,0,10,10]}",
                               &accepted_params) &&
         !ParseRenderJobParams("{\"scale\":1.5}", &accepted_params) &&
-        !ParseRenderJobParams("{\"scale\":1.5,\"scale\":2.5,
-                              \"crop\":[0,0,10,10]}",
+        !ParseRenderJobParams("{\"scale\":1.5,\"scale\":2.5,"
+                              "\"crop\":[0,0,10,10]}",
                               &accepted_params);
     const bool render_params_ok =
         params_defaults_ok && params_full_ok && params_order_ok &&
