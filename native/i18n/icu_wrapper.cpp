@@ -2,18 +2,31 @@
  *
  * Lot 637: the ICU that answers here is the vendor of
  * native/i18n/vendor/icu, installed beside the executable by
- * windows/CMakeLists.txt. Every entry point walks the data folder of
- * the module first ( EnsureDataDirectory ), so a clone that ships the
- * filtered icudt as a plain .dat file rather than as its own DLL still
- * formats with the CLDR of the lot.
+ * windows/CMakeLists.txt. The data of the lot rides as icudt79.dll, the
+ * DLL that icuuc79.dll imports, so the CLDR of the lot answers without
+ * the machine carrying any ICU of its own.
  */
 #include "icu_wrapper.h"
 
-#include <unicode/numfmt.h>
+// The C headers of ICU alone. Its C++ facade ( numfmt.h and its
+// siblings ) marks the release classes dllexport and MSVC answers
+// C4275 the moment a plain class derives from one of them, a warning
+// the /W4 /WX of the runner turns into a build failure. Nothing below
+// needs that facade, the C entries of <unicode/ustring.h>, udat.h,
+// ucal.h and unum.h carry every call. The push, 0 around them is the
+// idiom of imgc_stb.cpp: a vendor header never decides the build, the
+// /W4 /WX below applies to the code of the lot only.
+#if defined(_MSC_VER)
+#pragma warning(push, 0)
+#endif
 #include <unicode/putil.h>
-#include <unicode/udat.h>
 #include <unicode/ucal.h>
+#include <unicode/udat.h>
 #include <unicode/unum.h>
+#include <unicode/ustring.h>
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 
 #include <cstdint>
 #include <cstring>
@@ -76,9 +89,12 @@ std::string ExecutableDirectory() {
 #endif
 }
 
-// One pass per process: the folder of the module holds the icudt of the
-// vendor, either as its own DLL ( the loader finds it alone ) or as
-// icudt79l.dat, which ICU only reads from a directory it knows.
+// One pass per process: the data of the vendor rides as icudt79.dll,
+// the DLL that icuuc79.dll imports, so the loader finds it beside the
+// executable with no help from here. The call stays for a build of ICU
+// that packages its data as a file rather than as a DLL, where ICU
+// opens <data dir>/icudt79l.dat and reads only the directory named
+// here.
 std::once_flag g_data_directory;
 
 void SetDataDirectory() {
@@ -111,8 +127,8 @@ bool IsLocaleComplete(const char* locale) {
   }
   EnsureDataDirectory();
   UErrorCode status = U_ZERO_ERROR;
-  UniqueDateFormat formatter(
-      udat_open(UDAT_SHORT, UDAT_SHORT, locale, nullptr, 0, nullptr, &status));
+  UniqueDateFormat formatter(udat_open(UDAT_NONE, UDAT_SHORT, locale,
+                                      nullptr, 0, nullptr, 0, &status));
   if (formatter == nullptr || U_FAILURE(status)) {
     return false;
   }
@@ -183,13 +199,15 @@ std::string FormatDate(int year, int month, int day, const char* locale) {
     return "1970-01-01";
   }
 
-  UniqueDateFormat formatter(udat_open(
-      UDAT_SHORT, UDAT_SHORT, locale, nullptr, 0, nullptr, &status));
+  // UDAT_NONE on the time side: both sides at UDAT_SHORT would carry
+  // the hours in a date, the short date alone is what this answers.
+  UniqueDateFormat formatter(
+      udat_open(UDAT_NONE, UDAT_SHORT, locale, nullptr, 0, nullptr, 0, &status));
 
   if (U_FAILURE(status) || formatter == nullptr) {
     status = U_ZERO_ERROR;
-    formatter.reset(udat_open(
-        UDAT_SHORT, UDAT_SHORT, "en_US", nullptr, 0, nullptr, &status));
+    formatter.reset(udat_open(UDAT_NONE, UDAT_SHORT, "en_US", nullptr, 0,
+                              nullptr, 0, &status));
     if (U_FAILURE(status)) return "1970-01-01";
   }
 
@@ -228,13 +246,15 @@ std::string FormatTime(int hour, int minute, const char* locale) {
     return "00:00";
   }
 
-  UniqueDateFormat formatter(udat_open(
-      UDAT_SHORT, UDAT_SHORT, locale, nullptr, 0, nullptr, &status));
+  // The mirror of FormatDate: no date on the left, the short time of
+  // the locale alone, fr_FR answering 14:30 and en_US 02:30 PM.
+  UniqueDateFormat formatter(
+      udat_open(UDAT_SHORT, UDAT_NONE, locale, nullptr, 0, nullptr, 0, &status));
 
   if (U_FAILURE(status) || formatter == nullptr) {
     status = U_ZERO_ERROR;
-    formatter.reset(udat_open(
-        UDAT_SHORT, UDAT_SHORT, "en_US", nullptr, 0, nullptr, &status));
+    formatter.reset(udat_open(UDAT_SHORT, UDAT_NONE, "en_US", nullptr, 0,
+                              nullptr, 0, &status));
     if (U_FAILURE(status)) return "00:00";
   }
 
@@ -259,14 +279,6 @@ std::string FormatCurrency(double amount, const char* locale,
 
   UErrorCode status = U_ZERO_ERROR;
 
-  // Set the currency code.
-  UChar u_currency[4];
-  std::int32_t currency_len = 0;
-  u_strFromUTF8(u_currency, 4, &currency_len, currency_code, -1, &status);
-  if (U_FAILURE(status)) {
-    return "0";
-  }
-
   UniqueNumberFormat formatter(
       unum_open(UNUM_CURRENCY, nullptr, 0, locale, nullptr, &status));
 
@@ -277,10 +289,21 @@ std::string FormatCurrency(double amount, const char* locale,
     if (U_FAILURE(status)) return "0";
   }
 
-  // Set currency if provided.
-  if (currency_code != nullptr && strlen(currency_code) == 3) {
+  // Set currency if provided: three characters, so the four UChars of
+  // the code and its terminator fit, and the text attribute reports
+  // through the status of the call. A code the converter refuses, or
+  // one the formatter does not know, would leave the currency of the
+  // locale in place and the format below would read the wrong symbol,
+  // so both failures stop here.
+  if (currency_code != nullptr && strlen(currency_code) == 3u) {
+    UChar u_currency[4];
+    std::int32_t currency_len = 0;
+    u_strFromUTF8(u_currency, 4, &currency_len, currency_code, -1, &status);
     unum_setTextAttribute(formatter.get(), UNUM_CURRENCY_CODE,
-                          u_currency, currency_len);
+                          u_currency, currency_len, &status);
+    if (U_FAILURE(status)) {
+      return "0";
+    }
   }
 
   UChar u_buffer[256];

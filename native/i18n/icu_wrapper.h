@@ -49,9 +49,9 @@ std::string ResolveLocale(const char* requested);
 
 // Points ICU at the folder of the module, once per process. The data
 // of the vendor ( native/i18n/vendor/icu/bin ) rides beside the
-// executable, as its own icudt DLL or as icudt79l.dat; the loader of
-// Windows finds the DLL alone, the .dat needs a directory and ICU
-// reads only the one this call sets. Cheap after the first pass ( a
+// executable as icudt79.dll, imported by icuuc79.dll itself, so the
+// loader needs no help; the call also covers a build of ICU that
+// packages its data as a file. Cheap after the first pass ( a
 // call_once ), every formatter of this header walks it first.
 void EnsureDataDirectory();
 

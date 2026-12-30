@@ -1,7 +1,15 @@
 /* Implementation of UTF conversion utilities. */
 #include "utf_utils.h"
 
+// The vendor header never decides the build, the /W4 /WX of the runner
+// applies to the code below only ( the idiom of imgc_stb.cpp ).
+#if defined(_MSC_VER)
+#pragma warning(push, 0)
+#endif
 #include <unicode/ustring.h>
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 
 #include <cctype>
 #include <cstring>
@@ -29,7 +37,8 @@ std::string UcharToUtf8(const UChar* u_str, std::int32_t u_len) {
 
   // Step 3: Perform the conversion.
   status = U_ZERO_ERROR;
-  u_strToUTF8(buffer.data(), buffer.size(), nullptr, u_str, u_len, &status);
+  u_strToUTF8(buffer.data(), static_cast<std::int32_t>(buffer.size()),
+              nullptr, u_str, u_len, &status);
 
   if (U_FAILURE(status)) {
     return "";
@@ -53,7 +62,8 @@ std::u16string Utf8ToU16String(const char* utf8) {
     return u"en_US";  // Safe fallback locale.
   }
 
-  return std::u16string(reinterpret_cast<const char16_t*>(buffer), len);
+  return std::u16string(reinterpret_cast<const char16_t*>(buffer),
+                        static_cast<std::size_t>(len));
 }
 
 bool IsValidLocaleCode(const char* locale) noexcept {
