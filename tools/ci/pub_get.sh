@@ -2,6 +2,9 @@
 # Resolve from the persistent Pub cache first. If the lockfile or a pubspec
 # requirement is newer than that cache, retry online: Pub downloads the
 # required versions and fills the same cache for the next CI job.
+# lot 641: an offline resolution can also SUCCEED by retrograding the
+# lockfile to the versions held in the cache; in that case restore the
+# committed lockfile and retry online as well.
 set -u
 
 assert_lockfile_unchanged() {
