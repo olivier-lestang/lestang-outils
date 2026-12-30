@@ -874,6 +874,7 @@ void main() {
       expect(kRailPanelWidth(RailPanel.bookmarks), 260.0);
       expect(kRailPanelWidth(RailPanel.comments), 452.0);
       expect(kRailPanelWidth(RailPanel.redact), 260.0);
+      expect(kRailPanelWidth(RailPanel.layers), 260.0);
       expect(kRailResizeW, 6.0);
     });
 

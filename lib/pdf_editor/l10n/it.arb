@@ -121,6 +121,7 @@
   "pdf-sig-certified": "Documento certificato",
   "pdf-sig-encrypted-warn": "Cifrato e firmato: la copia decifrata invalida la firma",
   "pdf-save-incremental": "Salvataggio incrementale applicato (file firmato/certificato)",
+  "pdf-redaction-refused": "Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.",
   "perf": "Prestazioni",
   "machine": "Macchina",
   "machine-profile": "Profilo",
@@ -506,5 +507,13 @@
           "type": "String"
         }
     }
-  }
+  },
+  "pdf-v2-panel-layers": "Layers",
+  "pdf-layers-front": "Bring to front",
+  "pdf-layers-forward": "Move forward one layer",
+  "pdf-layers-backward": "Move backward one layer",
+  "pdf-layers-back": "Send to back",
+  "pdf-layers-empty": "No annotation on this page. Select a mark to reorder it.",
+  "pdf-layers-reorder": "Reorder layers",
+  "pdf-layers-layer": "Layer"
 }

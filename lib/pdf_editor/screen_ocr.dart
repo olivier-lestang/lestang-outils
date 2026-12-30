@@ -587,7 +587,7 @@ extension _ScreenOcr on _PdfEditorScreenState {
     var path = d.path;
     var opened = false;
     if (d.marks.count > 0) {
-      final annotated = await _annotatedBytes(d);
+      final annotated = await _bytesForMarks(d);
       if (annotated != null) {
         path = '${Directory.systemTemp.path}/lestang-v2-exp-'
             '${DateTime.now().millisecondsSinceEpoch}.pdf';

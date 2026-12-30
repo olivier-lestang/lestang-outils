@@ -121,6 +121,7 @@
   "pdf-sig-certified": "認證文件",
   "pdf-sig-encrypted-warn": "已加密並簽名：解密後的副本會使簽名失效",
   "pdf-save-incremental": "已套用增量儲存（已簽名/認證的檔案）",
+  "pdf-redaction-refused": "Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.",
   "perf": "效能",
   "machine": "機器",
   "machine-profile": "設定檔",
@@ -506,5 +507,13 @@
           "type": "String"
         }
     }
-  }
+  },
+  "pdf-v2-panel-layers": "Layers",
+  "pdf-layers-front": "Bring to front",
+  "pdf-layers-forward": "Move forward one layer",
+  "pdf-layers-backward": "Move backward one layer",
+  "pdf-layers-back": "Send to back",
+  "pdf-layers-empty": "No annotation on this page. Select a mark to reorder it.",
+  "pdf-layers-reorder": "Reorder layers",
+  "pdf-layers-layer": "Layer"
 }

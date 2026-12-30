@@ -74,6 +74,10 @@ const Set<String> kEditorCommandIds = <String>{
   'b_ocr',
   'b_realign',
   'b_ocrLangs',
+  'layer:front',
+  'layer:forward',
+  'layer:backward',
+  'layer:back',
 };
 
 /// True when [command] is a known editor command id.

@@ -219,6 +219,7 @@ class _PdfEditorScreenStateImpl extends _PdfEditorScreenView {
         dark: dark,
         state: state,
         signals: _signals,
+        zoneFocusNodes: _zoneFocus,
         actions: this,
         wheelMode: _wheelMode,
         onWheelModeChanged: (mode) =>
@@ -255,6 +256,20 @@ class _PdfEditorScreenStateImpl extends _PdfEditorScreenView {
         /* lot 325: the click log of the stage lives inside the
            zone of the viewer ( lot 328 ) */
         viewer: _viewerZone(state, dark),
+        layerMarks: _doc == null
+            ? const <PdfMarkModel>[]
+            : _doc!.marks.ofPage(_doc!.currentPage),
+        selectedLayerUid: _doc == null || _doc!.marks.selected < 0
+            ? null
+            : _doc!.marks.marks[_doc!.marks.selected].uid,
+        onSelectLayer: (uid) {
+          final d = _doc;
+          if (d == null) return;
+          final index = d.marks.marks.indexWhere((m) => m.uid == uid);
+          if (index < 0) return;
+          d.marks.selected = index;
+          _notifySelection();
+        },
         outlineRows: _outline,
         onOutlineGo: goToPage,
         /* lot 320: a comment row walks the stage to its page and
@@ -527,12 +542,11 @@ class _PdfEditorScreenStateImpl extends _PdfEditorScreenView {
          scale ) left the white of the page bare at the bottom and
          the right of the content */
       Positioned.fill(child: rendered),
-      /* lot 401: the words of the OCR ride ABOVE the marks:
-         the stack stops at the first child that claims, the
-         translucent gestures of the marks starve a layer
-         riding below, the gate of the layer claims the boxes
-         of the words alone, an armed tool or the inline
-         editor ignores the words */
+      /* lot 401 + lot 635: the OCR words ride BELOW the marks.
+         The select overlay claims only real marks and handles,
+         so a blank click reaches the words; an armed tool or the
+         inline editor ignores the words. Redacted words leave
+         the SelectionArea entirely. */
       Positioned.fill(
           child: IgnorePointer(
               ignoring: _signals.tool.value != 'select' ||
@@ -542,6 +556,11 @@ class _PdfEditorScreenStateImpl extends _PdfEditorScreenView {
                   marks: [
                     for (final m in d.marks.ofPage(page))
                       Rect.fromLTWH(m.x, m.y, m.w, m.h),
+                  ],
+                  redactions: [
+                    for (final m in d.marks.ofPage(page))
+                      if (m.type == PdfMarkType.redact)
+                        Rect.fromLTWH(m.x, m.y, m.w, m.h),
                   ],
                   pdfW: size[0],
                   pdfH: size[1]))),
@@ -653,24 +672,6 @@ class _PdfEditorScreenStateImpl extends _PdfEditorScreenView {
            the flow walks the rail on the comments tab */
         onOpenThread: () => _openThreadOfSelected(d),
       )),
-      /* lot 401: the words of the OCR ride ABOVE the marks:
-         the stack stops at the first child that claims, the
-         translucent gestures of the marks starve a layer
-         riding below, the gate of the layer claims the boxes
-         of the words alone, an armed tool or the inline
-         editor ignores the words */
-      Positioned.fill(
-          child: IgnorePointer(
-              ignoring: _signals.tool.value != 'select' ||
-                  _signals.editingText.value,
-              child: OcrTextLayer(
-                  words: d.ocrWords[page] ?? const [],
-                  marks: [
-                    for (final m in d.marks.ofPage(page))
-                      Rect.fromLTWH(m.x, m.y, m.w, m.h),
-                  ],
-                  pdfW: size[0],
-                  pdfH: size[1]))),
     ]));
   }
 

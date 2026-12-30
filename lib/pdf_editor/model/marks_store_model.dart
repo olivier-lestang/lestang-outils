@@ -367,6 +367,51 @@ class MarksStore {
   List<PdfMarkModel> ofPage(int page) =>
       [for (final m in _marks) if (m.page == page) m];
 
+  /// Moves one stable mark uid inside the drawing order of [page].
+  /// The reorder lands as change operations on the existing global
+  /// seats, so the ordinary DocHistory undo/redo walks it back and
+  /// forth without a second history of its own. The PDF base never
+  /// leaves the bottom: only annotation uids appear in [LayerOrder].
+  bool reorderLayer(int page, int uid, LayerMove move) {
+    final seats = <int>[
+      for (var i = 0; i < _marks.length; i++)
+        if (_marks[i].page == page) i,
+    ];
+    if (seats.isEmpty || uid < 0) return false;
+    final models = [for (final i in seats) _marks[i]];
+    final order = LayerOrder([for (final m in models) '${m.uid}']);
+    final next = order.move('$uid', move);
+    var changed = false;
+    for (var i = 0; i < order.ids.length; i++) {
+      if (next.ids[i] != order.ids[i]) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) return false;
+    final byUid = <int, PdfMarkModel>{
+      for (final m in models) m.uid: m,
+    };
+    final reordered = [
+      for (final id in next.ids) byUid[int.parse(id)]!,
+    ];
+    final kids = <_MarkOp>[];
+    for (var i = 0; i < seats.length; i++) {
+      if (identical(models[i], reordered[i])) continue;
+      kids.add(_MarkOp.change(seats[i], models[i], reordered[i]));
+    }
+    if (kids.isEmpty) return false;
+    for (var i = 0; i < seats.length; i++) {
+      _marks[seats[i]] = reordered[i];
+    }
+    _multi.clear();
+    for (var i = 0; i < seats.length; i++) {
+      if (reordered[i].uid == uid) _selected = seats[i];
+    }
+    _land(kids.length == 1 ? kids.first : _MarkOp.batch(kids), kOpLayer);
+    return true;
+  }
+
   /// Adds a mark, stamps its metadata, selects it, clears redo.
   void add(PdfMarkModel m) {
     _addFresh(m);

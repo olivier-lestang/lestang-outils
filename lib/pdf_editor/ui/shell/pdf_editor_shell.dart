@@ -18,6 +18,8 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart'
     show CommentPanelActions;
 import 'package:lestang_outils/pdf_editor/model/editor_signals.dart';
+import 'package:lestang_outils/pdf_editor/model/layer_order.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/ui/viewer/wheel_scroll.dart';
@@ -25,6 +27,7 @@ import '../doctabs/doc_tabs.dart';
 import '../rail/side_rail.dart';
 import '../rail/bookmarks_panel.dart';
 import '../rail/comments_panel.dart';
+import '../rail/layers_panel.dart';
 import '../rail/thumbnails_panel.dart';
 import '../ribbon/pdf_ribbon.dart';
 import '../ribbon/ribbon_model.dart';
@@ -51,6 +54,9 @@ class PdfEditorShell extends StatelessWidget {
     required this.onSelectPanel,
     required this.onToggleRail,
     required this.viewer,
+    this.layerMarks = const <PdfMarkModel>[],
+    this.selectedLayerUid,
+    this.onSelectLayer,
     required this.onDragWindow,
     this.onOpenTools,
     this.thumbOf,
@@ -74,6 +80,7 @@ class PdfEditorShell extends StatelessWidget {
     this.onFindSubmitted,
     this.wheelMode,
     this.onWheelModeChanged,
+    this.zoneFocusNodes,
   });
 
   final Translator translator;
@@ -88,6 +95,10 @@ class PdfEditorShell extends StatelessWidget {
   /// Lot 501: temporary wheel mode selector of the test branch.
   final WheelScrollMode? wheelMode;
   final ValueChanged<WheelScrollMode>? onWheelModeChanged;
+
+  /// Lot 633: the four F6 zone nodes, supplied by the screen.
+  final List<FocusNode>? zoneFocusNodes;
+
   final ValueChanged<PdfRibbonTab> onSelectRibbonTab;
   final VoidCallback onOpenFile;
   final bool backstageOpen;
@@ -99,6 +110,11 @@ class PdfEditorShell extends StatelessWidget {
   final ValueChanged<RailPanel> onSelectPanel;
   final VoidCallback onToggleRail;
   final Widget viewer;
+
+  /// Lot 634: the annotations of the current page, bottom first.
+  final List<PdfMarkModel> layerMarks;
+  final int? selectedLayerUid;
+  final ValueChanged<int>? onSelectLayer;
 
   /// The flattened outline of the active document ( lot 290 ),
   /// null when the screen has none.
@@ -194,14 +210,16 @@ class PdfEditorShell extends StatelessWidget {
       );
     });
     final body = Column(children: [
-      _zone([
+      _focusZone(_zone([
         s.tab,
         s.tool,
         s.marks,
         s.selection,
         s.searchOn,
         s.ribbonOpen,
-        s.ribbonTransient
+        s.ribbonTransient,
+        s.editingText,
+        if (findFocus != null) findFocus!,
       ], () => PdfRibbon(
             translator: translator,
             dark: dark,
@@ -226,6 +244,9 @@ class PdfEditorShell extends StatelessWidget {
             },
             onOpenFile: onOpenFile,
             fileOpen: backstageOpen,
+            keyTipsEnabled: !backstageOpen &&
+                !s.editingText.value &&
+                (findFocus?.hasFocus != true),
             /* lot 423: the fold of the strip, the double click of a
                tab and the Deplier button answer it. Lot 424: that
                walk PINS the ribbon, a click in the body of a ribbon
@@ -240,8 +261,8 @@ class PdfEditorShell extends StatelessWidget {
               s.ribbonOpen.value = false;
               s.ribbonTransient.value = false;
             },
-          )),
-      DocTabs(
+          )), _zoneNode(0)),
+      _focusZone(DocTabs(
         translator: translator,
         dark: dark,
         docs: docs,
@@ -249,7 +270,7 @@ class PdfEditorShell extends StatelessWidget {
         onSelect: onSelectDoc,
         onClose: onCloseDoc,
         onAdd: onAddDoc,
-      ),
+      ), _zoneNode(1)),
       Expanded(
         child: Row(children: [
           _railZone(),
@@ -261,11 +282,11 @@ class PdfEditorShell extends StatelessWidget {
              of the tabs keeps its own kGray500 line and the
              status bar its own chrome */
           Expanded(
-            child: viewer,
+            child: _focusZone(viewer, _zoneNode(2)),
           ),
         ]),
       ),
-      _zone([s.zoom, s.page, s.layout, s.marks, s.selection, s.railOn],
+      _focusZone(_zone([s.zoom, s.page, s.layout, s.marks, s.selection, s.railOn],
           () => PdfStatusBar(
                 translator: translator,
                 dark: dark,
@@ -274,7 +295,7 @@ class PdfEditorShell extends StatelessWidget {
                 pageSizeOf: pageSizeOf,
                 wheelMode: wheelMode,
                 onWheelModeChanged: onWheelModeChanged,
-              )),
+              )), _zoneNode(3)),
     ]);
     if (backstage == null || !backstageOpen) {
       return Column(children: [title, Expanded(child: body)]);
@@ -287,6 +308,33 @@ class PdfEditorShell extends StatelessWidget {
         ),
       ),
     ]);
+  }
+
+  FocusNode? _zoneNode(int index) {
+    final nodes = zoneFocusNodes;
+    return nodes != null && index < nodes.length ? nodes[index] : null;
+  }
+
+  /* Lot 633: a visible frame around the zone owned by F6. The
+     transparent frame at rest keeps the layout stable. */
+  Widget _focusZone(Widget child, FocusNode? node) {
+    if (node == null) return child;
+    return Focus(
+      focusNode: node,
+      child: Builder(
+        builder: (context) {
+          final focused = Focus.of(context).hasFocus;
+          return Container(
+            decoration: focused
+                ? BoxDecoration(
+                    border: Border.all(
+                        color: const Color(0xFF2684FF), width: 1))
+                : null,
+            child: child,
+          );
+        },
+      ),
+    );
   }
 
   /* lot 328: one zone of the retained UI. The zone rebuilds when
@@ -414,6 +462,24 @@ class PdfEditorShell extends StatelessWidget {
         selectedUid: m.selUid,
         hasDocument: state.hasDocument,
         actions: commentActions,
+      );
+    }
+    if (s.railPanel.value == RailPanel.layers) {
+      return LayersPanel(
+        translator: translator,
+        dark: dark,
+        marks: layerMarks,
+        selectedUid: selectedLayerUid,
+        onSelect: onSelectLayer ?? (_) {},
+        onMove: (move) {
+          final command = switch (move) {
+            LayerMove.front => 'layer:front',
+            LayerMove.forward => 'layer:forward',
+            LayerMove.backward => 'layer:backward',
+            LayerMove.back => 'layer:back',
+          };
+          actions.runCommand(command);
+        },
       );
     }
     return EmptyPanel(

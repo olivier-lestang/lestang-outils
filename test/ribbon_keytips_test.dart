@@ -44,4 +44,42 @@ void main() {
       expect(tabForKeyTip(tips, ''), isNull);
     });
   });
+
+  group('Lot 633 interactive key tips', () {
+    test('tabs and commands share one UNIQUE alphabet', () {
+      final tips = assignTargetKeyTips([
+        const KeyTipTarget('tab:file', 'Fichier'),
+        const KeyTipTarget('tab:home', 'Accueil'),
+        const KeyTipTarget('b_copy', 'Copier', kind: KeyTipTargetKind.command),
+        const KeyTipTarget('b_cut', 'Couper', kind: KeyTipTargetKind.command),
+      ]);
+      final letters = tips.map((tip) => tip.letter).toList();
+      expect(letters.toSet().length, letters.length);
+      expect(targetForKeyTip(tips, 'f')?.target.id, 'tab:file');
+      expect(targetForKeyTip(tips, 'a')?.target.id, 'tab:home');
+    });
+
+    test('a target beyond the alphabet keeps no badge', () {
+      final tips = assignTargetKeyTips([
+        for (var i = 0; i < 27; i++)
+          KeyTipTarget('target$i', 'Ziel-$i'),
+      ]);
+      expect(tips.where((tip) => tip.letter == null).length, 1);
+      expect(tips.where((tip) => tip.letter != null)
+          .map((tip) => tip.letter)
+          .toSet()
+          .length, 26);
+    });
+
+    test('arrows wrap through tabs and commands', () {
+      final tips = assignTargetKeyTips([
+        const KeyTipTarget('tab:file', 'Fichier'),
+        const KeyTipTarget('b_copy', 'Copier', kind: KeyTipTargetKind.command),
+      ]);
+      expect(moveKeyTipSelection(tips, 'tab:file', 1), 'b_copy');
+      expect(moveKeyTipSelection(tips, 'b_copy', 1), 'tab:file');
+      expect(moveKeyTipSelection(tips, 'tab:file', -1), 'b_copy');
+      expect(moveKeyTipSelection(tips, null, 1), 'tab:file');
+    });
+  });
 }

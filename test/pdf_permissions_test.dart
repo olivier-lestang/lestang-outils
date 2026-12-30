@@ -79,11 +79,14 @@ void main() {
         'pdf-crypt-p-modify');
     final p2 = editorPermissionsOf(crypt: null, docMdp: 2);
     expect(p2.canAnnotate, isFalse);
+    expect(permissionRefusalKeyOf(p2, 'layer:front'),
+        'pdf-crypt-p-annot');
     expect(p2.canFillForms, isTrue);
     expect(saveRefusalKeyOf(p2, content: false, marks: true),
         'pdf-crypt-p-annot');
     final p3 = editorPermissionsOf(crypt: null, docMdp: 3);
     expect(p3.canAnnotate, isTrue);
+    expect(permissionRefusalKeyOf(p3, 'layer:front'), isNull);
     expect(p3.canFillForms, isTrue);
     expect(p3.canModify, isFalse);
     expect(saveRefusalKeyOf(p3, content: false, marks: true), isNull);

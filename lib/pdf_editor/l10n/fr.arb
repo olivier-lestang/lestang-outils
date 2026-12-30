@@ -121,6 +121,7 @@
   "pdf-sig-certified": "Document certifié",
   "pdf-sig-encrypted-warn": "Chiffré et signé : la copie déchiffrée invalide la signature",
   "pdf-save-incremental": "Sauvegarde incrémentale appliquée (fichier signé/certifié)",
+  "pdf-redaction-refused": "La expurgation impose une réécriture complète. Les documents signés, certifiés ou protégés par mot de passe sont refusés.",
   "perf": "Performance",
   "machine": "Machine",
   "machine-profile": "Profil",
@@ -506,5 +507,13 @@
           "type": "String"
         }
     }
-  }
+  },
+  "pdf-v2-panel-layers": "Calques",
+  "pdf-layers-front": "Mettre au premier plan",
+  "pdf-layers-forward": "Avancer d’un cran",
+  "pdf-layers-backward": "Reculer d’un cran",
+  "pdf-layers-back": "Envoyer au fond",
+  "pdf-layers-empty": "Aucune annotation sur cette page. Sélectionnez une marque pour la réordonner.",
+  "pdf-layers-reorder": "Réordonner les calques",
+  "pdf-layers-layer": "Calque"
 }

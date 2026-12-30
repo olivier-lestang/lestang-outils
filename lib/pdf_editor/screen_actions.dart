@@ -767,6 +767,33 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
       case 'b_ocrLangs':
         unawaited(_ocrLanguages());
         break;
+      /* lot 634: the four layer commands reuse the selected mark and
+         land one ordinary undo step through MarksStore. */
+      case 'layer:front':
+      case 'layer:forward':
+      case 'layer:backward':
+      case 'layer:back': {
+        final d = _doc;
+        if (d == null || d.marks.selected < 0) {
+          pdfViewLog('layer reorder refused: no selected mark');
+          break;
+        }
+        final uid = d.marks.marks[d.marks.selected].uid;
+        final move = command == 'layer:front'
+            ? LayerMove.front
+            : command == 'layer:forward'
+                ? LayerMove.forward
+                : command == 'layer:backward'
+                    ? LayerMove.backward
+                    : LayerMove.back;
+        if (!d.marks.reorderLayer(d.currentPage, uid, move)) {
+          pdfViewLog('layer reorder refused: edge or unknown uid');
+          break;
+        }
+        _notifyMarks();
+        _notifySelection();
+        break;
+      }
       default:
         pdfViewLog('v2: command $command not wired yet');
     }
@@ -890,8 +917,37 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
       }
       return;
     }
+    final redacting = _hasRedactionMarks(d);
+    if (redacting && policy.incremental) {
+      /* Lot 635: a signed or certified source keeps its incremental
+         road, but a redaction needs a COMPLETE rewrite. Refuse it
+         instead of silently leaving the original text recoverable. */
+      if (mounted) {
+        await showSharedMessage(
+          context,
+          widget.translator,
+          title: widget.translator('pdf-save-failed'),
+          message: widget.translator('pdf-redaction-refused'),
+        );
+      }
+      return;
+    }
     final base = d.name;
-    final annotated = await _annotatedBytes(d);
+    Uint8List? annotated;
+    try {
+      annotated = await _bytesForMarks(d);
+    } catch (e) {
+      pdfViewLog('v2 redacted save failed: $e');
+      if (mounted) {
+        await showSharedMessage(
+          context,
+          widget.translator,
+          title: widget.translator('pdf-save-failed'),
+          message: '${widget.translator('pdf-save-failed-text')}\n\n$e',
+        );
+      }
+      return;
+    }
     /* lot 303: a save without marks copies the ORIGINAL bytes, a
        file a producer left broken would carry its broken page
        types into the copy ( pdfium readers, Chrome, Edge, would
@@ -911,6 +967,8 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
        INCREMENTAL save here ( append-only, /Prev, the second /ID
        regenerates ): the signature of the original never breaks */
     final dateTz = pdfAnnotDateTz(DateTime.now());
+    /* Lot 635: a redaction never takes the append-only road, even
+       when the ordinary policy would ask for one. */
     final incremental = policy.incremental;
     final saved = incremental
         ? await compute(stampSaveInfoTask, (bytes, dateTz))

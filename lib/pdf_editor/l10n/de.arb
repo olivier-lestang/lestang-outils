@@ -121,6 +121,7 @@
   "pdf-sig-certified": "Zertifiziertes Dokument",
   "pdf-sig-encrypted-warn": "Verschlüsselt und signiert: die entschlüsselte Kopie macht die Signatur ungültig",
   "pdf-save-incremental": "Inkrementelles Speichern angewendet (signierte/zertifizierte Datei)",
+  "pdf-redaction-refused": "Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.",
   "perf": "Leistung",
   "machine": "Computer",
   "machine-profile": "Profil",
@@ -506,5 +507,13 @@
           "type": "String"
         }
     }
-  }
+  },
+  "pdf-v2-panel-layers": "Layers",
+  "pdf-layers-front": "Bring to front",
+  "pdf-layers-forward": "Move forward one layer",
+  "pdf-layers-backward": "Move backward one layer",
+  "pdf-layers-back": "Send to back",
+  "pdf-layers-empty": "No annotation on this page. Select a mark to reorder it.",
+  "pdf-layers-reorder": "Reorder layers",
+  "pdf-layers-layer": "Layer"
 }

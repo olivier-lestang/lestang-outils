@@ -6,6 +6,8 @@
     */
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lestang_outils/pdf_editor/model/layer_order.dart';
+import 'package:lestang_outils/pdf_editor/model/marks_store.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart';
 
 void main() {
   group('Lot 631 layer order', () {
@@ -42,6 +44,54 @@ void main() {
       original.moveBackward('c');
       expect(ids, ['a', 'b', 'c']);
       expect(original.ids, ['a', 'b', 'c']);
+    });
+
+    test('the enum answers the four panel commands', () {
+      expect(order().move('a', LayerMove.front).ids, ['b', 'c', 'a']);
+      expect(order().move('a', LayerMove.forward).ids, ['b', 'a', 'c']);
+      expect(order().move('c', LayerMove.backward).ids, ['a', 'c', 'b']);
+      expect(order().move('c', LayerMove.back).ids, ['c', 'a', 'b']);
+    });
+  });
+
+  group('Lot 634 store layer reordering', () {
+    PdfMarkModel mark(double x) => PdfMarkModel(
+          type: PdfMarkType.rect,
+          page: 1,
+          x: x,
+          y: 0,
+          w: 10,
+          h: 10,
+        );
+
+    List<int> uids(MarksStore store) =>
+        [for (final m in store.ofPage(1)) m.uid];
+
+    test('a reorder is one undo and one redo step', () {
+      final store = MarksStore();
+      store.add(mark(0));
+      store.add(mark(20));
+      store.add(mark(40));
+      final first = store.marks[0].uid;
+      final second = store.marks[1].uid;
+      final third = store.marks[2].uid;
+      expect(store.reorderLayer(1, first, LayerMove.front), isTrue);
+      expect(uids(store), [second, third, first]);
+      expect(store.undo(), isTrue);
+      expect(uids(store), [first, second, third]);
+      expect(store.redo(), isTrue);
+      expect(uids(store), [second, third, first]);
+    });
+
+    test('an edge move and an unknown uid land nothing', () {
+      final store = MarksStore();
+      store.add(mark(0));
+      store.add(mark(20));
+      final ops = store.opsCount;
+      expect(store.reorderLayer(1, store.marks[1].uid, LayerMove.front),
+          isFalse);
+      expect(store.reorderLayer(1, 9999, LayerMove.back), isFalse);
+      expect(store.opsCount, ops);
     });
   });
 }

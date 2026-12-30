@@ -52,6 +52,33 @@ List<Offset> handleCenters(PdfMarkModel m, double sx, double sy) {
   ];
 }
 
+/// Lot 635: the pure hit decision of the select overlay. The
+/// handles of the primary mark answer first, then the marks from
+/// top to bottom; a blank point claims nothing and the OCR layer
+/// below can answer the pointer.
+bool marksOverlayClaimsPoint({
+  required List<PdfMarkModel> marks,
+  required int selected,
+  required double sx,
+  required double sy,
+  required Offset position,
+  required bool selectOnly,
+}) {
+  if (!selectOnly) return true;
+  if (!(sx > 0) || !(sy > 0)) return false;
+  if (selected >= 0 && selected < marks.length) {
+    for (final c in handleCenters(marks[selected], sx, sy)) {
+      if ((position - c).distance <= 7) return true;
+    }
+  }
+  final x = position.dx / sx;
+  final y = position.dy / sy;
+  for (var i = marks.length - 1; i >= 0; i--) {
+    if (marks[i].hits(x, y)) return true;
+  }
+  return false;
+}
+
 /// Paints the marks of the page and the live draft of the drag,
 /// scaled from the PDF points to the stage pixels.
 class _MarksPainter extends CustomPainter {
@@ -64,6 +91,7 @@ class _MarksPainter extends CustomPainter {
     required this.sy,
     this.skipImages = false,
     this.imageFramesOnly = false,
+    this.selectOnly = false,
   });
 
   final List<PdfMarkModel> marks;
@@ -78,8 +106,16 @@ class _MarksPainter extends CustomPainter {
   final bool skipImages;
   final bool imageFramesOnly;
 
+  /// Lot 635: in the plain select tool the overlay claims only a
+  /// mark or one of its handles, so a blank click reaches the OCR
+  /// layer below. Drawing and editing keep the full-page claim.
+  final bool selectOnly;
+
+  Size? _paintedSize;
+
   @override
   void paint(Canvas canvas, Size size) {
+    _paintedSize = size;
     for (var i = 0; i < marks.length; i++) {
       final m = marks[i];
       if (skipImages && m.type == PdfMarkType.image) continue;
@@ -308,6 +344,22 @@ class _MarksPainter extends CustomPainter {
   }
 
   @override
+  bool hitTest(Offset position) {
+    final painted = _paintedSize;
+    if (!selectOnly && (painted == null || !painted.contains(position))) {
+      return false;
+    }
+    return marksOverlayClaimsPoint(
+      marks: marks,
+      selected: selected,
+      sx: sx,
+      sy: sy,
+      position: position,
+      selectOnly: selectOnly,
+    );
+  }
+
+  @override
   bool shouldRepaint(covariant _MarksPainter old) =>
       old.marks != marks ||
       old.selected != selected ||
@@ -317,5 +369,6 @@ class _MarksPainter extends CustomPainter {
       old.sx != sx ||
       old.sy != sy ||
       old.skipImages != skipImages ||
-      old.imageFramesOnly != imageFramesOnly;
+      old.imageFramesOnly != imageFramesOnly ||
+      old.selectOnly != selectOnly;
 }

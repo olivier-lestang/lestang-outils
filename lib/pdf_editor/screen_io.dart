@@ -122,7 +122,7 @@ extension _ScreenIo on _PdfEditorScreenState {
         '${d.history.redoCount}';
     if (key == _draftKey) return;
     try {
-      final bytes = await _annotatedBytes(d);
+      final bytes = await _bytesForMarks(d);
       if (bytes == null) return;
       await writeDraft(draftPathOf(d.path), bytes);
       _draftKey = key;
@@ -491,6 +491,100 @@ extension _ScreenIo on _PdfEditorScreenState {
     }
   }
 
+
+  /// Lot 635: true when at least one opaque redaction box rides the
+  /// document. Every output road asks [_bytesForMarks], so a redacted
+  /// page is rasterized instead of travelling as a removable annotation.
+  bool _hasRedactionMarks(_EditorDoc d) =>
+      d.marks.marks.any((m) => m.type == PdfMarkType.redact);
+
+  /// The bytes of the marks for save, export, print and autosave.
+  /// A redaction refuses a protected or signed source: an incremental
+  /// update would keep the original content reachable in /Prev.
+  Future<Uint8List?> _bytesForMarks(_EditorDoc d) async {
+    if (!_hasRedactionMarks(d)) return _annotatedBytes(d);
+    if (d.isProtected || needsIncrementalSave(d.sigStatus, d.certified)) {
+      throw StateError(
+          'redaction refused for a protected or signed document');
+    }
+    return _redactedBytes(d);
+  }
+
+  /// Bakes every mark into a temporary PDF, renders each page that
+  /// carries a redaction at the OCR raster scale, replaces those pages
+  /// with their JPEG and finishes with a COMPLETE rewrite. The old page
+  /// objects become unreachable, so the original text cannot be recovered
+  /// from an incremental revision of the answer.
+  Future<Uint8List> _redactedBytes(_EditorDoc d) async {
+    final stamped = await _annotatedBytes(d);
+    if (stamped == null) {
+      throw StateError('redaction could not stamp the marks');
+    }
+    final client = await _ensureClient();
+    if (client == null) {
+      throw StateError('redaction has no render worker');
+    }
+    final tmp = File('${Directory.systemTemp.path}/lestang-v2-edit-redact-'
+        '${DateTime.now().microsecondsSinceEpoch}.pdf');
+    var opened = false;
+    try {
+      await tmp.writeAsBytes(stamped, flush: true);
+      final w = await client.open(tmp.path);
+      if (w == null) {
+        throw StateError('the redacted temporary document was refused');
+      }
+      opened = true;
+      final pages = <int>{
+        for (final m in d.marks.marks)
+          if (m.type == PdfMarkType.redact) m.page,
+      }.toList()..sort();
+      final replacements = <List<dynamic>>[];
+      for (final page in pages) {
+        final size = page >= 1 && page <= w.sizes.length &&
+                w.sizes[page - 1].length >= 2
+            ? w.sizes[page - 1]
+            : _pageSizeOf(page);
+        final jpeg = await client.renderJpeg(
+            tmp.path, page, ocrRasterScale(size[0], size[1]),
+            annotations: true);
+        if (jpeg == null) {
+          throw StateError('redaction page $page has no render');
+        }
+        final dimensions = pdfJpegSize(jpeg);
+        if (dimensions == null || dimensions.length < 2) {
+          throw StateError('redaction page $page has no JPEG dimensions');
+        }
+        replacements.add(<dynamic>[
+          page,
+          jpeg,
+          dimensions[0],
+          dimensions[1],
+          size[0],
+          size[1],
+          sha256.convert(jpeg).toString(),
+          true,
+        ]);
+      }
+      if (replacements.isEmpty) {
+        throw StateError('redaction has no page to replace');
+      }
+      final replaced = await compute(replacePdfPagesWithJpegTask,
+          (stamped, replacements));
+      /* Lot 635: the complete rewrite is the security boundary. It
+         drops the unreachable original streams instead of appending an
+         incremental /Prev layer that a reader could still follow. */
+      final rewritten = await compute(saveRewriteTask,
+          (replaced, pdfAnnotDateTz(DateTime.now())));
+      return rewritten;
+    } finally {
+      if (opened) await client.closeDoc(tmp.path);
+      try {
+        await tmp.delete();
+      } catch (_) {
+        /* the temp sweep removes a file a locked answer left */
+      }
+    }
+  }
 
   Future<Uint8List?> _annotatedBytes(_EditorDoc d) async {
     /* lot 420: the comments of the tab write themselves in the file
