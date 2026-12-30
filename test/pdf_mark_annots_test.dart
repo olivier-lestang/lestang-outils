@@ -46,4 +46,24 @@ void main() {
     expect(out.single.author, 'Olivier');
     expect(out.single.rect, [1, 94, 4, 98]);
   });
+
+
+  test('layer name and annotation flags survive the annot round trip', () {
+    final mark = PdfMarkModel(
+        type: PdfMarkType.rect,
+        page: 1,
+        x: 1,
+        y: 2,
+        w: 3,
+        h: 4,
+        layerName: 'Calque A',
+        annotFlags: 0x22);
+    final annot = annotFromMark(mark, pageW: 200, pageH: 100);
+    expect(annot.layerName, 'Calque A');
+    expect(annot.flags & 0x22, 0x22);
+    final back = markFromAnnot(annot, pageW: 200, pageH: 100);
+    expect(back, isNotNull);
+    expect(back!.layerName, 'Calque A');
+    expect(back.annotFlags & 0x22, 0x22);
+  });
 }

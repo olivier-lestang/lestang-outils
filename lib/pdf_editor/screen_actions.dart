@@ -524,7 +524,7 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
   }
 
   @override
-  void runCommand(String command) {
+  void runCommand(String command, [int? uid, String? name]) {
     pdfViewLog('runCommand $command');
     pdfViewLog('runCommand $command');
     if (!isEditorCommand(command)) {
@@ -794,9 +794,63 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
         _notifySelection();
         break;
       }
+      case 'layer:rename':
+      case 'layer:visibility':
+      case 'layer:lock': {
+        final d = _doc;
+        if (d == null) break;
+        if (command == 'layer:rename' && name == null) {
+          pdfViewLog('layer rename refused: no name');
+          break;
+        }
+        final targetUid = uid ??
+            (d.marks.selected >= 0
+                ? d.marks.marks[d.marks.selected].uid
+                : -1);
+        if (targetUid < 0) {
+          pdfViewLog('layer attribute refused: no selected mark');
+          break;
+        }
+        _runLayerAttribute(command, targetUid, name: name);
+        break;
+      }
       default:
         pdfViewLog('v2: command $command not wired yet');
     }
+  }
+
+  /// Lot 636: the layer attribute commands of the panel. They walk
+  /// the same permission gate as the four reordering commands and
+  /// land one ordinary undo step through MarksStore.
+  void _runLayerAttribute(String command, int uid, {String? name}) {
+    final d = _doc;
+    if (d == null) return;
+    final perms = d.perm;
+    final blocked = permissionRefusalKeyOf(perms, command);
+    if (blocked != null) {
+      pdfViewLog('layer attribute refused by the permissions: $command');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(widget.translator('pdf-crypt-perms-title')
+                + ' : ' + widget.translator(blocked))));
+      }
+      return;
+    }
+    final changed = switch (command) {
+      'layer:rename' =>
+        d.marks.renameLayer(d.currentPage, uid, name ?? ''),
+      'layer:visibility' =>
+        d.marks.toggleLayerVisibility(d.currentPage, uid),
+      'layer:lock' => d.marks.toggleLayerLock(d.currentPage, uid),
+      _ => false,
+    };
+    if (!changed) {
+      pdfViewLog('layer attribute refused: $command');
+      return;
+    }
+    d.modified = true;
+    _notifyMarks();
+    _notifySelection();
   }
 
   /* The business actions of the old editor ( exports, marks ... )

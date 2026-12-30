@@ -140,6 +140,8 @@ class PdfAnnot {
   final String? created;
   final String? nm;
   final String? subj;
+  /* Lot 636: the display name of the layer, private /LLayer. */
+  final String? layerName;
   final String? richContents;
   final String? defaultStyle;
   final double? opacity;
@@ -216,6 +218,7 @@ class PdfAnnot {
     this.created,
     this.nm,
     this.subj,
+    this.layerName,
     this.richContents,
     this.defaultStyle,
     this.opacity,
@@ -257,6 +260,7 @@ class PdfAnnot {
         'created': created,
         'nm': nm,
         'subj': subj,
+        'layerName': layerName,
         'rc': richContents,
         'ds': defaultStyle,
         'opacity': opacity,
@@ -370,6 +374,8 @@ class PdfAnnot {
       created: m['created'] is String ? m['created'] as String : null,
       nm: m['nm'] is String ? m['nm'] as String : null,
       subj: m['subj'] is String ? m['subj'] as String : null,
+      layerName:
+          m['layerName'] is String ? m['layerName'] as String : null,
       richContents: m['rc'] is String ? m['rc'] as String : null,
       defaultStyle: m['ds'] is String ? m['ds'] as String : null,
       opacity:
@@ -486,6 +492,13 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
   final created = d['CreationDate'];
   final nm = d['NM'];
   final subj = d['Subj'];
+  /* lot 636: the private layer name travels in a nested dictionary,
+     the other readers ignore it and the standard keys stay intact */
+  final llayer = d['LLayer'];
+  final layerName = llayer is Map<String, dynamic> &&
+          llayer['Name'] is String
+      ? pdfDecodedTextString(llayer['Name'] as String)
+      : null;
   /* lot 420: the root of a thread tells its words ( when the
      /Contents slot already holds the words of its object ) and
      its marking through the private /LThread the save writes */
@@ -520,6 +533,7 @@ PdfAnnot? annotFromParsedDict(Map<String, dynamic> d,
     created: created is String ? created : null,
     nm: nm is String ? nm : null,
     subj: subj is String ? pdfDecodedTextString(subj) : null,
+    layerName: layerName,
     opacity: d['CA'] is num ? (d['CA'] as num).toDouble() : null,    /* lot 358: the justification /Q of the free text and the
        /DS of the readers ride back ( the line height of the
        paragraph reads the style ) */

@@ -986,4 +986,7 @@ const Map<String, String> l10nGenFr = {
     'pdf-layers-empty': 'Aucune annotation sur cette page. Sélectionnez une marque pour la réordonner.',
     'pdf-layers-reorder': 'Réordonner les calques',
     'pdf-layers-layer': 'Calque',
+    'pdf-layers-rename': 'Renommer le calque',
+    'pdf-layers-hide': 'Masquer le calque',
+    'pdf-layers-show': 'Afficher le calque',
 };

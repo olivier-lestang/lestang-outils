@@ -144,6 +144,9 @@ const List<String> kLayerCommands = [
   'layer:forward',
   'layer:backward',
   'layer:back',
+  'layer:rename',
+  'layer:visibility',
+  'layer:lock',
 ];
 
 /// The commands that CHANGE the contents of the document ( /P bit 4 )

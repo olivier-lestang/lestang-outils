@@ -237,6 +237,7 @@ PdfAnnot _annotFromMark(
       created: m.created ?? mt.created,
       nm: root?.nm ?? newAnnotNm(),
       subj: subject,
+      layerName: m.layerName.isEmpty ? null : m.layerName,
       richContents: m.type == PdfMarkType.typewriter &&
               (m.text.isNotEmpty || m.runs.isNotEmpty)
           ? (m.runs.isNotEmpty
@@ -261,7 +262,7 @@ PdfAnnot _annotFromMark(
               ? 'LineArrow'
               : null),
       color: color,
-      flags: 4 | (root != null && root.locked ? 128 : 0),
+      flags: m.annotFlags | (root != null && root.locked ? 128 : 0),
       stateModel: root == null || root.state == null ? null : kPdfReviewStateModel,
       state: root?.state,
       hasThread: root != null,
@@ -477,6 +478,8 @@ PdfMarkModel? _markFromAnnot(PdfAnnot a,
         author: a.author,
         created: a.created,
         modified: a.modified,
+        layerName: a.layerName ?? '',
+        annotFlags: a.flags,
         runs: runs,
         imageBytes: imageBytes,
         imageWidth: imageWidth,
@@ -659,6 +662,8 @@ List<Map<String, dynamic>> importAnnotsTask(
         'a': m.author,
         'cr': m.created,
         'mo': m.modified,
+        'ln': m.layerName,
+        'fl': m.annotFlags,
         'rot': m.rotation,
         /* lot 351: the /CA the import read rides to the screen */
         'o': m.opacity,        'al': m.align,

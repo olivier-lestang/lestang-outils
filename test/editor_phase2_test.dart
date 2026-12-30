@@ -65,6 +65,37 @@ void main() {
       expect(claims(const Offset(100, 100), selectOnly: false), isTrue);
     });
 
+    test('invisible and locked marks do not claim the select overlay', () {
+      final invisible = PdfMarkModel(
+          type: PdfMarkType.rect,
+          page: 1,
+          x: 10,
+          y: 10,
+          w: 20,
+          h: 20,
+          annotFlags: 0x22);
+      final locked = PdfMarkModel(
+          type: PdfMarkType.rect,
+          page: 1,
+          x: 10,
+          y: 10,
+          w: 20,
+          h: 20,
+          annotFlags: 0xc0);
+      for (final mark in [invisible, locked]) {
+        expect(
+            marksOverlayClaimsPoint(
+              marks: [mark],
+              selected: 0,
+              sx: 1,
+              sy: 1,
+              position: const Offset(15, 15),
+              selectOnly: true,
+            ),
+            isFalse);
+      }
+    });
+
     test('the public JPEG probe names replacement dimensions', () {
       expect(pdfJpegSize(_phase2Jpeg(4, 2)), [4, 2]);
       expect(pdfJpegSize(Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9])),

@@ -54,6 +54,11 @@ String annotObjectToPdf(PdfAnnot a,
   if (a.subj != null && a.subj!.isNotEmpty) {
     buf.write(' /Subj ${pdfMetadataString(a.subj!)}');
   }
+  /* lot 636: the layer name stays in a private dictionary, the
+     standard /T author and /Subj subject keep their meaning */
+  if (a.layerName != null && a.layerName!.isNotEmpty) {
+    buf.write(' /LLayer << /Name ${pdfMetadataString(a.layerName!)} >>');
+  }
   /* lot 420: a reply points at the object of its parent through
      /IRT and names the relation with /RT ( R, ISO 32000-1,
      12.5.6.2 ), the review state of one message rides as the

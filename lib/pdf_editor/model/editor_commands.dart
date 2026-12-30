@@ -78,6 +78,9 @@ const Set<String> kEditorCommandIds = <String>{
   'layer:forward',
   'layer:backward',
   'layer:back',
+  'layer:rename',
+  'layer:visibility',
+  'layer:lock',
 };
 
 /// True when [command] is a known editor command id.

@@ -94,4 +94,66 @@ void main() {
       expect(store.opsCount, ops);
     });
   });
+
+
+  group('Lot 636 layer attributes', () {
+    PdfMarkModel mark({int flags = 4}) => PdfMarkModel(
+          type: PdfMarkType.rect,
+          page: 1,
+          x: 0,
+          y: 0,
+          w: 10,
+          h: 10,
+          annotFlags: flags,
+        );
+
+    List<int> uids(MarksStore store) =>
+        [for (final m in store.ofPage(1)) m.uid];
+
+    test('rename, visibility and lock are undoable and locked layers refuse edits', () {
+      final store = MarksStore();
+      store.add(mark());
+      final uid = store.marks.single.uid;
+      expect(store.renameLayer(1, uid, '  Calque A  '), isTrue);
+      expect(store.ofPage(1).single.layerName, 'Calque A');
+      expect(store.undo(), isTrue);
+      expect(store.ofPage(1).single.layerName, '');
+      expect(store.redo(), isTrue);
+      expect(store.ofPage(1).single.layerName, 'Calque A');
+
+      expect(store.toggleLayerVisibility(1, uid), isTrue);
+      expect(store.ofPage(1).single.visible, isFalse);
+      expect(store.ofPage(1).single.hits(5, 5), isFalse);
+      expect(store.undo(), isTrue);
+      expect(store.ofPage(1).single.visible, isTrue);
+
+      expect(store.toggleLayerLock(1, uid), isTrue);
+      expect(store.ofPage(1).single.locked, isTrue);
+      expect(store.renameLayer(1, uid, 'refused'), isFalse);
+      expect(store.toggleLayerVisibility(1, uid), isFalse);
+      expect(store.toggleLayerLock(1, uid), isTrue);
+      expect(store.ofPage(1).single.locked, isFalse);
+    });
+
+    test('a single imported Hidden flag is cleared by the visibility toggle', () {
+      final store = MarksStore();
+      store.add(mark(flags: 0x02));
+      final uid = store.marks.single.uid;
+      expect(store.ofPage(1).single.visible, isFalse);
+      expect(store.toggleLayerVisibility(1, uid), isTrue);
+      expect(store.ofPage(1).single.visible, isTrue);
+      expect(store.ofPage(1).single.annotFlags & 0x22, 0);
+    });
+
+    test('a locked layer cannot be reordered', () {
+      final store = MarksStore();
+      store.add(mark());
+      store.add(mark());
+      final uid = store.marks.first.uid;
+      final before = uids(store);
+      expect(store.toggleLayerLock(1, uid), isTrue);
+      expect(store.reorderLayer(1, uid, LayerMove.front), isFalse);
+      expect(uids(store), before);
+    });
+  });
 }
