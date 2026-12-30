@@ -354,6 +354,8 @@ class MarksStore {
         imageBytes: c.imageBytes,
         imageWidth: c.imageWidth,
         imageHeight: c.imageHeight,
+        layerName: c.layerName,
+        annotFlags: c.annotFlags,
       ));
       kids.add(_MarkOp.add(_marks.length - 1, _marks.last));
     }
@@ -379,6 +381,9 @@ class MarksStore {
     ];
     if (seats.isEmpty || uid < 0) return false;
     final models = [for (final i in seats) _marks[i]];
+    for (final m in models) {
+      if (m.uid == uid && m.locked) return false;
+    }
     final order = LayerOrder([for (final m in models) '${m.uid}']);
     final next = order.move('$uid', move);
     var changed = false;
@@ -409,6 +414,57 @@ class MarksStore {
       if (reordered[i].uid == uid) _selected = seats[i];
     }
     _land(kids.length == 1 ? kids.first : _MarkOp.batch(kids), kOpLayer);
+    return true;
+  }
+
+  int? _layerSeat(int page, int uid) {
+    for (var i = 0; i < _marks.length; i++) {
+      final m = _marks[i];
+      if (m.page == page && m.uid == uid) return i;
+    }
+    return null;
+  }
+
+  /// Lot 636: renames one layer. A locked layer refuses the edit;
+  /// the ordinary change op lands one undo step.
+  bool renameLayer(int page, int uid, String name) {
+    final i = _layerSeat(page, uid);
+    if (i == null) return false;
+    final m = _marks[i];
+    if (m.locked) return false;
+    final next = name.trim();
+    if (next == m.layerName) return false;
+    _marks[i] = m.styled(
+        layerName: next, modified: pdfAnnotDateTz(DateTime.now()));
+    _pushChange(i, m, kOpLayer);
+    return true;
+  }
+
+  /// Toggles Hidden and NoView together, one undo step.
+  bool toggleLayerVisibility(int page, int uid) {
+    final i = _layerSeat(page, uid);
+    if (i == null) return false;
+    final m = _marks[i];
+    if (m.locked) return false;
+    _marks[i] = m.styled(
+        annotFlags: m.annotFlags ^ 0x22,
+        modified: pdfAnnotDateTz(DateTime.now()));
+    _pushChange(i, m, kOpLayer);
+    return true;
+  }
+
+  /// Toggles ReadOnly and Locked together. Unlocking stays allowed,
+  /// the other layer commands refuse a locked layer.
+  bool toggleLayerLock(int page, int uid) {
+    final i = _layerSeat(page, uid);
+    if (i == null) return false;
+    final m = _marks[i];
+    _marks[i] = m.styled(
+        annotFlags: m.locked
+            ? (m.annotFlags & ~0xc0)
+            : (m.annotFlags | 0xc0),
+        modified: pdfAnnotDateTz(DateTime.now()));
+    _pushChange(i, m, kOpLayer);
     return true;
   }
 
@@ -450,6 +506,8 @@ class MarksStore {
       author: author.isEmpty ? m.author : author,
       created: m.created ?? now,
       modified: m.modified ?? now,
+      layerName: m.layerName,
+      annotFlags: m.annotFlags,
     ));
   }
 
@@ -566,6 +624,7 @@ class MarksStore {
     if (sel.isEmpty) return false;
     for (final i in sel) {
       final before = _marks[i];
+      if (before.locked) continue;
       _marks[i] = before.moved(dx, dy);
       _pushChange(i, before, kOpMove);
     }
@@ -579,6 +638,7 @@ class MarksStore {
       double x, double y, double w, double h, List<double> points) {
     if (_selected < 0 || _selected >= _marks.length) return false;
     final m = _marks[_selected];
+    if (m.locked) return false;
     _marks[_selected] = PdfMarkModel(
       type: m.type,
       page: m.page,
@@ -604,6 +664,8 @@ class MarksStore {
       author: m.author,
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
+      layerName: m.layerName,
+      annotFlags: m.annotFlags,
     );
     _pushChange(_selected, m, kOpMove);
     return true;
@@ -618,6 +680,7 @@ class MarksStore {
   bool rotateSelected(int degrees) {
     if (_selected < 0 || _selected >= _marks.length) return false;
     final m = _marks[_selected];
+    if (m.locked) return false;
     final rot = norm360(degrees);
     if (rot == m.rotation) return false;
     /* lot 426: the release of the drag lands the wording of the
@@ -648,6 +711,8 @@ class MarksStore {
       author: m.author,
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
+      layerName: m.layerName,
+      annotFlags: m.annotFlags,
     );
     _pushChange(_selected, m, kOpRotate);
     return true;
@@ -659,6 +724,7 @@ class MarksStore {
   bool stepOpacitySelected() {
     if (_selected < 0 || _selected >= _marks.length) return false;
     final m = _marks[_selected];
+    if (m.locked) return false;
     _marks[_selected] = PdfMarkModel(
       type: m.type,
       page: m.page,
@@ -683,6 +749,8 @@ class MarksStore {
       author: m.author,
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
+      layerName: m.layerName,
+      annotFlags: m.annotFlags,
       runs: m.runs,
     );
     _pushChange(_selected, m, kOpOpacity);
@@ -717,6 +785,7 @@ class MarksStore {
   bool updateSelectedText(String text) {
     if (_selected < 0 || _selected >= _marks.length) return false;
     final m = _marks[_selected];
+    if (m.locked) return false;
     _marks[_selected] = PdfMarkModel(
       type: m.type,
       page: m.page,
@@ -746,6 +815,8 @@ class MarksStore {
       author: m.author,
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
+      layerName: m.layerName,
+      annotFlags: m.annotFlags,
     );
     _pushChange(_selected, m, kOpText);
     return true;
@@ -761,6 +832,7 @@ class MarksStore {
     if (_selected < 0 || _selected >= _marks.length) return false;
     if (delta.isEmpty) return false;
     final m = _marks[_selected];
+    if (m.locked) return false;
     var runs = m.runs.isEmpty
         ? [PdfMarkRun(text: m.text)]
         : List<PdfMarkRun>.of(m.runs);
@@ -791,6 +863,8 @@ class MarksStore {
       author: m.author,
       created: m.created,
       modified: pdfAnnotDateTz(DateTime.now()),
+      layerName: m.layerName,
+      annotFlags: m.annotFlags,
     );
     _pushChange(_selected, m, _styleOpOf(delta));
     return true;
@@ -802,6 +876,7 @@ class MarksStore {
   bool alignSelected(int align) {
     if (_selected < 0 || _selected >= _marks.length) return false;
     final m = _marks[_selected];
+    if (m.locked) return false;
     if (m.align == align) return false;
     _marks[_selected] = m.styled(
         align: align, modified: pdfAnnotDateTz(DateTime.now()));
@@ -815,6 +890,7 @@ class MarksStore {
     if (_selected < 0 || _selected >= _marks.length) return false;
     const steps = [1.0, 1.3, 1.6, 2.0];
     final m = _marks[_selected];
+    if (m.locked) return false;
     final next =
         steps[(steps.indexOf(m.lineSpacing) + 1) % steps.length];
     if (next == m.lineSpacing) return false;
@@ -921,6 +997,8 @@ class MarksStore {
         author: mk.author,
         created: mk.created,
         modified: mk.modified,
+        layerName: mk.layerName,
+        annotFlags: mk.annotFlags,
       );
 
   /// Lot 288: the pages walk through a page plan ( a reorder, a

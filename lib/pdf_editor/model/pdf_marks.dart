@@ -302,6 +302,15 @@ class PdfMarkModel {
      sat in a store. The uid never walks into the file. */
   final int uid;
 
+  /* Lot 636: the layer panel attributes. The name rides the
+     private /LLayer dictionary, the flags ride the standard /F
+     bits of the annotation. Hidden and NoView answer an invisible
+     layer, ReadOnly and Locked answer a locked one. */
+  final String layerName;
+  final int annotFlags;
+  bool get visible => (annotFlags & 0x22) == 0;
+  bool get locked => (annotFlags & 0xc0) != 0;
+
   const PdfMarkModel({
     required this.type,
     required this.page,
@@ -327,6 +336,8 @@ class PdfMarkModel {
     this.modified,
     this.runs = const [],
     this.uid = -1,
+    this.layerName = '',
+    this.annotFlags = 4,
   });
 
   PdfMarkModel withBox({
@@ -361,6 +372,8 @@ class PdfMarkModel {
         author: author,
         created: created,
         modified: modified,
+        layerName: layerName,
+        annotFlags: annotFlags,
         runs: runs,
         uid: uid,
       );
@@ -378,7 +391,9 @@ class PdfMarkModel {
           int? align,
           double? lineSpacing,
           int? fillColor,
-          String? modified}) =>
+          String? modified,
+          String? layerName,
+          int? annotFlags}) =>
       PdfMarkModel(
         type: type,
         page: page,
@@ -402,6 +417,8 @@ class PdfMarkModel {
         author: author,
         created: created,
         modified: modified ?? this.modified,
+        layerName: layerName ?? this.layerName,
+        annotFlags: annotFlags ?? this.annotFlags,
         runs: runs,
         uid: uid,
       );
@@ -421,6 +438,7 @@ class PdfMarkModel {
   /* the box padded for the hit test: a finger lands fat around a
      thin line, the tap of the user never misses its mark */
   bool hits(double px, double py) {
+    if (!visible || locked) return false;
     const pad = 4.0;
     /* lot 340: a turned frame answers after the inverse turn of
        the point around its centre, the tap lands on the ink the
@@ -483,6 +501,8 @@ class PdfMarkModel {
         author: author,
         created: created,
         modified: modified,
+        layerName: layerName,
+        annotFlags: annotFlags,
         runs: List.of(runs),
         uid: uid,
       );
@@ -513,6 +533,8 @@ class PdfMarkModel {
         author: author,
         created: created,
         modified: modified,
+        layerName: layerName,
+        annotFlags: annotFlags,
         runs: runs,
         uid: uid,
       );
@@ -579,6 +601,8 @@ PdfMarkModel unrotateMark(PdfMarkModel m, int quarterTurns, double baseW,
     author: m.author,
     created: m.created,
     modified: m.modified,
+    layerName: m.layerName,
+    annotFlags: m.annotFlags,
     runs: m.runs,
     uid: m.uid,
   );
@@ -968,6 +992,8 @@ PdfMarkModel turnMark(PdfMarkModel m, int k, double w, double h) {
     author: m.author,
     created: m.created,
     modified: m.modified,
+    layerName: m.layerName,
+    annotFlags: m.annotFlags,
     runs: m.runs,
     uid: m.uid,
   );

@@ -75,6 +75,8 @@ extension _ScreenIo on _PdfEditorScreenState {
             author: (m['a'] as String?),
             created: (m['cr'] as String?),
             modified: (m['mo'] as String?),
+            layerName: (m['ln'] as String?) ?? '',
+            annotFlags: (m['fl'] as num?)?.toInt() ?? 4,
           ));
           nums.add(s['n'] as int);
         }
