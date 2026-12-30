@@ -45,6 +45,32 @@ std::string FormatCurrency(double amount, const char* locale,
 // Tries: exact locale -> language only -> "en_US".
 std::string ResolveLocale(const char* requested);
 
+// === Lot 637: the data of the vendored ICU and the coverage it keeps ===
+
+// Points ICU at the folder of the module, once per process. The data
+// of the vendor ( native/i18n/vendor/icu/bin ) rides beside the
+// executable, as its own icudt DLL or as icudt79l.dat; the loader of
+// Windows finds the DLL alone, the .dat needs a directory and ICU
+// reads only the one this call sets. Cheap after the first pass ( a
+// call_once ), every formatter of this header walks it first.
+void EnsureDataDirectory();
+
+// True when the ICU data of the process answers: the root bundle
+// loads and serves en_US. A runner that links this core without the
+// vendor folder answers false, lib/core/native_i18n.dart reads it
+// through isDataAvailableFFI and refuses to format rather than answer
+// the empty defaults of the root bundle.
+bool IsDataAvailable();
+
+// True when the data carries a locale of its own instead of the
+// patterns of an ancestor. The filter of native/i18n/icu-data-filter.json
+// keeps every language, so fr, fr_CA, fr_CH and en_GB answer true,
+// while a locale the data does not know ( xx_YY ) reaches the default
+// locale and answers false. The formatters above never refuse an
+// incomplete locale: they format it as ICU resolves it, and a caller
+// that wants to warn the user reads this first.
+bool IsLocaleComplete(const char* locale);
+
 }  // namespace lestang::i18n
 
 #endif  // LESTANG_NATIVE_I18N_ICU_WRAPPER_H

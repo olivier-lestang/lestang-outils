@@ -1,0 +1,18 @@
+{
+  "featureFilters": {
+    "brkitr_dictionaries": "exclude",
+    "brkitr_rules": "exclude",
+    "brkitr_tree": "exclude",
+    "coll_tree": "exclude",
+    "coll_ucadata": "exclude",
+    "confusables": "exclude",
+    "conversion_mappings": "exclude",
+    "rbnf_tree": "exclude",
+    "stringprep": "exclude",
+    "translit": "exclude",
+    "uemoji": "exclude",
+    "ulayout": "exclude",
+    "unames": "exclude",
+    "zone_tree": "exclude"
+  }
+}

@@ -1,14 +1,32 @@
-/* Implementation of ICU wrapper for localized formatting. */
+/* Implementation of ICU wrapper for localized formatting.
+ *
+ * Lot 637: the ICU that answers here is the vendor of
+ * native/i18n/vendor/icu, installed beside the executable by
+ * windows/CMakeLists.txt. Every entry point walks the data folder of
+ * the module first ( EnsureDataDirectory ), so a clone that ships the
+ * filtered icudt as a plain .dat file rather than as its own DLL still
+ * formats with the CLDR of the lot.
+ */
 #include "icu_wrapper.h"
 
 #include <unicode/numfmt.h>
+#include <unicode/putil.h>
 #include <unicode/udat.h>
 #include <unicode/ucal.h>
 #include <unicode/unum.h>
 
+#include <cstdint>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <string>
+
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 #include "utf_utils.h"
 
@@ -32,9 +50,81 @@ struct DateFormatDeleter {
 };
 using UniqueDateFormat = std::unique_ptr<UDateFormat, DateFormatDeleter>;
 
+// The folder of the executable, as the system spells it: ICU reads the
+// data directory in the charset of the platform, and the wide call
+// keeps a profile folder with accents intact.
+std::string ExecutableDirectory() {
+#if defined(_WIN32)
+  wchar_t wide[MAX_PATH];
+  const DWORD length = ::GetModuleFileNameW(nullptr, wide, MAX_PATH);
+  if (length == 0 || length >= MAX_PATH) return std::string();
+  const std::wstring module(wide, length);
+  const std::wstring::size_type slash = module.find_last_of(L"\\/");
+  if (slash == std::wstring::npos) return std::string();
+  const std::wstring folder = module.substr(0, slash);
+  const int size = ::WideCharToMultiByte(
+      CP_ACP, 0, folder.c_str(), static_cast<int>(folder.size()), nullptr, 0,
+      nullptr, nullptr);
+  if (size <= 0) return std::string();
+  std::string narrow(static_cast<std::size_t>(size), '\0');
+  ::WideCharToMultiByte(CP_ACP, 0, folder.c_str(),
+                        static_cast<int>(folder.size()), narrow.data(), size,
+                        nullptr, nullptr);
+  return narrow;
+#else
+  return std::string();
+#endif
+}
+
+// One pass per process: the folder of the module holds the icudt of the
+// vendor, either as its own DLL ( the loader finds it alone ) or as
+// icudt79l.dat, which ICU only reads from a directory it knows.
+std::once_flag g_data_directory;
+
+void SetDataDirectory() {
+  const std::string folder = ExecutableDirectory();
+  if (!folder.empty()) {
+    u_setDataDirectory(folder.c_str());
+  }
+}
+
 }  // namespace
 
+void EnsureDataDirectory() {
+  std::call_once(g_data_directory, SetDataDirectory);
+}
+
+bool IsDataAvailable() {
+  EnsureDataDirectory();
+  UErrorCode status = U_ZERO_ERROR;
+  UniqueNumberFormat probe(
+      unum_open(UNUM_DECIMAL, nullptr, 0, "en_US", nullptr, &status));
+  // A bundle that falls back raises a warning, a process without any
+  // data raises an error: the first one still formats, the second one
+  // would answer the empty defaults of the root bundle.
+  return probe != nullptr && U_SUCCESS(status);
+}
+
+bool IsLocaleComplete(const char* locale) {
+  if (locale == nullptr || !IsValidLocaleCode(locale)) {
+    return false;
+  }
+  EnsureDataDirectory();
+  UErrorCode status = U_ZERO_ERROR;
+  UniqueDateFormat formatter(
+      udat_open(UDAT_SHORT, UDAT_SHORT, locale, nullptr, 0, nullptr, &status));
+  if (formatter == nullptr || U_FAILURE(status)) {
+    return false;
+  }
+  // A region that inherits the patterns of its language raises the
+  // fallback warning ( fr_CA reads fr ), a locale the data does not
+  // know raises the default warning ( xx_YY reads en_US ). Only the
+  // second one leaves the coverage of the vendor.
+  return status != U_USING_DEFAULT_WARNING;
+}
+
 std::string FormatNumber(double value, const char* locale, int max_decimals) {
+  EnsureDataDirectory();
   if (locale == nullptr || !IsValidLocaleCode(locale)) {
     return "0";
   }
@@ -69,6 +159,7 @@ std::string FormatNumber(double value, const char* locale, int max_decimals) {
 }
 
 std::string FormatDate(int year, int month, int day, const char* locale) {
+  EnsureDataDirectory();
   if (locale == nullptr || !IsValidLocaleCode(locale)) {
     return "1970-01-01";
   }
@@ -115,6 +206,7 @@ std::string FormatDate(int year, int month, int day, const char* locale) {
 }
 
 std::string FormatTime(int hour, int minute, const char* locale) {
+  EnsureDataDirectory();
   if (locale == nullptr || !IsValidLocaleCode(locale)) {
     return "00:00";
   }
@@ -160,6 +252,7 @@ std::string FormatTime(int hour, int minute, const char* locale) {
 
 std::string FormatCurrency(double amount, const char* locale,
                            const char* currency_code) {
+  EnsureDataDirectory();
   if (locale == nullptr || !IsValidLocaleCode(locale)) {
     return "0";
   }
@@ -202,6 +295,7 @@ std::string FormatCurrency(double amount, const char* locale,
 }
 
 std::string ResolveLocale(const char* requested) {
+  EnsureDataDirectory();
   if (requested == nullptr || !IsValidLocaleCode(requested)) {
     return "en_US";
   }

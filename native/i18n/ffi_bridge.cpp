@@ -78,6 +78,16 @@ __declspec(dllexport) char* resolveLocaleFFI(const char* locale) {
   return buffer;
 }
 
+// True when the ICU data of the vendor answers for the process. 1 or 0.
+__declspec(dllexport) int isDataAvailableFFI(void) {
+  return lestang::i18n::IsDataAvailable() ? 1 : 0;
+}
+
+// True when the shipped data carries the locale of its own. 1 or 0.
+__declspec(dllexport) int isLocaleCompleteFFI(const char* locale) {
+  return lestang::i18n::IsLocaleComplete(locale) ? 1 : 0;
+}
+
 // Frees a string allocated by the FFI functions.
 __declspec(dllexport) void freeStringFFI(char* str) {
   if (str != nullptr) {
