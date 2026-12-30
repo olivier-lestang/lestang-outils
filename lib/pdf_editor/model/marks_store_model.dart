@@ -447,7 +447,9 @@ class MarksStore {
     final m = _marks[i];
     if (m.locked) return false;
     _marks[i] = m.styled(
-        annotFlags: m.annotFlags ^ 0x22,
+        annotFlags: m.visible
+            ? (m.annotFlags | 0x22)
+            : (m.annotFlags & ~0x22),
         modified: pdfAnnotDateTz(DateTime.now()));
     _pushChange(i, m, kOpLayer);
     return true;

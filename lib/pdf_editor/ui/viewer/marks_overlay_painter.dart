@@ -67,8 +67,11 @@ bool marksOverlayClaimsPoint({
   if (!selectOnly) return true;
   if (!(sx > 0) || !(sy > 0)) return false;
   if (selected >= 0 && selected < marks.length) {
-    for (final c in handleCenters(marks[selected], sx, sy)) {
-      if ((position - c).distance <= 7) return true;
+    final primary = marks[selected];
+    if (primary.visible && !primary.locked) {
+      for (final c in handleCenters(primary, sx, sy)) {
+        if ((position - c).distance <= 7) return true;
+      }
     }
   }
   final x = position.dx / sx;
@@ -118,6 +121,7 @@ class _MarksPainter extends CustomPainter {
     _paintedSize = size;
     for (var i = 0; i < marks.length; i++) {
       final m = marks[i];
+      if (!m.visible) continue;
       if (skipImages && m.type == PdfMarkType.image) continue;
       if (imageFramesOnly && m.type != PdfMarkType.image) continue;
       _paintMark(canvas, m, i == selected,
