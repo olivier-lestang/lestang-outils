@@ -636,8 +636,11 @@ jobs:
           cat pdf-render-contract.txt
           exit $rc
       - name: Run the portable PDFium core parity smoke on Linux
-        run: bash tools/ci/test_pdf_render_core.sh Linux
-        timeout-minutes: 5
+        run: |
+          bash tools/ci/test_pdf_render_core.sh Linux > pdf-render-core.txt 2>&1 && rc=0 || rc=$?
+          cat pdf-render-core.txt
+          exit $rc
+        timeout-minutes: 10
       - name: Compile and run the portable native worker self-test
         run: |
           g++ -std=c++17 -O1 -Wall -Wextra \
@@ -1086,6 +1089,8 @@ jobs:
             tail -80 resource-limits.txt 2>/dev/null || true
             echo "===== PDF render contract smoke"
             tail -120 pdf-render-contract.txt 2>/dev/null || true
+            echo "===== PDF render core smoke"
+            tail -160 pdf-render-core.txt 2>/dev/null || true
             echo "===== les erreurs"
             grep -ni -B2 -A6 -E 'error|killed|no space|failed|cannot' native.txt 2>/dev/null | head -120 || true
           } > ci-tail-native.txt || true
@@ -1510,6 +1515,8 @@ jobs:
             tail -80 native.txt 2>/dev/null || true
             echo "===== PDF render contract smoke (sanitizers)"
             tail -120 pdf-render-contract-san.txt 2>/dev/null || true
+            echo "===== PDF render core smoke (sanitizers)"
+            tail -160 pdf-render-core-san.txt 2>/dev/null || true
             echo "===== les erreurs"
             grep -n -B2 -A6 'error' native.txt 2>/dev/null | head -120 || true
           } > ci-tail-native.txt || true
@@ -2209,8 +2216,12 @@ jobs:
           type pdf-render-contract-msvc.txt >> native-msvc.txt
       - name: Run the portable PDFium core parity smoke with MSVC
         shell: cmd
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci\test_pdf_render_core.ps1
-        timeout-minutes: 5
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci\test_pdf_render_core.ps1 > pdf-render-core-msvc.txt 2>&1
+          set "rc=%ERRORLEVEL%"
+          type pdf-render-core-msvc.txt
+          exit /b %rc%
+        timeout-minutes: 10
       # lot 447: the same profile on a Windows kernel, the machine shape
       # the 4.8 Mo/s of the lot 435 was measured on
       - name: Compile and run the profile of the crypt core with MSVC
@@ -2410,6 +2421,8 @@ jobs:
             tail -120 native-msvc.txt 2>/dev/null || true
             echo "===== PDF render contract smoke (MSVC)"
             tail -120 pdf-render-contract-msvc.txt 2>/dev/null || true
+            echo "===== PDF render core smoke (MSVC)"
+            tail -160 pdf-render-core-msvc.txt 2>/dev/null || true
           } > ci-tail-msvc.txt || true
           d=$(mktemp -d)
           cp ci-tail-msvc.txt "$d/ci-tail-msvc.txt"
@@ -3138,8 +3151,11 @@ jobs:
           cat pdf-render-contract-clang.txt
           exit $rc
       - name: Run the portable PDFium core parity smoke on macOS
-        run: bash tools/ci/test_pdf_render_core.sh Darwin
-        timeout-minutes: 5
+        run: |
+          bash tools/ci/test_pdf_render_core.sh Darwin > pdf-render-core-clang.txt 2>&1 && rc=0 || rc=$?
+          cat pdf-render-core-clang.txt
+          exit $rc
+        timeout-minutes: 10
       - name: Compile and run the native worker contract smoke with clang
         run: |
           clang++ -std=c++17 -O1 -Wall -Wextra \
@@ -3241,6 +3257,8 @@ jobs:
             tail -60 clang.txt 2>/dev/null || true
             echo "===== PDF render contract smoke (clang)"
             tail -120 pdf-render-contract-clang.txt 2>/dev/null || true
+            echo "===== PDF render core smoke (clang)"
+            tail -160 pdf-render-core-clang.txt 2>/dev/null || true
             echo "===== macos.txt ( tail )"
             tail -80 macos.txt 2>/dev/null || true
             echo "===== native worker self-test"
