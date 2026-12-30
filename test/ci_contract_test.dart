@@ -5333,6 +5333,7 @@ void main() {
       expect(linuxScript,
           contains('507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7'));
       expect(windowsScript, contains('pdfium-win-x64.tgz'));
+      expect(windowsScript, contains(r'bin\pdfium.dll'));
       expect(windowsScript,
           contains('10b05c6add7e0cdc5d675321b794215356c3ec48bff410c673d62a83538b798b'));
       expect(ci, contains('test_pdf_render_core.sh Linux'));

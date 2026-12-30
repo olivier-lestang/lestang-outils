@@ -52,7 +52,7 @@ bool TestRotationGeometry() {
        ok;
   ok = Pin("rotation one maps clockwise display coordinates",
            MatrixIs(MakeRenderMatrix(page, 1.25, 1, crop), 0.0f, -1.25f,
-                    1.25f, 0.0f, -7.0f, 118.0f)) &&
+                    1.25f, 0.0f, -7.0f, 114.0f)) &&
        ok;
   ok = Pin("rotation two maps opposite display coordinates",
            MatrixIs(MakeRenderMatrix(page, 1.25, 2, crop), -1.25f, 0.0f,

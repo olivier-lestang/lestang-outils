@@ -18,8 +18,8 @@ try {
   if ($computed -ne $sha256) { throw 'PDFium SHA-256 mismatch' }
   tar -xzf $archive -C $tmp
   if ($LASTEXITCODE -ne 0) { throw 'PDFium archive extraction failed' }
-  $library = Join-Path $tmp 'lib\pdfium.dll'
-  if (-not (Test-Path $library)) { throw 'pdfium.dll is absent from the pinned archive' }
+  $library = Join-Path $tmp 'bin\pdfium.dll'
+  if (-not (Test-Path $library)) { throw 'bin/pdfium.dll is absent from the pinned archive' }
 
   Push-Location $tmp
   $pushed = $true
