@@ -1,7 +1,7 @@
 name: lestang_outils
 description: Lestang Outils, éditeur de PDF et outils de conversion. Lestang Outils License.
 publish_to: 'none'
-version: 1.7.27+321
+version: 1.7.27+322
 
 environment:
   sdk: '>=3.13.0 <4.0.0'
@@ -28,7 +28,9 @@ dependencies:
   # a document and this app never calls the form or the script
   # APIs. The version stays pinned, an exact lock: a silent minor
   # bump must never carry a pdfium build with a live JS engine.
-  pdfrx: 3.2.0
+  # lot 639: re-pinned at 3.9.0, the exact pin and the JavaScript
+  # stance are unchanged: this app never calls the form or script APIs.
+  pdfrx: 3.9.0
   reorderable_grid: ^1.0.13
   printing: ^5.13.0
   image: ^4.2.0
