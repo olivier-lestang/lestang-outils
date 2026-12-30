@@ -173,8 +173,8 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
       var top = 16.0;
       for (var p = 1; p <= widget.pageCount; p++) {
         final box = _boxOf(p);
-        final w = box[0] * kZoomBaseScale * scale;
-        final h = box[1] * kZoomBaseScale * scale;
+        final w = box[0] * 1.2 * scale;
+        final h = box[1] * 1.2 * scale;
         out.add(Rect.fromLTWH(16, top, w, h));
         top += h + 16;
       }
@@ -183,8 +183,8 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
     var x = 16.0;
     for (final p in _spread()) {
       final box = _boxOf(p);
-      final w = box[0] * kZoomBaseScale * scale;
-      final h = box[1] * kZoomBaseScale * scale;
+      final w = box[0] * 1.2 * scale;
+      final h = box[1] * 1.2 * scale;
       out.add(Rect.fromLTWH(x, 16, w, h));
       x += w + 16;
     }
@@ -558,7 +558,7 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
   /// The height of one tile of the continuous list: the page box
   /// scaled, plus its bottom margin.
   double _tileH(int page, double scale) =>
-      _boxOf(page)[1] * kZoomBaseScale * scale + 16;
+      _boxOf(page)[1] * 1.2 * scale + 16;
 
   /* Lot 426: [animate] false seats the open at once ( the page the
      draft remembered reads first, the list never opens on page 1 ),
@@ -750,7 +750,7 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
          of it, a white band stretched under the content. */
       var maxW = 32.0;
       for (var pg = 1; pg <= widget.pageCount; pg++) {
-        final w = _boxOf(pg)[0] * kZoomBaseScale * scale + 32;
+        final w = _boxOf(pg)[0] * 1.2 * scale + 32;
         if (w > maxW) maxW = w;
       }
       /* lot 454: the grey wash of the canvas walks out ( the pages
@@ -802,14 +802,14 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
                         /* lot 607: the snapped seat replaces the
                            bare Centre of the lot 454 */
                         child: _hSeat(context,
-                            width: box[0] * kZoomBaseScale * scale,
+                            width: box[0] * 1.2 * scale,
                             child: Padding(
                               padding: const EdgeInsets.only(bottom: 16),
                               child: _pagePixelSeat(GestureDetector(
                                 onTap: () => widget.onPage(page),
                                 child: Container(
-                                  width: box[0] * kZoomBaseScale * scale,
-                                  height: box[1] * kZoomBaseScale * scale,
+                                  width: box[0] * 1.2 * scale,
+                                  height: box[1] * 1.2 * scale,
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     border: _pageBorder(context),
@@ -843,7 +843,7 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
     var spreadW = 32.0;
     for (final page in pages) {
       if (page > widget.pageCount) continue;
-      spreadW += _boxOf(page)[0] * kZoomBaseScale * scale + 16;
+      spreadW += _boxOf(page)[0] * 1.2 * scale + 16;
     }
     /* lot 454: the grey wash of the canvas walks out ( the page
        sits on the blue of the window itself ) and the column
@@ -909,9 +909,9 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
                                     final box = _boxOf(page);
                                     return Container(
                                       width:
-                                          box[0] * kZoomBaseScale * scale,
+                                          box[0] * 1.2 * scale,
                                       height:
-                                          box[1] * kZoomBaseScale * scale,
+                                          box[1] * 1.2 * scale,
                                       decoration: BoxDecoration(
                                         color: Colors.white,
                                         border: _pageBorder(context),

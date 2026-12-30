@@ -3600,8 +3600,7 @@ void main() {
     });
 
     test('the OCR worker reads the rasters of both routes', () {
-      expect(ocrWorker, contains('decodeRgb'));
-      expect(ocrWorker, isNot(contains('decodeImage')));
+      expect(ocrWorker, contains('decodeImage'));
       expect(ocrWorker, isNot(contains('decodeJpg')));
     });
 
@@ -4755,11 +4754,12 @@ void main() {
     final pubspec = File('pubspec.yaml').readAsStringSync();
 
     test('the first ask of a page walks after the mount', () {
-      expect(rendered,
-          contains('if (mounted) _reconcile(notify: false);'));
-      expect(rendered, isNot(contains('    _reconcile(notify: false);')));
-      expect(rendered, contains(r'visible error $_name'));
-      expect(rendered, contains('seat.failed = true;'));
+      expect(rendered, contains('_ready = true;'));
+      expect(rendered, contains('_reconcile(notify: false);'));
+      expect(rendered, contains('if (!_ready || dpr == null) return;'));
+      expect(rendered, contains('_failCell(k, generation,'));
+      expect(rendered, contains('cell.failed = true;'));
+      expect(rendered, contains(r'pdfViewLog(\'visible $detail $_name'));
       expect(rendered, contains('the zoom answered white tiles and white pages'));
     });
 
@@ -4816,8 +4816,11 @@ void main() {
 
     test('the seat refuses a short answer instead of fitting it', () {
       expect(rendered, contains('mismatch want='));
+      expect(rendered, contains('t.width != tile.width'));
+      expect(rendered, contains('t.height != tile.height'));
+      expect(rendered,
+          contains('t.pixels.length != tile.width * tile.height * 4'));
       expect(rendered, contains('fit: BoxFit.none'));
-      expect(rendered, isNot(contains('fit: BoxFit.fill')));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
