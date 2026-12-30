@@ -669,6 +669,7 @@ const Map<String, String> l10nGenSv = {
     'pdf-sig-certified': 'Certifierat dokument',
     'pdf-sig-encrypted-warn': 'Krypterad och signerad: den dekrypterade kopian ogiltigförklarar signaturen',
     'pdf-save-incremental': 'Inkrementell sparning tillämpad (signerad/certifierad fil)',
+    'pdf-redaction-refused': 'Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.',
     'perf': 'Prestanda',
     'machine': 'Maskin',
     'machine-profile': 'Profil',

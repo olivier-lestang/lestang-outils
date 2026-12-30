@@ -669,6 +669,7 @@ const Map<String, String> l10nGenZhHant = {
     'pdf-sig-certified': '認證文件',
     'pdf-sig-encrypted-warn': '已加密並簽名：解密後的副本會使簽名失效',
     'pdf-save-incremental': '已套用增量儲存（已簽名/認證的檔案）',
+    'pdf-redaction-refused': 'Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.',
     'perf': '效能',
     'machine': '機器',
     'machine-profile': '設定檔',
