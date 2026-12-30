@@ -246,4 +246,38 @@ void main() {
       isNull,
     );
   });
+
+
+  test('the private layer name and flags ride the annotation object', () {
+    final body = annotObjectToPdf(
+      const PdfAnnot(
+        subtype: PdfAnnotSubtype.square,
+        page: 1,
+        rect: [0, 0, 30, 30],
+        layerName: 'Calque A',
+        flags: 0x22,
+      ),
+      pageNum: 3,
+      apNum: 7,
+    );
+    expect(body.contains('/F 34'), true);
+    expect(body.contains('/LLayer << /Name (Calque A) >>'), true);
+  });
+
+  test('the Annots array keeps the drawing order', () {
+    final src = _onePage();
+    final out = stampAnnots(src, [
+      const PdfAnnot(
+          subtype: PdfAnnotSubtype.square,
+          page: 1,
+          rect: [0, 0, 30, 30],
+          contents: 'bottom'),
+      const PdfAnnot(
+          subtype: PdfAnnotSubtype.square,
+          page: 1,
+          rect: [10, 10, 40, 40],
+          contents: 'top'),
+    ], removeNums: [5]);
+    expect(readAnnots(out).map((a) => a.contents), ['bottom', 'top']);
+  });
 }
