@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (0 pins of 311-634).
+   the living comment walks here too (0 pins of 311-635).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -1485,3 +1485,77 @@ void main() {
 
     test('the facade binds the injection export', () {
       expect(
+          facade, contains('lookupFunction<_InjectMetadataC, _InjectMetadataD>'));
+      expect(facade, contains("'imgc_inject_jpeg_metadata'"));
+      expect(facade, contains('Uint8List injectJpegMetadata('));
+    });
+
+    test('the worker reapplies the policy only on its raw roads', () {
+      expect(worker, contains('resizeMode != imgcResizeNone || headerOver'));
+      expect(worker, contains('info.format == imgcFmtJpeg'));
+      expect(worker, contains('targetFormat == imgcFmtJpeg'));
+      expect(
+          worker, contains('client.injectJpegMetadata(out, bytes, keepIcc: true)'));
+    });
+
+    test('the CI keeps the new export proven', () {
+      expect(ci, contains('imgc_inject_jpeg_metadata'));
+    });
+  });
+
+  group('Lot 532 PNG metadata and compression', () {
+    final header =
+        File('native/image_convert/image_convert.h').readAsStringSync();
+    final core =
+        File('native/image_convert/image_convert.cpp').readAsStringSync();
+    final meta =
+        File('native/image_convert/internal/imgc_meta.cpp').readAsStringSync();
+    final stb =
+        File('native/image_convert/internal/imgc_stb.cpp').readAsStringSync();
+    final smoke =
+        File('native/image_convert/image_convert_smoke.cpp').readAsStringSync();
+    final facade =
+        File('lib/image_convert/image_convert_client.dart').readAsStringSync();
+    final worker =
+        File('lib/core/os_sandbox/image_worker_main.dart').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    final cmake =
+        File('windows/runner/CMakeLists.txt').readAsStringSync();
+
+    test('the ABI answers PNG metadata injection after a raw encode', () {
+      expect(header, contains('IMGC_EXPORT int imgc_inject_png_metadata('));
+      expect(core, contains('imgc_inject_png_metadata: the target answers'));
+      expect(core, contains('buildPngMetadataChunks'));
+    });
+
+    test('the PNG chunks keep ICC, resolution and rights', () {
+      expect(meta, contains('appendPngChunk(out, "iCCP"'));
+      expect(meta, contains('appendPngChunk(out, "pHYs"'));
+      expect(meta, contains('appendPngChunk(out, "eXIf"'));
+      expect(meta, contains('mz_crc32'));
+      expect(stb, contains('#define STBIW_ZLIB_COMPRESS imgcMinizCompress'));
+      expect(stb, contains('stbi_write_png_compression_level = 9'));
+    });
+
+    test('the smoke proves the PNG raw road', () {
+      expect(smoke, contains('static void testMetadataPngRoad()'));
+      expect(smoke, contains('run("testMetadataPngRoad", testMetadataPngRoad);'));
+    });
+
+    test('the facade and the worker bind the PNG road', () {
+      expect(facade, contains("'imgc_inject_png_metadata'"));
+      expect(facade, contains('Uint8List injectPngMetadata('));
+      expect(worker, contains('targetFormat == imgcFmtPng'));
+      expect(
+          worker, contains('client.injectPngMetadata(out, bytes, keepIcc: true)'));
+    });
+
+    test('every native build compiles miniz as C', () {
+      expect(ci, contains('imgc_inject_png_metadata'));
+      expect(ci, contains('imgc_miniz.c'));
+      expect(ci, contains('imgc_miniz.o'));
+      expect(cmake, contains('imgc_miniz.c'));
+      expect(cmake, contains('project(runner LANGUAGES C CXX)'));
+    });
+  });
+}
