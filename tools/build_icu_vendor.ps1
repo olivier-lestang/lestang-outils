@@ -226,6 +226,23 @@ Copy-Item (Join-Path $icuSource 'i18n/unicode/*') (Join-Path $vInclude 'unicode'
 $libFile = Find-FirstFile $binDir 'icuuc*.lib'
 Copy-Item (Join-Path (Split-Path -Parent $libFile) '*.lib') $vLib -Force
 
+# FindICU of CMake looks for icuuc.lib and icuin.lib without the
+# version digits, while the release names its import libraries
+# icuuc79.lib and icuin79.lib: the vendor keeps both spellings, the
+# import library stays bound to the icuuc79.dll it describes.
+Get-ChildItem -Path $vLib -File -Filter 'icu*.lib' | ForEach-Object {
+  $alias = $_.Name -replace '^(icu[a-z]+)\d+(d?)\.lib$', '$1$2.lib'
+  if ($alias -ne $_.Name) {
+    $target = Join-Path $vLib $alias
+    if (-not (Test-Path $target)) {
+      Copy-Item $_.FullName $target -Force
+    }
+  }
+}
+if (-not (Test-Path (Join-Path $vLib 'icuuc.lib'))) {
+  throw 'the vendor holds no icuuc.lib, FindICU of CMake cannot bind the release import library'
+}
+
 $dlls = Get-ChildItem -Path $binDir -File -Recurse -Filter 'icu*79*.dll' -ErrorAction SilentlyContinue
 if ($dlls) {
   Copy-Item $dlls.FullName $vBin -Force
