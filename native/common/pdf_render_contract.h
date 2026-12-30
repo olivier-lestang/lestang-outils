@@ -39,6 +39,17 @@ enum class RenderError {
   kStrideMismatch,
   kBufferSizeMismatch,
   kPdfiumVersionMismatch,
+  kLibraryUnavailable,
+  kSymbolMissing,
+  kDocumentLoad,
+  kPasswordRefused,
+  kPageAbsent,
+  kPageLoad,
+  kBitmapCreate,
+  kBitmapLayout,
+  kRenderFailed,
+  kOutputWrite,
+  kContextInvalid,
 };
 
 struct TileDescriptor {

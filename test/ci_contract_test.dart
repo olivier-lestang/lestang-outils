@@ -5275,4 +5275,71 @@ void main() {
     });
   });
 
+  group('Lot 645 portable core and real PDFium parity', () {
+    final core = File('native/common/pdf_render_core.h').readAsStringSync();
+    final platform = File('native/common/pdf_render_platform.h')
+        .readAsStringSync();
+    final cApi = File('native/common/pdf_render_c_api.cpp').readAsStringSync();
+    final coreSmoke = File('native/common/pdf_render_core_smoke.cpp')
+        .readAsStringSync();
+    final pdfiumSmoke = File('native/common/pdf_render_pdfium_smoke.cpp')
+        .readAsStringSync();
+    final fixture = File('test/corpus/pdf-render-quadrants.pdf')
+        .readAsStringSync();
+    final linuxScript = File('tools/ci/test_pdf_render_core.sh')
+        .readAsStringSync();
+    final windowsScript = File('tools/ci/test_pdf_render_core.ps1')
+        .readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('one C++ core owns geometry, rotation and direct BGRA rendering', () {
+      expect(core, contains('class PdfiumCore'));
+      expect(core, contains('MakeRenderMatrix'));
+      expect(core, contains('DisplayPageSize'));
+      expect(core, contains('FPDF_RenderPageBitmapWithMatrix'));
+      expect(core, contains('kPdfiumBitmapBgra'));
+      expect(core, contains('buffer != result->pixels.data()'));
+      expect(core, contains('ValidateTileBuffer'));
+      expect(platform, contains('LoadLibraryW'));
+      expect(platform, contains('dlopen'));
+      expect(platform, contains('DefaultPdfiumLibraryPath'));
+    });
+
+    test('the C ABI caches documents and writes pixels without Dart conversion', () {
+      expect(cApi, contains('std::map<std::string, void*> documents'));
+      expect(cApi, contains('WritePackedTile'));
+      expect(cApi, contains('LestangPdfRenderContextDispose'));
+      expect(cApi, contains('LESTANG_PDF_FORMAT_BGRA8888'));
+      expect(cApi, contains('LESTANG_PDF_ORIENTATION_TOP_DOWN'));
+    });
+
+    test('the same real quadrant, rotation, crop and refusal smoke runs everywhere', () {
+      expect(fixture, contains('/MediaBox [0 0 200 100]'));
+      expect(fixture, contains('1 0 0 rg 0 50 100 50 re f'));
+      expect(pdfiumSmoke, contains('for (int rotation = 0; rotation < 4;'));
+      expect(pdfiumSmoke, contains('fractional'));
+      expect(pdfiumSmoke, contains('kInvalidScale'));
+      expect(pdfiumSmoke, contains('kTileBudget'));
+      expect(pdfiumSmoke, contains('fnv1a='));
+      expect(coreSmoke, contains('rotation one maps clockwise'));
+      expect(coreSmoke, contains('a missing PDFium library'));
+    });
+
+    test('all three pinned archives and the CI steps are present', () {
+      expect(linuxScript, contains('pdfium-linux-x64.tgz'));
+      expect(linuxScript, contains('pdfium-mac-arm64.tgz'));
+      expect(linuxScript,
+          contains('ad5d71bf468039425f6022ddcb1e4e30059dba4f5b72c65a22cd1f9b4d9aff44'));
+      expect(linuxScript,
+          contains('507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7'));
+      expect(windowsScript, contains('pdfium-win-x64.tgz'));
+      expect(windowsScript,
+          contains('10b05c6add7e0cdc5d675321b794215356c3ec48bff410c673d62a83538b798b'));
+      expect(ci, contains('test_pdf_render_core.sh Linux'));
+      expect(ci, contains('test_pdf_render_core.sh Darwin'));
+      expect(ci, contains('test_pdf_render_core.ps1'));
+      expect(ci, contains('pdf_render_c_api.cpp'));
+    });
+  });
+
 }

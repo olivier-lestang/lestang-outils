@@ -635,6 +635,9 @@ jobs:
           fi
           cat pdf-render-contract.txt
           exit $rc
+      - name: Run the portable PDFium core parity smoke on Linux
+        run: bash tools/ci/test_pdf_render_core.sh Linux
+        timeout-minutes: 5
       - name: Compile and run the portable native worker self-test
         run: |
           g++ -std=c++17 -O1 -Wall -Wextra \
@@ -1224,6 +1227,19 @@ jobs:
               timeout 60 ./pdf_render_contract_san >> pdf-render-contract-san.txt 2>&1 && rc=0 || rc=$?
           fi
           cat pdf-render-contract-san.txt
+          exit $rc
+      - name: Compile and run the portable PDF core smoke with sanitizers
+        run: |
+          g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -Wall -Wextra -Werror \
+            native/common/pdf_render_core_smoke.cpp \
+            native/common/pdf_render_c_api.cpp -ldl \
+            -o pdf_render_core_san > pdf-render-core-san.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              timeout 60 ./pdf_render_core_san >> pdf-render-core-san.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat pdf-render-core-san.txt
           exit $rc
       - name: Compile and run the sanitizer suite
         run: |
@@ -2023,6 +2039,19 @@ jobs:
             echo "the image exports answer the export table"
           fi
           # lot 566: cross-compile the portable worker contract with the
+          # Lot 645: the portable renderer reads its Windows adapter and C ABI
+          # through the cross compiler too, not only through MSVC.
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -Werror -DNOMINMAX \
+              -c native/common/pdf_render_c_api.cpp \
+              -o pdf_render_c_api_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -Werror -DNOMINMAX \
+              -c native/common/pdf_render_core_smoke.cpp \
+              -o pdf_render_core_smoke_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 566: cross-compile the portable worker contract with the
           # Windows ABI. This is compile-only: no backend or role is enabled.
           for source in native/worker/main.cpp native/worker/job.cpp \
               native/worker/job_callback.cpp native/worker/job_io.cpp \
@@ -2178,6 +2207,10 @@ jobs:
           if errorlevel 1 exit /b 1
           type pdf-render-contract-msvc.txt
           type pdf-render-contract-msvc.txt >> native-msvc.txt
+      - name: Run the portable PDFium core parity smoke with MSVC
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci\test_pdf_render_core.ps1
+        timeout-minutes: 5
       # lot 447: the same profile on a Windows kernel, the machine shape
       # the 4.8 Mo/s of the lot 435 was measured on
       - name: Compile and run the profile of the crypt core with MSVC
@@ -3104,6 +3137,9 @@ jobs:
           fi
           cat pdf-render-contract-clang.txt
           exit $rc
+      - name: Run the portable PDFium core parity smoke on macOS
+        run: bash tools/ci/test_pdf_render_core.sh Darwin
+        timeout-minutes: 5
       - name: Compile and run the native worker contract smoke with clang
         run: |
           clang++ -std=c++17 -O1 -Wall -Wextra \
