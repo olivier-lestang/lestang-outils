@@ -256,6 +256,20 @@ class _PdfEditorScreenStateImpl extends _PdfEditorScreenView {
         /* lot 325: the click log of the stage lives inside the
            zone of the viewer ( lot 328 ) */
         viewer: _viewerZone(state, dark),
+        layerMarks: _doc == null
+            ? const <PdfMarkModel>[]
+            : _doc!.marks.ofPage(_doc!.currentPage),
+        selectedLayerUid: _doc == null || _doc!.marks.selected < 0
+            ? null
+            : _doc!.marks.marks[_doc!.marks.selected].uid,
+        onSelectLayer: (uid) {
+          final d = _doc;
+          if (d == null) return;
+          final index = d.marks.marks.indexWhere((m) => m.uid == uid);
+          if (index < 0) return;
+          d.marks.selected = index;
+          _notifySelection();
+        },
         outlineRows: _outline,
         onOutlineGo: goToPage,
         /* lot 320: a comment row walks the stage to its page and

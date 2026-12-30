@@ -18,6 +18,8 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
 import 'package:lestang_outils/pdf_editor/model/comment_threads.dart'
     show CommentPanelActions;
 import 'package:lestang_outils/pdf_editor/model/editor_signals.dart';
+import 'package:lestang_outils/pdf_editor/model/layer_order.dart';
+import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_actions.dart';
 import 'package:lestang_outils/pdf_editor/model/pdf_editor_state.dart';
 import 'package:lestang_outils/pdf_editor/ui/viewer/wheel_scroll.dart';
@@ -25,6 +27,7 @@ import '../doctabs/doc_tabs.dart';
 import '../rail/side_rail.dart';
 import '../rail/bookmarks_panel.dart';
 import '../rail/comments_panel.dart';
+import '../rail/layers_panel.dart';
 import '../rail/thumbnails_panel.dart';
 import '../ribbon/pdf_ribbon.dart';
 import '../ribbon/ribbon_model.dart';
@@ -51,6 +54,9 @@ class PdfEditorShell extends StatelessWidget {
     required this.onSelectPanel,
     required this.onToggleRail,
     required this.viewer,
+    this.layerMarks = const <PdfMarkModel>[],
+    this.selectedLayerUid,
+    this.onSelectLayer,
     required this.onDragWindow,
     this.onOpenTools,
     this.thumbOf,
@@ -104,6 +110,11 @@ class PdfEditorShell extends StatelessWidget {
   final ValueChanged<RailPanel> onSelectPanel;
   final VoidCallback onToggleRail;
   final Widget viewer;
+
+  /// Lot 634: the annotations of the current page, bottom first.
+  final List<PdfMarkModel> layerMarks;
+  final int? selectedLayerUid;
+  final ValueChanged<int>? onSelectLayer;
 
   /// The flattened outline of the active document ( lot 290 ),
   /// null when the screen has none.
@@ -451,6 +462,24 @@ class PdfEditorShell extends StatelessWidget {
         selectedUid: m.selUid,
         hasDocument: state.hasDocument,
         actions: commentActions,
+      );
+    }
+    if (s.railPanel.value == RailPanel.layers) {
+      return LayersPanel(
+        translator: translator,
+        dark: dark,
+        marks: layerMarks,
+        selectedUid: selectedLayerUid,
+        onSelect: onSelectLayer ?? (_) {},
+        onMove: (move) {
+          final command = switch (move) {
+            LayerMove.front => 'layer:front',
+            LayerMove.forward => 'layer:forward',
+            LayerMove.backward => 'layer:backward',
+            LayerMove.back => 'layer:back',
+          };
+          actions.runCommand(command);
+        },
       );
     }
     return EmptyPanel(

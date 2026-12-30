@@ -39,6 +39,8 @@ import 'package:lestang_outils/core/pdf_default.dart'
     show registerPdfReader;
 import 'package:lestang_outils/core/pdf_names.dart';
 import 'package:lestang_outils/pdf_editor/model/editor_commands.dart';
+import 'package:lestang_outils/pdf_editor/model/layer_order.dart'
+    show LayerMove;
 import 'package:lestang_outils/render_worker/page_type_repair.dart'
     show repairPageTypeBytes;
 import 'package:lestang_outils/render_worker/pdf_client_flight.dart'

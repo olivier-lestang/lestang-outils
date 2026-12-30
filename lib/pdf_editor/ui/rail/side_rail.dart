@@ -17,7 +17,7 @@ import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/shared/palette_editor.dart';
 
 /// The four panels of the rail, in the mockup's order.
-enum RailPanel { thumbnails, bookmarks, comments, redact }
+enum RailPanel { thumbnails, bookmarks, comments, redact, layers }
 
 /// Lot 421: the wash the body of the rail paints behind its panel
 /// ( the kGray100 of the charte in the light theme, the chrome of
@@ -36,6 +36,8 @@ extension RailPanelSpec on RailPanel {
         return 'pdf-v2-panel-comments';
       case RailPanel.redact:
         return 'pdf-v2-panel-redaction';
+      case RailPanel.layers:
+        return 'pdf-v2-panel-layers';
     }
   }
 
@@ -49,6 +51,8 @@ extension RailPanelSpec on RailPanel {
         return Icons.chat_bubble_outline;
       case RailPanel.redact:
         return Icons.visibility_off_outlined;
+      case RailPanel.layers:
+        return Icons.layers_outlined;
     }
   }
 }
@@ -287,6 +291,8 @@ double kRailPanelWidth(RailPanel panel) {
     case RailPanel.comments:
       return 452.0;
     case RailPanel.redact:
+      return 260.0;
+    case RailPanel.layers:
       return 260.0;
   }
 }

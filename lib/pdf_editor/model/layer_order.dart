@@ -14,6 +14,9 @@
    reserve: the ids of the list are the layers, nothing else.
     */
 
+/// One of the four layer ordering commands of the panel.
+enum LayerMove { front, forward, backward, back }
+
 /// The z-order of the layers of one page, as a list of ids. The FIRST
 /// id is the BOTTOM of the stack ( painted first ), the LAST id is the
 /// TOP ( painted last ), the order of the /Annots array of the PDF.
@@ -49,6 +52,21 @@ class LayerOrder {
     final i = ids.indexOf(id);
     if (i <= 0) return this;
     return _move(id, i - 1);
+  }
+
+  /// Applies one of the four panel commands. Pure: the receiver is
+  /// never mutated and an unknown id answers the same order.
+  LayerOrder move(String id, LayerMove move) {
+    switch (move) {
+      case LayerMove.front:
+        return bringToFront(id);
+      case LayerMove.forward:
+        return moveForward(id);
+      case LayerMove.backward:
+        return moveBackward(id);
+      case LayerMove.back:
+        return sendToBack(id);
+    }
   }
 
   /// The new order with [id] at [to], the other ids kept in their

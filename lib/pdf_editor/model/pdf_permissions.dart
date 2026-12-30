@@ -134,6 +134,12 @@ const List<String> kAnnotateCommands = [
   'b_strike',
   'b_underline',
   'b_replaceText',
+  /* lot 634: reordering annotations changes /Annots, so it needs
+     the same annotation permission as drawing one. */
+  'layer:front',
+  'layer:forward',
+  'layer:backward',
+  'layer:back',
 ];
 
 /// The commands that CHANGE the contents of the document ( /P bit 4 )

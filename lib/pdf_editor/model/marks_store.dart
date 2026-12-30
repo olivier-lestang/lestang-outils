@@ -16,6 +16,7 @@ import 'package:lestang_outils/pdf_editor/model/mark_runs.dart'
 import 'package:lestang_outils/pdf_editor/model/pdf_annot_meta.dart'
     show pdfAnnotDateTz;
 import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart';
+import 'package:lestang_outils/pdf_editor/model/layer_order.dart';
 import 'package:lestang_outils/pdf_editor/model/pages_store.dart'
     show PageRef;
 
@@ -63,6 +64,9 @@ const String kOpRotate = 'pdf-ribbon-object-rotate';
 const String kOpOpacity = 'pdf-ribbon-opacity';
 const String kOpAlign = 'pdf-group-align';
 const String kOpSpacing = 'pdf-ribbon-line-spacing';
+
+/// The wording of a layer reordering ( one undo step ).
+const String kOpLayer = 'pdf-layers-reorder';
 
 /* Lot 428: the wording of the PAGE walks of the rail. They never
    land on the stack of the marks, they land on the unified history

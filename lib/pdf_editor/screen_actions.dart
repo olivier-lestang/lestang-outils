@@ -767,6 +767,33 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
       case 'b_ocrLangs':
         unawaited(_ocrLanguages());
         break;
+      /* lot 634: the four layer commands reuse the selected mark and
+         land one ordinary undo step through MarksStore. */
+      case 'layer:front':
+      case 'layer:forward':
+      case 'layer:backward':
+      case 'layer:back': {
+        final d = _doc;
+        if (d == null || d.marks.selected < 0) {
+          pdfViewLog('layer reorder refused: no selected mark');
+          break;
+        }
+        final uid = d.marks.marks[d.marks.selected].uid;
+        final move = command == 'layer:front'
+            ? LayerMove.front
+            : command == 'layer:forward'
+                ? LayerMove.forward
+                : command == 'layer:backward'
+                    ? LayerMove.backward
+                    : LayerMove.back;
+        if (!d.marks.reorderLayer(d.currentPage, uid, move)) {
+          pdfViewLog('layer reorder refused: edge or unknown uid');
+          break;
+        }
+        _notifyMarks();
+        _notifySelection();
+        break;
+      }
       default:
         pdfViewLog('v2: command $command not wired yet');
     }

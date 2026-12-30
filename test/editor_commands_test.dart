@@ -41,8 +41,8 @@ void main() {
       expect(tableIds, switchIds);
     });
 
-    test('the table holds 59 ids, none empty', () {
-      expect(kEditorCommandIds.length, 59);
+    test('the table holds 63 ids, none empty', () {
+      expect(kEditorCommandIds.length, 63);
       for (final id in kEditorCommandIds) {
         expect(id.trim().isNotEmpty, isTrue);
       }
