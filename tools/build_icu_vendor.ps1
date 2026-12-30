@@ -245,22 +245,26 @@ if (-not $list) {
 $packDir = Join-Path $workDir 'pack'
 New-Item -ItemType Directory -Force -Path $packDir | Out-Null
 
+# pkgdata knows the modes files, dll, common and static: common writes
+# the icudt79l.dat that u_setDataDirectory finds, dll wraps the same
+# data in icudt79.dll and needs link.exe on the PATH
 $packaged = $null
+$comment = 'Lestang Outils i18n core, ICU ' + $IcuVersion + ' filtered'
 $modes = @(
   @('dll', 'icudt79'),
-  @('dat', 'icudt79l')
+  @('common', 'icudt79l')
 )
 foreach ($mode in $modes) {
   $modeName = $mode[0]
   $modePackage = $mode[1]
   Write-Note ('pkgdata -m ' + $modeName + ' -p ' + $modePackage)
-  & $pkgdata -m $modeName -c -p $modePackage -s $list.DirectoryName -d $packDir $list.FullName
+  & $pkgdata -m $modeName -C $comment -p $modePackage -s $list.DirectoryName -d $packDir $list.FullName
   $packaged = Get-ChildItem -Path $packDir -File -Recurse -Include 'icudt79*.dll', 'icudt79*.dat' -ErrorAction SilentlyContinue |
     Select-Object -First 1
   if ($packaged) { break }
 }
 if (-not $packaged) {
-  throw 'pkgdata produced no icudt : open a Developer PowerShell ( link.exe on the PATH ) and run again'
+  throw 'pkgdata produced no icudt, neither the dll nor the common dat'
 }
 Write-Note ('packaged ' + $packaged.Name + '  (' + [math]::Round($packaged.Length / 1MB, 1) + ' Mo)')
 
