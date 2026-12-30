@@ -152,6 +152,33 @@ if(NOT LESTANG_WINML_OCR)
   endif()
 endif()
 
+# Lot 637: the i18n core formats through ICU. The two libraries it
+# links and the data it reads ride beside the exe, the loader of the
+# runner finds them there like the onnxruntime.dll above. The data
+# is the filtered icudt of native/i18n/icu-data-filter.json, built
+# once by tools/build_icu_vendor.ps1; a clone without the vendor
+# folder skips these rules and lib/core/native_i18n.dart then
+# answers isSupported false instead of formatting on the defaults
+# of the root bundle.
+set(LESTANG_ICU_BIN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../native/i18n/vendor/icu/bin")
+if(EXISTS "${LESTANG_ICU_BIN_DIR}")
+  file(GLOB LESTANG_ICU_LIBS
+    "${LESTANG_ICU_BIN_DIR}/icuuc??.dll"
+    "${LESTANG_ICU_BIN_DIR}/icuin??.dll")
+  if(LESTANG_ICU_LIBS)
+    install(FILES ${LESTANG_ICU_LIBS}
+      DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+      COMPONENT Runtime)
+  endif()
+  file(GLOB LESTANG_ICU_DATA
+    "${LESTANG_ICU_BIN_DIR}/icudt??.dll"
+    "${LESTANG_ICU_BIN_DIR}/icudt??l.dat")
+  if(LESTANG_ICU_DATA)
+    install(FILES ${LESTANG_ICU_DATA}
+      DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+      COMPONENT Runtime)
+  endif()
+endif()
 # Copy the native assets provided by the hook/build.dart from all packages.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/windows/")
 install(DIRECTORY "${NATIVE_ASSETS_DIR}"

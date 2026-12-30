@@ -7,6 +7,13 @@
 // exports walk the process, like the policy and the XMP cores of the
 // lots 524 and 525.
 //
+// The core reads the ICU data of native/i18n/vendor/icu, installed
+// beside the exe by windows/CMakeLists.txt. A build without that
+// folder exports the symbols but formats nothing: isSupported reads
+// isDataAvailableFFI and answers false there, so a caller falls back
+// to its own rules instead of receiving the empty defaults of the
+// root bundle.
+//
 // The macOS and Linux runners carry no i18n core yet: isSupported
 // answers false there and every call refuses before it crashes.
 //
@@ -83,6 +90,13 @@ typedef _SelectFontDart = Pointer<Utf8> Function(
 typedef _ResolveLocaleNative = Pointer<Utf8> Function(Pointer<Utf8>);
 typedef _ResolveLocaleDart = Pointer<Utf8> Function(Pointer<Utf8>);
 
+// the two probes of the data answer an int of the C ABI, 1 or 0
+typedef _IsDataAvailableNative = Int32 Function();
+typedef _IsDataAvailableDart = int Function();
+
+typedef _IsLocaleCompleteNative = Int32 Function(Pointer<Utf8>);
+typedef _IsLocaleCompleteDart = int Function(Pointer<Utf8>);
+
 typedef _FreeStringNative = Void Function(Pointer<Utf8>);
 typedef _FreeStringDart = void Function(Pointer<Utf8>);
 
@@ -110,6 +124,14 @@ final class _I18nCore {
             lib.lookupFunction<_ResolveLocaleNative, _ResolveLocaleDart>(
           'resolveLocaleFFI',
         ),
+        isDataAvailable =
+            lib.lookupFunction<_IsDataAvailableNative, _IsDataAvailableDart>(
+          'isDataAvailableFFI',
+        ),
+        isLocaleComplete =
+            lib.lookupFunction<_IsLocaleCompleteNative, _IsLocaleCompleteDart>(
+          'isLocaleCompleteFFI',
+        ),
         freeString = lib.lookupFunction<_FreeStringNative, _FreeStringDart>(
           'freeStringFFI',
         );
@@ -120,6 +142,8 @@ final class _I18nCore {
   final _FormatCurrencyDart formatCurrency;
   final _SelectFontDart selectFont;
   final _ResolveLocaleDart resolveLocale;
+  final _IsDataAvailableDart isDataAvailable;
+  final _IsLocaleCompleteDart isLocaleComplete;
   final _FreeStringDart freeString;
 }
 
@@ -142,10 +166,20 @@ _I18nCore? _probeCore() {
 
 final _I18nCore? _core = _probeCore();
 
+/// True when the ICU data of the vendor answered at the first probe.
+bool _probeData() {
+  final core = _core;
+  return core != null && core.isDataAvailable() != 0;
+}
+
+final bool _dataAvailable = _probeData();
+
 /// The door of the C++ i18n core of the lot 637.
 abstract final class NativeI18n {
-  /// True when the process carries the i18n core of the lot 637.
-  static bool get isSupported => _core != null;
+  /// True when the process carries the i18n core of the lot 637 and
+  /// the ICU data of the vendor: a build without
+  /// native/i18n/vendor/icu answers false here.
+  static bool get isSupported => _dataAvailable;
 
   /// The core of a call, or the honest refusal of a runner without it.
   static _I18nCore _require() {
@@ -154,6 +188,12 @@ abstract final class NativeI18n {
       throw UnsupportedError(
         'the native i18n core of the lot 637 links into the Windows '
         'runner only, this process carries none',
+      );
+    }
+    if (!_dataAvailable) {
+      throw UnsupportedError(
+        'the native i18n core found no ICU data beside the exe: build '
+        'native/i18n/vendor/icu with tools/build_icu_vendor.ps1',
       );
     }
     return core;
@@ -167,6 +207,25 @@ abstract final class NativeI18n {
       return answer.toDartString();
     } finally {
       core.freeString(answer);
+    }
+  }
+
+  /// True when the shipped data carries [locale] of its own.
+  ///
+  ///   isLocaleComplete('fr_CA') -> true  ( fr_CA reads the patterns of fr )
+  ///   isLocaleComplete('xx_YY') -> false ( ICU reaches its default locale )
+  ///
+  /// The formatters never refuse a locale this probe calls incomplete:
+  /// they format it as ICU resolves it. A caller that wants to warn the
+  /// user, or to offer another region, reads this first.
+  static bool isLocaleComplete(String locale) {
+    final core = _core;
+    if (core == null) return false;
+    final localePtr = locale.toNativeUtf8();
+    try {
+      return core.isLocaleComplete(localePtr) != 0;
+    } finally {
+      calloc.free(localePtr);
     }
   }
 
