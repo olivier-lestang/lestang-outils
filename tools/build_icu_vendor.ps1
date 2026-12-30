@@ -137,9 +137,12 @@ $pairs = @(
   @($zips['binaries'], $binDir)
 )
 foreach ($pair in $pairs) {
-  if (Test-Path $pair[1]) { continue }
-  New-Item -ItemType Directory -Force -Path $pair[1] | Out-Null
-  Expand-Archive -Path $pair[0] -DestinationPath $pair[1] -Force
+  $zipPath = $pair[0]
+  $destPath = $pair[1]
+  if (Test-Path $destPath) { continue }
+  New-Item -ItemType Directory -Force -Path $destPath | Out-Null
+  Write-Note ('extract  ' + (Split-Path -Leaf $zipPath))
+  Expand-Archive -Path $zipPath -DestinationPath $destPath -Force
 }
 
 Write-Step 'merging the data sources'
