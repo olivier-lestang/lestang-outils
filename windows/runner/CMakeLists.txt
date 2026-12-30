@@ -6,6 +6,32 @@ project(runner LANGUAGES C CXX)
 # work.
 #
 # Any new source files that you add to the application should be added here.
+# lot 637: ICU carries the CLDR data of the regional variants. The
+# search answers ICU_ROOT when the caller names it, otherwise the
+# vendor tree of the lot once it lands in the repository. A machine
+# without the ICU development files keeps every other module of the
+# runner: the i18n sources walk out of the target and the Dart
+# bridge of the lot 637 answers isSupported false, never a late
+# crash inside a format.
+if(NOT DEFINED ICU_ROOT)
+  if(EXISTS "${CMAKE_SOURCE_DIR}/../native/i18n/vendor/icu")
+    set(ICU_ROOT "${CMAKE_SOURCE_DIR}/../native/i18n/vendor/icu")
+  elseif(DEFINED ENV{ICU_ROOT})
+    set(ICU_ROOT "$ENV{ICU_ROOT}")
+  endif()
+endif()
+set(LESTANG_I18N_SOURCES
+  "${CMAKE_SOURCE_DIR}/../native/i18n/utf_utils.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/i18n/icu_wrapper.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/i18n/font_utils.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/i18n/ffi_bridge.cpp"
+)
+find_package(ICU COMPONENTS uc i18n QUIET)
+if(NOT ICU_FOUND)
+  set(LESTANG_I18N_SOURCES "")
+  message(STATUS "lot 637: ICU not found, the native i18n core stays out")
+endif()
+
 add_executable(${BINARY_NAME} WIN32
   "app_identity.cpp"
   "editor_icon_data.cpp"
@@ -64,11 +90,8 @@ add_executable(${BINARY_NAME} WIN32
   "${CMAKE_SOURCE_DIR}/../native/pdf_xmp/pdf_xmp.cpp"
   # lot 637: the native i18n module ( UTF conversion, ICU formatting,
   # font selection ), linked into the runner and resolved by Dart on
-  # DynamicLibrary.process()
-  "${CMAKE_SOURCE_DIR}/../native/i18n/utf_utils.cpp"
-  "${CMAKE_SOURCE_DIR}/../native/i18n/icu_wrapper.cpp"
-  "${CMAKE_SOURCE_DIR}/../native/i18n/font_utils.cpp"
-  "${CMAKE_SOURCE_DIR}/../native/i18n/ffi_bridge.cpp"
+  # DynamicLibrary.process(); the list walks empty without ICU
+  ${LESTANG_I18N_SOURCES}
   # lot 281: the jump list of the taskbar, the Windows door of
   # the lestang/taskbar channel
   "taskbar_jump.cpp"
@@ -298,11 +321,13 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "_WIN32_WINNT=0x0A00" "WINVER=
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 # lot 637: ICU for localized number, date, time, and currency
-# formatting. Provides CLDR data for regional variants (fr_FR, en_US,
-# en_GB, etc.).
-find_package(ICU REQUIRED COMPONENTS uc i18n)
-target_include_directories(${BINARY_NAME} PRIVATE ${ICU_INCLUDE_DIRS})
-target_link_libraries(${BINARY_NAME} PRIVATE ${ICU_LIBRARIES})
+# formatting ( the CLDR data of the regional variants ). The search
+# above answered ICU_ROOT; without ICU the block stays out and the
+# rest of the runner links as before.
+if(ICU_FOUND)
+  target_include_directories(${BINARY_NAME} PRIVATE ${ICU_INCLUDE_DIRS})
+  target_link_libraries(${BINARY_NAME} PRIVATE ${ICU_LIBRARIES})
+endif()
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 # lot 191/192: the hardened spawn, the DACL of the working folder,
 # the Authenticode check, the SHA-256 and the event log
