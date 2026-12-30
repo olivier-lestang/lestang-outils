@@ -5,14 +5,17 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/core/l10n.dart' show Translator;
 import 'package:lestang_outils/pdf_editor/model/pdf_marks.dart';
 import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart';
 import 'package:lestang_outils/pdf_editor/ui/viewer/marks_overlay.dart'
-    show marksOverlayClaimsPoint;
+    show MarksOverlay, marksOverlayClaimsPoint;
 import 'package:lestang_outils/pdf_editor/ui/viewer/ocr_text_layer.dart'
-    show ocrWordsOutsideRedactions;
+    show OcrTextLayer, ocrWordsOutsideRedactions;
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart' show pdfJpegSize;
 
 Uint8List _phase2Jpeg(int width, int height) => Uint8List.fromList(<int>[
@@ -118,6 +121,78 @@ void main() {
       expect(view, contains('await _bytesForMarks(d)'));
       final ocr = File('lib/pdf_editor/screen_ocr.dart').readAsStringSync();
       expect(ocr, contains('await _bytesForMarks(d)'));
+    });
+  });
+
+  group('lot 638 OCR selection hit test', () {
+    testWidgets('the select overlay lets the OCR layer receive the mouse drag',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final picked = <String?>[];
+      const words = <PageOcrWord>[
+        PageOcrWord('Facture', 10, 10, 80, 12),
+        PageOcrWord('001870', 10, 30, 80, 12),
+      ];
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 100,
+            height: 100,
+            child: Stack(children: [
+              Positioned.fill(
+                child: OcrTextLayer(
+                  words: words,
+                  pdfW: 100,
+                  pdfH: 100,
+                  onSelectionChanged: (c) => picked.add(c?.plainText),
+                ),
+              ),
+              Positioned.fill(
+                child: MarksOverlay(
+                  page: 1,
+                  pdfW: 100,
+                  pdfH: 100,
+                  tool: 'select',
+                  marks: const [],
+                  selected: -1,
+                  onAdd: (m) {},
+                  onEraseAt: (x, y) {},
+                  onSelect: (i) {},
+                  onMoveSelected: (dx, dy) {},
+                  onTextAt: (x, y, w, h) {},
+                  onEditText: () {},
+                  onResizeSelected: (x, y, w, h, pts) {},
+                  onRotateSelected: (deg) {},
+                  onCommitText: (text) {},
+                  onAddComment: () {},
+                  onGestureStart: () {},
+                  onGestureEnd: () {},
+                  translator: Translator('en'),
+                  textSelect: true,
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final start = tester.getCenter(find.textContaining('Facture'));
+      final gesture = await tester.startGesture(start,
+          kind: PointerDeviceKind.mouse);
+      for (var i = 0; i < 6; i++) {
+        await gesture.moveBy(const Offset(0, 4));
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(picked.whereType<String>().join(' '), contains('001870'),
+          reason: 'the real overlay must not block the OCR selection');
+    });
+
+    test('invisible and locked marks do not block the OCR words', () {
+      final page = File('lib/pdf_editor/screen_impl.dart').readAsStringSync();
+      expect(page, contains('if (m.visible && !m.locked)'));
     });
   });
 }

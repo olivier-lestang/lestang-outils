@@ -561,7 +561,8 @@ class _PdfEditorScreenStateImpl extends _PdfEditorScreenView {
                   words: d.ocrWords[page] ?? const [],
                   marks: [
                     for (final m in d.marks.ofPage(page))
-                      Rect.fromLTWH(m.x, m.y, m.w, m.h),
+                      if (m.visible && !m.locked)
+                        Rect.fromLTWH(m.x, m.y, m.w, m.h),
                   ],
                   redactions: [
                     for (final m in d.marks.ofPage(page))
