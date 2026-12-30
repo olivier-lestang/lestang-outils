@@ -401,6 +401,9 @@ class MarksStore {
       kids.add(_MarkOp.change(seats[i], models[i], reordered[i]));
     }
     if (kids.isEmpty) return false;
+    for (var i = 0; i < seats.length; i++) {
+      _marks[seats[i]] = reordered[i];
+    }
     _multi.clear();
     for (var i = 0; i < seats.length; i++) {
       if (reordered[i].uid == uid) _selected = seats[i];

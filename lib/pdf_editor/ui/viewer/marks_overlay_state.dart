@@ -177,7 +177,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
                 selectOnly:
                     widget.tool == 'select' && !widget.textEditing,
               ),
-              child: const SizedBox.expand(),
+              child: IgnorePointer(child: const SizedBox.expand()),
             ),
             ...[
               for (final m in widget.marks)
@@ -212,8 +212,10 @@ class _MarksOverlayState extends State<MarksOverlay> {
                 sx: _sx,
                 sy: _sy,
                 imageFramesOnly: true,
+                selectOnly:
+                    widget.tool == 'select' && !widget.textEditing,
               ),
-              child: const SizedBox.expand(),
+              child: IgnorePointer(child: const SizedBox.expand()),
             ),
             if (widget.textEditing && _editingMark() != null)
               _inlineTextEditor(p),

@@ -94,7 +94,7 @@ class LayersPanel extends StatelessWidget {
                                   style: TextStyle(color: p.muted)),
                             ),
                             Icon(Icons.layers_outlined,
-                                size: 17, color: on ? p.accent : p.ink),
+                                size: 16, color: on ? p.accent : p.ink),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -120,7 +120,7 @@ class LayersPanel extends StatelessWidget {
     return Tooltip(
       message: translator(labelKey),
       child: IconButton(
-        icon: Icon(icon, size: 18,
+        icon: Icon(icon, size: 20,
             color: enabled ? p.ink : p.muted.withValues(alpha: .45)),
         onPressed: enabled ? () => onMove(move) : null,
       ),

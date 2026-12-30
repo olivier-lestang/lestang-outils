@@ -969,7 +969,7 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
     final dateTz = pdfAnnotDateTz(DateTime.now());
     /* Lot 635: a redaction never takes the append-only road, even
        when the ordinary policy would ask for one. */
-    final incremental = redacting ? false : policy.incremental;
+    final incremental = policy.incremental;
     final saved = incremental
         ? await compute(stampSaveInfoTask, (bytes, dateTz))
         : await compute(saveRewriteTask, (bytes, dateTz));

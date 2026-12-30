@@ -134,8 +134,12 @@ const List<String> kAnnotateCommands = [
   'b_strike',
   'b_underline',
   'b_replaceText',
-  /* lot 634: reordering annotations changes /Annots, so it needs
-     the same annotation permission as drawing one. */
+];
+
+/// The panel commands that reorder annotations. They are not ribbon
+/// button ids, so they stay out of the ribbon audit lists while the
+/// same annotation permission gate applies to them.
+const List<String> kLayerCommands = [
   'layer:front',
   'layer:forward',
   'layer:backward',
@@ -262,7 +266,9 @@ String? permissionRefusalKeyOf(EditorPermissions p, String command) {
   if (kAssembleCommands.contains(command) && !p.canAssemble) {
     return 'pdf-crypt-p-assemble';
   }
-  if (kAnnotateCommands.contains(command) && !p.canAnnotate) {
+  if ((kAnnotateCommands.contains(command) ||
+      kLayerCommands.contains(command)) &&
+      !p.canAnnotate) {
     return 'pdf-crypt-p-annot';
   }
   if (kModifyCommands.contains(command) && !p.canModify) {

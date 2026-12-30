@@ -572,7 +572,7 @@ abstract class _PdfEditorScreenView extends _PdfEditorScreenActions {
        file only accepts the INCREMENTAL save here too, the
        signature rides the annotated copy unbroken */
     final dateTz = pdfAnnotDateTz(DateTime.now());
-    final incremental = redacting ? false : policy.incremental;
+    final incremental = policy.incremental;
     bytes = incremental
         ? await compute(stampSaveInfoTask, (bytes, dateTz))
         : await compute(saveRewriteTask, (bytes, dateTz));

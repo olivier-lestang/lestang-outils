@@ -81,7 +81,8 @@ void main() {
       expect(io, contains('saveRewriteTask'));
       final actions =
           File('lib/pdf_editor/screen_actions.dart').readAsStringSync();
-      expect(actions, contains('redacting ? false : policy.incremental'));
+      expect(actions, contains('final incremental = policy.incremental;'));
+      expect(actions, contains('if (redacting && policy.incremental)'));
       final view = File('lib/pdf_editor/screen_view.dart').readAsStringSync();
       expect(view, contains('await _bytesForMarks(d)'));
       final ocr = File('lib/pdf_editor/screen_ocr.dart').readAsStringSync();

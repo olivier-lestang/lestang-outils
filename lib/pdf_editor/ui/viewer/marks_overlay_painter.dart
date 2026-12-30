@@ -111,8 +111,11 @@ class _MarksPainter extends CustomPainter {
   /// layer below. Drawing and editing keep the full-page claim.
   final bool selectOnly;
 
+  Size? _paintedSize;
+
   @override
   void paint(Canvas canvas, Size size) {
+    _paintedSize = size;
     for (var i = 0; i < marks.length; i++) {
       final m = marks[i];
       if (skipImages && m.type == PdfMarkType.image) continue;
@@ -342,7 +345,10 @@ class _MarksPainter extends CustomPainter {
 
   @override
   bool hitTest(Offset position) {
-    if (!size.contains(position)) return false;
+    final painted = _paintedSize;
+    if (!selectOnly && (painted == null || !painted.contains(position))) {
+      return false;
+    }
     return marksOverlayClaimsPoint(
       marks: marks,
       selected: selected,
