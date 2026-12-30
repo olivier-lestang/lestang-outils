@@ -669,6 +669,7 @@ const Map<String, String> l10nGenNl = {
     'pdf-sig-certified': 'Gecertificeerd document',
     'pdf-sig-encrypted-warn': 'Versleuteld en ondertekend: de ontsleutelde kopie maakt de ondertekening ongeldig',
     'pdf-save-incremental': 'Incrementele opslag toegepast (ondertekend/gecertificeerd bestand)',
+    'pdf-redaction-refused': 'Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.',
     'perf': 'Prestaties',
     'machine': 'Machine',
     'machine-profile': 'Profiel',

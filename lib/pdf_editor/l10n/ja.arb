@@ -121,6 +121,7 @@
   "pdf-sig-certified": "認証済み文書",
   "pdf-sig-encrypted-warn": "暗号化され署名済み：復号したコピーは署名を無効にします",
   "pdf-save-incremental": "増分保存を適用しました（署名/認証済みファイル）",
+  "pdf-redaction-refused": "Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.",
   "perf": "パフォーマンス",
   "machine": "マシン",
   "machine-profile": "プロファイル",
