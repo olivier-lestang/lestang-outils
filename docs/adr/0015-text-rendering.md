@@ -103,7 +103,7 @@ first day, and the contract of the CI pins it.
 
 ## Lot 644 amendment: the raster page origin snaps at paint time
 
-**Validation pending.** This amendment supersedes the statements above
+**CI validated; captures pending.** This amendment supersedes the statements above
 that say page content never snaps, for the ORIGIN of the decorated raster
 page only. PDF coordinates, the zoom scale and the marks keep their exact
 geometry.
@@ -122,6 +122,8 @@ geometry.
 - Build-time chrome snapping keeps its existing role. Other moving chrome
   keeps the anti-aliasing of the engine.
 - A fractional OPERATING-SYSTEM window origin is outside Flutter's control.
-  The capture matrix still has to cover window moves and resizes at DPR 1,
-  1.25, 1.5, 2 and 3, zooms 100 / 125 / 150 / 200 %, at rest and during
-  every pan road. No capture or build validation is claimed by this amendment.
+  CI run 52850761435 validated the Linux, macOS and Windows builds, native
+  self-tests and Flutter suites. The capture matrix still has to cover window
+  moves and resizes at DPR 1, 1.25, 1.5, 2 and 3, zooms 100 / 125 / 150 /
+  200 %, at rest and during every pan road. No visual capture validation is
+  claimed by this amendment.

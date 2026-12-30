@@ -125,7 +125,7 @@ raster ) keep their own road.
 
 ## Lot 644 amendment: physical page and tile origins
 
-**Validation pending.** The raw-crop road keeps its visible-window memory
+**CI validated; captures pending.** The raw-crop road keeps its visible-window memory
 model, but the older convention that the page box and its content never
 snap is superseded for the rigid placement of the decorated page.
 
@@ -141,6 +141,7 @@ snap is superseded for the rigid placement of the decorated page.
   scale and the integer physical crop origin. The existing native route
   refusal for explicit rotation and inversion is unchanged.
 - The right and bottom fractional page edges may be clipped. A fractional OS
-  window origin cannot be corrected from Flutter. Builds, self-tests and
-  captures at DPR 1, 1.25, 1.5, 2 and 3, including scroll, hand pan,
-  middle-button pan, resize and window moves, are still pending.
+  window origin cannot be corrected from Flutter. CI run 52850761435 validated
+  the builds, native self-tests and Flutter suites. Captures at DPR 1, 1.25,
+  1.5, 2 and 3, including scroll, hand pan, middle-button pan, resize and
+  window moves, are still pending.

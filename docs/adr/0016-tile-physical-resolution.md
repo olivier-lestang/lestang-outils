@@ -73,7 +73,7 @@ the bytes stays the only invalidation.
 
 ## Lot 644 amendment: the raw tile grid owns integer physical pixels
 
-**Validation pending.** For the raw crops of the stage, this amendment
+**CI validated; captures pending.** For the raw crops of the stage, this amendment
 supersedes the unsnapped-box limit above. Whole-page thumbnails, exports
 and OCR probes keep their existing roads and budgets.
 
@@ -90,5 +90,6 @@ and OCR probes keep their existing roads and budgets.
 - Cache keys keep the exact round-trip double representations. The macOS
   raw crop carries its exact bounded double scale and uses
   `FPDF_RenderPageBitmapWithMatrix`; whole-page thumbnails keep integer DPI.
-- Builds, native self-tests and the DPR / zoom capture matrix remain to be
-  executed and recorded before this amendment can be called validated.
+- CI run 52850761435 validated the builds, native self-tests and Flutter
+  suites. The DPR / zoom capture matrix remains to be executed and recorded
+  before visual validation can be claimed.
