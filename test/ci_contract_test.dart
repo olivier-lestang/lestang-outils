@@ -4310,7 +4310,7 @@ void main() {
         expect(snap, contains('class PhysicalPixelSnap'));
         expect(snap, contains('localToGlobal(Offset.zero)'));
         expect(snap, contains('void applyPaintTransform'));
-        expect(snap, contains('bool hitTest('));
+        expect(snap, contains('bool hitTestChildren('));
         expect(viewer, contains('_pagePixelSeat('));
         expect(viewer, contains('Border _pageBorder(BuildContext context)'));
         expect(viewer, contains('width: hairlineOf(dprOf(context))'));
@@ -5157,7 +5157,7 @@ void main() {
       expect(snap, contains('Deliberately non-const'));
       expect(snap, contains('context.paintChild(child!, offset + _correction);'));
       expect(snap, contains('transform.translate(_correction.dx, _correction.dy, 0.0);'));
-      expect(snap, contains('position: position - _correction'));
+      expect(snap, contains('result.addWithPaintOffset('));
       expect(viewer, contains('repaint: <Listenable>[_horizontal, _vertical]'));
     });
 

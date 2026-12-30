@@ -2636,12 +2636,13 @@ void main() {
         /* the A4 page at 100 % asks 714: the page sits at the middle
            of the STAGE ( the old road pinned it to the left edge of
            the scroll ), whatever the width the test bench answers.
-           Lot 455: the kGray500 frame takes its 1 px on each side,
-           the content of the page answers 712 */
+           Lot 644: the kGray500 frame takes one physical pixel on each side,
+           the logical content width follows the test view DPR */
         await _pump(tester, _stage(tr));
         final stage = tester.getRect(find.byType(PdfViewer));
         final page = tester.getRect(find.byKey(const ValueKey('page1')));
-        expect(page.width, closeTo(712, 0.5));
+        final border = hairlineOf(tester.view.devicePixelRatio);
+        expect(page.width, closeTo(714 - 2 * border, 0.5));
         expect(page.center.dx, closeTo(stage.center.dx, 0.5),
             reason: 'stage=$stage page=$page');
         /* the column answers at least the width of the stage: the
@@ -2763,20 +2764,22 @@ void main() {
         final tr = Translator('fr');
         await _pump(tester, _stage(tr));
         final deco = _frameOf(tester, const ValueKey('page1'));
-        /* lot 455: the shadow walked out, a plain 1 px frame of the
-           kGray500 of the charte walks in */
+        final border = hairlineOf(tester.view.devicePixelRatio);
+        /* lot 455: the shadow walked out, a plain one-physical-pixel frame
+           of the kGray500 of the charte walks in */
         expect(deco.boxShadow, isNull);
         expect(deco.border!.top.color, kGray500);
-        expect(deco.border!.top.width, 1.0);
+        expect(deco.border!.top.width, border);
       });
 
       testWidgets('the single page wears the same flat frame', (tester) async {
         final tr = Translator('fr');
         await _pump(tester, _stage(tr, layout: 0));
         final deco = _frameOf(tester, const ValueKey('page1'));
+        final border = hairlineOf(tester.view.devicePixelRatio);
         expect(deco.boxShadow, isNull);
         expect(deco.border!.top.color, kGray500);
-        expect(deco.border!.top.width, 1.0);
+        expect(deco.border!.top.width, border);
       });
 
       testWidgets('the box of the editor is the bar of the conjugations',

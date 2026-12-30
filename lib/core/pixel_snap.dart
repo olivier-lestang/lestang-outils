@@ -70,7 +70,7 @@ double hairlineOf(double devicePixelRatio) => 1.0 / devicePixelRatio;
 /// [repaint] listenables make the wrapper paint again when either scroll
 /// controller moves, even when a RepaintBoundary sits between them.
 /// Descendants receive the same correction in [applyPaintTransform] and
-/// [hitTest], so coordinates and pointer interactions follow the pixels.
+/// [hitTestChildren], so coordinates and pointer interactions follow the pixels.
 class PhysicalPixelSnap extends StatefulWidget {
   const PhysicalPixelSnap({
     super.key,
@@ -197,7 +197,12 @@ class RenderPhysicalPixelSnap extends RenderProxyBox {
   }
 
   @override
-  bool hitTest(BoxHitTestResult result, {required Offset position}) {
-    return super.hitTest(result, position: position - _correction);
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    return result.addWithPaintOffset(
+      offset: _correction,
+      position: position,
+      hitTest: (result, transformedPosition) =>
+          super.hitTestChildren(result, position: transformedPosition),
+    );
   }
 }
