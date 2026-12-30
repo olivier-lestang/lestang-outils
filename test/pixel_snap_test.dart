@@ -121,6 +121,8 @@ void main() {
             top: 10.25,
             child: PhysicalPixelSnap(
               child: GestureDetector(
+                // A bare SizedBox is not hit-testable with deferToChild.
+                behavior: HitTestBehavior.opaque,
                 onTap: () => taps++,
                 child: const SizedBox(
                     key: pageKey, width: 1501, height: 900),
@@ -132,7 +134,25 @@ void main() {
       final origin = _expectWholePhysicalOrigin(tester, pageKey, dpr);
       expect(origin.dx, closeTo((249.5 * dpr).round() / dpr, 1e-6));
       expect(origin.dy, closeTo((10.25 * dpr).round() / dpr, 1e-6));
-      await tester.tapAt(origin + const Offset(20, 20));
+      final snap = tester.renderObject<RenderPhysicalPixelSnap>(
+        find.byType(PhysicalPixelSnap),
+      );
+      final correction = snap.paintCorrection;
+      expect(correction.dx != 0 || correction.dy != 0, isTrue);
+      double edge(double value, double extent) {
+        if (value == 0) return extent / 2;
+        final inset = value.abs() / 2 < 0.05
+            ? value.abs() / 2
+            : 0.05;
+        return value > 0 ? extent - inset : inset;
+      }
+      // This edge would miss the uncorrected frame, so the tap proves
+      // that the pointer follows the painted correction.
+      final local = Offset(
+        edge(correction.dx, 1501),
+        edge(correction.dy, 900),
+      );
+      await tester.tapAt(origin + local);
       await tester.pump();
       expect(taps, 1,
           reason: 'the pointer follows the same correction as the paint');
