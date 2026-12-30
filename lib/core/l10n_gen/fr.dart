@@ -977,4 +977,12 @@ const Map<String, String> l10nGenFr = {
     'pdf-thread-kind-note': 'Note',
     'pdf-thread-kind-textbox': 'Zone de texte',
     'pdf-thread-edited': 'modifié le {date}',
+    'pdf-v2-panel-layers': 'Calques',
+    'pdf-layers-front': 'Mettre au premier plan',
+    'pdf-layers-forward': 'Avancer d’un cran',
+    'pdf-layers-backward': 'Reculer d’un cran',
+    'pdf-layers-back': 'Envoyer au fond',
+    'pdf-layers-empty': 'Aucune annotation sur cette page. Sélectionnez une marque pour la réordonner.',
+    'pdf-layers-reorder': 'Réordonner les calques',
+    'pdf-layers-layer': 'Calque',
 };

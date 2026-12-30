@@ -977,4 +977,12 @@ const Map<String, String> l10nGenIt = {
     'pdf-thread-kind-note': 'Nota',
     'pdf-thread-kind-textbox': 'Zona di testo',
     'pdf-thread-edited': 'modificato il {date}',
+    'pdf-v2-panel-layers': 'Layers',
+    'pdf-layers-front': 'Bring to front',
+    'pdf-layers-forward': 'Move forward one layer',
+    'pdf-layers-backward': 'Move backward one layer',
+    'pdf-layers-back': 'Send to back',
+    'pdf-layers-empty': 'No annotation on this page. Select a mark to reorder it.',
+    'pdf-layers-reorder': 'Reorder layers',
+    'pdf-layers-layer': 'Layer',
 };
