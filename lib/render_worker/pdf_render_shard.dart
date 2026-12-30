@@ -731,12 +731,22 @@ class _PdfWorkerShard {
       final p = r['payload'];
       final w = r['w'];
       final h = r['h'];
-      if (p is! Uint8List || w is! int || h is! int) return null;
-      /* lot 229: the integrity of the buffer: a truncated payload
-         ( a worker that died mid write ) never reaches the gpu */
-      if (p.length != w * h * 4) {
+      final stride = r['stride'];
+      final format = r['format'];
+      final orientation = r['orientation'];
+      if (p is! Uint8List ||
+          w is! int ||
+          h is! int ||
+          stride is! int ||
+          format is! String ||
+          orientation is! String) {
+        return null;
+      }
+      /* Lot 645: every raw producer answers the same packed descriptor.
+         A truncated, padded or mislabeled payload never reaches the gpu. */
+      if (!nativeBgraTileOk(p, w, h, stride, format, orientation)) {
         renderDebugLog('raw refused: ${p.length} bytes for '
-            '${w}x$h');
+            '${w}x$h, stride $stride, $format $orientation');
         return null;
       }
       return PdfRawTile(p, w, h);

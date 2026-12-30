@@ -66,6 +66,11 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                                   reply: @escaping (NSDictionary) -> Void) {
         let jobId = dictionary["jobId"] as? String ?? ""
         let roleName = dictionary["role"] as? String ?? "render"
+        let requestParams = dictionary["params"] as? [String: Any]
+        // Lot 645: every render crop now produces packed top-down BGRA.
+        // Whole-page renders keep the established BMP road for JPEG/OCR.
+        let expectsBgraCrop = roleName == "render" &&
+            requestParams?["crop"] != nil
         let limits = dictionary["limits"] as? [String: Any] ?? [:]
         func limit(_ key: String) -> Int? {
             (limits[key] as? NSNumber)?.intValue
@@ -465,14 +470,52 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 // the measured output evidence rides the response before
                 // the per-job directory is deleted. Lot 597: a channel
                 // request that asks for the output receives the bitmap
-                // bytes themselves, capped at the same bound.
+                // bytes themselves, capped at the same bound. Lot 645: a
+                // raw crop must carry its portable BGRA sidecar and an
+                // exact payload; no mismatch reaches the channel.
+                var bgraMetadataOk = !expectsBgraCrop
                 if ok, let outputData = try? Data(contentsOf: outputURL) {
                     response["outputBytes"] = outputData.count
+                    if expectsBgraCrop {
+                        let sidecarURL = URL(
+                            fileURLWithPath: outputURL.path + ".json")
+                        var metadata: [String: Any]? = nil
+                        if let sidecarData = try? Data(contentsOf: sidecarURL) {
+                            metadata = (try? JSONSerialization.jsonObject(
+                                with: sidecarData)) as? [String: Any]
+                        }
+                        if let metadata = metadata,
+                           let format = metadata["format"] as? String,
+                           let orientation = metadata["orientation"] as? String,
+                           let width = metadata["width"] as? Int,
+                           let height = metadata["height"] as? Int,
+                           let stride = metadata["stride"] as? Int,
+                           let bytes = metadata["bytes"] as? Int,
+                           width >= 1, width <= 4096,
+                           height >= 1, height <= 4096,
+                           width * height <= 5000000 {
+                            let expectedStride = width * 4
+                            let expectedBytes = expectedStride * height
+                            bgraMetadataOk = format == "bgra8888" &&
+                                orientation == "top-down" &&
+                                stride == expectedStride &&
+                                bytes == expectedBytes &&
+                                expectedBytes <= 32 * 1024 * 1024 &&
+                                outputData.count == expectedBytes
+                            if bgraMetadataOk {
+                                response["outputPixelFormat"] = format
+                                response["outputOrientation"] = orientation
+                                response["outputStrideBytes"] = stride
+                                response["outputWidthPx"] = width
+                                response["outputHeightPx"] = height
+                            }
+                        }
+                        response["outputBitmapHeader"] = false
                     // Lot 606: a successful image job answers the bytes of
                     // the re-encoded picture. The JPEG SOI marker is the
                     // measured evidence of the format, the bitmap header
-                    // walk of the render role stays untouched.
-                    if roleName == "image" {
+                    // walk of the whole-page render role stays untouched.
+                    } else if roleName == "image" {
                         response["outputImageHeader"] =
                             outputData.count >= 3 &&
                             outputData[0] == 0xFF &&
@@ -492,9 +535,17 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                     } else {
                         response["outputBitmapHeader"] = false
                     }
-                    if includeOutput && outputData.count <= 64 * 1024 * 1024 {
+                    if includeOutput && bgraMetadataOk &&
+                        outputData.count <= 64 * 1024 * 1024 {
                         response["outputData"] = outputData
                     }
+                }
+                if ok && expectsBgraCrop && !bgraMetadataOk {
+                    ok = false
+                    response["errorCode"] = "invalid_bgra_metadata"
+                    response["message"] =
+                        "The raw crop does not match the packed BGRA contract."
+                    response.removeValue(forKey: "outputData")
                 }
                 response["ok"] = ok
                 try? FileManager.default.removeItem(at: jobDirectory)

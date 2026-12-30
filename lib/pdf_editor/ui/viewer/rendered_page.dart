@@ -530,7 +530,7 @@ class _VisiblePageState extends State<VisiblePage> {
   Future<ui.Image> _decode(PdfRawTile t) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(t.pixels);
     final descriptor = ui.ImageDescriptor.raw(buffer,
-        width: t.width, height: t.height,
+        width: t.width, height: t.height, rowBytes: t.stride,
         pixelFormat: ui.PixelFormat.bgra8888);
     final codec = await descriptor.instantiateCodec();
     final frame = await codec.getNextFrame();

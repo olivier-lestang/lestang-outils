@@ -6,6 +6,7 @@
 #include "../pdf_crypt/pdf_crypt_native.h"
 
 #include "../common/worker_measurement.h"
+#include "../common/pdf_render_contract.h"
 
 #include <cerrno>
 #include <cstring>

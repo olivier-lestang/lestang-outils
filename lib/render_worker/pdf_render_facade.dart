@@ -658,21 +658,20 @@ class PdfRenderClient {
     return bytes;
   }
 
-  /* Lot 609: the native raw tile of macOS. The visible road of the
-     stage ( ADR 0017 ) asks the crop of the window at the exact double
-     physical scale: the ask rides the same channel door as the jpeg
-     tiles of lot 598, the channel answers the bottom-up 24-bit bitmap
-     of the pinned pdfium and the facade lifts it into the top-down
-     BGRA buffer the stage paints. The integrity check pins the
-     header against the measured answer of the job, a hostile or
-     truncated bitmap never reaches the stage. A refusal of the
-     channel is a refusal: no shard and no in-process render walk
-     behind it, exactly like the jpeg door. */
+  /* Lot 645: the native raw crop of macOS already answers the portable
+     packed BGRA contract. The C++ producer owns byte order, alpha and
+     top-down orientation; the facade validates the descriptor and never
+     converts, resamples or pads the payload in Dart. A whole-page raw ask
+     is refused because that older road still serves BMP to JPEG and OCR. */
   Future<PdfRawTile?> _renderRawNative(String path, int page,
       double scale,
       {required List<double>? crop, required bool annotations,
       String? password}) async {
-    if (crop != null && !nativeTileScaleOk(scale)) {
+    if (crop == null) {
+      renderDebugLog('native raw refused: the portable road requires a crop');
+      return null;
+    }
+    if (!nativeTileScaleOk(scale)) {
       renderDebugLog('native raw refused: the exact scale is outside '
           'the accepted range');
       return null;
@@ -680,22 +679,23 @@ class PdfRenderClient {
     final dpi = nativeTileDpiOf(scale);
     final r = await renderPdfPage(MacosWorkerRenderRequest(
         path: path, page: page, dpi: dpi,
-        scale: crop == null ? null : scale,
-        annotations: annotations, crop: crop, password: password));
+        scale: scale, annotations: annotations, crop: crop,
+        password: password));
     if (!r.ok || r.bytes == null || r.bytes!.isEmpty) {
       renderDebugLog('native raw refused ( ${r.errorCode} ): '
           '${r.message}');
       return null;
     }
     final bytes = Uint8List.fromList(r.bytes!);
-    if (!nativeTileBitmapOk(bytes, r.widthPx, r.heightPx)) {
-      renderDebugLog('native raw refused: the bitmap header does not '
+    if (!nativeBgraTileOk(bytes, r.widthPx, r.heightPx, r.strideBytes,
+        r.pixelFormat, r.orientation)) {
+      renderDebugLog('native raw refused: the BGRA descriptor does not '
           'match the measured answer ( ${bytes.length} bytes for '
-          '${r.widthPx}x${r.heightPx} )');
+          '${r.widthPx}x${r.heightPx}, stride ${r.strideBytes}, '
+          '${r.pixelFormat} ${r.orientation} )');
       return null;
     }
-    return PdfRawTile(bgraFromBmp24(bytes, r.widthPx, r.heightPx),
-        r.widthPx, r.heightPx);
+    return PdfRawTile(bytes, r.widthPx, r.heightPx);
   }
 
   /* Lot 600: the native channel structure read of macOS. The ask walks
@@ -868,13 +868,10 @@ class PdfRenderClient {
       bool annotations = true,
       int pri = 0}) async {
     final t = await _tileQueue.run<PdfRawTile?>(pri, () async {
-      /* Lot 609: on macOS the raw tiles ride the native channel door
-         like the jpeg tiles of lot 598, the crop of the visible area
-         rides the ask with the exact double physical scale, the
-         channel answers the bitmap of the pinned pdfium and the
-         facade lifts it into the BGRA buffer the stage paints. A
-         refusal is a refusal: no shard and no in-process render walk
-         behind the channel. */
+      /* Lot 645: on macOS the raw crop rides the native channel door
+         with its exact double physical scale. The channel answers the
+         packed BGRA bytes of the portable C++ contract; no Dart lift,
+         shard or in-process render walks behind a refusal. */
       if (Platform.isMacOS) {
         if (!nativeTileRouteFits(
             rotation: rotation, invert: false, crop: crop)) {

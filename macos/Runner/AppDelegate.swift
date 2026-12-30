@@ -325,10 +325,30 @@ private final class XPCIntegrationProbe {
         scale: 150.0 / 72.0, annotations: false,
         crop: [0.0, 0.0, 72.0, 72.0], password: nil, error: &cropError)
       print("XPC_CHANNEL_CROP_RENDER_DETAIL \(String(describing: cropResponse))")
+      let cropBitmap = cropResponse?["bitmapBytes"] as? Data
+      var cropAlphaOk = cropBitmap?.count == 90000
+      if let cropBitmap = cropBitmap {
+        var index = cropBitmap.startIndex + 3
+        while index < cropBitmap.endIndex {
+          if cropBitmap[index] != 255 {
+            cropAlphaOk = false
+            break
+          }
+          index += 4
+        }
+      } else {
+        cropAlphaOk = false
+      }
       try require(cropResponse?["ok"] as? Bool == true &&
                   (cropResponse?["outputWidthPx"] as? Int ?? 0) == 150 &&
                   (cropResponse?["outputHeightPx"] as? Int ?? 0) == 150 &&
-                  ((cropResponse?["bitmapBytes"] as? Data)?.count ?? 0) > 0,
+                  (cropResponse?["outputStrideBytes"] as? Int ?? 0) == 600 &&
+                  (cropResponse?["outputPixelFormat"] as? String) == "bgra8888" &&
+                  (cropResponse?["outputOrientation"] as? String) == "top-down" &&
+                  (cropBitmap?.count ?? -1) == 90000 &&
+                  (cropResponse?["outputBytes"] as? Int ?? -1) ==
+                    (cropBitmap?.count ?? -2) &&
+                  cropAlphaOk,
                   "channel-crop-render", cropResponse as NSDictionary?)
       print("XPC_CHANNEL_CROP_RENDER_OK")
       // Lot 600: the native channel read route. The outline and the links

@@ -4469,7 +4469,8 @@ void main() {
         expect(profile, contains('kOverviewTilePixels = 4 * 1024 * 1024'));
         expect(protocol, isNot(contains('kGiantTilePixels')));
         expect(protocol, isNot(contains('kMaxAnswerPixels')));
-        expect(facade, contains('Uint8List bgraFromBmp24'));
+        expect(facade, contains('bool nativeBgraTileOk'));
+        expect(facade, isNot(contains('bgraFromBmp24')));
         expect(workerMain, contains('clamp(1, 16384)'));
         expect(probe, contains('kOcrRasterPixels'));
         expect(probe, contains('overviewScaleOf'));
@@ -5171,7 +5172,7 @@ void main() {
     });
 
     test('the native crop keeps its exact scale and integer origin', () {
-      expect(facade, contains('scale: crop == null ? null : scale'));
+      expect(facade, contains('scale: scale, annotations: annotations'));
       expect(channel, contains('scale requires a crop'));
       expect(service, contains('scale requires a crop.'));
       expect(core, contains('if (parsed.has_scale && !parsed.has_crop) return false;'));
@@ -5189,6 +5190,62 @@ void main() {
       expect(ci, isNot(contains('311-643')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       expect(pubspec, contains('1.7.27+327'));
+    });
+  });
+
+
+  group('Lot 645 CI pins the portable native BGRA tile', () {
+    final contract = File('native/common/pdf_render_contract.h')
+        .readAsStringSync();
+    final apple = File('native/worker/main/render_apple.inc')
+        .readAsStringSync();
+    final client = _renderClientSource();
+    final channel = File('macos/Runner/XPCWorkerChannel.mm').readAsStringSync();
+    final service = File('macos/XPCCommon/XPCWorkerService.swift')
+        .readAsStringSync();
+    final appDelegate = File('macos/Runner/AppDelegate.swift')
+        .readAsStringSync();
+    final workerHandle = File('lib/render_worker/pdf_worker_handle.dart')
+        .readAsStringSync();
+    final protocol = File('lib/render_worker/pdf_worker_protocol.dart')
+        .readAsStringSync();
+    final rendered = File('lib/pdf_editor/ui/viewer/rendered_page.dart')
+        .readAsStringSync();
+
+    test('the C++ producer writes packed top-down BGRA and its sidecar', () {
+      expect(contract, contains('constexpr int kBytesPerPixel = 4;'));
+      expect(contract, contains('constexpr int kPdfiumBitmapBgra = 4;'));
+      expect(contract, contains('CopyBgraToPackedTopDown'));
+      expect(apple, contains('FPDFBitmap_CreateEx'));
+      expect(apple, contains('WriteBgraSidecar'));
+      expect(apple, contains('\"format\":\"bgra8888\"'));
+      expect(apple, contains('\"orientation\":\"top-down\"'));
+      expect(apple, contains('buffer == bgra_pixels.data()'));
+    });
+
+    test('the service and channel refuse and relay every mismatch', () {
+      expect(service, contains('expectsBgraCrop'));
+      expect(service, contains('outputURL.path + ".json"'));
+      expect(service, contains('invalid_bgra_metadata'));
+      expect(service, contains('outputData.count == expectedBytes'));
+      expect(service, contains('expectedBytes <= 32 * 1024 * 1024'));
+      expect(channel, contains('33554432'));
+      expect(channel, contains('@"outputPixelFormat"'));
+      expect(channel, contains('@"outputOrientation"'));
+      expect(channel, contains('@"outputStrideBytes"'));
+      expect(appDelegate, contains('== 90000'));
+      expect(appDelegate, contains('== 600'));
+      expect(appDelegate, contains('cropAlphaOk'));
+    });
+
+    test('Dart validates and paints the bytes without converting them', () {
+      expect(client, contains('bool nativeBgraTileOk'));
+      expect(client, isNot(contains('bgraFromBmp24')));
+      expect(workerHandle, contains("'stride': w * 4"));
+      expect(workerHandle, contains("'format': 'bgra8888'"));
+      expect(workerHandle, contains("'orientation': 'top-down'"));
+      expect(protocol, contains('int get stride => width * 4;'));
+      expect(rendered, contains('rowBytes: t.stride'));
     });
   });
 

@@ -85,6 +85,9 @@ class MacosWorkerRenderResult {
     this.message = '',
     this.widthPx = 0,
     this.heightPx = 0,
+    this.strideBytes = 0,
+    this.pixelFormat = '',
+    this.orientation = '',
     this.bytes,
     this.raw = const <String, dynamic>{},
   });
@@ -94,6 +97,9 @@ class MacosWorkerRenderResult {
   final String message;
   final int widthPx;
   final int heightPx;
+  final int strideBytes;
+  final String pixelFormat;
+  final String orientation;
   final List<int>? bytes;
 
   /// The raw answer of the channel, for diagnostics only. Hostile data
@@ -106,6 +112,9 @@ class MacosWorkerRenderResult {
     final dynamic message = map['message'];
     final dynamic widthPx = map['outputWidthPx'];
     final dynamic heightPx = map['outputHeightPx'];
+    final dynamic strideBytes = map['outputStrideBytes'];
+    final dynamic pixelFormat = map['outputPixelFormat'];
+    final dynamic orientation = map['outputOrientation'];
     final dynamic bytes = map['bitmapBytes'];
     return MacosWorkerRenderResult(
       ok: ok is bool && ok,
@@ -113,6 +122,9 @@ class MacosWorkerRenderResult {
       message: message is String ? message : '',
       widthPx: widthPx is num ? widthPx.toInt() : 0,
       heightPx: heightPx is num ? heightPx.toInt() : 0,
+      strideBytes: strideBytes is num ? strideBytes.toInt() : 0,
+      pixelFormat: pixelFormat is String ? pixelFormat : '',
+      orientation: orientation is String ? orientation : '',
       bytes: bytes is List<int> ? bytes : null,
       raw: Map<String, dynamic>.from(map),
     );

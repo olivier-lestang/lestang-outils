@@ -2,16 +2,17 @@
 
 ## Status
 
-Accepted for the lot 645 implementation. The first native contract smoke is
-wired on Linux, Windows and macOS. Production migration and visual A/B
-captures remain pending until their own commits and checks land.
+Accepted for the lot 645 implementation. The portable contract smoke and
+the native macOS BGRA crop route are wired for CI. Windows and Linux
+production migration, cross-OS pixel parity and visual A/B captures remain
+pending until their own commits and checks land.
 
 ## Context
 
-macOS renders through the confined C++ worker but writes a 24-bit BMP and
-converts it to BGRA in Dart. Windows and Linux render through pdfrx inside
-Dart shards. The two routes already agree on the broad crop grid, but their
-transport metadata, allocation ceilings and PDFium packaging are not one
+Before lot 645, macOS rendered through the confined C++ worker but wrote a
+24-bit BMP and converted it to BGRA in Dart. Windows and Linux render through
+pdfrx inside Dart shards. The routes agreed on the broad crop grid, but their
+transport metadata, allocation ceilings and PDFium packaging were not one
 explicit contract.
 
 The project owner requires portable C++ for the render core, identical tile
@@ -42,9 +43,11 @@ work. Uniforming the routes by adding more Dart is explicitly rejected.
 
 ## Consequences
 
-The first lot adds the contract and its cross-platform smoke without
-changing production rendering. Later lots wire native macOS BGRA output,
-remove the Dart BMP conversion, and migrate Windows and Linux only after
-their PDFium libraries, sandbox packaging and version parity are proven.
-Pixel equality tests and visual A/B captures remain required before any
-claim of visual non-regression.
+The contract lot adds the cross-platform smoke. The BGRA lot makes the
+macOS crop producer render directly into an external packed buffer, writes
+a descriptor sidecar, validates it in the Swift XPC adapter and removes the
+Dart BMP conversion. Whole-page BMP output remains only for the established
+JPEG, vignette and OCR routes. Windows and Linux still use their existing
+renderers until their PDFium libraries, sandbox packaging and version
+parity are proven. Pixel equality tests and visual A/B captures remain
+required before any claim of visual non-regression.

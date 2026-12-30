@@ -574,7 +574,9 @@ extension _PdfWorkerHandle on _PdfWorkerContext {
           final w = rendered.width;
           final h = rendered.height;
           rendered.dispose();
-          return {'ok': true, 'bin': 'raw', 'w': w, 'h': h};
+          return {'ok': true, 'bin': 'raw', 'w': w, 'h': h,
+              'stride': w * 4, 'format': 'bgra8888',
+              'orientation': 'top-down'};
         }
         /* lot 206: the inversion died with the night mode, the
            plain pixels walk to the encoder without a copy: the

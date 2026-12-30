@@ -121,6 +121,9 @@ class PdfRawTile {
   final int width;
   final int height;
   const PdfRawTile(this.pixels, this.width, this.height);
+
+  /// Packed BGRA8888 carries four bytes per pixel and no row padding.
+  int get stride => width * 4;
 }
 
 /// The search request ( lot 186 ): the worker answers the hits of
