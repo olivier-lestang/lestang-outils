@@ -90,6 +90,10 @@ bool ParseNonNegative(const std::string& value, std::int64_t* output) {
 struct RenderJobParams {
   int page = 1;
   int dpi = 150;
+  // A raw crop carries its exact physical scale. has_scale false keeps
+  // the integer dpi road of the whole-page thumbnails.
+  double scale = 0.0;
+  bool has_scale = false;
   // Lot 598: false keeps the bare page of the lots 594 to 597, true asks
   // pdfium to draw the baked annotations of the file ( the stage tiles of
   // the editor hide them behind the imported marks, the thumbnails of the
@@ -103,19 +107,19 @@ struct RenderJobParams {
   std::string password;
   // Lot 609: the crop of the visible area ( ADR 0017 ): x, y, width
   // and height in display points, the rect the stage shows clipped to
-  // the page. The decimals the scalar keys still refuse ride the crop
-  // alone, the strict parser below pins the shape.
+  // the page. Decimals ride this crop and the exact scale above; the
+  // other scalar keys keep their strict integer shape.
   double crop[4] = {0.0, 0.0, 0.0, 0.0};
   bool has_crop = false;
 };
 
 // Strict parser of the validated role params: a compact JSON object with
-// optional "page" (1...10000) and "dpi" (10...1200) integers, an
-// "annotations" boolean and a "crop" array of exactly four display-point
-// numbers ( lot 609, the decimals ride the crop alone ), in any order.
-// Anything else, a duplicate key, a decimal on a scalar key, a string or
-// an unknown name is a refusal. The parser is portable: the standalone
-// self-test of every platform pins its accepted and refused shapes.
+// optional "page" (1...10000) and "dpi" (10...1200) integers, an exact
+// "scale" (0.01...100), an "annotations" boolean and a "crop" array of
+// exactly four display-point numbers, in any order. Decimals are accepted
+// for scale and crop alone. Anything else, a duplicate key, a decimal on
+// page or dpi, a string or an unknown name is a refusal. The parser is
+// portable: the standalone self-test of every platform pins its shapes.
 bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
   if (params == nullptr) return false;
   RenderJobParams parsed;
@@ -132,6 +136,7 @@ bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
   skip_spaces();
   bool have_page = false;
   bool have_dpi = false;
+  bool have_scale = false;
   bool have_annotations = false;
   bool have_crop = false;
   if (i < text.size() && text[i] == '}') {
@@ -208,6 +213,29 @@ bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
         }
         parsed.annotations = flag;
         have_annotations = true;
+      } else if (key == "scale") {
+        // The exact scale of a raw crop is the one scalar that accepts
+        // decimals beside the crop. Exponents, a duplicate, a boolean,
+        // NaN, an infinity or a value outside 0.01...100 is a refusal.
+        if (have_scale) return false;
+        const size_t number_start = i;
+        if (i < text.size() && text[i] == '-') ++i;
+        const size_t int_digits_start = i;
+        while (i < text.size() && text[i] >= '0' && text[i] <= '9') ++i;
+        if (i == int_digits_start) return false;
+        if (i < text.size() && text[i] == '.') {
+          ++i;
+          const size_t frac_digits_start = i;
+          while (i < text.size() && text[i] >= '0' && text[i] <= '9') ++i;
+          if (i == frac_digits_start) return false;
+        }
+        if (i - number_start > 24) return false;
+        const double value = std::strtod(
+            text.substr(number_start, i - number_start).c_str(), nullptr);
+        if (!(value >= 0.01 && value <= 100.0)) return false;
+        parsed.scale = value;
+        parsed.has_scale = true;
+        have_scale = true;
       } else {
       const size_t digits_start = i;
       if (i < text.size() && text[i] == '-') ++i;
@@ -244,6 +272,9 @@ bool ParseRenderJobParams(const std::string& text, RenderJobParams* params) {
   }
   skip_spaces();
   if (i != text.size()) return false;
+  // The exact double scale has meaning only for a raw crop. Whole-page
+  // thumbnails keep the integer dpi road and never carry this key alone.
+  if (parsed.has_scale && !parsed.has_crop) return false;
   *params = parsed;
   return true;
 }

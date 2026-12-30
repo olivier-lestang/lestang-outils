@@ -3492,7 +3492,7 @@ void main() {
       expect(service, contains('--role-params'));
       /* lot 598 walks the message with the annotations key of the tile asks */
       expect(service,
-          contains('params accept only page, dpi, annotations and crop.'));
+          contains('params accept only page, dpi, scale, annotations and crop.'));
       expect(service, isNot(contains('RLIMIT_NPROC')));
     });
 
@@ -3574,7 +3574,7 @@ void main() {
       expect(service, contains('key != "annotations"'));
       expect(service, contains('CFBooleanGetTypeID()'));
       expect(service,
-          contains('params accept only page, dpi, annotations and crop.'));
+          contains('params accept only page, dpi, scale, annotations and crop.'));
       expect(service, contains('annotations accepts only true or false.'));
       expect(service, isNot(contains('RLIMIT_NPROC')));
     });
@@ -3600,7 +3600,8 @@ void main() {
     });
 
     test('the OCR worker reads the rasters of both routes', () {
-      expect(ocrWorker, contains('decodeImage'));
+      expect(ocrWorker, contains('decodeRgb'));
+      expect(ocrWorker, isNot(contains('decodeImage')));
       expect(ocrWorker, isNot(contains('decodeJpg')));
     });
 
@@ -3659,7 +3660,7 @@ void main() {
       expect(worker, contains(r'\"password\":\"secret\"'));
       expect(worker, contains('render_params.password.empty()'));
       expect(service,
-          contains('params accept only page, dpi, annotations and crop.'));
+          contains('params accept only page, dpi, scale, annotations and crop.'));
       expect(service, isNot(contains('RLIMIT_NPROC')));
     });
 
@@ -4306,6 +4307,20 @@ void main() {
         expect(ribbonCat, contains('snappedInkHeight'));
       });
 
+      test('the page rasters keep a whole physical pixel origin', () {
+        expect(snap, contains('class PhysicalPixelSnap'));
+        expect(snap, contains('localToGlobal(Offset.zero)'));
+        expect(snap, contains('void applyPaintTransform'));
+        expect(snap, contains('bool hitTest('));
+        expect(viewer, contains('_pagePixelSeat('));
+        expect(viewer, contains('Border _pageBorder(BuildContext context)'));
+        expect(viewer, contains('width: hairlineOf(dprOf(context))'));
+        expect(viewer, contains('controller: _horizontal'));
+        expect(viewer, contains('controller: _vertical'));
+        expect(snapTest, contains('nested scroll boundaries'));
+        expect(snapTest, contains('the origin follows layout changes'));
+      });
+
       test('the icon ladder of the editor chrome survives alone', () {
         final offenders = <String>[];
         for (final f in Directory('lib/pdf_editor/ui').listSync(recursive: true)) {
@@ -4421,13 +4436,20 @@ void main() {
       test('the stage renders the visible area in raw crops', () {
         expect(rendered, contains('const double kVisibleCellW = 1280.0;'));
         expect(rendered, contains('const double kVisibleCellH = 720.0;'));
+        expect(rendered, contains('class PhysicalTileGrid'));
         expect(rendered, contains('Set<(int, int)> visibleCellsOf'));
         expect(rendered, contains('Rect cellRectOf'));
+        expect(rendered, contains('fit: BoxFit.none'));
+        expect(rendered, contains('filterQuality: FilterQuality.none'));
+        expect(rendered, contains('scale: grid.dpr'));
+        expect(facade, contains('v.toString()'));
+        expect(facade, contains(r'|invert|$scale|$c|$annotations'));
+        expect(facade, isNot(contains('(scale * 1000).round()')));
         expect(rendered, contains('List<double>? cropPtsOf'));
         expect(rendered, contains('renderRaw(widget.path'));
         expect(rendered, contains('visible ask '));
         expect(rendered, contains('visible done '));
-        expect(rendered, contains('visible refused '));
+        expect(rendered, contains('void _failCell('));
         expect(screen, contains('VisiblePage('));
         expect(screen, contains('onStageVisible:'));
         expect(screen, contains('_stageVisible'));
@@ -4489,7 +4511,16 @@ void main() {
         expect(service, contains('cropParts'));
         expect(native, contains('bool has_crop = false;'));
         expect(native, contains('render_params.crop[0]'));
+        expect(native, contains('render_params.scale'));
         expect(native, contains('crop_budget'));
+        expect(macosClient, contains('final double? scale;'));
+        expect(channel, contains('scale:(double)scale'));
+        expect(native, contains('FPDF_RenderPageBitmapWithMatrix'));
+        expect(service, contains('key != "scale"'));
+        expect(service, contains('scale requires a crop.'));
+        expect(channel, contains('scale requires a crop'));
+        expect(native, contains('parsed.has_scale && !parsed.has_crop'));
+        expect(appDelegate, contains('scale: 150.0 / 72.0'));
         expect(appDelegate, contains('XPC_CHANNEL_CROP_RENDER_OK'));
         expect(xpcScript, contains("'XPC_CHANNEL_CROP_RENDER_OK'"));
       });
@@ -4783,8 +4814,10 @@ void main() {
       expect(ask, contains('an honest ask of a giant page keeps its scale'));
     });
 
-    test('the seat tells a short answer in the design log', () {
-      expect(rendered, contains('visible short'));
+    test('the seat refuses a short answer instead of fitting it', () {
+      expect(rendered, contains('mismatch want='));
+      expect(rendered, contains('fit: BoxFit.none'));
+      expect(rendered, isNot(contains('fit: BoxFit.fill')));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {

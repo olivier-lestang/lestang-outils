@@ -228,6 +228,12 @@ int nativeTileDpiOf(double scale) {
   return dpi;
 }
 
+/// Bounds of the exact double scale accepted by the native crop matrix.
+/// The integer dpi fallback keeps its older 10...1200 range for whole
+/// pages; a raw crop owns a small bitmap even when its scale is high.
+bool nativeTileScaleOk(double scale) =>
+    scale.isFinite && scale >= 0.01 && scale <= 100.0;
+
 /// The integrity of a channel bitmap: the header names the dimensions of
 /// the answer and the exact size of its payload, a truncated or hostile
 /// bitmap never reaches the tile cache.

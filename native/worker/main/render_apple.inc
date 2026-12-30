@@ -61,6 +61,17 @@ struct PdfiumRectF {
   float bottom;
 };
 
+// The six floats of FS_MATRIX. PDFium composes this matrix AFTER its
+// own display matrix, so rotation and the y-axis inversion remain its job.
+struct PdfiumMatrixF {
+  float a;
+  float b;
+  float c;
+  float d;
+  float e;
+  float f;
+};
+
 // The quadrilateral points of one link annotation: four corner points
 // in PDF page coordinates.
 struct PdfiumQuadPointsF {
@@ -91,6 +102,8 @@ struct PdfiumApi {
   unsigned char* (*bitmap_buffer)(void*);
   int (*bitmap_stride)(void*);
   void (*render_page_bitmap)(void*, void*, int, int, int, int, int, int);
+  void (*render_page_bitmap_with_matrix)(void*, void*,
+      const PdfiumMatrixF*, const PdfiumRectF*, int);
   void (*close_page)(void*);
   void (*close_document)(void*);
   void (*bitmap_destroy)(void*);
@@ -143,6 +156,7 @@ bool ResolvePdfium(void* handle, PdfiumApi* api, std::string* missing) {
       {"FPDFBitmap_GetBuffer", reinterpret_cast<void**>(&api->bitmap_buffer)},
       {"FPDFBitmap_GetStride", reinterpret_cast<void**>(&api->bitmap_stride)},
       {"FPDF_RenderPageBitmap", reinterpret_cast<void**>(&api->render_page_bitmap)},
+      {"FPDF_RenderPageBitmapWithMatrix", reinterpret_cast<void**>(&api->render_page_bitmap_with_matrix)},
       {"FPDF_ClosePage", reinterpret_cast<void**>(&api->close_page)},
       {"FPDF_CloseDocument", reinterpret_cast<void**>(&api->close_document)},
       {"FPDFBitmap_Destroy", reinterpret_cast<void**>(&api->bitmap_destroy)},
@@ -387,7 +401,9 @@ int RenderPdfPageToBitmap(const std::string& input_path,
   }
   const float width_pt = api.get_page_width(page);
   const float height_pt = api.get_page_height(page);
-  const double scale = render_params.dpi / 72.0;
+  const double scale = render_params.has_scale
+      ? render_params.scale
+      : render_params.dpi / 72.0;
   int width_px = static_cast<int>(width_pt * scale + 0.5);
   int height_px = static_cast<int>(height_pt * scale + 0.5);
   if (width_px < 1) width_px = 1;
@@ -413,8 +429,29 @@ int RenderPdfPageToBitmap(const std::string& input_path,
     if (crop_y > height_pt) crop_y = height_pt;
     if (crop_x + crop_w > width_pt) crop_w = width_pt - crop_x;
     if (crop_y + crop_h > height_pt) crop_h = height_pt - crop_y;
-    const int crop_w_px = static_cast<int>(crop_w * scale + 0.5);
-    const int crop_h_px = static_cast<int>(crop_h * scale + 0.5);
+    // The virtual page keeps its exact fractional physical extent. The
+    // crop origin and bitmap dimensions all round onto that same grid;
+    // the fractional right and bottom remainder stays at the page edge.
+    const int full_w_px = static_cast<int>(width_pt * scale);
+    const int full_h_px = static_cast<int>(height_pt * scale);
+    int crop_w_px = 0;
+    int crop_h_px = 0;
+    if (full_w_px > 0 && full_h_px > 0) {
+      start_x = static_cast<int>(crop_x * scale + 0.5);
+      start_y = static_cast<int>(crop_y * scale + 0.5);
+      if (start_x < 0) start_x = 0;
+      if (start_y < 0) start_y = 0;
+      if (start_x > full_w_px - 1) start_x = full_w_px - 1;
+      if (start_y > full_h_px - 1) start_y = full_h_px - 1;
+      crop_w_px = static_cast<int>(crop_w * scale + 0.5);
+      crop_h_px = static_cast<int>(crop_h * scale + 0.5);
+      if (crop_w_px > full_w_px - start_x) {
+        crop_w_px = full_w_px - start_x;
+      }
+      if (crop_h_px > full_h_px - start_y) {
+        crop_h_px = full_h_px - start_y;
+      }
+    }
     if (crop_w_px < 1 || crop_h_px < 1) {
       WriteRenderEvent("{\"event\":\"pdfium_render\",\"ok\":false,"
                        "\"error\":\"crop_absent\"}\n");
@@ -444,8 +481,6 @@ int RenderPdfPageToBitmap(const std::string& input_path,
     }
     width_px = crop_w_px;
     height_px = crop_h_px;
-    start_x = static_cast<int>(crop_x * scale);
-    start_y = static_cast<int>(crop_y * scale);
   } else {
     if (width_px > 1600) width_px = 1600;
     if (height_px > 1600) height_px = 1600;
@@ -465,13 +500,23 @@ int RenderPdfPageToBitmap(const std::string& input_path,
     return 5;
   }
   api.bitmap_fill_rect(bitmap, 0, 0, width_px, height_px, 0xFFFFFFFFu);
-  // Lot 598: the last argument of FPDF_RenderPageBitmap is the flag set,
-  // FPDF_ANNOT ( 0x01 ) draws the baked annotations of the page. The bare
-  // page of the lots 594 to 597 stays the default of the params.
-  // Lot 609: the start coordinates answer the crop of the visible area (
-  // ADR 0017 ), the whole-page road keeps its 0, 0 origin.
-  api.render_page_bitmap(bitmap, page, start_x, start_y, width_px,
-                         height_px, 0, render_params.annotations ? 1 : 0);
+  // Lot 598: the last argument is the flag set, FPDF_ANNOT ( 0x01 )
+  // draws the baked annotations of the page. A crop uses the matrix
+  // road: PDFium owns its display matrix ( rotation and y inversion ),
+  // our matrix only scales that display space and moves its origin by
+  // the INTEGER physical crop offset. The bitmap clips the tile; size_x
+  // and size_y are never mistaken for the size of the whole page.
+  const int render_flags = render_params.annotations ? 1 : 0;
+  if (render_params.has_crop) {
+    const PdfiumMatrixF matrix = {
+        static_cast<float>(scale), 0.0f, 0.0f, static_cast<float>(scale),
+        static_cast<float>(-start_x), static_cast<float>(-start_y)};
+    api.render_page_bitmap_with_matrix(bitmap, page, &matrix, nullptr,
+                                       render_flags);
+  } else {
+    api.render_page_bitmap(bitmap, page, 0, 0, width_px, height_px, 0,
+                           render_flags);
+  }
   api.close_page(page);
   api.close_document(document);
   unsigned char* buffer = api.bitmap_buffer(bitmap);

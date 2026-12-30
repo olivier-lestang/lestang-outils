@@ -348,35 +348,46 @@ Future<PdfImage?> _renderCrop(PdfPage p, List<double> pts, double scale,
     bool swap,
     {PdfAnnotationRenderingMode annotationRenderingMode =
         PdfAnnotationRenderingMode.annotationAndForms}) async {
+  if (pts.length != 4 ||
+      pts.any((v) => !v.isFinite) ||
+      pts[2] <= 0 || pts[3] <= 0 ||
+      scale <= 0 || !scale.isFinite) {
+    return null;
+  }
   final dispW = swap ? p.height : p.width;
   final dispH = swap ? p.width : p.height;
-  /* Lot 615: the wall walks the CROP the ask names, never the
-     page it lives in: the buffer the raster really owns is the
-     crop alone ( ADR 0017 ). */
   final vs = cropWallOf(scale, pts[2], pts[3]);
-  if (vs <= 0) return null;
-  final fw = (dispW * vs).round();
-  final fh = (dispH * vs).round();
-  if (fw < 1 || fh < 1) return null;
+  /* A wall that lowers the scale is an honest REFUSAL here. Rendering
+     smaller and letting the seat stretch the answer would reintroduce
+     the exact resampling the physical grid exists to prevent. */
+  if (vs <= 0 || vs != scale) return null;
+  /* pdfrx accepts doubles here. Keeping the exact virtual full page
+     preserves the scale; rounding both dimensions independently would
+     change it and shift every tile of the page. */
+  final fw = dispW * vs;
+  final fh = dispH * vs;
+  if (!fw.isFinite || !fh.isFinite || fw < 1 || fh < 1) return null;
+  final fullW = fw.floor();
+  final fullH = fh.floor();
   var x = (pts[0] * vs).round();
   var y = (pts[1] * vs).round();
   var w = (pts[2] * vs).round();
   var h = (pts[3] * vs).round();
   if (x < 0) x = 0;
-  if (x > fw - 1) x = fw - 1;
+  if (x > fullW - 1) x = fullW - 1;
   if (y < 0) y = 0;
-  if (y > fh - 1) y = fh - 1;
-  if (w < 1) w = 1;
-  if (w > fw - x) w = fw - x;
-  if (h < 1) h = 1;
-  if (h > fh - y) h = fh - y;
+  if (y > fullH - 1) y = fullH - 1;
+  if (w < 1 || h < 1) return null;
+  if (w > fullW - x) w = fullW - x;
+  if (h > fullH - y) h = fullH - y;
+  if (w < 1 || h < 1) return null;
   return p.render(
       x: x,
       y: y,
       width: w,
       height: h,
-      fullWidth: fw.toDouble(),
-      fullHeight: fh.toDouble(),
+      fullWidth: fw,
+      fullHeight: fh,
       annotationRenderingMode: annotationRenderingMode);
 }
 

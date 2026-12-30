@@ -14,8 +14,8 @@ import 'package:lestang_outils/core/image_edge.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/os_sandbox/src/macos_worker_client.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
-    show nativeTileDpiOf, nativeTileRouteFits, nativeTileBitmapOk,
-        nativeReadStructureOf, nativeReadTextOf, nativeSearchOf,
+    show nativeTileDpiOf, nativeTileScaleOk, nativeTileRouteFits,
+        nativeTileBitmapOk, nativeReadStructureOf, nativeReadTextOf, nativeSearchOf,
         nativeDocInfoOf, nativeSignaturesOf, bgraFromBmp24;
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
     show PageTextRaw, SearchHit;
@@ -1223,6 +1223,21 @@ void main() {
       expect(map.containsKey('bookmark'), isFalse);
     });
 
+    test('the exact scale rides only a raw crop', () {
+      const request = MacosWorkerRenderRequest(
+        path: '/tmp/document.pdf',
+        scale: 1.25,
+        crop: <double>[0, 0, 10, 10],
+      );
+      expect(request.toMap()['scale'], 1.25);
+      expect(request.toMap()['crop'], <double>[0, 0, 10, 10]);
+      expect(
+        () => MacosWorkerRenderRequest(
+            path: '/tmp/document.pdf', scale: 1.25),
+        throwsAssertionError,
+      );
+    });
+
     test('a structured channel success decodes without a Dart fallback', () {
       final result = MacosWorkerRenderResult.fromMap(<dynamic, dynamic>{
         'ok': true,
@@ -1276,6 +1291,16 @@ void main() {
       /* the accepted range of the service clamps the ask */
       expect(nativeTileDpiOf(0.05), 10);
       expect(nativeTileDpiOf(40.0), 1200);
+    });
+
+    test('the exact crop scale keeps its fractional bounds', () {
+      expect(nativeTileScaleOk(0.01), isTrue);
+      expect(nativeTileScaleOk(1.6833333333), isTrue);
+      expect(nativeTileScaleOk(100.0), isTrue);
+      expect(nativeTileScaleOk(0.001), isFalse);
+      expect(nativeTileScaleOk(100.1), isFalse);
+      expect(nativeTileScaleOk(double.nan), isFalse);
+      expect(nativeTileScaleOk(double.infinity), isFalse);
     });
 
     test('the native route serves the full upright page alone', () {

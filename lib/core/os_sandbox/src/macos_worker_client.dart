@@ -31,14 +31,22 @@ class MacosWorkerRenderRequest {
     required this.path,
     this.page = 1,
     this.dpi = 150,
+    this.scale,
     this.annotations = false,
     this.crop,
     this.password,
-  });
+  }) : assert(scale == null || crop != null,
+            'an exact scale belongs to a raw crop');
 
   final String path;
   final int page;
   final int dpi;
+
+  /// Exact physical scale of a raw crop ( zoom x dpr ). Null keeps the
+  /// integer dpi road of the whole-page thumbnails. The native crop uses
+  /// this double in its PDFium matrix instead of rounding the scale to a
+  /// whole dpi, which would resample every tile at a fractional zoom.
+  final double? scale;
 
   /// Lot 598: true asks the page with the baked annotations of the file
   /// ( the thumbnails of the rail ), false keeps the bare page ( the
@@ -63,6 +71,7 @@ class MacosWorkerRenderRequest {
       'dpi': dpi,
       'annotations': annotations,
     };
+    if (scale != null && crop != null) map['scale'] = scale;
     if (crop != null) map['crop'] = crop;
     if (password != null) map['password'] = password;
     return map;

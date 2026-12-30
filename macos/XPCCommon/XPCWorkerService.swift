@@ -61,7 +61,7 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
     // visible area: four display-point numbers ride the render params (
     // ADR 0017 ), the supervised job clips the raster to the window of
     // the stage, the strict parser of the worker accepts the decimals
-    // for the crop alone.
+    // for the crop and the exact scale.
     private func runProductionJob(_ dictionary: [String: Any], bookmark: Data,
                                   reply: @escaping (NSDictionary) -> Void) {
         let jobId = dictionary["jobId"] as? String ?? ""
@@ -261,10 +261,10 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 }
             } else {
                 for key in params.keys {
-                    if key != "page" && key != "dpi" && key != "annotations" &&
-                        key != "crop" {
+                    if key != "page" && key != "dpi" && key != "scale" &&
+                        key != "annotations" && key != "crop" {
                         reply(XPCRequest.error("invalid_job",
-                            "params accept only page, dpi, annotations and crop.") as NSDictionary)
+                            "params accept only page, dpi, scale, annotations and crop.") as NSDictionary)
                         return
                     }
                 }
@@ -282,6 +282,24 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                         parts.append("\"\(key)\":\(number.intValue)")
                     }
                 }
+                // A raw crop carries its exact physical scale. The old
+                // integer dpi road remains the fallback of whole pages.
+                if params["scale"] != nil && params["crop"] == nil {
+                    reply(XPCRequest.error("invalid_job",
+                        "scale requires a crop.") as NSDictionary)
+                    return
+                }
+                if let value = params["scale"] {
+                    guard let number = value as? NSNumber,
+                          CFGetTypeID(number) != CFBooleanGetTypeID(),
+                          number.doubleValue >= 0.01,
+                          number.doubleValue <= 100.0 else {
+                        reply(XPCRequest.error("invalid_job",
+                            "scale is outside the accepted range.") as NSDictionary)
+                        return
+                    }
+                    parts.append("\"scale\":\(number.doubleValue)")
+                }
                 if let value = params["annotations"] {
                     guard let number = value as? NSNumber,
                           CFGetTypeID(number) == CFBooleanGetTypeID() else {
@@ -295,7 +313,7 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 // params ( ADR 0017 ): four display-point numbers that clip
                 // the raster to the window of the stage, decimals ride the
                 // role params JSON in full, the strict parser of the
-                // worker accepts them for the crop alone.
+                // worker accepts them for the crop and the exact scale.
                 if let value = params["crop"] {
                     guard let crop = value as? [Any],
                           crop.count == 4 else {

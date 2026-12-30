@@ -128,8 +128,10 @@ class PdfRenderClient {
      its PowerBudgets in _budgets */
 
   /* lot 231: the key of a tile walks its full signature, the
-     rotation, the invert, the scale at a thousandth and the
-     crop: two asks of the same page share their tile */
+     rotation, the invert, the exact scale and the exact crop.
+     Rounded keys could fold two adjacent physical grids into one
+     flight and serve the wrong bitmap; toString keeps the shortest
+     round-trip representation of each double. */
   /* lot 329: the key of a tile walks its bare ask too, the
      bare pages of the editor and the annotated pages of the
      reader never share a bitmap */
@@ -140,9 +142,8 @@ class PdfRenderClient {
       bool annotations = true}) {
     final c = crop == null
         ? 'full'
-        : [for (final v in crop) v.toStringAsFixed(2)].join(',');
-    return '$path|$page|$rotation|$invert|'
-        '${(scale * 1000).round()}|$c|$annotations';
+        : [for (final v in crop) v.toString()].join(',');
+    return '$path|$page|$rotation|$invert|$scale|$c|$annotations';
   }
 
   static Future<_PdfWorkerShard?> _tryStart(int i) async {
@@ -658,7 +659,7 @@ class PdfRenderClient {
   }
 
   /* Lot 609: the native raw tile of macOS. The visible road of the
-     stage ( ADR 0017 ) asks the crop of the window at the dpi of the
+     stage ( ADR 0017 ) asks the crop of the window at the exact double
      physical scale: the ask rides the same channel door as the jpeg
      tiles of lot 598, the channel answers the bottom-up 24-bit bitmap
      of the pinned pdfium and the facade lifts it into the top-down
@@ -671,10 +672,16 @@ class PdfRenderClient {
       double scale,
       {required List<double>? crop, required bool annotations,
       String? password}) async {
+    if (crop != null && !nativeTileScaleOk(scale)) {
+      renderDebugLog('native raw refused: the exact scale is outside '
+          'the accepted range');
+      return null;
+    }
     final dpi = nativeTileDpiOf(scale);
     final r = await renderPdfPage(MacosWorkerRenderRequest(
-        path: path, page: page, dpi: dpi, annotations: annotations,
-        crop: crop, password: password));
+        path: path, page: page, dpi: dpi,
+        scale: crop == null ? null : scale,
+        annotations: annotations, crop: crop, password: password));
     if (!r.ok || r.bytes == null || r.bytes!.isEmpty) {
       renderDebugLog('native raw refused ( ${r.errorCode} ): '
           '${r.message}');
@@ -863,7 +870,7 @@ class PdfRenderClient {
     final t = await _tileQueue.run<PdfRawTile?>(pri, () async {
       /* Lot 609: on macOS the raw tiles ride the native channel door
          like the jpeg tiles of lot 598, the crop of the visible area
-         rides the ask with the dpi of the physical scale, the
+         rides the ask with the exact double physical scale, the
          channel answers the bitmap of the pinned pdfium and the
          facade lifts it into the BGRA buffer the stage paints. A
          refusal is a refusal: no shard and no in-process render walk
