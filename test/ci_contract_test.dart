@@ -4442,7 +4442,7 @@ void main() {
         expect(rendered, contains('filterQuality: FilterQuality.none'));
         expect(rendered, contains('scale: grid.dpr'));
         expect(facade, contains('v.toString()'));
-        expect(facade, contains(r'|invert|$scale|$c|$annotations'));
+        expect(facade, contains(r'|$invert|$scale|$c|$annotations'));
         expect(facade, isNot(contains('(scale * 1000).round()')));
         expect(rendered, contains('List<double>? cropPtsOf'));
         expect(rendered, contains('renderRaw(widget.path'));

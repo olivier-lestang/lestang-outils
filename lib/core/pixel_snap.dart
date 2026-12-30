@@ -130,8 +130,12 @@ class _PhysicalPixelSnapState extends State<PhysicalPixelSnap> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      _PhysicalPixelSnapRenderWidget(child: widget.child);
+  Widget build(BuildContext context) {
+    // Deliberately non-const: every scroll notification must reach
+    // updateRenderObject and mark the proxy needs paint, even when the
+    // child widget itself is identical and does not need to rebuild.
+    return _PhysicalPixelSnapRenderWidget(child: widget.child);
+  }
 }
 
 class _PhysicalPixelSnapRenderWidget extends SingleChildRenderObjectWidget {

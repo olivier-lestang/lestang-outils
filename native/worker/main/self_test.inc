@@ -342,14 +342,25 @@
                              &accepted_params) &&
         accepted_params.has_scale &&
         accepted_params.scale > 1.683333 &&
-        accepted_params.scale < 1.683334;
+        accepted_params.scale < 1.683334 &&
+        ParseRenderJobParams("{\"scale\":0.01,\"crop\":[0,0,10,10]}",
+                             &accepted_params) &&
+        accepted_params.scale == 0.01 &&
+        ParseRenderJobParams("{\"scale\":100.0,\"crop\":[0,0,10,10]}",
+                             &accepted_params) &&
+        accepted_params.scale == 100.0;
     const bool params_scale_refused =
-        !ParseRenderJobParams("{\"scale\":0.001}", &accepted_params) &&
-        !ParseRenderJobParams("{\"scale\":100.1}", &accepted_params) &&
-        !ParseRenderJobParams("{\"scale\":1e2}", &accepted_params) &&
-        !ParseRenderJobParams("{\"scale\":true}", &accepted_params) &&
+        !ParseRenderJobParams("{\"scale\":0.001,\"crop\":[0,0,10,10]}",
+                              &accepted_params) &&
+        !ParseRenderJobParams("{\"scale\":100.1,\"crop\":[0,0,10,10]}",
+                              &accepted_params) &&
+        !ParseRenderJobParams("{\"scale\":1e2,\"crop\":[0,0,10,10]}",
+                              &accepted_params) &&
+        !ParseRenderJobParams("{\"scale\":true,\"crop\":[0,0,10,10]}",
+                              &accepted_params) &&
         !ParseRenderJobParams("{\"scale\":1.5}", &accepted_params) &&
-        !ParseRenderJobParams("{\"scale\":1.5,\"scale\":2.5}",
+        !ParseRenderJobParams("{\"scale\":1.5,\"scale\":2.5,
+                              \"crop\":[0,0,10,10]}",
                               &accepted_params);
     const bool render_params_ok =
         params_defaults_ok && params_full_ok && params_order_ok &&

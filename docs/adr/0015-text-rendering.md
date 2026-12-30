@@ -100,3 +100,28 @@ text or a frame snaps at build through the shared module; what moves is
 anti-aliased by the engine, what rests is snapped; no geometry snap ever
 lives in a cache or a member. New chrome reads `pixel_snap.dart` on its
 first day, and the contract of the CI pins it.
+
+## Lot 644 amendment: the raster page origin snaps at paint time
+
+**Validation pending.** This amendment supersedes the statements above
+that say page content never snaps, for the ORIGIN of the decorated raster
+page only. PDF coordinates, the zoom scale and the marks keep their exact
+geometry.
+
+- `PhysicalPixelSnap` wraps the whole decorated page, not its margins. It
+  measures `localToGlobal(Offset.zero) * dpr` against the root `RenderView`
+  on every paint and applies one rigid correction to paint,
+  `applyPaintTransform` and `hitTest`.
+- The wrapper listens directly to both scroll controllers. Wheel, scrollbar,
+  hand and middle-button travel therefore use the same correction, including
+  while the page moves. The page may advance in whole physical pixel steps;
+  continuous subpixel travel and a one-to-one bitmap copy cannot both hold.
+- The one-physical-pixel page border keeps the first tile on the same integer
+  grid. A fractional right or bottom remainder may be clipped by the border
+  and `ClipRect`; it is never resampled to hide the mismatch.
+- Build-time chrome snapping keeps its existing role. Other moving chrome
+  keeps the anti-aliasing of the engine.
+- A fractional OPERATING-SYSTEM window origin is outside Flutter's control.
+  The capture matrix still has to cover window moves and resizes at DPR 1,
+  1.25, 1.5, 2 and 3, zooms 100 / 125 / 150 / 200 %, at rest and during
+  every pan road. No capture or build validation is claimed by this amendment.
