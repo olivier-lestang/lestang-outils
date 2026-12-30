@@ -59,7 +59,6 @@ class SidePanel extends StatelessWidget {
               height: 30, fit: BoxFit.contain),
           'pdf' => pdfIcon(),
           'pdf-pages' => const Icon(Icons.pages),
-          'search' => const Icon(Icons.search),
           'image-convert' => const Icon(Icons.image),
           'settings' => settingsIcon(),
           'info' => infoIcon(),

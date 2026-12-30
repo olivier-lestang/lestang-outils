@@ -562,8 +562,6 @@ class _LestangOutilsAppState extends State<LestangOutilsApp>
             onLanguageChanged: _changeLanguage,
             onThemeModeChanged: _changeThemeMode,
             initialThemeMode: _modeOf(_theme));
-      case 'search':
-        return SearchScreen(translator);
       case 'image-convert':
         return ImageConvertScreen(translator);
       case 'settings':

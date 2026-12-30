@@ -10,7 +10,6 @@ const cardKeys = <String>[
   'home',
   'pdf',
   'pdf-pages',
-  'search',
   'image-convert',
   'settings',
   'info',
@@ -23,7 +22,6 @@ const cardKeys = <String>[
 /// The keys of the categories of the side panel.
 const categoryKeys = <String>[
   'home',
-  'cat-internet',
   'cat-tools',
   'settings',
 ];
@@ -35,7 +33,6 @@ const categoryKeys = <String>[
 /// The cards of each category, the groups the panel walks through.
 const categoryCards = <String, List<String>>{
   'home': ['home'],
-  'cat-internet': ['search'],
   'cat-tools': ['pdf', 'pdf-pages', 'image-convert'],
   'settings': ['settings', 'info', 'licenses'],
 };
@@ -135,7 +132,6 @@ class CategorySpec {
 /// The specs of every category of the panel.
 const categorySpecs = <String, CategorySpec>{
   'home': CategorySpec('home'),
-  'cat-internet': CategorySpec('cat-internet', installable: true),
   'cat-tools': CategorySpec('cat-tools'),
   'settings': CategorySpec('settings'),
 };

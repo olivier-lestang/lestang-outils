@@ -7,7 +7,6 @@ import 'package:lestang_outils/core/card_registry.dart';
 
 void main() {
   test('the installable categories are the heavy or network ones', () {
-    expect(categorySpecs['cat-internet']!.installable, isTrue);
     expect(categorySpecs['home']!.installable, isFalse);
     expect(categorySpecs['cat-tools']!.installable, isFalse);
     expect(categorySpecs['settings']!.installable, isFalse);
@@ -19,23 +18,15 @@ void main() {
 
   test('the visible order keeps the installed ones and drops the rest', () {
     const order = categoryKeys;
-    final all = visibleCategoryOrder(order, {}, {'cat-internet'});
+    final all = visibleCategoryOrder(order, {}, {});
     expect(all, order);
-    final none = visibleCategoryOrder(order, {}, {});
-    expect(none, ['home', 'cat-tools', 'settings']);
-    /* a hidden installable category leaves the panel but stays
-       installed */
-    final hidden = visibleCategoryOrder(
-        order, {'cat-internet'}, {'cat-internet'});
-    expect(hidden.contains('cat-internet'), isFalse);
     /* the hidden always-on categories leave too */
-    final h2 = visibleCategoryOrder(order, {'cat-tools'}, {'cat-internet'});
+    final h2 = visibleCategoryOrder(order, {'cat-tools'}, {});
     expect(h2.contains('cat-tools'), isFalse);
     expect(h2.contains('settings'), isTrue);
   });
 
   test('the category of a card', () {
-    expect(categoryOfCard('search'), 'cat-internet');
     expect(categoryOfCard('pdf-pages'), 'cat-tools');
     expect(categoryOfCard('pdf'), 'cat-tools');
     expect(categoryOfCard('image-convert'), 'cat-tools');

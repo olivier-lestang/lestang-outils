@@ -71,7 +71,6 @@ import 'package:lestang_outils/shared/palette_tools.dart'
     show toolsPalette, kToolsAccentSeed;
 import 'package:lestang_outils/shared/dialogs/dialog_theme.dart';
 import 'package:lestang_outils/shared/dialogs/dialogs.dart' show showSharedConfirm, showSharedConfirm3;
-import 'package:lestang_outils/features/tools/search.dart';
 import 'package:lestang_outils/features/tools/settings.dart';
 import 'package:lestang_outils/features/tools/sources_box.dart';
 import 'package:lestang_outils/features/tools/home.dart' show HomeScreen;
