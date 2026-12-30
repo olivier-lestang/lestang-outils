@@ -42,7 +42,7 @@ List<KeyTip> assignKeyTips(List<KeyTipTab> tabs) {
   final tips = <KeyTip>[];
   for (final tab in tabs) {
     String? letter;
-    for final rune in tab.label.toLowerCase().runes {
+    for (final rune in tab.label.toLowerCase().runes) {
       if (rune < 97 || rune > 122) continue; // plain a..z only
       final l = String.fromCharCode(rune);
       if (used.add(l)) {
