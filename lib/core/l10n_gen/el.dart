@@ -669,6 +669,7 @@ const Map<String, String> l10nGenEl = {
     'pdf-sig-certified': 'Πιστοποιημένο έγγραφο',
     'pdf-sig-encrypted-warn': 'Κρυπτογραφημένο και υπογεγραμμένο: το αποκρυπτογραφημένο αντίγραφο ακυρώνει την υπογραφή',
     'pdf-save-incremental': 'Εφαρμόστηκε σταδιακή αποθήκευση (υπογεγραμμένο/πιστοποιημένο αρχείο)',
+    'pdf-redaction-refused': 'Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.',
     'perf': 'Απόδοση',
     'machine': 'Μηχάνημα',
     'machine-profile': 'Προφίλ',

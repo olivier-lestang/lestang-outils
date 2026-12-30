@@ -121,6 +121,7 @@
   "pdf-sig-certified": "Certificeret dokument",
   "pdf-sig-encrypted-warn": "Krypteret og signeret: den dekrypterede kopi ugyldiggør signaturen",
   "pdf-save-incremental": "Inkrementel gemning anvendt (signeret/certificeret fil)",
+  "pdf-redaction-refused": "Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.",
   "perf": "Ydeevne",
   "machine": "Maskine",
   "machine-profile": "Profil",

@@ -669,6 +669,7 @@ const Map<String, String> l10nGenCs = {
     'pdf-sig-certified': 'Certifikovaný dokument',
     'pdf-sig-encrypted-warn': 'Šifrované a podepsané: dešifrovaná kopie zneplatní podpis',
     'pdf-save-incremental': 'Použit progresivní uložení (podepsaný/certifikovaný soubor)',
+    'pdf-redaction-refused': 'Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.',
     'perf': 'Výkon',
     'machine': 'Stroj',
     'machine-profile': 'Profil',

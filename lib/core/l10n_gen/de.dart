@@ -669,6 +669,7 @@ const Map<String, String> l10nGenDe = {
     'pdf-sig-certified': 'Zertifiziertes Dokument',
     'pdf-sig-encrypted-warn': 'Verschlüsselt und signiert: die entschlüsselte Kopie macht die Signatur ungültig',
     'pdf-save-incremental': 'Inkrementelles Speichern angewendet (signierte/zertifizierte Datei)',
+    'pdf-redaction-refused': 'Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.',
     'perf': 'Leistung',
     'machine': 'Computer',
     'machine-profile': 'Profil',
