@@ -169,6 +169,14 @@ if ((Split-Path -Leaf $sourceCommon) -ne 'common') {
 $icuSource = Split-Path -Parent $sourceCommon
 $dataTarget = Join-Path $icuSource 'data'
 
+# a data root that walks into the dtd payload of the CLDR is the mark of
+# a source root read from the wrong folder : refuse it instead of
+# copying the release data inside the dtd tree once more
+if ($dataTarget -match 'dtd') {
+  throw ('the source root stepped into the dtd payload : ' + $dataTarget)
+}
+Write-Note ('source  ' + $icuSource)
+
 # the root of the data archive is the folder that holds misc/supplementalData.txt
 $supplemental = Find-FirstFile $dataDir 'supplementalData.txt'
 $dataPacked = Split-Path -Parent (Split-Path -Parent $supplemental)
