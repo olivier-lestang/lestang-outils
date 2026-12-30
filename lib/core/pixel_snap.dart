@@ -197,12 +197,12 @@ class RenderPhysicalPixelSnap extends RenderProxyBox {
   }
 
   @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
     return result.addWithPaintOffset(
       offset: _correction,
       position: position,
       hitTest: (result, transformedPosition) =>
-          super.hitTestChildren(result, position: transformedPosition),
+          super.hitTest(result, position: transformedPosition),
     );
   }
 }
