@@ -569,6 +569,7 @@ class _MarksOverlayState extends State<MarksOverlay> {
     /* lot 298: the grab handles answer first, the plain drag of
        the body moves the mark. Lot 340: the rotation handle
        answers before the eight of the resize */
+    final x = _px(d.localPosition), y = _py(d.localPosition);
     final h = _handleHit(d.localPosition);
     if (h == 8) {
       _rotating = true;
@@ -583,9 +584,27 @@ class _MarksOverlayState extends State<MarksOverlay> {
       widget.onGestureStart();
       return;
     }
+    /* The click lands on a mark other than the selected one:
+       select it and drag it in the same gesture, instead of
+       moving the previously selected mark. */
+    var hit = -1;
+    for (var i = widget.marks.length - 1; i >= 0; i--) {
+      if (widget.marks[i].hits(x, y)) {
+        hit = i;
+        break;
+      }
+    }
+    if (hit >= 0 && hit != widget.selected) {
+      widget.onSelect(hit);
+      _moving = true;
+      _mx = x;
+      _my = y;
+      widget.onGestureStart();
+      return;
+    }
     _moving = true;
-    _mx = _px(d.localPosition);
-    _my = _py(d.localPosition);
+    _mx = x;
+    _my = y;
     widget.onGestureStart();
   }
 
