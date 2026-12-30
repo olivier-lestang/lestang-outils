@@ -527,6 +527,9 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
   void runCommand(String command) {
     pdfViewLog('runCommand $command');
     pdfViewLog('runCommand $command');
+    if (!isEditorCommand(command)) {
+      pdfViewLog('runCommand unknown id: $command');
+    }
     /* lot 472: the /P of the /Encrypt and the certification of the
        document refuse HERE, before any state changes: the button
        stays visible but answers its reason, the way the readers of

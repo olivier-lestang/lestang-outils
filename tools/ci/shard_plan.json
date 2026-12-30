@@ -59,7 +59,8 @@
     "dialog_style_test.dart",
     "power_battery_test.dart",
     "pdf_server_toast_test.dart",
-    "shared_progress_dialog_test.dart"
+    "shared_progress_dialog_test.dart",
+    "editor_commands_test.dart"
   ],
   "4": [
     "misc_lots_test.dart",
