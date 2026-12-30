@@ -41,6 +41,12 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
+# a native tool that writes on stderr ( pkgdata does when a mode is
+# unavailable ) must not stop the script before it tries the next one
+if (Get-Variable PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
+  $PSNativeCommandUseErrorActionPreference = $false
+}
+
 $release = 'release-' + $IcuVersion
 $baseUrl = 'https://github.com/unicode-org/icu/releases/download/' + $release
 
@@ -196,8 +202,10 @@ $modes = @(
   @('dat', 'icudt79l')
 )
 foreach ($mode in $modes) {
-  Write-Note ('pkgdata -m ' + $mode[0] + ' -p ' + $mode[1])
-  & $pkgdata -m $mode[0] -c -p $mode[1] -s $list.DirectoryName -d $packDir $list.FullName
+  $modeName = $mode[0]
+  $modePackage = $mode[1]
+  Write-Note ('pkgdata -m ' + $modeName + ' -p ' + $modePackage)
+  & $pkgdata -m $modeName -c -p $modePackage -s $list.DirectoryName -d $packDir $list.FullName
   $packaged = Get-ChildItem -Path $packDir -File -Recurse -Include 'icudt79*.dll', 'icudt79*.dat' -ErrorAction SilentlyContinue |
     Select-Object -First 1
   if ($packaged) { break }
