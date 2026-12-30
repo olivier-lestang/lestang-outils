@@ -1,0 +1,251 @@
+<#
+  Lot 637 : builds the vendored ICU of the i18n core.
+
+  The runner formats every number, date, time and currency through ICU
+  ( native/i18n/icu_wrapper.cpp ). The clone carries no ICU of its own :
+  this script fetches the pinned release once, builds the data with the
+  filter of native/i18n/icu-data-filter.json, and assembles the tree
+  that windows/runner/CMakeLists.txt looks for :
+
+      native/i18n/vendor/icu/include/unicode   the headers
+      native/i18n/vendor/icu/lib/*.lib         the import libraries
+      native/i18n/vendor/icu/bin/icuuc79.dll   the libraries
+      native/i18n/vendor/icu/bin/icuin79.dll
+      native/i18n/vendor/icu/bin/icudt79.dll   the filtered data
+                                               ( or icudt79l.dat )
+
+  Run it once from the clone, then commit the vendor folder :
+
+      powershell -ExecutionPolicy Bypass -File tools/build_icu_vendor.ps1
+      git add native/i18n/vendor
+      git commit -m "Lot 637 : vendore ICU 79.1 filtre"
+      git push
+
+  Prerequisites : the Build Tools of Visual Studio ( the build of the
+  app already needs them ) and a Python 3 on the PATH, which the ICU
+  data build tool runs on :
+
+      winget install Python.Python.3.13
+
+  The downloads and the intermediate files stay in
+  %LOCALAPPDATA%\lestang-outils\icu-cache ( about 1 Go, reused by the
+  next run, dropped by -CleanCache ).
+#>
+
+[CmdletBinding()]
+param(
+  [string] $IcuVersion = '79.1',
+  [switch] $CleanCache
+)
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+$release = 'release-' + $IcuVersion
+$baseUrl = 'https://github.com/unicode-org/icu/releases/download/' + $release
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$vendor = Join-Path $repoRoot 'native/i18n/vendor/icu'
+$filter = Join-Path $repoRoot 'native/i18n/icu-data-filter.json'
+$cache = Join-Path $env:LOCALAPPDATA 'lestang-outils/icu-cache'
+
+function Write-Step([string] $message) {
+  Write-Host ''
+  Write-Host ('== ' + $message) -ForegroundColor Cyan
+}
+
+function Write-Note([string] $message) {
+  Write-Host ('   ' + $message)
+}
+
+function Find-FirstDirectory([string] $root, [string] $leaf) {
+  $hit = Get-ChildItem -Path $root -Directory -Recurse -Filter $leaf -ErrorAction SilentlyContinue |
+    Sort-Object { $_.FullName.Length } -Descending |
+    Select-Object -First 1
+  if (-not $hit) { throw ('the tree under ' + $root + ' carries no ' + $leaf + ' folder') }
+  return $hit.FullName
+}
+
+function Find-FirstFile([string] $root, [string] $leaf) {
+  $hit = Get-ChildItem -Path $root -File -Recurse -Filter $leaf -ErrorAction SilentlyContinue |
+    Sort-Object { $_.FullName.Length } -Descending |
+    Select-Object -First 1
+  if (-not $hit) { throw ('the tree under ' + $root + ' carries no ' + $leaf) }
+  return $hit.FullName
+}
+
+# --- the guards ----------------------------------------------------
+
+if (-not (Test-Path $filter)) {
+  throw ('the filter of the data is missing : ' + $filter)
+}
+
+$python = Get-Command python -ErrorAction SilentlyContinue
+if (-not $python) {
+  throw 'no python on the PATH : winget install Python.Python.3.13'
+}
+
+if (-not (Get-Command link -ErrorAction SilentlyContinue)) {
+  Write-Note 'link.exe is off the PATH : run from a Developer PowerShell if pkgdata fails'
+}
+
+if ($CleanCache -and (Test-Path $cache)) {
+  Remove-Item $cache -Recurse -Force
+}
+New-Item -ItemType Directory -Force -Path $cache | Out-Null
+
+# --- 1. the three archives of the pinned release -------------------
+
+Write-Step ('fetching ICU ' + $IcuVersion)
+
+$assets = [ordered]@{
+  sources = 'icu4c-' + $IcuVersion + '-sources.zip'
+  data = 'icu4c-' + $IcuVersion + '-data.zip'
+  binaries = 'icu4c-' + $IcuVersion + '-Win64-MSVC2026.zip'
+}
+
+$zips = @{}
+foreach ($key in $assets.Keys) {
+  $name = $assets[$key]
+  $zip = Join-Path $cache $name
+  $zips[$key] = $zip
+  if (Test-Path $zip) {
+    Write-Note ('cached   ' + $name)
+    continue
+  }
+  Write-Note ('download ' + $name)
+  Invoke-WebRequest -Uri ($baseUrl + '/' + $name) -OutFile $zip -UseBasicParsing
+}
+
+# --- 2. unpack and merge the data sources --------------------------
+
+Write-Step 'unpacking'
+
+$srcDir = Join-Path $cache 'sources'
+$dataDir = Join-Path $cache 'data'
+$binDir = Join-Path $cache 'binaries'
+
+$pairs = @(
+  @($zips['sources'], $srcDir),
+  @($zips['data'], $dataDir),
+  @($zips['binaries'], $binDir)
+)
+foreach ($pair in $pairs) {
+  if (Test-Path $pair[1]) { continue }
+  New-Item -ItemType Directory -Force -Path $pair[1] | Out-Null
+  Expand-Archive -Path $pair[0] -DestinationPath $pair[1] -Force
+}
+
+Write-Step 'merging the data sources'
+
+$sourceCommon = Find-FirstDirectory $srcDir 'common'
+$icuSource = Split-Path -Parent $sourceCommon
+$dataTarget = Join-Path $icuSource 'data'
+$dataPacked = Split-Path -Parent (Find-FirstDirectory $dataDir 'locales')
+
+if (-not (Test-Path $dataTarget)) {
+  New-Item -ItemType Directory -Force -Path $dataTarget | Out-Null
+}
+if ($dataPacked -ne $dataTarget) {
+  Write-Note ($dataPacked + '  ->  ' + $dataTarget)
+  Copy-Item (Join-Path $dataPacked '*') $dataTarget -Recurse -Force
+}
+
+# --- 3. the data build tool, driven by the filter ------------------
+
+Write-Step 'building the filtered data'
+
+$pythonRoot = Split-Path -Parent (Find-FirstDirectory $srcDir 'icutools')
+$genrb = Find-FirstFile $binDir 'genrb.exe'
+$toolDir = Split-Path -Parent $genrb
+$pkgdata = Find-FirstFile $toolDir 'pkgdata.exe'
+
+$workDir = Join-Path $cache 'build'
+$outDir = Join-Path $workDir 'out'
+$tmpDir = Join-Path $workDir 'tmp'
+Remove-Item $workDir -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+
+Write-Note ('tools   ' + $toolDir)
+Write-Note ('sources ' + $dataTarget)
+
+$env:PYTHONPATH = $pythonRoot
+& python -m icutools.databuilder --mode windows-exec --src_dir $dataTarget --filter_file $filter --out_dir $outDir --tmp_dir $tmpDir --tool_dir $toolDir --verbose
+if ($LASTEXITCODE -ne 0) {
+  throw 'the ICU data build tool failed, see the output above'
+}
+
+# --- 4. package the data -------------------------------------------
+
+Write-Step 'packaging the icudt'
+
+$list = Get-ChildItem -Path $tmpDir, $outDir -File -Recurse -Filter 'icudata.lst' -ErrorAction SilentlyContinue |
+  Sort-Object LastWriteTime -Descending |
+  Select-Object -First 1
+if (-not $list) {
+  throw 'the data build left no icudata.lst, pkgdata cannot pack it'
+}
+
+$packDir = Join-Path $workDir 'pack'
+New-Item -ItemType Directory -Force -Path $packDir | Out-Null
+
+$packaged = $null
+$modes = @(
+  @('dll', 'icudt79'),
+  @('dat', 'icudt79l')
+)
+foreach ($mode in $modes) {
+  Write-Note ('pkgdata -m ' + $mode[0] + ' -p ' + $mode[1])
+  & $pkgdata -m $mode[0] -c -p $mode[1] -s $list.DirectoryName -d $packDir $list.FullName
+  $packaged = Get-ChildItem -Path $packDir -File -Recurse -Include 'icudt79*.dll', 'icudt79*.dat' -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+  if ($packaged) { break }
+}
+if (-not $packaged) {
+  throw 'pkgdata produced no icudt : open a Developer PowerShell ( link.exe on the PATH ) and run again'
+}
+Write-Note ('packaged ' + $packaged.Name + '  (' + [math]::Round($packaged.Length / 1MB, 1) + ' Mo)')
+
+# --- 5. the vendor tree of the runner ------------------------------
+
+Write-Step 'assembling the vendor tree'
+
+Remove-Item $vendor -Recurse -Force -ErrorAction SilentlyContinue
+$vInclude = Join-Path $vendor 'include'
+$vLib = Join-Path $vendor 'lib'
+$vBin = Join-Path $vendor 'bin'
+New-Item -ItemType Directory -Force -Path $vInclude | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $vInclude 'unicode') | Out-Null
+New-Item -ItemType Directory -Force -Path $vLib | Out-Null
+New-Item -ItemType Directory -Force -Path $vBin | Out-Null
+
+Copy-Item (Join-Path $icuSource 'common/unicode/*') (Join-Path $vInclude 'unicode') -Recurse -Force
+Copy-Item (Join-Path $icuSource 'i18n/unicode/*') (Join-Path $vInclude 'unicode') -Recurse -Force
+
+$libFile = Find-FirstFile $binDir 'icuuc*.lib'
+Copy-Item (Join-Path (Split-Path -Parent $libFile) '*.lib') $vLib -Force
+
+$dlls = Get-ChildItem -Path $binDir -File -Recurse -Filter 'icu*79*.dll' -ErrorAction SilentlyContinue
+if ($dlls) {
+  Copy-Item $dlls.FullName $vBin -Force
+}
+
+Copy-Item $packaged.FullName $vBin -Force
+if ($packaged.Extension -eq '.dat') {
+  # a plain .dat answers through u_setDataDirectory, the official DLL
+  # of the release would win the load and carry the unfiltered data
+  Get-ChildItem -Path $vBin -File -Filter 'icudt*.dll' | Remove-Item -Force
+}
+
+# --- 6. report -----------------------------------------------------
+
+$total = (Get-ChildItem $vendor -Recurse -File | Measure-Object -Property Length -Sum).Sum
+Write-Step ('done : ' + [math]::Round($total / 1MB, 1) + ' Mo under native/i18n/vendor/icu')
+Get-ChildItem $vBin -File | Select-Object Name, @{ n = 'Mo'; e = { [math]::Round($_.Length / 1MB, 2) } } | Format-Table -AutoSize
+
+Write-Host ''
+Write-Host 'next :'
+Write-Host '   git add native/i18n/vendor'
+Write-Host '   git commit -m "Lot 637 : vendore ICU 79.1 filtre"'
+Write-Host '   git push'
