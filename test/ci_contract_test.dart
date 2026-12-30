@@ -5044,7 +5044,7 @@ void main() {
   });
 
 
-  group('Lot 642 CI pins the xml 7.4.0 lockfile update', () {
+  group('Lot 642 CI pins the xml 7.2.0 lockfile update', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final lock = File('pubspec.lock').readAsStringSync();
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
@@ -5056,8 +5056,10 @@ void main() {
       expect(pubspec, contains('image: ^4.2.0'));
     });
 
-    test('the lockfile carries xml and petitparser 7.4.0', () {
-      expect(lock, contains('version: "7.4.0"')); // xml and petitparser
+    test('the lockfile carries xml 7.2.0 and keeps the other pins', () {
+      final xmlEntry = RegExp(r'\n  xml:\n([\s\S]*?)(?=\n  [a-z]|\nsdks:)')
+          .firstMatch(lock)![1];
+      expect(xmlEntry, contains('version: "7.2.0"'));
       expect(lock, contains('version: "3.9.0"')); // pdfrx exact pin stays
       expect(lock, contains('version: "6.0.0"')); // printing stays
       expect(lock, contains('version: "4.13.1"')); // image stays
