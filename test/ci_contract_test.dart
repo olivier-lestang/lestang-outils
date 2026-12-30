@@ -5154,6 +5154,7 @@ void main() {
     test('the page origin, paint and hit test share one correction', () {
       expect(snap, contains('class PhysicalPixelSnap'));
       expect(snap, contains('localToGlobal(Offset.zero)'));
+      expect(snap, contains('Deliberately non-const'));
       expect(snap, contains('context.paintChild(child!, offset + _correction);'));
       expect(snap, contains('transform.translate(_correction.dx, _correction.dy, 0.0);'));
       expect(snap, contains('position: position - _correction'));
@@ -5176,6 +5177,7 @@ void main() {
       expect(core, contains('if (parsed.has_scale && !parsed.has_crop) return false;'));
       expect(apple, contains('FPDF_RenderPageBitmapWithMatrix'));
       expect(apple, contains('static_cast<float>(-start_x)'));
+      expect(selfTest, contains('params_scale_ok'));
       expect(selfTest, contains('params_scale_refused'));
       expect(appDelegate, contains('scale: 0'));
       expect(appDelegate, contains('scale: 150.0 / 72.0'));
