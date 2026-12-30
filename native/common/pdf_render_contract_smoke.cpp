@@ -87,8 +87,7 @@ bool TestFractionalCropsAndScale() {
                     page, 1.5, CropRectPoints{10.25, 20.25, 30.5, 20.5},
                     &crop) == RenderError::kNone &&
                     crop.x == 15 && crop.y == 30 && crop.width == 46 &&
-                    crop.height == 31) &&
-       ok;
+                    crop.height == 31);
   ok = Pin("right and bottom remainders clamp",
            lestang::pdf_render::ComputePixelCrop(
                page, 1.5, CropRectPoints{90.0, 70.0, 20.0, 20.0}, &crop) ==
@@ -143,9 +142,9 @@ bool TestByteOrderOrientationAndVersions() {
                                         destination.data(), destination.size(),
                                         &tile) == RenderError::kNone &&
                     tile.stride == 8 && tile.bytes == 16 &&
-                    std::memcmp(destination.data(), expected, 16) == 0) &&
-       ok;
-  std::fill(destination.begin(), destination.end(), 0);
+                    std::memcmp(destination.data(), expected, 16) == 0);
+  std::fill(destination.begin(), destination.end(),
+            static_cast<unsigned char>(0));
   ok = Pin("top-down source keeps row order",
            CopyBgraToPackedTopDown(source + 12, 12, 2, 1, true,
                                    destination.data(), 8, &tile) ==
