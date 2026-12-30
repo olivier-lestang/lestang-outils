@@ -157,16 +157,16 @@ bool TestByteOrderOrientationAndVersions() {
                                    &tile) == RenderError::kStrideMismatch) &&
        ok;
   ok = Pin("identical PDFium versions align",
-           lestang::pdf_render::PdfiumVersionsAlign("chromium/8230",
-                                                     "chromium/8230")) &&
+           lestang::pdf_render::PdfiumVersionsAlign("chromium/8244",
+                                                     "chromium/8244")) &&
        ok;
   ok = Pin("different PDFium versions refuse parity",
-           !lestang::pdf_render::PdfiumVersionsAlign("chromium/8230",
+           !lestang::pdf_render::PdfiumVersionsAlign("chromium/8244",
                                                       "chromium/9999")) &&
        ok;
   ok = Pin("missing PDFium version refuses parity",
            !lestang::pdf_render::PdfiumVersionsAlign(nullptr,
-                                                      "chromium/8230")) &&
+                                                      "chromium/8244")) &&
        ok;
   return ok;
 }

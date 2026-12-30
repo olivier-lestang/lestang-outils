@@ -134,8 +134,8 @@ fi
 # is content-pinned by sha256: a different archive fails the run instead of
 # riding silently. The digest is pinned from the physical runner evidence;
 # the first wired run prints the computed digest in its install log.
-pdfium_archive_url='https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F8230/pdfium-mac-arm64.tgz'
-pdfium_archive_sha256='ff40366e606f1e8fc60a1bc263794f386ec6ce0c891f714d87f2e7c38e324110'
+pdfium_archive_url='https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F8244/pdfium-mac-arm64.tgz'
+pdfium_archive_sha256='507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7'
 install_pdfium() {
   local app="$1" log="$2"
   local service="$app/Contents/XPCServices/DocumentsXPC.xpc"

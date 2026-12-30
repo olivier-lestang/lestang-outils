@@ -23,10 +23,11 @@ constexpr double kMinExactScale = 0.01;
 constexpr double kMaxExactScale = 100.0;
 constexpr int kPdfiumBitmapBgra = 4;
 
-// The macOS package is content-pinned separately. Other backends must
-// report their actual PDFium version and compare it explicitly before a
-// parity claim; a package name alone is not version evidence.
-constexpr const char* kMacOsPdfiumVersion = "chromium/8230";
+// Every desktop backend pins chromium/8244. The macOS archive is
+// content-pinned in tools/ci/test_macos_xpc.sh. Windows and Linux receive
+// the same release through pdfium_dart 0.4.6 / pdfium_flutter 0.4.5 in
+// pubspec.lock. A parity claim still requires rendered-pixel evidence.
+constexpr const char* kPortablePdfiumVersion = "chromium/8244";
 
 enum class RenderError {
   kNone,

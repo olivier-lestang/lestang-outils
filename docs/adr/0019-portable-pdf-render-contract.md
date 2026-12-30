@@ -2,10 +2,11 @@
 
 ## Status
 
-Accepted for the lot 645 implementation. The portable contract smoke and
-the native macOS BGRA crop route are wired for CI. Windows and Linux
-production migration, cross-OS pixel parity and visual A/B captures remain
-pending until their own commits and checks land.
+Accepted for the lot 645 implementation. The portable contract smoke, the
+native macOS BGRA crop route and the chromium/8244 package alignment are
+wired for CI. Windows and Linux production migration, cross-OS pixel parity
+and visual A/B captures remain pending until their own commits and checks
+land.
 
 ## Context
 
@@ -36,8 +37,11 @@ work. Uniforming the routes by adding more Dart is explicitly rejected.
 5. PDFium may render into an external packed BGRA buffer through
    `FPDFBitmap_CreateEx`. A source surface with padding or bottom-up rows
    is copied by the portable helper when direct rendering is not possible.
-6. PDFium versions are compared explicitly. A parity claim requires actual
-   version evidence from every backend, not similar package names.
+6. Every desktop backend pins PDFium chromium/8244. The macOS archive SHA-256
+   is `507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7`.
+   Windows and Linux use the same release through `pdfium_dart` 0.4.6 and
+   `pdfium_flutter` 0.4.5 in the lock file. Version equality alone is not a
+   pixel-parity claim.
 7. XPC/PowerBox/App Sandbox on macOS, Landlock/seccomp on Linux and the
    Windows sandbox remain thin adapters around this portable core.
 

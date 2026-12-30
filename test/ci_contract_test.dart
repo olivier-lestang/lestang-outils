@@ -3265,7 +3265,7 @@ void main() {
 
   group('Lot 594', () {
     /* Lot 594: the documents role gains its real render handler. The
-       pinned precompiled pdfium of the chromium/8230 release rides in
+       pinned precompiled pdfium of the chromium/8244 release rides in
        Contents/Frameworks of the documents service, content-pinned by
        sha256, and the supervised helper renders page one of a committed
        real PDF beneath the per-job limits. This closes the last explicit
@@ -3315,7 +3315,11 @@ void main() {
 
     test('the script pins the archive and proves the real PDF', () {
       expect(script, contains('pdfium-mac-arm64.tgz'));
-      expect(script, contains('chromium%2F8230'));
+      expect(script, contains('chromium%2F8244'));
+      expect(
+          script,
+          contains(
+              '507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7'));
       expect(script, contains('pdfium_archive_sha256'));
       expect(script, contains('RUN_XPC_PDF_RENDER'));
       expect(script, contains('XPC_PDF_RENDER_PROBE_OK'));
@@ -5211,6 +5215,28 @@ void main() {
         .readAsStringSync();
     final rendered = File('lib/pdf_editor/ui/viewer/rendered_page.dart')
         .readAsStringSync();
+    final script = File('tools/ci/test_macos_xpc.sh').readAsStringSync();
+    final lock = File('pubspec.lock').readAsStringSync();
+    final smoke = File('native/common/pdf_render_contract_smoke.cpp')
+        .readAsStringSync();
+
+    test('every desktop backend pins the same PDFium release', () {
+      expect(contract, contains('kPortablePdfiumVersion = "chromium/8244"'));
+      expect(script, contains('chromium%2F8244'));
+      expect(
+          script,
+          contains(
+              '507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7'));
+      expect(
+          RegExp(r'pdfium_dart:[\s\S]*?version: "0\.4\.6"')
+              .hasMatch(lock),
+          isTrue);
+      expect(
+          RegExp(r'pdfium_flutter:[\s\S]*?version: "0\.4\.5"')
+              .hasMatch(lock),
+          isTrue);
+      expect(smoke, contains('PdfiumVersionsAlign("chromium/8244"'));
+    });
 
     test('the C++ producer writes packed top-down BGRA and its sidecar', () {
       expect(contract, contains('constexpr int kBytesPerPixel = 4;'));
