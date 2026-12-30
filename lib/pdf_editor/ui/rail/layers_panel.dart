@@ -113,7 +113,7 @@ class LayersPanel extends StatelessWidget {
                           children: [
                             SizedBox(
                               width: 24,
-                              child: Text('$#{index + 1}',
+                              child: Text('#${index + 1}',
                                   style: TextStyle(color: p.muted)),
                             ),
                             Icon(
