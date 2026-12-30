@@ -625,6 +625,16 @@ jobs:
           fi
           cat resource-limits.txt
           exit $rc
+      - name: Compile and run the portable PDF render contract smoke
+        run: |
+          g++ -std=c++17 -O1 -Wall -Wextra \
+            native/common/pdf_render_contract_smoke.cpp \
+            -o pdf_render_contract_smoke > pdf-render-contract.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            timeout 60 ./pdf_render_contract_smoke >> pdf-render-contract.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat pdf-render-contract.txt
+          exit $rc
       - name: Compile and run the portable native worker self-test
         run: |
           g++ -std=c++17 -O1 -Wall -Wextra \
@@ -1200,6 +1210,18 @@ jobs:
               timeout 60 ./resource_limits_san >> resource-limits-san.txt 2>&1 && rc=0 || rc=$?
           fi
           cat resource-limits-san.txt
+          exit $rc
+      - name: Compile and run the PDF render contract smoke with sanitizers
+        run: |
+          g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -Wall -Wextra \
+            native/common/pdf_render_contract_smoke.cpp \
+            -o pdf_render_contract_san > pdf-render-contract-san.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              timeout 60 ./pdf_render_contract_san >> pdf-render-contract-san.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat pdf-render-contract-san.txt
           exit $rc
       - name: Compile and run the sanitizer suite
         run: |
@@ -2142,6 +2164,16 @@ jobs:
           if errorlevel 1 exit /b 1
           type resource-limits-msvc.txt
           type resource-limits-msvc.txt >> native-msvc.txt
+      - name: Compile and run the portable PDF render contract smoke with MSVC
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
+            native\common\pdf_render_contract_smoke.cpp /Fe:pdf_render_contract_smoke.exe > pdf-render-contract-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          pdf_render_contract_smoke.exe >> pdf-render-contract-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type pdf-render-contract-msvc.txt
+          type pdf-render-contract-msvc.txt >> native-msvc.txt
       # lot 447: the same profile on a Windows kernel, the machine shape
       # the 4.8 Mo/s of the lot 435 was measured on
       - name: Compile and run the profile of the crypt core with MSVC
@@ -3056,6 +3088,16 @@ jobs:
           fi
           cat resource-limits-clang.txt
           exit $rc
+      - name: Compile and run the portable PDF render contract smoke with clang
+        run: |
+          clang++ -std=c++17 -O1 -Wall -Wextra \
+            native/common/pdf_render_contract_smoke.cpp \
+            -o pdf_render_contract_smoke > pdf-render-contract-clang.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ./pdf_render_contract_smoke >> pdf-render-contract-clang.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat pdf-render-contract-clang.txt
+          exit $rc
       - name: Compile and run the native worker contract smoke with clang
         run: |
           clang++ -std=c++17 -O1 -Wall -Wextra \
@@ -3591,6 +3633,7 @@ jobs:
           git add ci-tail-windows-build.txt
           git commit -q -m "windows-build tail of run $env:GITHUB_RUN_ID"
           git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
+
 
 
 
