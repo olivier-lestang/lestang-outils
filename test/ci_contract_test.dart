@@ -5181,7 +5181,7 @@ void main() {
       expect(selfTest, contains('params_scale_refused'));
       expect(appDelegate, contains('scale: 0'));
       expect(appDelegate, contains('scale: 150.0 / 72.0'));
-      expect(adr, contains('**Validation pending.**'));
+      expect(adr, contains('**CI validated; captures pending.**'));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
