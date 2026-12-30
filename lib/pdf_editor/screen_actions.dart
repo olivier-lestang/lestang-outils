@@ -524,7 +524,7 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
   }
 
   @override
-  void runCommand(String command, {int? uid, String? name}) {
+  void runCommand(String command, [int? uid, String? name]) {
     pdfViewLog('runCommand $command');
     pdfViewLog('runCommand $command');
     if (!isEditorCommand(command)) {
