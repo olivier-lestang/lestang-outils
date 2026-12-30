@@ -258,7 +258,9 @@ foreach ($mode in $modes) {
   $modeName = $mode[0]
   $modePackage = $mode[1]
   Write-Note ('pkgdata -m ' + $modeName + ' -p ' + $modePackage)
-  & $pkgdata -m $modeName -C $comment -p $modePackage -s $list.DirectoryName -d $packDir $list.FullName
+  # the list names its entries relative to the folder of the compiled
+  # data, never to its own folder
+  & $pkgdata -m $modeName -C $comment -p $modePackage -s $outDir -d $packDir $list.FullName
   $packaged = Get-ChildItem -Path $packDir -File -Recurse -Include 'icudt79*.dll', 'icudt79*.dat' -ErrorAction SilentlyContinue |
     Select-Object -First 1
   if ($packaged) { break }
