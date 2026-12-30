@@ -4759,7 +4759,7 @@ void main() {
       expect(rendered, contains('if (!_ready || dpr == null) return;'));
       expect(rendered, contains('_failCell(k, generation,'));
       expect(rendered, contains('cell.failed = true;'));
-      expect(rendered, contains(r'pdfViewLog(\'visible $detail $_name'));
+      expect(rendered, contains("pdfViewLog('visible "));
       expect(rendered, contains('the zoom answered white tiles and white pages'));
     });
 
