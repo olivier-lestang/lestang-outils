@@ -3,14 +3,15 @@
    walks them where the page printed them: every word rides a
    transparent text at the scale of the page, the selection of
    the reader sweeps the words of the page itself and the copy
-   answers the text at its place. Lot 401: the layer rides ABOVE
-   the marks overlay behind a gate that claims the boxes of the
-   words alone: the stack of the page stops at the first child
-   that claims, the translucent gestures of the marks would
-   starve a layer riding below, the blank of the page and the
-   boxes of the marks keep answering the marks overlay. Lot 507:
-   a realigned word rides its affine quad and the gate claims the
-   polygon, not the corners of its bounding rectangle.
+   answers the text at its place. Lot 401 + lot 635: the layer
+   rides BELOW the marks overlay. In the plain select tool the
+   overlay claims only real marks and their handles, so the gate
+   of this layer claims the boxes of the words alone and a blank
+   click reaches the text. An armed tool or the inline editor
+   ignores the layer. Lot 507: a realigned word rides its affine
+   quad and the gate claims the polygon, not the corners of its
+   bounding rectangle. Lot 635: a redacted word leaves the
+   SelectionArea entirely.
     */
 
 import 'package:flutter/material.dart';
@@ -27,6 +28,22 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
         ocrLayerStrings,
         ocrQuadContainsPadded;
 
+/// The OCR words that no redaction box touches. The test uses the
+/// word bounding box, including an inclined quad: a partially covered
+/// word is removed as a whole, never copied in part.
+List<PageOcrWord> ocrWordsOutsideRedactions(
+    List<PageOcrWord> words, List<Rect> redactions) {
+  if (words.isEmpty || redactions.isEmpty) return words;
+  return [
+    for (final w in words)
+      if (!redactions.any((r) =>
+          r.width > 0 &&
+          r.height > 0 &&
+          Rect.fromLTWH(w.x, w.y, w.w, w.h).overlaps(r)))
+        w,
+  ];
+}
+
 /// The invisible selectable words of one page.
 class OcrTextLayer extends StatelessWidget {
   const OcrTextLayer({
@@ -35,6 +52,7 @@ class OcrTextLayer extends StatelessWidget {
     required this.pdfW,
     required this.pdfH,
     this.marks = const [],
+    this.redactions = const [],
     this.onSelectionChanged,
   });
 
@@ -52,16 +70,22 @@ class OcrTextLayer extends StatelessWidget {
   /// objects before it sweeps their text.
   final List<Rect> marks;
 
+  /// Lot 635: the opaque redaction boxes of the page, in points.
+  /// A word touched by one leaves the SelectionArea entirely: the
+  /// copied text can never recover what the black box hides.
+  final List<Rect> redactions;
+
   /// Lot 401: the content the reader swept over the words of the
   /// page, the tests of the layer walk it.
   final ValueChanged<SelectedContent?>? onSelectionChanged;
 
   @override
   Widget build(BuildContext context) {
-    if (words.isEmpty) return const SizedBox.shrink();
+    final visibleWords = ocrWordsOutsideRedactions(words, redactions);
+    if (visibleWords.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(builder: (context, c) {
-      final placed =
-          ocrLayerPositions(words, c.maxWidth, c.maxHeight, pdfW, pdfH);
+      final placed = ocrLayerPositions(
+          visibleWords, c.maxWidth, c.maxHeight, pdfW, pdfH);
       if (placed.isEmpty) return const SizedBox.shrink();
       final sx = c.maxWidth / pdfW;
       final sy = c.maxHeight / pdfH;
@@ -121,9 +145,9 @@ class OcrTextLayer extends StatelessWidget {
         );
       }
 
-      /* lot 401: the gate claims the boxes of the words, the
-         boxes of the marks ( padded for their grab handles )
-         answer the marks overlay riding below */
+      /* lot 401 + lot 635: the gate claims the boxes of the
+         words, the boxes of the marks ( padded for their grab
+         handles ) keep answering the overlay riding above */
       return _WordHitGate(
         rects: [
           for (final p in ordered)
@@ -156,14 +180,12 @@ class OcrTextLayer extends StatelessWidget {
   }
 }
 
-/* Lot 401: the stack of the page stops at the first child that
-   claims the hit: the translucent detector of the marks overlay
-   claims the whole page, a layer riding under it never sees the
-   pointer. The gate rides above the marks but answers the child
-   only inside a box of a word that no mark covers: the drag that
-   starts on a word sweeps the text, the blank and the marks keep
-   answering the marks overlay. Lot 507: an inclined word answers
-   inside its quad alone. */
+/* Lot 401 + lot 635: the gate answers the child only inside a
+   box of a word that no mark covers. The select overlay rides
+   above and claims only real marks and handles, so the drag that
+   starts on a word sweeps the text while the marks keep their
+   pointer. An armed tool ignores this layer. Lot 507: an inclined
+   word answers inside its quad alone. */
 class _WordHitGate extends SingleChildRenderObjectWidget {
   const _WordHitGate({
     required this.rects,

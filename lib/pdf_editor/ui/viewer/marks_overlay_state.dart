@@ -129,7 +129,13 @@ class _MarksOverlayState extends State<MarksOverlay> {
         onHover: _onHover,
         onExit: (_) => _clearHover(),
         child: GestureDetector(
-          behavior: HitTestBehavior.translucent,
+          /* lot 635: the plain select tool lets a blank click fall
+             through to the OCR words below; the painter claims only
+             the marks and their handles. Every other tool keeps the
+             full-page claim of the drawing surface. */
+          behavior: widget.tool == 'select' && !widget.textEditing
+              ? HitTestBehavior.deferToChild
+              : HitTestBehavior.translucent,
           /* lot 298: the gestures sleep while the inline editor of
              a text box holds the caret, a click anywhere commits */
           onPanStart: widget.textEditing
@@ -168,6 +174,8 @@ class _MarksOverlayState extends State<MarksOverlay> {
                 sx: _sx,
                 sy: _sy,
                 skipImages: true,
+                selectOnly:
+                    widget.tool == 'select' && !widget.textEditing,
               ),
               child: const SizedBox.expand(),
             ),
