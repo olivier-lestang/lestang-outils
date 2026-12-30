@@ -139,7 +139,7 @@ class LayersPanel extends StatelessWidget {
                                 mark.visible
                                     ? Icons.visibility_outlined
                                     : Icons.visibility_off_outlined,
-                                size: 18,
+                                size: 16,
                                 color: mark.locked ? p.muted : p.ink),
                               tooltip: t(mark.visible
                                   ? 'pdf-layers-hide'
@@ -153,7 +153,7 @@ class LayersPanel extends StatelessWidget {
                                 mark.locked
                                     ? Icons.lock_outline
                                     : Icons.lock_open_outlined,
-                                size: 18,
+                                size: 16,
                                 color: mark.locked ? p.accent : p.ink),
                               tooltip: t(mark.locked
                                   ? 'pdf-thread-unlock'
