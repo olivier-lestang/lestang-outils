@@ -5218,8 +5218,8 @@ void main() {
       expect(contract, contains('CopyBgraToPackedTopDown'));
       expect(apple, contains('FPDFBitmap_CreateEx'));
       expect(apple, contains('WriteBgraSidecar'));
-      expect(apple, contains('\"format\":\"bgra8888\"'));
-      expect(apple, contains('\"orientation\":\"top-down\"'));
+      expect(apple, contains(r'\"format\":\"bgra8888\"'));
+      expect(apple, contains(r'\"orientation\":\"top-down\"'));
       expect(apple, contains('buffer == bgra_pixels.data()'));
     });
 
