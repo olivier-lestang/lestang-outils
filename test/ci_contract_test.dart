@@ -5022,6 +5022,19 @@ void main() {
       expect(pubspec, contains('pdfrx: 3.9.0'));
     });
 
+    test('the lockfile carries the updated versions and keeps the pins', () {
+      expect(lock, contains('version: "3.9.5"')); // sqlite3
+      expect(lock, contains('version: "2.1.7"')); // path_provider
+      expect(lock, contains('version: "1.7.0"')); // http
+      expect(lock, contains('version: "0.4.2"')); // screen_retriever
+      expect(lock, contains('version: "0.7.2"')); // window_manager
+      expect(lock, contains('version: "3.14.0"')); // pdf
+      expect(lock, contains('version: "2.6.0"')); // flutter_svg
+      expect(lock, contains('version: "4.13.1"')); // image stays
+      expect(lock, contains('version: "6.0.0"')); // printing
+      expect(lock, contains('version: "3.9.0"')); // pdfrx exact pin
+    });
+
     test('the CI graph and the lot ceiling stay intact', () {
       expect(ci, contains('311-641'));
       expect(ci, isNot(contains('311-640')));
