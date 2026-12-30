@@ -96,7 +96,7 @@ import 'package:lestang_outils/pdf_editor/ocr/ocr_text.dart'
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart'
     show inspectPdfRealignPagesTask, readDocMdp, readPageOrigins,
         readPageRotations, readSignaturesRaw, realignDirectJpegTask,
-        replacePdfPagesWithJpegTask,
+        replacePdfPagesWithJpegTask, pdfJpegSize,
         saveRewriteTask, stampAnnotsSaveTask, stampSaveInfoTask;
 
 import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart'
@@ -104,7 +104,7 @@ import 'package:lestang_outils/pdf_editor/model/pdf_permissions.dart'
 import 'package:lestang_outils/pdf_editor/model/save_policy.dart'
     show savePolicyOf;
 import 'package:lestang_outils/pdf_editor/model/signature_status.dart'
-    show sigStatusOf;
+    show sigStatusOf, needsIncrementalSave;
 import 'package:lestang_outils/pdf_format/pdf_fonts.dart'
     show PdfFontException, PdfTtfFont, PdfTextEncoder, pdfCp1252;
 import 'package:lestang_outils/pdf_format/pdf_annots.dart'

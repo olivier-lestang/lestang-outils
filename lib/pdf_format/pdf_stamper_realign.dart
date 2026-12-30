@@ -632,6 +632,10 @@ List<int>? _jpegSize(Uint8List bytes) {
   return <int>[probe[0], probe[1]];
 }
 
+/// The pixel size of a JPEG, public so the editor can name the
+/// replacement dimensions before the task validates them.
+List<int>? pdfJpegSize(Uint8List bytes) => _jpegSize(bytes);
+
 Uint8List replacePdfPagesWithJpeg(
     Uint8List src, List<PdfPageJpegReplacement> replacements) {
   if (replacements.isEmpty) return src;

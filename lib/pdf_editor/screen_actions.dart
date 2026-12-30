@@ -917,8 +917,37 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
       }
       return;
     }
+    final redacting = _hasRedactionMarks(d);
+    if (redacting && policy.incremental) {
+      /* Lot 635: a signed or certified source keeps its incremental
+         road, but a redaction needs a COMPLETE rewrite. Refuse it
+         instead of silently leaving the original text recoverable. */
+      if (mounted) {
+        await showSharedMessage(
+          context,
+          widget.translator,
+          title: widget.translator('pdf-save-failed'),
+          message: widget.translator('pdf-redaction-refused'),
+        );
+      }
+      return;
+    }
     final base = d.name;
-    final annotated = await _annotatedBytes(d);
+    Uint8List? annotated;
+    try {
+      annotated = await _bytesForMarks(d);
+    } catch (e) {
+      pdfViewLog('v2 redacted save failed: $e');
+      if (mounted) {
+        await showSharedMessage(
+          context,
+          widget.translator,
+          title: widget.translator('pdf-save-failed'),
+          message: '${widget.translator('pdf-save-failed-text')}\n\n$e',
+        );
+      }
+      return;
+    }
     /* lot 303: a save without marks copies the ORIGINAL bytes, a
        file a producer left broken would carry its broken page
        types into the copy ( pdfium readers, Chrome, Edge, would
@@ -938,7 +967,9 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
        INCREMENTAL save here ( append-only, /Prev, the second /ID
        regenerates ): the signature of the original never breaks */
     final dateTz = pdfAnnotDateTz(DateTime.now());
-    final incremental = policy.incremental;
+    /* Lot 635: a redaction never takes the append-only road, even
+       when the ordinary policy would ask for one. */
+    final incremental = redacting ? false : policy.incremental;
     final saved = incremental
         ? await compute(stampSaveInfoTask, (bytes, dateTz))
         : await compute(saveRewriteTask, (bytes, dateTz));

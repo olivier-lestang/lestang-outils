@@ -26,7 +26,7 @@ abstract class _PdfEditorScreenView extends _PdfEditorScreenActions {
       var path = d.path;
       var opened = false;
       if (d.marks.count > 0) {
-        final annotated = await _annotatedBytes(d);
+        final annotated = await _bytesForMarks(d);
         if (annotated != null) {
           path = '${Directory.systemTemp.path}/lestang-v2-print-'
               '${DateTime.now().millisecondsSinceEpoch}.pdf';
@@ -528,8 +528,34 @@ abstract class _PdfEditorScreenView extends _PdfEditorScreenActions {
       }
       return;
     }
+    final redacting = _hasRedactionMarks(d);
+    if (redacting && policy.incremental) {
+      if (mounted) {
+        await showSharedMessage(
+          context,
+          widget.translator,
+          title: widget.translator('pdf-save-failed'),
+          message: widget.translator('pdf-redaction-refused'),
+        );
+      }
+      return;
+    }
     final t = widget.translator;
-    final annotated = await _annotatedBytes(d);
+    Uint8List? annotated;
+    try {
+      annotated = await _bytesForMarks(d);
+    } catch (e) {
+      pdfViewLog('v2 redacted export failed: $e');
+      if (mounted) {
+        await showSharedMessage(
+          context,
+          widget.translator,
+          title: widget.translator('pdf-save-failed'),
+          message: '${widget.translator('pdf-save-failed-text')}\n\n$e',
+        );
+      }
+      return;
+    }
     var bytes = annotated ?? await File(d.path).readAsBytes();
     /* lot 300: the save compresses the whole file the way Foxit
        and PDF-XChange do: the objects inside object streams, the
@@ -546,7 +572,7 @@ abstract class _PdfEditorScreenView extends _PdfEditorScreenActions {
        file only accepts the INCREMENTAL save here too, the
        signature rides the annotated copy unbroken */
     final dateTz = pdfAnnotDateTz(DateTime.now());
-    final incremental = policy.incremental;
+    final incremental = redacting ? false : policy.incremental;
     bytes = incremental
         ? await compute(stampSaveInfoTask, (bytes, dateTz))
         : await compute(saveRewriteTask, (bytes, dateTz));
