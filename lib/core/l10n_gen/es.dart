@@ -669,6 +669,7 @@ const Map<String, String> l10nGenEs = {
     'pdf-sig-certified': 'Documento certificado',
     'pdf-sig-encrypted-warn': 'Cifrado y firmado: la copia descifrada invalida la firma',
     'pdf-save-incremental': 'Guardado incremental aplicado (archivo firmado/certificado)',
+    'pdf-redaction-refused': 'Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.',
     'perf': 'Rendimiento',
     'machine': 'Máquina',
     'machine-profile': 'Perfil',

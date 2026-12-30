@@ -121,6 +121,7 @@
   "pdf-sig-certified": "Sertifioitu asiakirja",
   "pdf-sig-encrypted-warn": "Salattu ja allekirjoitettu: purettu kopio mitätöi allekirjoituksen",
   "pdf-save-incremental": "Inkrementaalinen tallennus käytössä (allekirjoitettu/sertifioitu tiedosto)",
+  "pdf-redaction-refused": "Redaction requires a complete rewrite. Signed, certified or password protected documents are refused.",
   "perf": "Suorituskyky",
   "machine": "Kone",
   "machine-profile": "Profieli",
