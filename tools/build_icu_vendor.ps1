@@ -11,9 +11,8 @@
       native/i18n/vendor/icu/lib/*.lib         the import libraries
       native/i18n/vendor/icu/bin/icuuc79.dll   the libraries
       native/i18n/vendor/icu/bin/icuin79.dll
-      native/i18n/vendor/icu/bin/icudt79.dll   the filtered data
-                                               ( or icudt79l.dat )
-
+      native/i18n/vendor/icu/bin/icudt79l.dat  the filtered data, the
+                                               name ICU opens
   Run it once from the clone, then commit the vendor folder :
 
       powershell -ExecutionPolicy Bypass -File tools/build_icu_vendor.ps1
@@ -265,70 +264,6 @@ if (-not $list) {
 }
 
 $packDir = Join-Path $workDir 'pack'
-New-Item -ItemType Directory -Force -Path $packDir | Out-Null
-
-# pkgdata knows the modes files, dll, common and static: common writes
-# the icudt79l.dat that u_setDataDirectory finds, dll wraps the same
-# data in icudt79.dll and needs link.exe on the PATH
-$packaged = $null
-$comment = 'Lestang Outils i18n core, ICU ' + $IcuVersion + ' filtered'
-$modes = @(
-  @('dll', 'icudt79'),
-  @('common', 'icudt79l')
-)
-foreach ($mode in $modes) {
-  $modeName = $mode[0]
-  $modePackage = $mode[1]
-  Write-Note ('pkgdata -m ' + $modeName + ' -p ' + $modePackage)
-  # the list names its entries relative to the folder of the compiled
-  # data, never to its own folder
-  & $pkgdata -m $modeName -C $comment -p $modePackage -s $outDir -d $packDir $list.FullName
-  $packaged = Get-ChildItem -Path $packDir -File -Recurse -Include 'icudt79*.dll', 'icudt79*.dat' -ErrorAction SilentlyContinue |
-    Select-Object -First 1
-  if ($packaged) { break }
-}
-if (-not $packaged) {
-  throw 'pkgdata produced no icudt, neither the dll nor the common dat'
-}
-Write-Note ('packaged ' + $packaged.Name + '  (' + [math]::Round($packaged.Length / 1MB, 1) + ' Mo)')
-
-# --- 5. the vendor tree of the runner ------------------------------
-
-Write-Step 'assembling the vendor tree'
-
-Remove-Item $vendor -Recurse -Force -ErrorAction SilentlyContinue
-$vInclude = Join-Path $vendor 'include'
-$vLib = Join-Path $vendor 'lib'
-$vBin = Join-Path $vendor 'bin'
-New-Item -ItemType Directory -Force -Path $vInclude | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $vInclude 'unicode') | Out-Null
-New-Item -ItemType Directory -Force -Path $vLib | Out-Null
-New-Item -ItemType Directory -Force -Path $vBin | Out-Null
-
-Copy-Item (Join-Path $icuSource 'common/unicode/*') (Join-Path $vInclude 'unicode') -Recurse -Force
-Copy-Item (Join-Path $icuSource 'i18n/unicode/*') (Join-Path $vInclude 'unicode') -Recurse -Force
-
-$libFile = Find-FirstFile $binDir 'icuuc*.lib'
-Copy-Item (Join-Path (Split-Path -Parent $libFile) '*.lib') $vLib -Force
-
-# FindICU of CMake looks for icuuc.lib and icuin.lib without the
-# version digits, while the release names its import libraries
-# icuuc79.lib and icuin79.lib: the vendor keeps both spellings, the
-# import library stays bound to the icuuc79.dll it describes.
-Get-ChildItem -Path $vLib -File -Filter 'icu*.lib' | ForEach-Object {
-  $alias = $_.Name -replace '^(icu[a-z]+)\d+(d?)\.lib$', '$1$2.lib'
-  if ($alias -ne $_.Name) {
-    $target = Join-Path $vLib $alias
-    if (-not (Test-Path $target)) {
-      Copy-Item $_.FullName $target -Force
-    }
-  }
-}
-if (-not (Test-Path (Join-Path $vLib 'icuuc.lib'))) {
-  throw 'the vendor holds no icuuc.lib, FindICU of CMake cannot bind the release import library'
-}
-
-$packDir = Join-Path $workDir 'pack'
 Remove-Item $packDir -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $packDir | Out-Null
 
@@ -354,7 +289,6 @@ if ($built.Name -ne $datName) {
   Move-Item $built.FullName $datPath -Force
 }
 Write-Note ('packaged ' + $datName + '  (' + [math]::Round((Get-Item $datPath).Length / 1MB, 1) + ' Mo)')
-
 
 # --- 5. the vendor tree of the runner ------------------------------
 
