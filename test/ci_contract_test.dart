@@ -5297,6 +5297,8 @@ void main() {
       expect(core, contains('MakeRenderMatrix'));
       expect(core, contains('DisplayPageSize'));
       expect(core, contains('FPDF_RenderPageBitmapWithMatrix'));
+      expect(core, contains('const PdfiumRectF clipping'));
+      expect(core, contains('&matrix, &clipping'));
       expect(core, contains('kPdfiumBitmapBgra'));
       expect(core, contains('buffer != result->pixels.data()'));
       expect(core, contains('ValidateTileBuffer'));
@@ -5321,6 +5323,7 @@ void main() {
       expect(pdfiumSmoke, contains('kInvalidScale'));
       expect(pdfiumSmoke, contains('kTileBudget'));
       expect(pdfiumSmoke, contains('fnv1a='));
+      expect(pdfiumSmoke, contains('PIXEL rotation='));
       expect(coreSmoke, contains('rotation one maps clockwise'));
       expect(coreSmoke, contains('a missing PDFium library'));
     });

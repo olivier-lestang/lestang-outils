@@ -146,6 +146,11 @@ bool TestRotations(LestangPdfRenderContext* context, const std::string& input,
     for (int quadrant = 0; quadrant < 4; ++quadrant) {
       const auto actual = PixelAt(bytes, info, xs[quadrant], ys[quadrant]);
       const auto expected_color = colors[expected[rotation][quadrant]];
+      std::printf(
+          "PIXEL rotation=%d quadrant=%d bgra=%u,%u,%u,%u expected=%u,%u,%u,%u\n",
+          rotation, quadrant, actual[0], actual[1], actual[2], actual[3],
+          expected_color[0], expected_color[1], expected_color[2],
+          expected_color[3]);
       std::snprintf(name, sizeof(name), "rotation %d quadrant %d and BGRA order",
                     rotation, quadrant);
       ok = Pin(name, actual == expected_color) && ok;

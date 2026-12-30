@@ -33,6 +33,13 @@ struct PdfiumMatrixF {
   float f;
 };
 
+struct PdfiumRectF {
+  float left;
+  float top;
+  float right;
+  float bottom;
+};
+
 struct PdfiumApi {
   void (LESTANG_PDFIUM_CALL* init_library)();
   void (LESTANG_PDFIUM_CALL* destroy_library)();
@@ -48,7 +55,7 @@ struct PdfiumApi {
   void* (LESTANG_PDFIUM_CALL* bitmap_buffer)(void*);
   int (LESTANG_PDFIUM_CALL* bitmap_stride)(void*);
   void (LESTANG_PDFIUM_CALL* render_page_bitmap_with_matrix)(
-      void*, void*, const PdfiumMatrixF*, void*, int);
+      void*, void*, const PdfiumMatrixF*, const PdfiumRectF*, int);
   void (LESTANG_PDFIUM_CALL* close_page)(void*);
   void (LESTANG_PDFIUM_CALL* close_document)(void*);
   void (LESTANG_PDFIUM_CALL* bitmap_destroy)(void*);
@@ -327,7 +334,13 @@ class PdfiumCore {
     const PdfiumMatrixF matrix{
         result->matrix.a, result->matrix.b, result->matrix.c,
         result->matrix.d, result->matrix.e, result->matrix.f};
-    api_.render_page_bitmap_with_matrix(bitmap, page, &matrix, nullptr,
+    // PDFium clips in device coordinates. Its own matrix-rendering tests
+    // pass the destination rectangle explicitly; the matrix keeps the crop
+    // origin and this rectangle keeps the exact tile extent.
+    const PdfiumRectF clipping{
+        0.0f, 0.0f, static_cast<float>(result->descriptor.width),
+        static_cast<float>(result->descriptor.height)};
+    api_.render_page_bitmap_with_matrix(bitmap, page, &matrix, &clipping,
                                         request.annotations ? 1 : 0);
     const void* buffer = api_.bitmap_buffer(bitmap);
     const int stride = api_.bitmap_stride(bitmap);
