@@ -117,6 +117,15 @@ Compressed PDF, PDF/A, JPEG series at the chosen DPI, annotated
 copy and printing with page selection; on Android, the destinations
 go through the system share sheet.
 
+## Layer attributes
+
+The layers panel can rename a layer, hide it and lock it. The display
+name travels in a private /LLayer dictionary, while visibility and
+lock use the standard /F bits of the annotation. The store lands each
+attribute change as one undo step, and a locked layer refuses the
+other edits. The /Annots array keeps the drawing order; the tests pin
+the name/flag round trip and that order.
+
 ## The structure
 
 - `screen.dart`: the window and its states; two parts
