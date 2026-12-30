@@ -986,4 +986,7 @@ const Map<String, String> l10nGenEs = {
     'pdf-layers-empty': 'No annotation on this page. Select a mark to reorder it.',
     'pdf-layers-reorder': 'Reorder layers',
     'pdf-layers-layer': 'Layer',
+    'pdf-layers-rename': 'Rename layer',
+    'pdf-layers-hide': 'Hide layer',
+    'pdf-layers-show': 'Show layer',
 };
