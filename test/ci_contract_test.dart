@@ -4310,7 +4310,7 @@ void main() {
         expect(snap, contains('class PhysicalPixelSnap'));
         expect(snap, contains('localToGlobal(Offset.zero)'));
         expect(snap, contains('void applyPaintTransform'));
-        expect(snap, contains('bool hitTestChildren('));
+        expect(snap, contains('bool hitTest('));
         expect(viewer, contains('_pagePixelSeat('));
         expect(viewer, contains('Border _pageBorder(BuildContext context)'));
         expect(viewer, contains('width: hairlineOf(dprOf(context))'));

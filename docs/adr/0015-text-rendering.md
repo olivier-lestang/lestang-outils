@@ -111,7 +111,7 @@ geometry.
 - `PhysicalPixelSnap` wraps the whole decorated page, not its margins. It
   measures `localToGlobal(Offset.zero) * dpr` against the root `RenderView`
   on every paint and applies one rigid correction to paint,
-  `applyPaintTransform` and `hitTestChildren`.
+  `applyPaintTransform` and `hitTest`.
 - The wrapper listens directly to both scroll controllers. Wheel, scrollbar,
   hand and middle-button travel therefore use the same correction, including
   while the page moves. The page may advance in whole physical pixel steps;
