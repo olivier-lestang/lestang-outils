@@ -271,11 +271,11 @@ class _PdfEditorScreenStateImpl extends _PdfEditorScreenView {
           _notifySelection();
         },
         onLayerRename: (uid, name) =>
-            _runLayerAttribute('layer:rename', uid, name: name),
+            runCommand('layer:rename', uid: uid, name: name),
         onLayerToggleVisibility: (uid) =>
-            _runLayerAttribute('layer:visibility', uid),
+            runCommand('layer:visibility', uid: uid),
         onLayerToggleLock: (uid) =>
-            _runLayerAttribute('layer:lock', uid),
+            runCommand('layer:lock', uid: uid),
         outlineRows: _outline,
         onOutlineGo: goToPage,
         /* lot 320: a comment row walks the stage to its page and

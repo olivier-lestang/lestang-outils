@@ -524,7 +524,7 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
   }
 
   @override
-  void runCommand(String command) {
+  void runCommand(String command, {int? uid, String? name}) {
     pdfViewLog('runCommand $command');
     pdfViewLog('runCommand $command');
     if (!isEditorCommand(command)) {
@@ -792,6 +792,26 @@ abstract class _PdfEditorScreenActions extends _PdfEditorScreenState {
         }
         _notifyMarks();
         _notifySelection();
+        break;
+      }
+      case 'layer:rename':
+      case 'layer:visibility':
+      case 'layer:lock': {
+        final d = _doc;
+        if (d == null) break;
+        if (command == 'layer:rename' && name == null) {
+          pdfViewLog('layer rename refused: no name');
+          break;
+        }
+        final targetUid = uid ??
+            (d.marks.selected >= 0
+                ? d.marks.marks[d.marks.selected].uid
+                : -1);
+        if (targetUid < 0) {
+          pdfViewLog('layer attribute refused: no selected mark');
+          break;
+        }
+        _runLayerAttribute(command, targetUid, name: name);
         break;
       }
       default:
