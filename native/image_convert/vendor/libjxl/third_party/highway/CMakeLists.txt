@@ -22,11 +22,10 @@ if(POLICY CMP0083)
   cmake_policy(SET CMP0083 NEW)
 endif()
 
-# Workaround for 3.19 raising error 'IMPORTED_LOCATION not set for imported
-# target "GTest::gtest_main"'.
-if(POLICY CMP0111)
-  cmake_policy(SET CMP0111 OLD)
-endif()
+# Local patch (lestang-outils): CMP0111 OLD workaround removed.
+# HWY_ENABLE_TESTS is OFF via libjxl third_party/CMakeLists.txt, so the
+# GTest::gtest_main workaround is unused and only triggers a CMake deprecation
+# warning. Re-apply after vendored highway updates.
 
 # Starting with GCC-13, we want to make sure to remove gnu extension (ie.
 # explicit -std=c++17 instead of implicit `gnu++17`)
