@@ -13,6 +13,7 @@
       native/i18n/vendor/icu/bin/icuin79.dll
       native/i18n/vendor/icu/bin/icudt79l.dat  the filtered data, the
                                                name ICU opens
+
   Run it once from the clone, then commit the vendor folder :
 
       powershell -ExecutionPolicy Bypass -File tools/build_icu_vendor.ps1
