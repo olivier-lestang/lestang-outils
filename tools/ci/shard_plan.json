@@ -60,7 +60,9 @@
     "power_battery_test.dart",
     "pdf_server_toast_test.dart",
     "shared_progress_dialog_test.dart",
-    "editor_commands_test.dart"
+    "editor_commands_test.dart",
+    "layer_order_test.dart",
+    "ribbon_keytips_test.dart"
   ],
   "4": [
     "misc_lots_test.dart",
