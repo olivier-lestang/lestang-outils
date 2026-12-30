@@ -57,6 +57,9 @@ class PdfEditorShell extends StatelessWidget {
     this.layerMarks = const <PdfMarkModel>[],
     this.selectedLayerUid,
     this.onSelectLayer,
+    this.onLayerRename,
+    this.onLayerToggleVisibility,
+    this.onLayerToggleLock,
     required this.onDragWindow,
     this.onOpenTools,
     this.thumbOf,
@@ -115,6 +118,9 @@ class PdfEditorShell extends StatelessWidget {
   final List<PdfMarkModel> layerMarks;
   final int? selectedLayerUid;
   final ValueChanged<int>? onSelectLayer;
+  final void Function(int uid, String name)? onLayerRename;
+  final ValueChanged<int>? onLayerToggleVisibility;
+  final ValueChanged<int>? onLayerToggleLock;
 
   /// The flattened outline of the active document ( lot 290 ),
   /// null when the screen has none.
@@ -471,6 +477,18 @@ class PdfEditorShell extends StatelessWidget {
         marks: layerMarks,
         selectedUid: selectedLayerUid,
         onSelect: onSelectLayer ?? (_) {},
+        onRename: (uid, name) {
+          final cb = onLayerRename;
+          if (cb != null) cb(uid, name);
+        },
+        onToggleVisibility: (uid) {
+          final cb = onLayerToggleVisibility;
+          if (cb != null) cb(uid);
+        },
+        onToggleLock: (uid) {
+          final cb = onLayerToggleLock;
+          if (cb != null) cb(uid);
+        },
         onMove: (move) {
           final command = switch (move) {
             LayerMove.front => 'layer:front',
