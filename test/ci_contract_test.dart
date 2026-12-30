@@ -5015,14 +5015,14 @@ void main() {
 
     test('pubspec constraints stay unchanged, the pdfrx and printing pins hold', () {
       expect(pubspec, contains('sqlite3: ^3.0.0'));
-      expect(pubspec, contains('http: ^1.2.0');
+      expect(pubspec, contains('http: ^1.2.0'));
       expect(pubspec, contains('pdf: ^3.10.0'));
       expect(pubspec, contains('image: ^4.2.0'));
       expect(pubspec, contains('printing: ^6.0.0'));
       expect(pubspec, contains('pdfrx: 3.9.0'));
     });
 
-    test('the CI graph and the lot ceiling stay intact', () => {
+    test('the CI graph and the lot ceiling stay intact', () {
       expect(ci, contains('311-641'));
       expect(ci, isNot(contains('311-640')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
