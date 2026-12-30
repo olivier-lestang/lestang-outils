@@ -123,6 +123,12 @@ class _MarksOverlayState extends State<MarksOverlay> {
           : 1;
       _w = constraints.maxWidth;
       return MouseRegion(
+        /* lot 638: in the plain select tool the overlay must not
+           block the OCR SelectionArea riding below it. A non-opaque
+           region keeps its own hover while the hit test continues
+           to the words; the mark painter and the blocked word boxes
+           still give the marks their priority. */
+        opaque: widget.tool != 'select' || widget.textEditing,
         /* lot 450: under the hand tool the page never answers
            with its own cursor, the open hand of the viewer wins */
         cursor: widget.tool == 'hand' ? MouseCursor.defer : _cursor,
