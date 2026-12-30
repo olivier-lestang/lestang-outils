@@ -155,8 +155,8 @@ endif()
 # Lot 637: the i18n core formats through ICU. The two libraries it
 # links and the data it reads ride beside the exe, the loader of the
 # runner finds them there like the onnxruntime.dll above. The data
-# is the single icudt79l.dat of native/i18n/icu-data-filter.json, the
-# name u_setDataDirectory opens, built
+# is icudt79.dll, the data DLL that icuuc79.dll imports at load
+# time, built from the filtered tree of native/i18n/icu-data-filter.json
 # once by tools/build_icu_vendor.ps1; a clone without the vendor
 # folder skips these rules and lib/core/native_i18n.dart then
 # answers isSupported false instead of formatting on the defaults
@@ -172,6 +172,7 @@ if(EXISTS "${LESTANG_ICU_BIN_DIR}")
       COMPONENT Runtime)
   endif()
   file(GLOB LESTANG_ICU_DATA
+    "${LESTANG_ICU_BIN_DIR}/icudt??.dll"
     "${LESTANG_ICU_BIN_DIR}/icudt??l.dat")
   if(LESTANG_ICU_DATA)
     install(FILES ${LESTANG_ICU_DATA}

@@ -11,8 +11,7 @@
       native/i18n/vendor/icu/lib/*.lib         the import libraries
       native/i18n/vendor/icu/bin/icuuc79.dll   the libraries
       native/i18n/vendor/icu/bin/icuin79.dll
-      native/i18n/vendor/icu/bin/icudt79l.dat  the filtered data, the
-                                               name ICU opens
+      native/i18n/vendor/icu/bin/icudt79.dll   the filtered data
 
   Run it once from the clone, then commit the vendor folder :
 
@@ -268,28 +267,62 @@ $packDir = Join-Path $workDir 'pack'
 Remove-Item $packDir -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $packDir | Out-Null
 
-# pkgdata knows the modes files, dll, common and static. common writes
-# the plain icudt79l.dat and asks no linker ; the name matters, ICU
-# opens <data dir>/<U_ICUDATA_NAME>.dat and that macro spells icudt79l
-# on the little-endian ASCII platforms, while the dll drops the l
-$datName = 'icudt79l.dat'
+# pkgdata knows the modes files, dll, common and static. The dll mode
+# is the one the shipped library needs: the released icuuc79.dll
+# imports its common data from icudt79.dll ( the icudt79_dat entry of
+# its import table ), so a bundle that carries the library without
+# that DLL never reaches main, whatever u_setDataDirectory is told.
+# A plain .dat only serves an icuuc built with the file packaging,
+# which the release does not ship. The dll built below carries the
+# filtered tree: the filter keeps its size and the loader finds its
+# import.
+$dataDll = 'icudt79.dll'
+$package = 'icudt79'
 $comment = 'Lestang Outils i18n core, ICU ' + $IcuVersion + ', filtered'
-Write-Note 'pkgdata -m common -p icudt79l'
-& $pkgdata -m common -C $comment -p icudt79l -s $outDir -d $packDir $list.FullName
-if ($LASTEXITCODE -ne 0) {
-  throw 'pkgdata failed on the common mode, see the output above'
+
+# pkgdata calls the linker of the Visual Studio toolset, and the PATH
+# of this shell carries it only inside a developer prompt. vswhere
+# names the latest install with the C++ tools, the glob of the two
+# Program Files roots answers when vswhere is missing.
+function Find-MsvcBin {
+  $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+  if (Test-Path $vswhere) {
+    $hit = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC/Tools/MSVC/*/bin/Hostx64/x64/link.exe' |
+      Select-Object -First 1
+    if ($hit -and (Test-Path $hit)) { return (Split-Path -Parent $hit) }
+  }
+  foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+    if (-not $root) { continue }
+    $pattern = Join-Path $root 'Microsoft Visual Studio/*/*/VC/Tools/MSVC/*/bin/Hostx64/x64'
+    $hit = Get-ChildItem -Path $pattern -Directory -ErrorAction SilentlyContinue |
+      Where-Object { Test-Path (Join-Path $_.FullName 'link.exe') } |
+      Sort-Object FullName -Descending |
+      Select-Object -First 1
+    if ($hit) { return $hit.FullName }
+  }
+  return $null
 }
 
-$built = Get-ChildItem -Path $packDir -File -Filter '*.dat' | Sort-Object Length -Descending | Select-Object -First 1
-if (-not $built) {
-  throw 'pkgdata wrote no .dat into the pack folder'
+$msvcBin = Find-MsvcBin
+if (-not $msvcBin) {
+  throw 'no Visual Studio C++ toolset: the dll mode of pkgdata needs the link.exe of the Build Tools'
 }
-$datPath = Join-Path $packDir $datName
-if ($built.Name -ne $datName) {
-  Write-Note ('renamed  ' + $built.Name + ' -> ' + $datName)
-  Move-Item $built.FullName $datPath -Force
+Write-Note ('linker   ' + $msvcBin)
+$env:PATH = $msvcBin + ';' + $env:PATH
+
+Write-Note ('pkgdata -m dll -p ' + $package)
+& $pkgdata -m dll -C $comment -p $package -s $outDir -d $packDir $list.FullName
+$dataPath = Join-Path $packDir $dataDll
+
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $dataPath)) {
+  # the release carries its own icudt79.dll: the application then
+  # starts with the full data of the release, 30 Mo instead of the
+  # filtered tree. A loud warning, never a silent fallback.
+  $release = Find-FirstFile $binDir $dataDll
+  Copy-Item $release $dataPath -Force
+  Write-Warning ('the filtered dll failed, the vendor carries the data of the release : ' + [math]::Round((Get-Item $dataPath).Length / 1MB, 1) + ' Mo')
 }
-Write-Note ('packaged ' + $datName + '  (' + [math]::Round((Get-Item $datPath).Length / 1MB, 1) + ' Mo)')
+Write-Note ('packaged ' + $dataDll + '  (' + [math]::Round((Get-Item $dataPath).Length / 1MB, 1) + ' Mo)')
 
 # --- 5. the vendor tree of the runner ------------------------------
 
@@ -327,18 +360,18 @@ if (-not (Test-Path (Join-Path $vLib 'icuuc.lib'))) {
   throw 'the vendor holds no icuuc.lib, FindICU of CMake cannot bind the release import library'
 }
 
-# only the two libraries the runner links ride beside the exe, with the
-# data file ; the other DLLs of the release ( icuio, icutu, icuinfo )
-# have no caller here
+# the two libraries the runner links and the data DLL they import
+# ride beside the exe ; the other DLLs of the release ( icuio, icutu,
+# icuinfo ) have no caller here
 $dlls = Get-ChildItem -Path $binDir -File -Recurse -Filter 'icu*79.dll' |
   Where-Object { $_.Name -match '^(icuuc|icuin)79\.dll$' }
 if (-not $dlls) {
   throw 'the release carries neither icuuc79.dll nor icuin79.dll'
 }
 Copy-Item $dlls.FullName $vBin -Force
-Copy-Item $datPath (Join-Path $vBin $datName) -Force
+Copy-Item $dataPath (Join-Path $vBin $dataDll) -Force
 
-foreach ($shipped in @('icuuc79.dll', 'icuin79.dll', $datName)) {
+foreach ($shipped in @('icuuc79.dll', 'icuin79.dll', $dataDll)) {
   if (-not (Test-Path (Join-Path $vBin $shipped))) {
     throw ('the vendor tree misses ' + $shipped)
   }
