@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -174,9 +175,12 @@ bool TestByteOrderOrientationAndVersions() {
 }  // namespace
 
 int main() {
-  const bool ok = TestDescriptorAndBuffer() &&
-                  TestFractionalCropsAndScale() &&
-                  TestByteOrderOrientationAndVersions();
+  // Run every group even after a failure: one red pin must not hide the
+  // diagnostics of the other portable contracts.
+  const bool descriptors = TestDescriptorAndBuffer();
+  const bool crops = TestFractionalCropsAndScale();
+  const bool bytes = TestByteOrderOrientationAndVersions();
+  const bool ok = descriptors && crops && bytes;
   std::printf("%s pdf_render_contract_smoke\n", ok ? "OK" : "NOT OK");
   return ok ? 0 : 1;
 }
