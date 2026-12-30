@@ -54,13 +54,13 @@ class LayersPanel extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               _command(Icons.vertical_align_top, 'pdf-layers-front',
-                  LayerMove.front, selectedMark != null, p),
+                  LayerMove.front, selectedMark != null && !selectedMark.locked, p),
               _command(Icons.arrow_upward, 'pdf-layers-forward',
-                  LayerMove.forward, selectedMark != null, p),
+                  LayerMove.forward, selectedMark != null && !selectedMark.locked, p),
               _command(Icons.arrow_downward, 'pdf-layers-backward',
-                  LayerMove.backward, selectedMark != null, p),
+                  LayerMove.backward, selectedMark != null && !selectedMark.locked, p),
               _command(Icons.vertical_align_bottom, 'pdf-layers-back',
-                  LayerMove.back, selectedMark != null, p),
+                  LayerMove.back, selectedMark != null && !selectedMark.locked, p),
               Tooltip(
                 message: t('pdf-layers-rename'),
                 child: IconButton(
