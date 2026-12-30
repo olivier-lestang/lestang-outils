@@ -1,7 +1,7 @@
 /* Lot 635: the interactive phase of the PDF editor. The suite walks
    the pure hit decisions, the redaction filter of the OCR selection
    layer and the wiring of the secure save road. The pull request CI
-   runs this file in shard 3 of the plan. */
+   runs this file in shard 3 of the plan; the integration fixes stay covered here. */
 import 'dart:io';
 import 'dart:typed_data';
 
