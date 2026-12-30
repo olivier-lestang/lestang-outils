@@ -14,5 +14,6 @@
     "ulayout": "exclude",
     "unames": "exclude",
     "zone_tree": "exclude"
-  }
+  },
+  "resourceFilters": []
 }

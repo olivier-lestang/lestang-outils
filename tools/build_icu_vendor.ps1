@@ -80,6 +80,17 @@ function Find-FirstFile([string] $root, [string] $leaf) {
   return $hit.FullName
 }
 
+# a hard link costs no space when the volume allows it, a plain copy
+# answers otherwise
+function Link-Or-Copy([string] $source, [string] $target) {
+  if (Test-Path $target) { return }
+  try {
+    New-Item -ItemType HardLink -Path $target -Target $source -ErrorAction Stop | Out-Null
+  } catch {
+    Copy-Item $source $target -Force
+  }
+}
+
 # --- the guards ----------------------------------------------------
 
 if (-not (Test-Path $filter)) {
@@ -147,10 +158,20 @@ foreach ($pair in $pairs) {
 
 Write-Step 'merging the data sources'
 
-$sourceCommon = Find-FirstDirectory $srcDir 'common'
+# the root of the sources is the one that holds common/unicode/utypes.h :
+# the tree carries other folders named common, deep in the CLDR dtd
+# payload, and the deepest match is the wrong one
+$utypes = Find-FirstFile $srcDir 'utypes.h'
+$sourceCommon = Split-Path -Parent (Split-Path -Parent $utypes)
+if ((Split-Path -Leaf $sourceCommon) -ne 'common') {
+  throw ('the sources carry no common/unicode/utypes.h, the probe stopped on ' + $utypes)
+}
 $icuSource = Split-Path -Parent $sourceCommon
 $dataTarget = Join-Path $icuSource 'data'
-$dataPacked = Split-Path -Parent (Find-FirstDirectory $dataDir 'locales')
+
+# the root of the data archive is the folder that holds misc/supplementalData.txt
+$supplemental = Find-FirstFile $dataDir 'supplementalData.txt'
+$dataPacked = Split-Path -Parent (Split-Path -Parent $supplemental)
 
 if (-not (Test-Path $dataTarget)) {
   New-Item -ItemType Directory -Force -Path $dataTarget | Out-Null
@@ -158,6 +179,11 @@ if (-not (Test-Path $dataTarget)) {
 if ($dataPacked -ne $dataTarget) {
   Write-Note ($dataPacked + '  ->  ' + $dataTarget)
   Copy-Item (Join-Path $dataPacked '*') $dataTarget -Recurse -Force
+}
+foreach ($needed in @('locales', 'misc')) {
+  if (-not (Test-Path (Join-Path $dataTarget $needed))) {
+    throw ('the merged data carries no ' + $needed + ' folder under ' + $dataTarget)
+  }
 }
 
 # --- 3. the data build tool, driven by the filter ------------------
@@ -168,6 +194,26 @@ $pythonRoot = Split-Path -Parent (Find-FirstDirectory $srcDir 'icutools')
 $genrb = Find-FirstFile $binDir 'genrb.exe'
 $toolDir = Split-Path -Parent $genrb
 $pkgdata = Find-FirstFile $toolDir 'pkgdata.exe'
+
+# windows-exec builds every command line as
+# <tool_dir>/<tool>/<tool_cfg>/<tool>.exe, the shape an ICU build of
+# Visual Studio leaves behind. The release ships its tools flat in
+# bin64, so the cache stages that shape once, hard linked ( a copy when
+# the volume refuses the link ), and tool_cfg names it.
+$toolCfg = 'x64/Release'
+$stageDir = Join-Path $cache 'tools'
+Remove-Item $stageDir -Recurse -Force -ErrorAction SilentlyContinue
+$toolExes = Get-ChildItem -Path $toolDir -File -Filter '*.exe'
+$toolDlls = Get-ChildItem -Path $toolDir -File -Filter '*.dll'
+foreach ($toolExe in $toolExes) {
+  $toolHome = Join-Path $stageDir ($toolExe.BaseName + '/' + $toolCfg)
+  New-Item -ItemType Directory -Force -Path $toolHome | Out-Null
+  Link-Or-Copy $toolExe.FullName (Join-Path $toolHome $toolExe.Name)
+  foreach ($toolDll in $toolDlls) {
+    Link-Or-Copy $toolDll.FullName (Join-Path $toolHome $toolDll.Name)
+  }
+}
+Write-Note ('staged  ' + $toolExes.Length + ' tools under ' + $toolCfg)
 
 $workDir = Join-Path $cache 'build'
 $outDir = Join-Path $workDir 'out'
@@ -180,7 +226,7 @@ Write-Note ('tools   ' + $toolDir)
 Write-Note ('sources ' + $dataTarget)
 
 $env:PYTHONPATH = $pythonRoot
-& python -m icutools.databuilder --mode windows-exec --src_dir $dataTarget --filter_file $filter --out_dir $outDir --tmp_dir $tmpDir --tool_dir $toolDir --verbose
+& python -m icutools.databuilder --mode windows-exec --src_dir $dataTarget --filter_file $filter --out_dir $outDir --tmp_dir $tmpDir --tool_dir $stageDir --tool_cfg $toolCfg --verbose
 if ($LASTEXITCODE -ne 0) {
   throw 'the ICU data build tool failed, see the output above'
 }
