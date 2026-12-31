@@ -61,6 +61,11 @@ endif()  # BROTLI_BUNDLED_MODE
 mark_as_advanced(BROTLI_BUNDLED_MODE)
 
 include(GNUInstallDirs)
+# Lot 645: GNUInstallDirs may cache the default Program Files prefix
+# before the top-level staging prefix is set. Keep these pages in
+# the build tree on every configure.
+set(CMAKE_INSTALL_FULL_MANDIR
+  "${CMAKE_BINARY_DIR}/imgc_vendor_stage/share/man")
 
 # Reads macro from .h file; it is expected to be a single-line define.
 function(read_macro PATH MACRO OUTPUT)
