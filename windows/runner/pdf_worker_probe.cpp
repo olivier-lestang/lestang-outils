@@ -402,6 +402,13 @@ std::string SandboxJson(const ConfinedChildStatus& status) {
   return "{\"alive\":" + JsonBool(status.alive) +
          ",\"inJob\":" + JsonBool(status.in_job) +
          ",\"appContainer\":" + JsonBool(status.app_container) +
+         ",\"privateDesktop\":" + JsonBool(status.has_private_desktop) +
+         ",\"desktopName\":" +
+         lestang::pdf_worker::protocol::JsonString(status.desktop_name) +
+         ",\"desktopSddl\":" +
+         lestang::pdf_worker::protocol::JsonString(status.desktop_sddl) +
+         ",\"stationSddl\":" +
+         lestang::pdf_worker::protocol::JsonString(status.station_sddl) +
          ",\"integrity\":" +
          NullableUint64(status.has_integrity, status.integrity) +
          ",\"exitCode\":" +
@@ -718,8 +725,8 @@ int RunPortablePdfWorkerProbe() {
       report.has_last_sandbox = true;
       const bool low_integrity =
           status.has_integrity && status.integrity <= 0x1000;
-      if (status.alive && status.in_job &&
-          (status.app_container || low_integrity)) {
+      if (status.alive && status.in_job && status.app_container &&
+          low_integrity) {
         report.has_sandbox = true;
         report.sandbox = status;
         break;
@@ -974,12 +981,21 @@ int RunPortablePdfWorkerProbe() {
                              report.sandbox.integrity <= 0x1000;
   const bool render_ok = report.open_ok && cases_ok &&
                          report.whole_page_refused && report.close_ok;
-  const bool route_ok = report.startup_only
-                            ? report.startup_ready && report.startup_exit_ok
-                            : render_ok;
+  const bool desktop_ok =
+      report.startup_only
+          ? !report.sandbox.has_private_desktop
+          : report.sandbox.has_private_desktop &&
+                report.sandbox.desktop_name.find("LestangPdfWorker-") !=
+                    std::string::npos &&
+                SddlReadable(report.sandbox.desktop_sddl) &&
+                SddlReadable(report.sandbox.station_sddl);
+  const bool route_ok = desktop_ok &&
+                        (report.startup_only
+                             ? report.startup_ready && report.startup_exit_ok
+                             : render_ok);
   report.ok = succeeded && report.error.empty() && report.has_sandbox &&
               report.sandbox.alive && report.sandbox.in_job &&
-              (report.sandbox.app_container || low_integrity) && route_ok &&
+              report.sandbox.app_container && low_integrity && route_ok &&
               report.dispose_ok && report.cleanup_ok;
   if (report.ok && report.error.empty()) {
     report.route = report.startup_only

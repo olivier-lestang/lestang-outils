@@ -13,6 +13,10 @@ struct ConfinedChildStatus {
   bool alive = false;
   bool in_job = false;
   bool app_container = false;
+  bool has_private_desktop = false;
+  std::string desktop_name;
+  std::string desktop_sddl;
+  std::string station_sddl;
   bool has_integrity = false;
   std::uint32_t integrity = 0;
   bool has_exit_code = false;

@@ -57,6 +57,15 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
       std::filesystem::path(exePath).filename().wstring();
   const bool native_pdf_worker =
       _wcsicmp(exe_name.c_str(), L"LestangPdfWorker.exe") == 0;
+  bool native_pdf_startup_smoke = false;
+  for (const auto& a : args) {
+    if (a == "--pdf-worker-startup-smoke") {
+      native_pdf_startup_smoke = true;
+      break;
+    }
+  }
+  const bool needs_private_desktop =
+      native_pdf_worker && !native_pdf_startup_smoke;
 
   HANDLE job = MakeJob(ocr, memoryMb);
   if (job == nullptr) {
@@ -228,6 +237,25 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
      console. This isolates console initialization from process entry while
      the explicit standard pipes and every confinement wall stay unchanged. */
   if (native_pdf_worker) creationFlags |= DETACHED_PROCESS;
+  NativeDesktopPreparation desktopPreparation;
+  ScopedDesktop desktopGuard(nullptr);
+  if (needs_private_desktop) {
+    desktopPreparation = PrepareNativeWorkerDesktopOnThread();
+    if (!desktopPreparation.ok) {
+      g_spawnFailure =
+          "the private worker desktop refused at " +
+          desktopPreparation.stage + " (code " +
+          std::to_string(desktopPreparation.error) + ")";
+      return 0;
+    }
+    desktopGuard.reset(desktopPreparation.desktop.handle);
+    si.StartupInfo.lpDesktop =
+        desktopPreparation.desktop.launch_name.data();
+    AppendDebugLog("desktop| name=" + desktopPreparation.desktop.name +
+                   " sddl=" + desktopPreparation.desktop.sddl +
+                   " stationSddl=" +
+                   desktopPreparation.desktop.station_sddl);
+  }
   const BOOL ok = CreateProcessW(
       exePath.c_str(), cmd.data(), nullptr, nullptr, TRUE, creationFlags,
       nullptr, dir.empty() ? nullptr : dir.c_str(), &si.StartupInfo, &pi);
@@ -353,16 +381,26 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
      leave the table first, the map never grows with the respawns */
   for (auto it = g_children.begin(); it != g_children.end();) {
     if (WaitForSingleObject(it->second.proc, 0) != WAIT_TIMEOUT) {
-      CloseHandle(it->second.proc);
-      CloseHandle(it->second.job);
+      CloseChildProc(it->second);
       it = g_children.erase(it);
     } else {
       ++it;
     }
   }
-  g_children[pi.dwProcessId] = ChildProc{pi.hProcess, job};
+  const auto inserted = g_children.emplace(
+      pi.dwProcessId,
+      ChildProc{pi.hProcess, job, desktopGuard.get(),
+                desktopPreparation.desktop.name,
+                desktopPreparation.desktop.sddl,
+                desktopPreparation.desktop.station_sddl});
+  if (!inserted.second) {
+    g_spawnFailure = "the child table refused a duplicate pid";
+    TerminateProcess(pi.hProcess, 1);
+    return 0;
+  }
   processGuard.release();
   jobGuard.release();
+  desktopGuard.release();
   return pi.dwProcessId;
 }
 
@@ -523,6 +561,16 @@ flutter::EncodableMap CheckChild(DWORD pid) {
   const auto it = g_children.find(pid);
   if (it == g_children.end()) return r;
   HANDLE h = it->second.proc;
+  r[flutter::EncodableValue("privateDesktop")] =
+      flutter::EncodableValue(it->second.desktop != nullptr);
+  if (it->second.desktop != nullptr) {
+    r[flutter::EncodableValue("desktopName")] =
+        flutter::EncodableValue(it->second.desktop_name);
+    r[flutter::EncodableValue("desktopSddl")] =
+        flutter::EncodableValue(it->second.desktop_sddl);
+    r[flutter::EncodableValue("stationSddl")] =
+        flutter::EncodableValue(it->second.station_sddl);
+  }
   /* lot 488: the dump proved a normal allocation failing near the
      Debug job ceiling, but process private bytes alone cannot prove
      which commit counter refused it. Read the job counters while both
@@ -568,8 +616,7 @@ flutter::EncodableMap CheckChild(DWORD pid) {
     GetExitCodeProcess(h, &code);
     r[flutter::EncodableValue("exitCode")] =
         flutter::EncodableValue(static_cast<int64_t>(code));
-    CloseHandle(it->second.proc);
-    CloseHandle(it->second.job);
+    CloseChildProc(it->second);
     g_children.erase(it);
     return r;
   }

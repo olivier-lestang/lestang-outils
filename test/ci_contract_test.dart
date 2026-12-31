@@ -5817,6 +5817,86 @@ void main() {
     });
   });
 
+  group('Lot 645 CI confines the native PDF worker desktop', () {
+    final desktop =
+        File('windows/runner/os_sandbox/desktop.inc').readAsStringSync();
+    final core = File('windows/runner/os_sandbox/core.inc').readAsStringSync();
+    final spawn =
+        File('windows/runner/os_sandbox/spawn.inc').readAsStringSync();
+    final runner = File('windows/runner/os_sandbox.cpp').readAsStringSync();
+    final probe = File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
+    final cmake = File('windows/runner/CMakeLists.txt').readAsStringSync();
+
+    test('only the derived worker SID receives exact object rights', () {
+      expect(desktop, contains('GetSidSubAuthorityCount(sid) != 8'));
+      expect(desktop, contains('*GetSidSubAuthority(sid, 0) != 2'));
+      expect(desktop, contains('authority->Value[5] == 15'));
+      expect(desktop, contains('READ_CONTROL | WINSTA_ACCESSGLOBALATOMS'));
+      expect(
+          desktop,
+          contains(
+              'DESKTOP_READOBJECTS | DESKTOP_CREATEWINDOW | DESKTOP_WRITEOBJECTS'));
+      expect(desktop, contains('station_entry.grfAccessMode = SET_ACCESS;'));
+      expect(desktop, contains('ValidateStationContainerAce(station_descriptor)'));
+      expect(desktop, isNot(contains('S-1-15-2-1')));
+      expect(desktop, isNot(contains('S-1-15-2-2')));
+      expect(desktop, isNot(contains('ALL APPLICATION PACKAGES')));
+      expect(desktop, isNot(contains('WINSTA_ALL_ACCESS')));
+      expect(desktop, isNot(contains('DESKTOP_ALL_ACCESS')));
+      expect(desktop, isNot(contains('GENERIC_ALL')));
+    });
+
+    test('the private desktop is random, protected and read back', () {
+      expect(desktop, contains('BCryptGenRandom'));
+      expect(desktop, contains('LestangPdfWorker-'));
+      expect(desktop, contains('L"D:P(A;;0xf01ff;;;SY)"'));
+      expect(desktop, contains('descriptor_text += L"(A;;0x83;;;"'));
+      expect(desktop, contains('(control & SE_DACL_PROTECTED) == 0'));
+      expect(
+          desktop,
+          contains(
+              'ValidateDesktopAcl(desktop_descriptor, owner_sid, system_sid)'));
+      expect(desktop, contains('station container ACE readback'));
+      expect(desktop, contains('desktop ACL readback'));
+      expect(desktop, contains('std::thread worker([&result]()'));
+      expect(desktop, contains('worker.join();'));
+      expect(desktop, isNot(contains('ACCESS_ALLOWED_OBJECT_ACE_TYPE')));
+    });
+
+    test('only the render route opts in and the desktop stays owned', () {
+      expect(spawn, contains('native_pdf_worker && !native_pdf_startup_smoke'));
+      expect(spawn, contains('PrepareNativeWorkerDesktopOnThread()'));
+      expect(spawn, contains('si.StartupInfo.lpDesktop ='));
+      expect(spawn, contains('desktopGuard.release();'));
+      expect(spawn, contains('CloseChildProc(it->second);'));
+      expect(spawn, contains('PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES'));
+      expect(spawn, contains('HANDLE inheritedHandles[] = {inputRead, pipeWrite};'));
+      expect(core, contains('HDESK desktop = nullptr;'));
+      expect(core, contains('if (child.desktop != nullptr) CloseDesktop(child.desktop);'));
+      expect(core, contains('JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE |'));
+      expect(core, contains('JOB_OBJECT_LIMIT_JOB_MEMORY'));
+      expect(runner, contains('#include "os_sandbox/desktop.inc"'));
+      expect(cmake, contains('"dwmapi.lib" "user32.lib"'));
+    });
+
+    test('the probe proves both confinement walls and desktop evidence', () {
+      expect(probe, contains('privateDesktop'));
+      expect(probe, contains('desktopName'));
+      expect(probe, contains('desktopSddl'));
+      expect(probe, contains('stationSddl'));
+      expect(probe, contains('const bool desktop_ok ='));
+      expect(probe, contains('? !report.sandbox.has_private_desktop'));
+      expect(probe, contains('report.sandbox.has_private_desktop &&'));
+      expect(probe, contains('SddlReadable(report.sandbox.desktop_sddl)'));
+      expect(probe, contains('SddlReadable(report.sandbox.station_sddl)'));
+      expect(probe, contains('status.app_container &&'));
+      expect(probe, contains('report.sandbox.app_container && low_integrity'));
+      expect(probe, isNot(contains('status.app_container || low_integrity')));
+      expect(
+          probe, isNot(contains('report.sandbox.app_container || low_integrity')));
+    });
+  });
+
   group('Lot 645 CI builds the dedicated C++ PDF worker', () {
     final worker =
         File('native/pdf_worker/persistent_pdf_worker.cpp').readAsStringSync();

@@ -22,12 +22,14 @@
 #include <chrono>
 #include <climits>
 #include <cstdint>
+#include <exception>
 #include <cstdio>
 #include <cwchar>
 #include <filesystem>
 #include <future>
 #include <limits>
 #include <map>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <utility>
@@ -36,6 +38,7 @@
 namespace {
 #include "os_sandbox/core.inc"
 #include "os_sandbox/debug.inc"
+#include "os_sandbox/desktop.inc"
 #include "os_sandbox/spawn.inc"
 }  // namespace
 
@@ -46,6 +49,16 @@ bool NativeMapBool(const flutter::EncodableMap& values, const char* key,
   const auto it = values.find(flutter::EncodableValue(std::string(key)));
   if (it == values.end() || out == nullptr) return false;
   const auto* value = std::get_if<bool>(&it->second);
+  if (value == nullptr) return false;
+  *out = *value;
+  return true;
+}
+
+bool NativeMapString(const flutter::EncodableMap& values, const char* key,
+                     std::string* out) {
+  const auto it = values.find(flutter::EncodableValue(std::string(key)));
+  if (it == values.end() || out == nullptr) return false;
+  const auto* value = std::get_if<std::string>(&it->second);
   if (value == nullptr) return false;
   *out = *value;
   return true;
@@ -123,6 +136,10 @@ ConfinedChildStatus CheckConfinedChild(DWORD pid) {
   NativeMapBool(values, "alive", &status.alive);
   NativeMapBool(values, "inJob", &status.in_job);
   NativeMapBool(values, "appContainer", &status.app_container);
+  NativeMapBool(values, "privateDesktop", &status.has_private_desktop);
+  NativeMapString(values, "desktopName", &status.desktop_name);
+  NativeMapString(values, "desktopSddl", &status.desktop_sddl);
+  NativeMapString(values, "stationSddl", &status.station_sddl);
   bool integrity_known = false;
   NativeMapBool(values, "integrityKnown", &integrity_known);
   status.has_integrity =
@@ -146,11 +163,9 @@ bool TerminateConfinedChild(DWORD pid) {
   const auto it = g_children.find(pid);
   if (it == g_children.end()) return false;
   HANDLE process = it->second.proc;
-  HANDLE job = it->second.job;
   TerminateProcess(process, 1);
   const DWORD wait = WaitForSingleObject(process, 5000);
-  CloseHandle(process);
-  CloseHandle(job);
+  CloseChildProc(it->second);
   g_children.erase(it);
   return wait == WAIT_OBJECT_0;
 }
@@ -179,8 +194,7 @@ void KillSpawnedChildren() {
     if (WaitForSingleObject(entry.second.proc, 0) == WAIT_TIMEOUT) {
       TerminateProcess(entry.second.proc, 1);
     }
-    CloseHandle(entry.second.proc);
-    CloseHandle(entry.second.job);
+    CloseChildProc(entry.second);
   }
   g_children.clear();
 }

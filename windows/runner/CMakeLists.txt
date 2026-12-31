@@ -363,7 +363,8 @@ if(ICU_FOUND)
   target_include_directories(${BINARY_NAME} PRIVATE ${ICU_INCLUDE_DIRS})
   target_link_libraries(${BINARY_NAME} PRIVATE ${ICU_LIBRARIES})
 endif()
-target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+# lot 645: the private PDF worker desktop and window station live in USER32.
+target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "user32.lib")
 # lot 191/192: the hardened spawn, the DACL of the working folder,
 # the Authenticode check, the SHA-256 and the event log
 target_link_libraries(${BINARY_NAME} PRIVATE "wintrust.lib" "bcrypt.lib" "advapi32.lib" "crypt32.lib")
