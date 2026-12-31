@@ -5476,6 +5476,10 @@ void main() {
       expect(probe, contains('wholePageRawRefused'));
       expect(probe, contains('await started.dispose()'));
       expect(probe, contains('BigInt.parse'));
+      expect(probe, contains('confinementAttempts'));
+      expect(probe, contains('Duration(seconds: 15)'));
+      expect(probe, contains('Duration(seconds: 2)'));
+      expect(probe, contains('Map<String, dynamic>.from(response)'));
       expect(main, contains('portablePdfRenderProbeWanted(args)'));
       expect(main, contains('await runPortablePdfRenderProbe()'));
       expect(windowsMain, contains('arg == "--portable-pdf-render-probe"'));
@@ -5486,6 +5490,7 @@ void main() {
       expect(ci, contains('pdf-render-worker-probe.json'));
       expect(ci, contains('pdf-render-worker-probe.log'));
       expect(ci, contains('pdf-render-worker-probe.err'));
+      expect(ci, contains(r'Copy-Item $debugLog'));
       expect(ci, contains('ConvertFrom-Json'));
       for (final golden in <String>[
         '7e351d79983043c5',

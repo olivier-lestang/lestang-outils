@@ -3811,6 +3811,10 @@ jobs:
           foreach ($name in @('pdf-render-worker-probe.json', 'pdf-render-worker-probe.log', 'pdf-render-worker-probe.err')) {
             if (Test-Path $name) { Copy-Item $name (Join-Path $d $name) }
           }
+          $debugLog = Join-Path (Get-Location).Path 'build\windows\x64\runner\Debug\render-debug.log'
+          if (Test-Path $debugLog) {
+            Copy-Item $debugLog (Join-Path $d 'render-debug.log')
+          }
           Set-Location $d
           git init -q .
           git config user.email "ci@lestang.invalid"

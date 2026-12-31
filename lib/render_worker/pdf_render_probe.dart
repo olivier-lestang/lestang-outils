@@ -90,6 +90,32 @@ _PortableRenderProbeConfig? _probeConfig(Map<String, String> env) {
       doc, out.isEmpty ? '${_probeExeDir()}/pdf-render-worker-probe.json' : out);
 }
 
+Future<Map<String, dynamic>?> _checkPortableRenderConfinement(
+    PdfRenderClient render, List<Map<String, dynamic>> attempts) async {
+  int? pid;
+  try {
+    pid = render.process.pid;
+    final response = pid == null
+        ? null
+        : await checkSpawnedConfined(pid)
+            .timeout(const Duration(seconds: 2));
+    attempts.add(<String, dynamic>{
+      'at': DateTime.now().toIso8601String(),
+      'pid': pid,
+      'response':
+          response == null ? null : Map<String, dynamic>.from(response),
+    });
+    return response;
+  } catch (e) {
+    attempts.add(<String, dynamic>{
+      'at': DateTime.now().toIso8601String(),
+      'pid': pid,
+      'error': '$e',
+    });
+    return null;
+  }
+}
+
 Future<void> runPortablePdfRenderProbe() async {
   exit(await runPortablePdfRenderProbeOnce());
 }
@@ -104,29 +130,40 @@ Future<int> runPortablePdfRenderProbeOnce() async {
   WidgetsFlutterBinding.ensureInitialized();
   PdfRenderClient? client;
   final caseReports = <Map<String, dynamic>>[];
+  final confinementAttempts = <Map<String, dynamic>>[];
   final report = <String, dynamic>{
     'ok': false,
     'route': 'PdfRenderClient.start, confined --pdf-worker, portable C++',
     'doc': cfg.doc,
     'cases': caseReports,
+    'confinementAttempts': confinementAttempts,
   };
   var code = 0;
   try {
     final render = await PdfRenderClient.start();
     client = render;
-    final pid = render.process.pid;
-    final confinement =
-        pid == null ? null : await checkSpawnedConfined(pid);
+    /* Pool startup and respawn are asynchronous. Never render before the
+       front worker proves its confinement, but allow a bounded startup walk
+       and keep every native answer, including an exit code or job counters. */
+    final deadline =
+        DateTime.now().add(const Duration(seconds: 15));
+    Map<String, dynamic>? confinement;
+    var confined = false;
+    while (DateTime.now().isBefore(deadline)) {
+      confinement =
+          await _checkPortableRenderConfinement(render, confinementAttempts);
+      if (portableRenderConfinementOk(confinement)) {
+        confined = true;
+        break;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
     report['sandbox'] = confinement == null
         ? null
-        : <String, dynamic>{
-            'alive': confinement['alive'],
-            'inJob': confinement['inJob'],
-            'integrity': confinement['integrity'],
-            'appContainer': confinement['appContainer'],
-          };
-    if (pid == null || !portableRenderConfinementOk(confinement)) {
-      report['error'] = 'the render worker is not verifiably confined';
+        : Map<String, dynamic>.from(confinement);
+    if (!confined) {
+      report['error'] = 'the render worker was not verifiably confined '
+          'within 15 seconds';
       code = 2;
     } else {
       final opened = await render.open(cfg.doc);

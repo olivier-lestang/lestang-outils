@@ -13,10 +13,12 @@ ABI and export it from their runners. The Linux and Windows build jobs are
 wired to compare the bundled PDFium bytes with the pinned archive and to run
 the quadrant smoke from the bundle with a null library path. Their published
 logs are wired to carry the evidence for default bundle discovery. A Windows
-boot-time probe now wires the real confined Dart client to the six native
-goldens and the whole-page raw refusal; it remains wired rather than validated
-until its published report is read. The equivalent Linux Dart probe and visual
-A/B captures remain pending.
+boot-time probe wires the real confined Dart client to the six native goldens
+and the whole-page raw refusal. Its first report did not prove confinement, so
+the probe now allows a bounded 15 second startup walk and publishes every
+complete native response plus `render-debug.log`. It remains wired rather than
+validated until a passing report is read. The equivalent Linux Dart probe and
+visual A/B captures remain pending.
 
 ## Context
 
@@ -104,14 +106,16 @@ archive library hash, and pass `--default` so the C ABI resolves PDFium from
 that executable location. A green published run will prove packaging and
 native default discovery, not the Dart FFI route or visual equality. Until
 that log is read, this control is wired rather than validated. The Windows
-build job also starts the real `PdfRenderClient` through the headless runner,
-requires the front worker to be alive inside its Job Object and either in an
-AppContainer or at low integrity, then compares all six full-buffer hashes
-through `renderRaw`. It requires the whole-page raw request to be refused and
-publishes the JSON report with stdout and stderr. This probe crosses the real
+build job also starts the real `PdfRenderClient` through the headless runner.
+It polls for at most 15 seconds until the front worker proves itself alive
+inside its Job Object and either in an AppContainer or at low integrity; each
+native call is bounded to 2 seconds and every complete response is recorded.
+Only then does it compare all six full-buffer hashes through `renderRaw`. It
+requires the whole-page raw request to be refused and publishes the JSON report
+with stdout, stderr and `render-debug.log`. This probe crosses the real
 parent/channel/confined-worker/FFI/C++ route; it does not substitute a direct
-native call for the Dart transport. Its report is required before calling the
-route validated. No equivalent Linux headless probe is claimed. Production
-pixel comparisons and visual A/B captures remain required before any claim of
-visual non-regression.
+native call for the Dart transport. Its passing report is required before
+calling the route validated. No equivalent Linux headless probe is claimed.
+Production pixel comparisons and visual A/B captures remain required before
+any claim of visual non-regression.
 
