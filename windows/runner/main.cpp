@@ -1,3 +1,4 @@
+successfully downloaded text file (SHA: f06b64ce5100b23e3f62fe7c6ac4d8e4baf396e4)
 // The entry of the runner: the main window walks the stock path (
 // a FlutterWindow with its view controller ), the children that
 // never show a window walk a HEADLESS engine since the lot
@@ -32,6 +33,7 @@
 #include <vector>
 
 #include "app_identity.h"
+#include "appcontainer_path.h"
 #include "flutter/generated_plugin_registrant.h"
 #include "flutter_window.h"
 #include "os_sandbox.h"
@@ -352,13 +354,17 @@ int RunHeadlessWorker(const std::vector<std::string>& args) {
   flutter::DartProject project(L"data");
   project.set_dart_entrypoint_arguments(args);
   flutter::FlutterEngine engine(project);
+  const std::size_t path_hooks = appcontainer_path::InstallFlutterEngineFallback();
+  WorkerCppLog(wide_work, "cpp path hooks=" + std::to_string(path_hooks));
   if (!engine.Run()) {
     /* the engine that never starts tells it here, the Dart of the
        child never runs */
-    WorkerCppLog(wide_work, "cpp engine run failed");
+    WorkerCppLog(wide_work, "cpp engine run failed path fallbacks=" +
+                               std::to_string(appcontainer_path::FallbackCount()));
     return EXIT_FAILURE;
   }
-  WorkerCppLog(wide_work, "cpp engine run ok");
+  WorkerCppLog(wide_work, "cpp engine run ok path fallbacks=" +
+                              std::to_string(appcontainer_path::FallbackCount()));
   /* the plugins and the sandbox channel of the runner register on
      the headless engine exactly like the window path does */
   RegisterPlugins(&engine);
