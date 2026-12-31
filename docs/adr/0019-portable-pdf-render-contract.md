@@ -4,7 +4,7 @@
 
 Accepted for the lot 645 implementation. The portable contract smoke, the
 chromium/8244 package alignment, the shared C++ renderer, its thin library
-adapters, a caching C ABI and the same real PDFium quadrant smoke on Linux,
+adapters, an explicit-document C ABI and the same real PDFium quadrant smoke on Linux,
 Windows and macOS are present. The macOS production raw crop now dispatches
 to `PdfiumCore`; its former duplicate crop geometry and matrix code are
 removed. The whole-page BMP route remains unchanged for JPEG, vignette and
@@ -45,10 +45,15 @@ work. Uniforming the routes by adding more Dart is explicitly rejected.
    the page edge. PDFium's public `FS_MATRIX` stores floats, so the final
    API boundary keeps the same float matrix representation as the existing
    native route.
-6. The C ABI owns one library initialization and a document cache per worker
-   context. It writes the pixel sidecar synchronously in C++ and returns only
-   the validated descriptor to Dart. Disposing the context closes every
-   document before destroying the library.
+6. The C ABI owns one library initialization and explicit document handles per
+   worker context. File and memory opens are separate; a memory document owns
+   its bytes until after `FPDF_CloseDocument`, then erases them. There is no
+   lazy path/password cache and no silent renderer fallback. The C ABI writes
+   the pixel sidecar synchronously in C++ and returns only the validated
+   descriptor to Dart. Disposing the context closes every remaining document
+   before destroying the library. Memory opens above 4 GiB - 1 byte are
+   refused identically on every OS because PDFium's public size is an
+   `unsigned long`, still 32 bit in the Windows x64 ABI.
 7. Every desktop backend pins PDFium chromium/8244. The archive SHA-256 pins
    are:
    - macOS arm64: `507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7`;
@@ -64,14 +69,19 @@ The core lot adds a 200 x 100 point ASCII quadrant fixture. The same native
 smoke checks all four rotations, BGRA byte order, top-down rows, fractional
 scale and crops, absent pages, invalid scales, budget refusals and output
 failures. It prints full-buffer FNV-1a hashes for comparison across the three
-OS jobs. A common golden hash will be pinned only after the actual logs agree.
+OS jobs. The same smoke opens the fixture from an owned memory buffer, checks
+that every rendered BGRA byte equals the file route, exercises explicit close,
+and refuses invalid or oversized memory inputs. The independently published
+Linux, Windows and macOS logs agreed on every rotation and fractional-crop
+hash, so those five full-buffer FNV-1a values are now golden assertions in
+the smoke itself.
 
 The macOS raw-crop production route now uses the portable core and writes
 the same packed BGRA sidecar as before. Whole-page BMP output remains only
 for the established JPEG, vignette and OCR routes. Windows and Linux still
 use their existing renderers until their runner exports, sandbox packaging
 and production parity are proven. The CI jobs publish their real PDFium
-hash logs on their `ci-log` branches so a later lot can pin a common golden
-only after the logs agree. Pixel equality tests and visual A/B captures
-remain required before any claim of visual non-regression.
+hash logs on their `ci-log` branches. The common golden is now enforced by
+the smoke. Pixel equality tests and visual A/B captures remain required
+before any claim of visual non-regression.
 

@@ -44,6 +44,8 @@ struct PdfiumApi {
   void (LESTANG_PDFIUM_CALL* init_library)();
   void (LESTANG_PDFIUM_CALL* destroy_library)();
   void* (LESTANG_PDFIUM_CALL* load_document)(const char*, const char*);
+  void* (LESTANG_PDFIUM_CALL* load_memory_document)(const void*, unsigned long,
+                                                     const char*);
   unsigned long (LESTANG_PDFIUM_CALL* get_last_error)();
   int (LESTANG_PDFIUM_CALL* get_page_count)(void*);
   void* (LESTANG_PDFIUM_CALL* load_page)(void*, int);
@@ -180,6 +182,8 @@ class PdfiumCore {
         {"FPDF_InitLibrary", reinterpret_cast<void**>(&api_.init_library)},
         {"FPDF_DestroyLibrary", reinterpret_cast<void**>(&api_.destroy_library)},
         {"FPDF_LoadDocument", reinterpret_cast<void**>(&api_.load_document)},
+        {"FPDF_LoadMemDocument",
+         reinterpret_cast<void**>(&api_.load_memory_document)},
         {"FPDF_GetLastError", reinterpret_cast<void**>(&api_.get_last_error)},
         {"FPDF_GetPageCount", reinterpret_cast<void**>(&api_.get_page_count)},
         {"FPDF_LoadPage", reinterpret_cast<void**>(&api_.load_page)},
@@ -245,6 +249,39 @@ class PdfiumCore {
       }
       return Fail(RenderError::kDocumentLoad,
                   "PDFium could not load the document, error " +
+                      std::to_string(code));
+    }
+    *document = opened;
+    return RenderError::kNone;
+  }
+
+  // PDFium does not copy this buffer. The C ABI document owns the bytes and
+  // keeps them unchanged until after FPDF_CloseDocument.
+  RenderError OpenDocumentMemory(const void* bytes, std::size_t size,
+                                 const std::string& password,
+                                 void** document) {
+    if (document == nullptr) return Fail(RenderError::kInvalidArgument,
+                                         "null document output");
+    *document = nullptr;
+    if (!is_open()) return Fail(RenderError::kContextInvalid,
+                                "the PDFium core is not open");
+    if (bytes == nullptr || size == 0 ||
+        size > kMaxPortableDocumentBytes ||
+        size > std::numeric_limits<unsigned long>::max()) {
+      return Fail(RenderError::kInvalidArgument,
+                  "the in-memory document size is refused");
+    }
+    void* opened = api_.load_memory_document(
+        bytes, static_cast<unsigned long>(size),
+        password.empty() ? nullptr : password.c_str());
+    if (opened == nullptr) {
+      const unsigned long code = api_.get_last_error();
+      if (code == 4) {
+        return Fail(RenderError::kPasswordRefused,
+                    "PDFium refused the document password");
+      }
+      return Fail(RenderError::kDocumentLoad,
+                  "PDFium could not load the memory document, error " +
                       std::to_string(code));
     }
     *document = opened;
@@ -372,3 +409,4 @@ class PdfiumCore {
 }  // namespace lestang::pdf_render
 
 #endif  // LESTANG_NATIVE_COMMON_PDF_RENDER_CORE_H
+

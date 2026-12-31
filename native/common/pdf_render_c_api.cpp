@@ -2,23 +2,41 @@
 
 #include "pdf_render_core.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <exception>
 #include <filesystem>
 #include <fstream>
-#include <map>
+#include <limits>
 #include <new>
+#include <set>
 #include <string>
+#include <vector>
+
+struct LestangPdfDocument {
+  LestangPdfRenderContext* context = nullptr;
+  void* handle = nullptr;
+  std::vector<unsigned char> memory;
+};
 
 struct LestangPdfRenderContext {
   lestang::pdf_render::PdfiumCore core;
-  std::map<std::string, void*> documents;
+  std::set<LestangPdfDocument*> documents;
 
   ~LestangPdfRenderContext() {
-    for (const auto& entry : documents) core.CloseDocument(entry.second);
+    for (LestangPdfDocument* document : documents) {
+      core.CloseDocument(document->handle);
+      VolatileZero(document->memory);
+      delete document;
+    }
     documents.clear();
     core.Close();
+  }
+
+  static void VolatileZero(std::vector<unsigned char>& bytes) {
+    volatile unsigned char* data = bytes.data();
+    for (std::size_t i = 0; i < bytes.size(); ++i) data[i] = 0;
   }
 };
 
@@ -30,11 +48,12 @@ void CopyError(const std::string& message, char* error, int error_capacity) {
                 message.c_str());
 }
 
-std::string DocumentKey(const std::string& path, const std::string& password) {
-  std::string key = path;
-  key.push_back('\0');
-  key += password;
-  return key;
+bool OwnsDocument(const LestangPdfRenderContext* context,
+                  const LestangPdfDocument* document) {
+  return context != nullptr && document != nullptr &&
+         document->context == context &&
+         context->documents.find(const_cast<LestangPdfDocument*>(document)) !=
+             context->documents.end();
 }
 
 bool WritePackedTile(const std::string& path,
@@ -63,6 +82,20 @@ bool WritePackedTile(const std::string& path,
     return false;
   }
   return true;
+}
+
+LestangPdfDocument* OpenFailure(LestangPdfDocument* document,
+                                const std::string& message, char* error,
+                                int error_capacity) {
+  if (document != nullptr) {
+    if (document->context != nullptr && document->handle != nullptr) {
+      document->context->core.CloseDocument(document->handle);
+    }
+    LestangPdfRenderContext::VolatileZero(document->memory);
+    delete document;
+  }
+  CopyError(message, error, error_capacity);
+  return nullptr;
 }
 
 }  // namespace
@@ -98,61 +131,146 @@ void LestangPdfRenderContextDispose(LestangPdfRenderContext* context) {
   delete context;
 }
 
+LestangPdfDocument* LestangPdfDocumentOpenFile(
+    LestangPdfRenderContext* context, const char* input_path,
+    const char* password, char* error, int error_capacity) {
+  using lestang::pdf_render::RenderError;
+  LestangPdfDocument* document = nullptr;
+  try {
+    if (context == nullptr || input_path == nullptr || input_path[0] == '\0') {
+      return OpenFailure(nullptr, "invalid portable file open", error,
+                         error_capacity);
+    }
+    document = new (std::nothrow) LestangPdfDocument();
+    if (document == nullptr) {
+      return OpenFailure(nullptr, "the portable document cannot be allocated",
+                         error, error_capacity);
+    }
+    document->context = context;
+    const std::string secret = password == nullptr ? "" : password;
+    const RenderError opened = context->core.OpenDocument(
+        input_path, secret, &document->handle);
+    if (opened != RenderError::kNone) {
+      return OpenFailure(document, context->core.last_error(), error,
+                         error_capacity);
+    }
+    context->documents.insert(document);
+    return document;
+  } catch (const std::exception& exception) {
+    return OpenFailure(document, exception.what(), error, error_capacity);
+  } catch (...) {
+    return OpenFailure(document, "unknown portable file open failure", error,
+                       error_capacity);
+  }
+}
+
+LestangPdfDocument* LestangPdfDocumentOpenMemory(
+    LestangPdfRenderContext* context, const void* input_bytes,
+    unsigned long long input_size, const char* password, char* error,
+    int error_capacity) {
+  using lestang::pdf_render::RenderError;
+  LestangPdfDocument* document = nullptr;
+  try {
+    if (context == nullptr || input_bytes == nullptr || input_size == 0 ||
+        input_size > lestang::pdf_render::kMaxPortableDocumentBytes ||
+        input_size > static_cast<unsigned long long>(
+                         std::numeric_limits<std::size_t>::max())) {
+      return OpenFailure(nullptr, "invalid portable memory open", error,
+                         error_capacity);
+    }
+    document = new (std::nothrow) LestangPdfDocument();
+    if (document == nullptr) {
+      return OpenFailure(nullptr, "the portable document cannot be allocated",
+                         error, error_capacity);
+    }
+    document->context = context;
+    document->memory.resize(static_cast<std::size_t>(input_size));
+    std::memcpy(document->memory.data(), input_bytes,
+                static_cast<std::size_t>(input_size));
+    const std::string secret = password == nullptr ? "" : password;
+    const RenderError opened = context->core.OpenDocumentMemory(
+        document->memory.data(), document->memory.size(), secret,
+        &document->handle);
+    if (opened != RenderError::kNone) {
+      return OpenFailure(document, context->core.last_error(), error,
+                         error_capacity);
+    }
+    context->documents.insert(document);
+    return document;
+  } catch (const std::exception& exception) {
+    return OpenFailure(document, exception.what(), error, error_capacity);
+  } catch (...) {
+    return OpenFailure(document, "unknown portable memory open failure", error,
+                       error_capacity);
+  }
+}
+
+int LestangPdfDocumentClose(LestangPdfDocument* document, char* error,
+                            int error_capacity) {
+  using lestang::pdf_render::RenderError;
+  if (document == nullptr || document->context == nullptr) {
+    CopyError("invalid portable document close", error, error_capacity);
+    return static_cast<int>(RenderError::kInvalidArgument);
+  }
+  LestangPdfRenderContext* context = document->context;
+  const auto found = context->documents.find(document);
+  if (found == context->documents.end()) {
+    CopyError("the portable document is not owned by this context", error,
+              error_capacity);
+    return static_cast<int>(RenderError::kContextInvalid);
+  }
+  context->documents.erase(found);
+  const RenderError closed = context->core.CloseDocument(document->handle);
+  LestangPdfRenderContext::VolatileZero(document->memory);
+  delete document;
+  if (closed != RenderError::kNone) {
+    CopyError(context->core.last_error(), error, error_capacity);
+    return static_cast<int>(closed);
+  }
+  return 0;
+}
+
 int LestangPdfRenderTile(LestangPdfRenderContext* context,
+                         LestangPdfDocument* document,
                          const LestangPdfRenderRequestC* request,
                          LestangPdfTileInfo* out_info, char* error,
                          int error_capacity) {
   using lestang::pdf_render::RenderError;
   try {
-  if (out_info != nullptr) *out_info = LestangPdfTileInfo{};
-  if (context == nullptr || request == nullptr || out_info == nullptr ||
-      request->input_path == nullptr || request->output_path == nullptr) {
-    CopyError("invalid portable render request", error, error_capacity);
-    return static_cast<int>(RenderError::kInvalidArgument);
-  }
-
-  const std::string path = request->input_path;
-  const std::string password =
-      request->password == nullptr ? "" : request->password;
-  const std::string key = DocumentKey(path, password);
-  auto found = context->documents.find(key);
-  if (found == context->documents.end()) {
-    void* document = nullptr;
-    const RenderError opened =
-        context->core.OpenDocument(path, password, &document);
-    if (opened != RenderError::kNone) {
-      CopyError(context->core.last_error(), error, error_capacity);
-      return static_cast<int>(opened);
+    if (out_info != nullptr) *out_info = LestangPdfTileInfo{};
+    if (context == nullptr || request == nullptr || out_info == nullptr ||
+        request->output_path == nullptr ||
+        !OwnsDocument(context, document)) {
+      CopyError("invalid portable render request", error, error_capacity);
+      return static_cast<int>(RenderError::kInvalidArgument);
     }
-    found = context->documents.emplace(key, document).first;
-  }
 
-  lestang::pdf_render::RenderRequest portable;
-  portable.page_index = request->page_index;
-  portable.scale = request->scale;
-  portable.rotation_quarter_turns = request->rotation_quarter_turns;
-  portable.crop = lestang::pdf_render::CropRectPoints{
-      request->crop_x, request->crop_y, request->crop_width,
-      request->crop_height};
-  portable.annotations = request->annotations != 0;
-  lestang::pdf_render::RenderResult result;
-  const RenderError rendered =
-      context->core.RenderTile(found->second, portable, &result);
-  if (rendered != RenderError::kNone) {
-    CopyError(context->core.last_error(), error, error_capacity);
-    return static_cast<int>(rendered);
-  }
+    lestang::pdf_render::RenderRequest portable;
+    portable.page_index = request->page_index;
+    portable.scale = request->scale;
+    portable.rotation_quarter_turns = request->rotation_quarter_turns;
+    portable.crop = lestang::pdf_render::CropRectPoints{
+        request->crop_x, request->crop_y, request->crop_width,
+        request->crop_height};
+    portable.annotations = request->annotations != 0;
+    lestang::pdf_render::RenderResult result;
+    const RenderError rendered =
+        context->core.RenderTile(document->handle, portable, &result);
+    if (rendered != RenderError::kNone) {
+      CopyError(context->core.last_error(), error, error_capacity);
+      return static_cast<int>(rendered);
+    }
 
-  std::string write_error;
-  if (!WritePackedTile(request->output_path, result, &write_error)) {
-    CopyError(write_error, error, error_capacity);
-    return static_cast<int>(RenderError::kOutputWrite);
-  }
-  *out_info = LestangPdfTileInfo{
-      result.descriptor.width, result.descriptor.height,
-      result.descriptor.stride, static_cast<int>(result.descriptor.bytes),
-      LESTANG_PDF_FORMAT_BGRA8888, LESTANG_PDF_ORIENTATION_TOP_DOWN};
-  return 0;
+    std::string write_error;
+    if (!WritePackedTile(request->output_path, result, &write_error)) {
+      CopyError(write_error, error, error_capacity);
+      return static_cast<int>(RenderError::kOutputWrite);
+    }
+    *out_info = LestangPdfTileInfo{
+        result.descriptor.width, result.descriptor.height,
+        result.descriptor.stride, static_cast<int>(result.descriptor.bytes),
+        LESTANG_PDF_FORMAT_BGRA8888, LESTANG_PDF_ORIENTATION_TOP_DOWN};
+    return 0;
   } catch (const std::exception& exception) {
     CopyError(exception.what(), error, error_capacity);
     return static_cast<int>(RenderError::kRenderFailed);

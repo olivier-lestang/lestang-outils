@@ -5284,6 +5284,8 @@ void main() {
   });
 
   group('Lot 645 portable core and real PDFium parity', () {
+    final contract = File('native/common/pdf_render_contract.h')
+        .readAsStringSync();
     final core = File('native/common/pdf_render_core.h').readAsStringSync();
     final platform = File('native/common/pdf_render_platform.h')
         .readAsStringSync();
@@ -5322,12 +5324,31 @@ void main() {
       expect(platform, contains('DefaultPdfiumLibraryPath'));
     });
 
-    test('the C ABI caches documents and writes pixels without Dart conversion', () {
-      expect(cApi, contains('std::map<std::string, void*> documents'));
+    test('the C ABI owns explicit file and memory document lifetimes', () {
+      expect(cApi, contains('std::set<LestangPdfDocument*> documents'));
+      expect(cApi, contains('LestangPdfDocumentOpenFile'));
+      expect(cApi, contains('LestangPdfDocumentOpenMemory'));
+      expect(cApi, contains('context->documents.erase(found)'));
+      expect(cApi, contains('VolatileZero(document->memory)'));
       expect(cApi, contains('WritePackedTile'));
       expect(cApi, contains('LestangPdfRenderContextDispose'));
       expect(cApi, contains('LESTANG_PDF_FORMAT_BGRA8888'));
       expect(cApi, contains('LESTANG_PDF_ORIENTATION_TOP_DOWN'));
+      expect(cApi, isNot(contains('DocumentKey(')));
+      expect(contract, contains('kMaxPortableDocumentBytes = 0xFFFFFFFFull'));
+      expect(core, contains('FPDF_LoadMemDocument'));
+      expect(core, contains('OpenDocumentMemory'));
+    });
+
+    test('the real smoke proves file and memory pixel parity', () {
+      expect(pdfiumSmoke, contains('TestMemoryParity'));
+      expect(pdfiumSmoke, contains('file_bytes == memory_bytes'));
+      expect(pdfiumSmoke, contains('HASH memory'));
+      expect(pdfiumSmoke,
+          contains('kMaxPortableDocumentBytes + 1ull'));
+      expect(pdfiumSmoke, contains('an explicit memory document close'));
+      expect(coreSmoke, contains('64-bit C request layout'));
+      expect(coreSmoke, contains('file and memory opens refuse'));
     });
 
     test('the same real quadrant, rotation, crop and refusal smoke runs everywhere', () {
@@ -5338,6 +5359,12 @@ void main() {
       expect(pdfiumSmoke, contains('kInvalidScale'));
       expect(pdfiumSmoke, contains('kTileBudget'));
       expect(pdfiumSmoke, contains('fnv1a='));
+      expect(pdfiumSmoke, contains('cross-OS golden hash'));
+      expect(pdfiumSmoke, contains('0x7e351d79983043c5ull'));
+      expect(pdfiumSmoke, contains('0x06c0b7a4a3ab09c5ull'));
+      expect(pdfiumSmoke, contains('0x5f02340c7f572bc5ull'));
+      expect(pdfiumSmoke, contains('0xf5dd166d604db7c5ull'));
+      expect(pdfiumSmoke, contains('0x4ee71b2c9a1b7b6dull'));
       expect(pdfiumSmoke, contains('PIXEL rotation='));
       expect(coreSmoke, contains('rotation one maps clockwise'));
       expect(coreSmoke,

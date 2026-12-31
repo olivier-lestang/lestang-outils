@@ -13,6 +13,7 @@
 #define LESTANG_PDF_ORIENTATION_TOP_DOWN 1
 
 typedef struct LestangPdfRenderContext LestangPdfRenderContext;
+typedef struct LestangPdfDocument LestangPdfDocument;
 
 typedef struct LestangPdfTileInfo {
   int width;
@@ -24,30 +25,47 @@ typedef struct LestangPdfTileInfo {
 } LestangPdfTileInfo;
 
 typedef struct LestangPdfRenderRequestC {
-  const char* input_path;   // UTF-8.
-  const char* output_path;  // UTF-8, written synchronously before success.
-  int page_index;           // Zero-based.
   double scale;
-  int rotation_quarter_turns;
   double crop_x;            // Display points in the rotated frame.
   double crop_y;
   double crop_width;
   double crop_height;
+  const char* output_path;  // UTF-8, written synchronously before success.
+  int page_index;           // Zero-based.
+  int rotation_quarter_turns;
   int annotations;
-  const char* password;     // UTF-8, null or empty for no password.
 } LestangPdfRenderRequestC;
 
-// The context owns one PDFium library initialization and a document cache.
-// The cache keeps the existing worker behavior: repeated tiles of one open
-// document do not reopen the file. Disposing the context closes every document
+// The context owns one PDFium library initialization. Every open returns an
+// explicit document handle; no path, password or pixel buffer is cached in a
+// hidden lazy map. Disposing the context closes every remaining document
 // before destroying the library.
 LESTANG_PDF_RENDER_C_EXPORT LestangPdfRenderContext*
 LestangPdfRenderContextCreate(const char* library_path, char* error,
                               int error_capacity);
 LESTANG_PDF_RENDER_C_EXPORT void LestangPdfRenderContextDispose(
     LestangPdfRenderContext* context);
+
+LESTANG_PDF_RENDER_C_EXPORT LestangPdfDocument* LestangPdfDocumentOpenFile(
+    LestangPdfRenderContext* context, const char* input_path,
+    const char* password, char* error, int error_capacity);
+
+// The document copies and owns these bytes. PDFium keeps using the buffer
+// until close, so the caller may release its own copy as soon as open returns.
+// The size ceiling is identical on every OS, including Windows x64 where
+// FPDF_LoadMemDocument still takes a 32-bit unsigned long.
+LESTANG_PDF_RENDER_C_EXPORT LestangPdfDocument* LestangPdfDocumentOpenMemory(
+    LestangPdfRenderContext* context, const void* input_bytes,
+    unsigned long long input_size, const char* password, char* error,
+    int error_capacity);
+
+// Close erases an owned memory buffer after PDFium releases it. The handle is
+// invalid afterwards, including during context disposal.
+LESTANG_PDF_RENDER_C_EXPORT int LestangPdfDocumentClose(
+    LestangPdfDocument* document, char* error, int error_capacity);
+
 LESTANG_PDF_RENDER_C_EXPORT int LestangPdfRenderTile(
-    LestangPdfRenderContext* context,
+    LestangPdfRenderContext* context, LestangPdfDocument* document,
     const LestangPdfRenderRequestC* request, LestangPdfTileInfo* out_info,
     char* error, int error_capacity);
 LESTANG_PDF_RENDER_C_EXPORT const char* LestangPdfRenderPortableVersion();

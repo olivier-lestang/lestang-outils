@@ -3,6 +3,7 @@
 #include "pdf_render_core.h"
 
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -106,16 +107,37 @@ bool TestErrorAndAbiContracts() {
   ok = Pin("the C tile descriptor has six packed 32-bit fields",
            sizeof(LestangPdfTileInfo) == 24) &&
        ok;
+  ok = Pin("the 64-bit C request layout matches the Dart ABI",
+           sizeof(void*) != 8 ||
+               (sizeof(LestangPdfRenderRequestC) == 64 &&
+                offsetof(LestangPdfRenderRequestC, output_path) == 40 &&
+                offsetof(LestangPdfRenderRequestC, page_index) == 48 &&
+                offsetof(LestangPdfRenderRequestC,
+                         rotation_quarter_turns) == 52 &&
+                offsetof(LestangPdfRenderRequestC, annotations) == 56)) &&
+       ok;
   ok = Pin("the C ABI reports the pinned portable version",
            std::strcmp(LestangPdfRenderPortableVersion(),
                        lestang::pdf_render::kPortablePdfiumVersion) == 0) &&
        ok;
   char error[256] = {0};
-  const int refused = LestangPdfRenderTile(nullptr, nullptr, nullptr, error,
+  const int refused = LestangPdfRenderTile(nullptr, nullptr, nullptr, nullptr,
+                                           error,
                                            static_cast<int>(sizeof(error)));
   ok = Pin("a null C context is an honest refusal",
            refused == static_cast<int>(RenderError::kInvalidArgument) &&
                error[0] != '\0') &&
+       ok;
+  std::memset(error, 0, sizeof(error));
+  const unsigned char byte = 0;
+  ok = Pin("file and memory opens refuse a null context explicitly",
+           LestangPdfDocumentOpenFile(nullptr, "missing.pdf", nullptr, error,
+                                      static_cast<int>(sizeof(error))) ==
+                   nullptr &&
+               error[0] != '\0' &&
+               LestangPdfDocumentOpenMemory(nullptr, &byte, 1, nullptr, error,
+                                            static_cast<int>(sizeof(error))) ==
+                   nullptr) &&
        ok;
 #if defined(_WIN32)
   const char* missing = "lestang-definitely-missing-pdfium.dll";
@@ -142,3 +164,4 @@ int main() {
   std::printf("%s pdf_render_core_smoke\n", ok ? "OK" : "NOT OK");
   return ok ? 0 : 1;
 }
+

@@ -4,7 +4,8 @@
    The fixture has a 200 x 100 point MediaBox and four solid quadrants:
    red TL, green TR, blue BL, yellow BR in the native display frame. The same
    binary runs on Linux, Windows and macOS with the pinned chromium/8244
-   archives. It prints full-buffer FNV-1a hashes for cross-OS comparison. */
+   archives. It prints full-buffer FNV-1a hashes for cross-OS comparison and
+   proves that an owned memory document renders exactly the file document. */
 #include "pdf_render_c_api.h"
 #include "pdf_render_core.h"
 
@@ -51,7 +52,7 @@ bool ReadFile(const std::filesystem::path& path,
   return stream.good() && static_cast<std::size_t>(end) == bytes->size();
 }
 
-int Render(LestangPdfRenderContext* context, const std::string& input,
+int Render(LestangPdfRenderContext* context, LestangPdfDocument* document,
            const std::filesystem::path& output, int page_index, double scale,
            int rotation, const lestang::pdf_render::CropRectPoints& crop,
            LestangPdfTileInfo* info, std::vector<unsigned char>* bytes,
@@ -61,7 +62,6 @@ int Render(LestangPdfRenderContext* context, const std::string& input,
   bytes->clear();
   error->clear();
   LestangPdfRenderRequestC request{};
-  request.input_path = input.c_str();
   const std::string output_path = output.u8string();
   request.output_path = output_path.c_str();
   request.page_index = page_index;
@@ -72,8 +72,8 @@ int Render(LestangPdfRenderContext* context, const std::string& input,
   request.crop_width = crop.width;
   request.crop_height = crop.height;
   request.annotations = 0;
-  request.password = nullptr;
-  const int code = LestangPdfRenderTile(context, &request, info, error_buffer,
+  const int code = LestangPdfRenderTile(context, document, &request, info,
+                                        error_buffer,
                                         static_cast<int>(sizeof(error_buffer)));
   *error = error_buffer;
   if (code != 0) return code;
@@ -94,7 +94,8 @@ std::array<unsigned char, 4> PixelAt(
           bytes[offset + 3]};
 }
 
-bool TestRotations(LestangPdfRenderContext* context, const std::string& input,
+bool TestRotations(LestangPdfRenderContext* context,
+                   LestangPdfDocument* document,
                    const std::filesystem::path& output_dir) {
   // BGRA bytes of the four native display quadrants.
   const std::array<std::array<unsigned char, 4>, 4> colors = {{
@@ -110,6 +111,15 @@ bool TestRotations(LestangPdfRenderContext* context, const std::string& input,
       {3, 2, 1, 0},
       {1, 3, 0, 2},
   };
+  // Golden full-buffer hashes recorded independently by the pinned
+  // chromium/8244 Linux, Windows and macOS CI jobs. Equality is checked here,
+  // not inferred from the shared archive version.
+  const std::array<std::uint64_t, 4> golden = {{
+      0x7e351d79983043c5ull,
+      0x06c0b7a4a3ab09c5ull,
+      0x5f02340c7f572bc5ull,
+      0xf5dd166d604db7c5ull,
+  }};
   bool ok = true;
   for (int rotation = 0; rotation < 4; ++rotation) {
     const bool odd = (rotation & 1) != 0;
@@ -120,7 +130,7 @@ bool TestRotations(LestangPdfRenderContext* context, const std::string& input,
     LestangPdfTileInfo info{};
     std::vector<unsigned char> bytes;
     std::string error;
-    const int code = Render(context, input, output, 0, 1.0, rotation, crop,
+    const int code = Render(context, document, output, 0, 1.0, rotation, crop,
                             &info, &bytes, &error);
     char name[128];
     std::snprintf(name, sizeof(name), "rotation %d renders packed BGRA: %s",
@@ -155,15 +165,19 @@ bool TestRotations(LestangPdfRenderContext* context, const std::string& input,
                     rotation, quadrant);
       ok = Pin(name, actual == expected_color) && ok;
     }
+    const std::uint64_t hash = HashBytes(bytes);
     std::printf("HASH rotation=%d width=%d height=%d fnv1a=%016llx\n",
                 rotation, info.width, info.height,
-                static_cast<unsigned long long>(HashBytes(bytes)));
+                static_cast<unsigned long long>(hash));
+    std::snprintf(name, sizeof(name),
+                  "rotation %d matches the cross-OS golden hash", rotation);
+    ok = Pin(name, hash == golden[rotation]) && ok;
   }
   return ok;
 }
 
 bool TestFractionalCropAndRefusals(
-    LestangPdfRenderContext* context, const std::string& input,
+    LestangPdfRenderContext* context, LestangPdfDocument* document,
     const std::filesystem::path& output_dir) {
   bool ok = true;
   const lestang::pdf_render::CropRectPoints fractional{
@@ -176,7 +190,7 @@ bool TestFractionalCropAndRefusals(
   LestangPdfTileInfo info{};
   std::vector<unsigned char> bytes;
   std::string error;
-  int code = Render(context, input, output_dir / "fractional.bgra", 0, 1.25,
+  int code = Render(context, document, output_dir / "fractional.bgra", 0, 1.25,
                     1, fractional, &info, &bytes, &error);
   ok = Pin("fractional double scale and rotated crop render",
            code == 0 && geometry == lestang::pdf_render::RenderError::kNone &&
@@ -185,44 +199,141 @@ bool TestFractionalCropAndRefusals(
                bytes.size() == static_cast<std::size_t>(info.bytes)) &&
        ok;
   if (code == 0) {
+    const std::uint64_t hash = HashBytes(bytes);
     std::printf("HASH fractional width=%d height=%d fnv1a=%016llx\n",
                 info.width, info.height,
-                static_cast<unsigned long long>(HashBytes(bytes)));
+                static_cast<unsigned long long>(hash));
+    ok = Pin("the fractional crop matches the cross-OS golden hash",
+             hash == 0x4ee71b2c9a1b7b6dull) &&
+         ok;
   } else {
     std::printf("fractional error: %s\n", error.c_str());
   }
 
   const lestang::pdf_render::CropRectPoints full{0.0, 0.0, 200.0, 100.0};
-  code = Render(context, input, output_dir / "refused-scale.bgra", 0, 0.0, 0,
+  code = Render(context, document, output_dir / "refused-scale.bgra", 0, 0.0, 0,
                 full, &info, &bytes, &error);
   ok = Pin("zero scale is refused without reduction",
            code == static_cast<int>(
                        lestang::pdf_render::RenderError::kInvalidScale)) &&
        ok;
-  code = Render(context, input, output_dir / "refused-crop.bgra", 0, 1.0, 0,
+  code = Render(context, document, output_dir / "refused-crop.bgra", 0, 1.0, 0,
                 {1.0, 1.0, 0.1, 0.1}, &info, &bytes, &error);
   ok = Pin("a subpixel crop is refused without resampling",
            code == static_cast<int>(
                        lestang::pdf_render::RenderError::kCropAbsent)) &&
        ok;
-  code = Render(context, input, output_dir / "refused-budget.bgra", 0, 100.0,
+  code = Render(context, document, output_dir / "refused-budget.bgra", 0, 100.0,
                 0, full, &info, &bytes, &error);
   ok = Pin("an oversized tile is refused without lowering scale",
            code == static_cast<int>(
                        lestang::pdf_render::RenderError::kTileBudget)) &&
        ok;
-  code = Render(context, input, output_dir / "refused-page.bgra", 99, 1.0, 0,
+  code = Render(context, document, output_dir / "refused-page.bgra", 99, 1.0, 0,
                 full, &info, &bytes, &error);
   ok = Pin("an absent page is refused",
            code == static_cast<int>(
                        lestang::pdf_render::RenderError::kPageAbsent)) &&
        ok;
-  code = Render(context, input, output_dir / "absent" / "refused-io.bgra", 0,
+  code = Render(context, document, output_dir / "absent" / "refused-io.bgra", 0,
                 0.1, 0, full, &info, &bytes, &error);
   ok = Pin("an output failure is refused after the exact render",
            code == static_cast<int>(
                        lestang::pdf_render::RenderError::kOutputWrite)) &&
        ok;
+  return ok;
+}
+
+bool TestMemoryParity(LestangPdfRenderContext* context,
+                      LestangPdfDocument* file_document,
+                      const std::string& input,
+                      const std::filesystem::path& output_dir) {
+  bool ok = true;
+  std::vector<unsigned char> source;
+  ok = Pin("the memory parity fixture can be read",
+           ReadFile(std::filesystem::path(input), &source)) &&
+       ok;
+  if (source.empty()) return false;
+
+  char error_buffer[512] = {0};
+  LestangPdfDocument* opened = LestangPdfDocumentOpenMemory(
+      context, source.data(),
+      static_cast<unsigned long long>(source.size()), nullptr, error_buffer,
+      static_cast<int>(sizeof(error_buffer)));
+  ok = Pin("the same PDF opens from an owned memory buffer",
+           opened != nullptr) &&
+       ok;
+  if (opened == nullptr) {
+    std::printf("memory open error: %s\n", error_buffer);
+    return false;
+  }
+  struct MemoryGuard {
+    LestangPdfDocument* document;
+    ~MemoryGuard() {
+      if (document != nullptr) LestangPdfDocumentClose(document, nullptr, 0);
+    }
+  } guard{opened};
+  source.clear();
+  source.shrink_to_fit();
+
+  const lestang::pdf_render::CropRectPoints full{0.0, 0.0, 200.0, 100.0};
+  LestangPdfTileInfo file_info{};
+  LestangPdfTileInfo memory_info{};
+  std::vector<unsigned char> file_bytes;
+  std::vector<unsigned char> memory_bytes;
+  std::string file_error;
+  std::string memory_error;
+  const int file_code = Render(context, file_document,
+                               output_dir / "memory-file.bgra", 0, 1.25, 0,
+                               full, &file_info, &file_bytes, &file_error);
+  const int memory_code = Render(context, opened,
+                                 output_dir / "memory-owned.bgra", 0, 1.25, 0,
+                                 full, &memory_info, &memory_bytes,
+                                 &memory_error);
+  ok = Pin("file and memory renders return the same descriptor and every BGRA byte",
+           file_code == 0 && memory_code == 0 &&
+               file_info.width == memory_info.width &&
+               file_info.height == memory_info.height &&
+               file_info.stride == memory_info.stride &&
+               file_info.bytes == memory_info.bytes &&
+               file_info.format == memory_info.format &&
+               file_info.orientation == memory_info.orientation &&
+               file_bytes == memory_bytes) &&
+       ok;
+  if (file_code != 0 || memory_code != 0) {
+    std::printf("memory parity errors: file=%s memory=%s\n",
+                file_error.c_str(), memory_error.c_str());
+  } else {
+    std::printf("HASH memory width=%d height=%d fnv1a=%016llx\n",
+                memory_info.width, memory_info.height,
+                static_cast<unsigned long long>(HashBytes(memory_bytes)));
+  }
+
+  std::memset(error_buffer, 0, sizeof(error_buffer));
+  const int closed = LestangPdfDocumentClose(
+      opened, error_buffer, static_cast<int>(sizeof(error_buffer)));
+  guard.document = nullptr;
+  ok = Pin("an explicit memory document close succeeds", closed == 0) && ok;
+
+  const unsigned char invalid[] = {'n', 'o', 't', ' ', 'a', ' ', 'p', 'd', 'f'};
+  std::memset(error_buffer, 0, sizeof(error_buffer));
+  LestangPdfDocument* refused = LestangPdfDocumentOpenMemory(
+      context, invalid, sizeof(invalid), nullptr, error_buffer,
+      static_cast<int>(sizeof(error_buffer)));
+  ok = Pin("an invalid memory document is refused without a fallback",
+           refused == nullptr && error_buffer[0] != '\0') &&
+       ok;
+  LestangPdfDocumentClose(refused, nullptr, 0);
+
+  const unsigned char byte = 0;
+  std::memset(error_buffer, 0, sizeof(error_buffer));
+  refused = LestangPdfDocumentOpenMemory(
+      context, &byte, lestang::pdf_render::kMaxPortableDocumentBytes + 1ull,
+      nullptr, error_buffer, static_cast<int>(sizeof(error_buffer)));
+  ok = Pin("the portable memory ceiling is refused before reading the buffer",
+           refused == nullptr && error_buffer[0] != '\0') &&
+       ok;
+  LestangPdfDocumentClose(refused, nullptr, 0);
   return ok;
 }
 
@@ -254,9 +365,22 @@ int main(int argc, char** argv) {
   }
   const std::string input = argv[2];
   const std::filesystem::path output_dir = argv[3];
-  const bool rotations = TestRotations(context, input, output_dir);
-  const bool fractional = TestFractionalCropAndRefusals(context, input, output_dir);
-  const bool ok = rotations && fractional;
+  std::memset(error, 0, sizeof(error));
+  LestangPdfDocument* document = LestangPdfDocumentOpenFile(
+      context, input.c_str(), nullptr, error,
+      static_cast<int>(sizeof(error)));
+  if (document == nullptr) {
+    std::fprintf(stderr, "PDFium document open refused: %s\n", error);
+    return 1;
+  }
+  // The file document stays owned by the context: its disposal exercises the
+  // remaining-document cleanup after the explicit memory close above.
+  const bool rotations = TestRotations(context, document, output_dir);
+  const bool fractional =
+      TestFractionalCropAndRefusals(context, document, output_dir);
+  const bool memory =
+      TestMemoryParity(context, document, input, output_dir);
+  const bool ok = rotations && fractional && memory;
   std::printf("%s pdf_render_pdfium_smoke\n", ok ? "OK" : "NOT OK");
   return ok ? 0 : 1;
 }

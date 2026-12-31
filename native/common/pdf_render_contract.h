@@ -29,6 +29,11 @@ constexpr int kPdfiumBitmapBgra = 4;
 // pubspec.lock. A parity claim still requires rendered-pixel evidence.
 constexpr const char* kPortablePdfiumVersion = "chromium/8244";
 
+// FPDF_LoadMemDocument takes an unsigned long size, which is 32 bit even in
+// the Windows x64 ABI. One explicit portable ceiling keeps every OS at the
+// same refusal instead of accepting a buffer that Windows cannot name.
+constexpr std::uint64_t kMaxPortableDocumentBytes = 0xFFFFFFFFull;
+
 enum class RenderError {
   kNone,
   kInvalidArgument,
@@ -265,3 +270,4 @@ inline RenderError CopyBgraToPackedTopDown(
 }  // namespace lestang::pdf_render
 
 #endif  // LESTANG_NATIVE_COMMON_PDF_RENDER_CONTRACT_H
+
