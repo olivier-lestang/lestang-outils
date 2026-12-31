@@ -36,7 +36,12 @@ called complete. No visual non-regression claim is made. The native open ports
 the same-length loose repair and the object-stream incremental update. Dart and
 C++ tests pin the latin1 RegExp and `trimRight` whitespace cases and the
 unrecognized `/ProcSet` result shape. Probe cleanup remains best effort after a
-native disposal error so the facade disposal is still attempted.
+native disposal error so the facade disposal is still attempted. The portable
+C ABI receives the crypt-session closer from the persistent worker, so the
+macOS and Linux core smokes keep no crypt-library link dependency. Page repair
+uses bounded latin1 scanners instead of `std::regex`, preserving the Dart
+whitespace behavior without the GCC 15 standard-library warning. Fixture tests
+trim text whitespace around Base64 sidecars before strict decoding.
 
 Persistent encrypted signature reads refuse an encrypted file that contains an
 object stream, even when the raw walk discovers no signature. The current C++
