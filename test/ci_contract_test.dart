@@ -5734,6 +5734,22 @@ void main() {
       expect(ci, contains('0xc0000142'));
     });
   });
+
+  group('Lot 645 CI samples the confined loader', () {
+    final spawn =
+        File('windows/runner/os_sandbox/spawn.inc').readAsStringSync();
+
+    test('module sampling reads the spawned handle without changing confinement', () {
+      expect(spawn, contains('void LogChildModules(HANDLE process, DWORD pid)'));
+      expect(spawn, contains('EnumProcessModules(process, modules'));
+      expect(spawn, contains('GetModuleBaseNameW(process, modules[i]'));
+      expect(spawn, contains('LogChildModules(pi.hProcess, pi.dwProcessId);'));
+      expect(spawn, contains('"modules| pid="'));
+      expect('LogChildModules(pi.hProcess, pi.dwProcessId);'
+          .allMatches(spawn)
+          .length, 1);
+    });
+  });
 }
 
 

@@ -232,6 +232,7 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   g_children[pi.dwProcessId] = ChildProc{pi.hProcess, job};
   processGuard.release();
   jobGuard.release();
+  LogChildModules(pi.hProcess, pi.dwProcessId);
   return pi.dwProcessId;
 }
 
@@ -370,6 +371,48 @@ std::string ReadDirSddl(const std::wstring &path) {
   }
   LocalFree(sd);
   return out;
+}
+
+// Lot 645 diagnostic: sample the loader without changing the child.
+// The spawn handle already belongs to the confined child table. The platform
+// thread is busy here, so no concurrent check can close that handle.
+void LogChildModules(HANDLE process, DWORD pid) {
+  std::map<std::string, bool> seen;
+  const ULONGLONG deadline = GetTickCount64() + 250;
+  for (;;) {
+    HMODULE modules[512];
+    DWORD needed = 0;
+    if (EnumProcessModules(process, modules, sizeof(modules), &needed)) {
+      const DWORD available =
+          static_cast<DWORD>(needed / sizeof(HMODULE));
+      const DWORD count = available < 512 ? available : 512;
+      for (DWORD i = 0; i < count; ++i) {
+        wchar_t name[MAX_PATH] = {};
+        const DWORD length =
+            GetModuleBaseNameW(process, modules[i], name, MAX_PATH);
+        if (length == 0) continue;
+        const std::string module = ToUtf8(std::wstring(name, length));
+        if (seen.emplace(module, true).second) {
+          AppendDebugLog("modules| pid=" + std::to_string(pid) +
+                         " loaded " + module);
+        }
+      }
+    } else {
+      const DWORD error = GetLastError();
+      if (WaitForSingleObject(process, 0) != WAIT_TIMEOUT) {
+        AppendDebugLog("modules| pid=" + std::to_string(pid) +
+                       " enum failed code=" + std::to_string(error));
+        break;
+      }
+    }
+    if (WaitForSingleObject(process, 0) != WAIT_TIMEOUT) break;
+    if (GetTickCount64() >= deadline) {
+      AppendDebugLog("modules| pid=" + std::to_string(pid) +
+                     " sample complete");
+      break;
+    }
+    Sleep(1);
+  }
 }
 
 // Reads the confinement of a spawned child ( lot 191 ): inJob tells
