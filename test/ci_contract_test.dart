@@ -5600,6 +5600,58 @@ void main() {
     });
   });
 
+  group('Lot 645 CI pins the AppContainer NT path fallback', () {
+    final adapter =
+        File('windows/runner/appcontainer_path.cpp').readAsStringSync();
+    final header =
+        File('windows/runner/appcontainer_path.h').readAsStringSync();
+    final main = File('windows/runner/main.cpp').readAsStringSync();
+    final cmake = File('windows/runner/CMakeLists.txt').readAsStringSync();
+
+    test('the headless worker installs and logs the path fallback', () {
+      expect(header, contains('std::size_t InstallFlutterEngineFallback();'));
+      expect(header, contains('unsigned long FallbackCount();'));
+      expect(main, contains('#include "appcontainer_path.h"'));
+      expect(main, contains('appcontainer_path::InstallFlutterEngineFallback()'));
+      expect(main, contains('cpp path hooks='));
+      expect(main, contains('cpp engine run failed path fallbacks='));
+      expect(main, contains('cpp engine run ok path fallbacks='));
+      expect('appcontainer_path::InstallFlutterEngineFallback()'
+          .allMatches(main)
+          .length, 1);
+      expect(cmake, contains('"appcontainer_path.cpp"'));
+    });
+
+    test('only a refused DOS path retries as NT GLOBALROOT', () {
+      expect(adapter, contains('GetModuleHandleW(L"flutter_windows.dll")'));
+      expect(adapter, contains('direct_error != ERROR_ACCESS_DENIED'));
+      expect(adapter,
+          contains('(flags & kVolumeNameMask) != VOLUME_NAME_DOS'));
+      expect(adapter, contains('| VOLUME_NAME_NT'));
+      expect(adapter, contains(r'nt_view.rfind(L"\\Device\\", 0) != 0'));
+      expect(adapter, contains('std::copy_n(kGlobalRootPrefix'));
+      expect(adapter,
+          contains('original_get_final_path(file, path, path_count, flags)'));
+      expect(adapter, isNot(contains('GetModuleHandleW(L"flutter_engine.dll")')));
+    });
+
+    test('the adapter changes no Job, ACL or capability', () {
+      for (final forbidden in <String>[
+        'CreateJobObject',
+        'SetInformationJobObject',
+        'SetSecurityInfo',
+        'SetNamedSecurityInfo',
+        'CreateAppContainerProfile',
+        'DeriveAppContainerSidFromAppContainerName',
+        'SetProcessMitigationPolicy',
+      ]) {
+        expect(adapter, isNot(contains(forbidden)));
+      }
+      expect(main, contains('RegisterOsSandboxChannel(&engine)'));
+    });
+  });
+
+
 }
 
 
