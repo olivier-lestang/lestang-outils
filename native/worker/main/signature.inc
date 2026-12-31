@@ -844,6 +844,21 @@ bool CaptureSignatureObjectId(const std::string& skeleton, size_t hit,
       (object_at > 0 && skeleton[object_at - 1] == 'd')) {
     return false;
   }
+  const size_t header_end = object_at + 3;
+  if (header_end >= skeleton.size() ||
+      !PdfIsRegexSpace(At(skeleton, header_end))) {
+    return false;
+  }
+  // An inflated object stream has no indirect-object header of its own. Never
+  // borrow the outer /ObjStm number for a contained signature: that would
+  // derive the wrong object key. The persistent encrypted read refuses this
+  // unresolved shape explicitly instead of verifying with a guessed identity.
+  const size_t stream_at = skeleton.find("stream", header_end);
+  const size_t previous_end = skeleton.rfind("endobj", hit);
+  if ((stream_at != std::string::npos && stream_at < hit) ||
+      (previous_end != std::string::npos && previous_end > object_at)) {
+    return false;
+  }
   size_t cursor = object_at;
   const auto skip_space_back = [&]() {
     while (cursor > 0 && PdfIsRegexSpace(At(skeleton, cursor - 1))) --cursor;
@@ -860,10 +875,16 @@ bool CaptureSignatureObjectId(const std::string& skeleton, size_t hit,
   if (!digits_back(&generation_start)) return false;
   const std::string generation =
       skeleton.substr(generation_start, generation_end - generation_start);
+  const size_t generation_space = cursor;
   skip_space_back();
+  if (cursor == generation_space) return false;
   const size_t number_end = cursor;
   size_t number_start = 0;
-  if (!digits_back(&number_start)) return false;
+  if (!digits_back(&number_start) ||
+      (number_start > 0 &&
+       !PdfIsRegexSpace(At(skeleton, number_start - 1)))) {
+    return false;
+  }
   const std::string number =
       skeleton.substr(number_start, number_end - number_start);
   long long parsed_number = 0;
@@ -900,7 +921,27 @@ class SignatureClearBuffer {
   size_t size_ = 0;
 };
 
-bool DecryptSignatureContent(uint64_t session, RawSigDict* dict) {
+[[maybe_unused]] bool NormalizeDecryptedSignatureCms(RawSigDict* dict) {
+  if (dict == nullptr || dict->cms.empty()) return false;
+  DerNode top{};
+  if (!DerReadAt(dict->cms.data(), dict->cms.size(), 0, &top) ||
+      top.tag != 0x30 || top.full_len == 0 ||
+      top.full_len > dict->cms.size()) {
+    return false;
+  }
+  // A signature Contents string may reserve more bytes than its CMS DER and
+  // pad the unused tail with zeroes. Encryption covers that whole string, so
+  // the clear tail is padding too. Keep exactly the first DER value and refuse
+  // any non-zero trailing byte instead of asking the CMS walk to guess.
+  for (size_t i = top.full_len; i < dict->cms.size(); ++i) {
+    if (dict->cms[i] != 0) return false;
+  }
+  dict->cms.resize(top.full_len);
+  return true;
+}
+
+[[maybe_unused]] bool DecryptSignatureContent(uint64_t session,
+                                               RawSigDict* dict) {
   if (session == 0 || dict == nullptr || !dict->has_object_id) return false;
   SignatureClearBuffer clear;
   int fallback_used = 0;
@@ -909,9 +950,10 @@ bool DecryptSignatureContent(uint64_t session, RawSigDict* dict) {
       dict->cms.empty() ? nullptr : dict->cms.data(), dict->cms.size(),
       clear.data(), clear.size(), &fallback_used);
   if (status != 0 || clear.bytes() == nullptr) return false;
-  std::vector<uint8_t> decrypted(clear.bytes(), clear.bytes() + clear.size_value());
+  std::vector<uint8_t> decrypted(clear.bytes(),
+                                 clear.bytes() + clear.size_value());
   dict->cms = std::move(decrypted);
-  return true;
+  return NormalizeDecryptedSignatureCms(dict);
 }
 
 RawSigWalk ReadRawSignatures(const std::string& raw,

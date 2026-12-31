@@ -30,6 +30,16 @@ using lestang::worker::JobResult;
 // These are the proven native read fragments of the original headless worker.
 // They remain textual includes because that build deliberately keeps one
 // anonymous-namespace translation unit. This adapter adds no second implementation.
+// The one-shot worker references every fragment from its self-test; this adapter
+// intentionally exposes only the persistent read entry, so unused-function
+// warnings inside the reused fragments are not errors of this translation unit.
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4505)
+#elif defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
 #include "../worker/main/read_protocol_types.inc"
 #include "../worker/main/docinfo.inc"
 #include "../worker/main/crypt_parser.inc"
@@ -40,6 +50,11 @@ using lestang::worker::JobResult;
 void WriteRenderEvent(const std::string& line) { (void)line; }
 
 #include "../worker/main/structure_read.inc"
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#elif defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
 
 void CopyReadError(const std::string& message, char* error,
                    int error_capacity) {

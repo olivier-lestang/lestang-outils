@@ -219,6 +219,10 @@ inline std::string PadOffset(std::size_t offset) {
 inline bool RepairInsideObjectStreams(const std::string& raw,
                                       const std::string& base,
                                       std::string* out) {
+  // The loose repair is same-length, so every offset below is valid in both
+  // strings. The Dart original inflates the current base, not the stale raw
+  // bytes, when a plain marker and an object stream occur in the same file.
+  if (out == nullptr || base.size() != raw.size()) return false;
   std::map<int, std::string> lifted;
   std::size_t pos = 0;
   while (pos < raw.size()) {
@@ -254,7 +258,7 @@ inline bool RepairInsideObjectStreams(const std::string& raw,
     }
     uint8_t* inflated = nullptr;
     std::size_t inflated_size = 0;
-    const std::string compressed = raw.substr(content, content_end - content);
+    const std::string compressed = base.substr(content, content_end - content);
     const int inflated_status = pdfc_inflate(
         reinterpret_cast<const uint8_t*>(compressed.data()), compressed.size(),
         &inflated, &inflated_size, 64u * 1024u * 1024u);

@@ -527,6 +527,15 @@ int ReadPdfStructureDocument(
       }
       return 4;
     };
+    if (open_params.persistent_open && sig_encrypted &&
+        raw.find("/ObjStm") != std::string::npos) {
+      // The ciphertext object stream needs its own object key before its
+      // contained dictionaries can even be discovered. Returning the empty
+      // list would claim that no signature exists. This route refuses that
+      // unresolved shape; the one-shot Apple behavior remains unchanged.
+      return sig_refusal(
+          "the signatures inside encrypted object streams are unresolved");
+    }
     if (sig_encrypted && !sig_dicts.empty()) {
       if (!open_params.persistent_open) {
         return sig_refusal(
