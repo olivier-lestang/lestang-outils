@@ -5779,7 +5779,7 @@ void main() {
     test('loader snaps are temporary and restore the image flag', () {
       expect(ci, contains('FLG_SHOW_LDR_SNAPS'));
       expect(ci, contains('GlobalFlag'));
-      expect(ci, contains('$oldFlag.GlobalFlag'));
+      expect(ci, contains(r'$oldFlag.GlobalFlag'));
       expect(ci, contains('Remove-ItemProperty'));
       expect(ci, contains('finally'));
     });
