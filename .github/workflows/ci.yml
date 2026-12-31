@@ -3667,15 +3667,27 @@ jobs:
       - name: Prove the bundled PDFium default render
         shell: powershell
         run: |
-          $exe = 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
-          if (-not (Test-Path $exe -PathType Leaf)) { throw 'the Debug Windows bundle has no LestangPdfEditor.exe' }
+          $root = (Get-Location).Path
+          $log = Join-Path $root 'pdf-render-bundle.txt'
+          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          "Windows bundle probe root: $root" | Set-Content $log
+          "Windows bundle probe executable: $exe" | Add-Content $log
+          if (-not (Test-Path $exe -PathType Leaf)) {
+            $buildRoot = Join-Path $root 'build\windows'
+            if (Test-Path $buildRoot) {
+              Get-ChildItem -Path $buildRoot -Recurse -Filter 'LestangPdfEditor.exe' -ErrorAction SilentlyContinue |
+                ForEach-Object { "Discovered executable: $($_.FullName)" } | Add-Content $log
+            }
+            type $log
+            throw 'the Debug Windows bundle has no LestangPdfEditor.exe'
+          }
           $bundle = (Resolve-Path (Split-Path -Parent $exe)).Path
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci\test_pdf_render_core.ps1 -BundleRoot $bundle > pdf-render-bundle.txt 2>&1
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci\test_pdf_render_core.ps1 -BundleRoot $bundle >> $log 2>&1
           if ($LASTEXITCODE -ne 0) {
-            type pdf-render-bundle.txt
+            type $log
             exit 1
           }
-          type pdf-render-bundle.txt
+          type $log
         timeout-minutes: 10
       - name: Choose the Windows worker build path
         # lot 568: use CMake when available and the MSVC developer
@@ -3768,6 +3780,7 @@ jobs:
           git add .
           git commit -q -m "windows-build evidence of run $env:GITHUB_RUN_ID"
           git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
+
 
 
 
