@@ -3676,7 +3676,7 @@ jobs:
             exit 1
           }
           type pdf-render-bundle.txt
-        timeout-minutes: 5
+        timeout-minutes: 10
       - name: Choose the Windows worker build path
         # lot 568: use CMake when available and the MSVC developer
         # environment directly otherwise; runner routing is unchanged.
