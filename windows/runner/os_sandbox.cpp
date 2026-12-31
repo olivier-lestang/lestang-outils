@@ -19,13 +19,14 @@
    GetProcessMemoryInfo lives in psapi */
 #include <psapi.h>
 
+#include <chrono>
 #include <climits>
 #include <cstdint>
 #include <cstdio>
 #include <cwchar>
 #include <filesystem>
+#include <future>
 #include <map>
-#include <mutex>
 #include <string>
 #include <thread>
 #include <utility>

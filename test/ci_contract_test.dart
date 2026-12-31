@@ -5749,13 +5749,20 @@ void main() {
     final runner = File('windows/runner/os_sandbox.cpp').readAsStringSync();
 
     test('ordered loader events keep the Job and AppContainer spawn', () {
+      expect(spawn, contains('EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED'));
+      expect(spawn, isNot(contains('DEBUG_ONLY_THIS_PROCESS')));
+      expect(spawn, contains('AssignProcessToJobObject(job, pi.hProcess)'));
       expect(
           spawn,
           contains(
-              'EXTENDED_STARTUPINFO_PRESENT | DEBUG_ONLY_THIS_PROCESS'));
-      expect(spawn, contains('AssignProcessToJobObject(job, pi.hProcess)'));
-      expect(spawn, contains('g_debugProcesses[pi.dwProcessId]'));
+              'std::thread(DebuggerLoop, pi.dwProcessId, debugProcess,'));
+      final attach = spawn.indexOf('const DebugAttachResult attach = attachFuture.get();');
+      final resume = spawn.indexOf('ResumeThread(pi.hThread)');
+      expect(attach, greaterThanOrEqualTo(0));
+      expect(resume, greaterThan(attach));
+      expect(runner, contains('#include <future>'));
       expect(runner, contains('#include "os_sandbox/debug.inc"'));
+      expect(debug, contains('DebugActiveProcess(pid)'));
       expect(debug, contains('WaitForDebugEvent'));
       expect(debug, contains('ContinueDebugEvent'));
       expect(debug, contains('LOAD_DLL_DEBUG_EVENT'));

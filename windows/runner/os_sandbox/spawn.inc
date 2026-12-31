@@ -167,10 +167,9 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   si.StartupInfo.hStdInput = nullptr;
   si.StartupInfo.hStdOutput = pipeWrite;
   si.StartupInfo.hStdError = pipeWrite;
-  std::unique_lock<std::mutex> debugLock(g_debugMutex);
   const BOOL ok = CreateProcessW(
       exePath.c_str(), cmd.data(), nullptr, nullptr, TRUE,
-      EXTENDED_STARTUPINFO_PRESENT | DEBUG_ONLY_THIS_PROCESS, nullptr,
+      EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED, nullptr,
       dir.empty() ? nullptr : dir.c_str(), &si.StartupInfo, &pi);
   /* Read the error before CloseHandle or a C++ guard can overwrite it. */
   const DWORD createError = ok ? ERROR_SUCCESS : GetLastError();
@@ -207,13 +206,31 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
     return 0;
   }
   ScopedHandle debugGuard(debugProcess);
-  g_debugProcesses[pi.dwProcessId] = debugProcess;
+  std::promise<DebugAttachResult> attachPromise;
+  auto attachFuture = attachPromise.get_future();
+  std::thread(DebuggerLoop, pi.dwProcessId, debugProcess,
+              std::move(attachPromise)).detach();
   debugGuard.release();
-  if (!g_debugThreadStarted) {
-    std::thread(DebuggerLoop).detach();
-    g_debugThreadStarted = true;
+  if (attachFuture.wait_for(std::chrono::seconds(10)) !=
+      std::future_status::ready) {
+    TerminateProcess(pi.hProcess, 1);
+    g_spawnFailure = "the loader debugger attach timed out";
+    return 0;
   }
-  debugLock.unlock();
+  const DebugAttachResult attach = attachFuture.get();
+  if (!attach.attached) {
+    TerminateProcess(pi.hProcess, 1);
+    g_spawnFailure = "the loader debugger attach refused (code " +
+                     std::to_string(attach.error) + ")";
+    return 0;
+  }
+  if (ResumeThread(pi.hThread) == static_cast<DWORD>(-1)) {
+    const DWORD resumeError = GetLastError();
+    TerminateProcess(pi.hProcess, 1);
+    g_spawnFailure = "the loader debugger resume refused (code " +
+                     std::to_string(resumeError) + ")";
+    return 0;
+  }
   threadGuard.reset();
   std::thread reader(PipeReader, pipeRead);
   reader.detach();

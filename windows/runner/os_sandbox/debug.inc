@@ -1,21 +1,18 @@
 // Fragment of windows/runner/os_sandbox.cpp: ordered loader diagnostics.
 // Included inside the anonymous namespace after core.inc. This is temporary
 // lot 645 evidence; it changes no token, capability, ACL or Job limit.
-std::mutex g_debugMutex;
-std::map<DWORD, HANDLE> g_debugProcesses;
-bool g_debugThreadStarted = false;
+// Only the thread that attaches to a process can wait for and continue its
+// debug events. Each worker therefore owns one dedicated debugger thread.
+struct DebugAttachResult {
+  bool attached;
+  DWORD error;
+};
 
 std::string DebugHex(ULONG_PTR value) {
   char buffer[32];
   std::snprintf(buffer, sizeof(buffer), "0x%llX",
                 static_cast<unsigned long long>(value));
   return std::string(buffer);
-}
-
-// The debugger thread holds g_debugMutex while it reads this table.
-HANDLE DebugProcessHandleLocked(DWORD pid) {
-  const auto it = g_debugProcesses.find(pid);
-  return it == g_debugProcesses.end() ? nullptr : it->second;
 }
 
 std::string ReadDebugText(HANDLE process, ULONG_PTR address, bool unicode) {
@@ -35,6 +32,7 @@ std::string ReadDebugText(HANDLE process, ULONG_PTR address, bool unicode) {
         if (c == L'\0') return ToUtf8(result);
         result.push_back(c);
       }
+      if (bytes < sizeof(buffer)) break;
     }
     return ToUtf8(result);
   }
@@ -51,6 +49,7 @@ std::string ReadDebugText(HANDLE process, ULONG_PTR address, bool unicode) {
       if (c == '\0') return result;
       result.push_back(c);
     }
+    if (bytes < sizeof(buffer)) break;
   }
   return result;
 }
@@ -72,18 +71,34 @@ std::string ReadLoadDllName(HANDLE process,
                        info.fUnicode != 0);
 }
 
-void DebuggerLoop() {
+void DebuggerLoop(DWORD pid, HANDLE process,
+                  std::promise<DebugAttachResult> result) {
+  const BOOL attached = DebugActiveProcess(pid);
+  const DWORD attachError = attached ? ERROR_SUCCESS : GetLastError();
+  AppendDebugLog("debugger| attach pid=" + std::to_string(pid) +
+                 " ok=" + (attached ? "true" : "false") +
+                 " code=" + std::to_string(attachError));
+  if (attached && !DebugSetProcessKillOnExit(FALSE)) {
+    AppendDebugLog("debugger| kill-on-exit refusal pid=" +
+                   std::to_string(pid) + " code=" +
+                   std::to_string(GetLastError()));
+  }
+  result.set_value(DebugAttachResult{attached == TRUE, attachError});
+  if (!attached) {
+    CloseHandle(process);
+    return;
+  }
+
   for (;;) {
     DEBUG_EVENT event = {};
     if (!WaitForDebugEvent(&event, INFINITE)) {
-      AppendDebugLog("debugger| wait failed code=" +
-                     std::to_string(GetLastError()));
-      std::lock_guard<std::mutex> lock(g_debugMutex);
-      g_debugThreadStarted = false;
+      AppendDebugLog("debugger| wait failed pid=" + std::to_string(pid) +
+                     " code=" + std::to_string(GetLastError()));
+      DebugActiveProcessStop(pid);
+      CloseHandle(process);
       return;
     }
-    std::unique_lock<std::mutex> eventLock(g_debugMutex);
-    const DWORD pid = event.dwProcessId;
+    const DWORD eventPid = event.dwProcessId;
     DWORD continueStatus = DBG_CONTINUE;
     bool exited = false;
     switch (event.dwDebugEventCode) {
@@ -91,7 +106,7 @@ void DebuggerLoop() {
         const EXCEPTION_DEBUG_INFO& info = event.u.Exception;
         const DWORD code = info.ExceptionRecord.ExceptionCode;
         AppendDebugLog(
-            "exception| pid=" + std::to_string(pid) +
+            "exception| pid=" + std::to_string(eventPid) +
             " firstChance=" + std::to_string(info.dwFirstChance) +
             " code=" + DebugHex(code) +
             " address=" +
@@ -104,17 +119,30 @@ void DebuggerLoop() {
       }
       case CREATE_PROCESS_DEBUG_EVENT: {
         const CREATE_PROCESS_DEBUG_INFO& info = event.u.CreateProcessInfo;
-        AppendDebugLog("process| pid=" + std::to_string(pid) +
+        AppendDebugLog("process| pid=" + std::to_string(eventPid) +
                        " base=" +
                        DebugHex(reinterpret_cast<ULONG_PTR>(info.lpBaseOfImage)));
         if (info.hFile != nullptr) CloseHandle(info.hFile);
+        if (info.hProcess != nullptr) CloseHandle(info.hProcess);
+        if (info.hThread != nullptr) CloseHandle(info.hThread);
         break;
       }
+      case CREATE_THREAD_DEBUG_EVENT: {
+        const CREATE_THREAD_DEBUG_INFO& info = event.u.CreateThread;
+        AppendDebugLog("thread| pid=" + std::to_string(eventPid) +
+                       " tid=" + std::to_string(event.dwThreadId));
+        if (info.hThread != nullptr) CloseHandle(info.hThread);
+        break;
+      }
+      case EXIT_THREAD_DEBUG_EVENT:
+        AppendDebugLog("thread-exit| pid=" + std::to_string(eventPid) +
+                       " tid=" + std::to_string(event.dwThreadId) +
+                       " code=" + DebugHex(event.u.ExitThread.dwExitCode));
+        break;
       case LOAD_DLL_DEBUG_EVENT: {
         const LOAD_DLL_DEBUG_INFO& info = event.u.LoadDll;
-        const HANDLE process = DebugProcessHandleLocked(pid);
         const std::string name = ReadLoadDllName(process, info);
-        AppendDebugLog("load| pid=" + std::to_string(pid) +
+        AppendDebugLog("load| pid=" + std::to_string(eventPid) +
                        " base=" +
                        DebugHex(reinterpret_cast<ULONG_PTR>(info.lpBaseOfDll)) +
                        " name=" + name);
@@ -123,44 +151,41 @@ void DebuggerLoop() {
       }
       case UNLOAD_DLL_DEBUG_EVENT: {
         const UNLOAD_DLL_DEBUG_INFO& info = event.u.UnloadDll;
-        AppendDebugLog("unload| pid=" + std::to_string(pid) +
+        AppendDebugLog("unload| pid=" + std::to_string(eventPid) +
                        " base=" +
                        DebugHex(reinterpret_cast<ULONG_PTR>(info.lpBaseOfDll)));
         break;
       }
       case OUTPUT_DEBUG_STRING_EVENT: {
         const OUTPUT_DEBUG_STRING_INFO& info = event.u.DebugString;
-        const HANDLE process = DebugProcessHandleLocked(pid);
         const std::string message = ReadDebugText(
             process,
             reinterpret_cast<ULONG_PTR>(info.lpDebugStringData),
             info.fUnicode != 0);
-        AppendDebugLog("debug| pid=" + std::to_string(pid) + " " + message);
+        AppendDebugLog("debug| pid=" + std::to_string(eventPid) + " " + message);
         break;
       }
       case EXIT_PROCESS_DEBUG_EVENT:
-        AppendDebugLog("exit| pid=" + std::to_string(pid) +
+        AppendDebugLog("exit| pid=" + std::to_string(eventPid) +
                        " code=" + DebugHex(event.u.ExitProcess.dwExitCode));
         exited = true;
         break;
       case RIP_EVENT:
-        AppendDebugLog("rip| pid=" + std::to_string(pid) +
+        AppendDebugLog("rip| pid=" + std::to_string(eventPid) +
                        " code=" + std::to_string(event.u.RipInfo.dwError));
         break;
       default:
+        AppendDebugLog("event| pid=" + std::to_string(eventPid) +
+                       " code=" + std::to_string(event.dwDebugEventCode));
         break;
     }
-    if (!ContinueDebugEvent(pid, event.dwThreadId, continueStatus)) {
-      AppendDebugLog("continue| pid=" + std::to_string(pid) +
+    if (!ContinueDebugEvent(eventPid, event.dwThreadId, continueStatus)) {
+      AppendDebugLog("continue| pid=" + std::to_string(eventPid) +
                      " failed code=" + std::to_string(GetLastError()));
     }
     if (exited) {
-      const auto it = g_debugProcesses.find(pid);
-      if (it != g_debugProcesses.end()) {
-        CloseHandle(it->second);
-        g_debugProcesses.erase(it);
-      }
+      CloseHandle(process);
+      return;
     }
-    eventLock.unlock();
   }
 }
