@@ -5825,6 +5825,19 @@ void main() {
       expect(ci, contains('--target LestangPdfEditorWorker LestangPdfWorker'));
       expect(ci, contains('LestangPdfWorker.exe --pdf-worker-self-test'));
     });
+
+    test('the native self-test precedes the app and legacy Dart probe', () {
+      final app = ci.indexOf('Build the Windows app in debug');
+      final toolchain = ci.lastIndexOf('ilammy/msvc-dev-cmd@v1', app);
+      final worker = ci.indexOf('Choose the Windows worker build path');
+      final legacyProbe =
+          ci.indexOf('Prove the confined Dart portable render route');
+      expect(toolchain, greaterThanOrEqualTo(0));
+      expect(worker, greaterThan(toolchain));
+      expect(app, greaterThan(worker));
+      expect(legacyProbe, greaterThan(app));
+      expect(ci, contains('call flutter doctor -v >> windows-build.txt'));
+    });
   });
 
 }

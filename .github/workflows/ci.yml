@@ -3663,108 +3663,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'NuGet executable validation failed' }
           Add-Content $env:GITHUB_PATH $nugetDir
         timeout-minutes: 3
-      - name: Build the Windows app in debug
-        # lot 538: the tee of cmd answers the console and the tail
-        # at once, a red pub get never dies in silence ( the tee of
-        # PowerShell lost the last words of the run 50837884352,
-        # the shell of the native halves never loses a byte ), the
-        # doctor walks first: the toolchain of the machine answers
-        # the tail even when the build dies without a word
-        shell: cmd
-        run: |
-          rem Flutter resolves to flutter.bat. CALL is required inside this
-          rem generated cmd script, otherwise the first batch transfers control
-          rem and the following pub get and build lines never execute.
-          call flutter doctor -v > windows-build.txt 2>&1
-          call flutter pub get --offline >> windows-build.txt 2>&1
-          if errorlevel 1 (
-            call flutter pub get >> windows-build.txt 2>&1
-            if errorlevel 1 exit /b 1
-          )
-          call flutter build windows --debug --no-pub >> windows-build.txt 2>&1
-          if errorlevel 1 exit /b 1
-          type windows-build.txt
-      - name: Capture the direct Windows INSTALL error
-        if: failure()
-        continue-on-error: true
-        shell: powershell
-        run: |
-          $root = (Get-Location).Path
-          $log = Join-Path $root 'windows-build.txt'
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-          $vs = & $vswhere -latest -products * -property installationPath
-          $cmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
-          $stdout = Join-Path $env:RUNNER_TEMP 'windows-install-stdout.txt'
-          $stderr = Join-Path $env:RUNNER_TEMP 'windows-install-stderr.txt'
-          Push-Location (Join-Path $root 'build\windows\x64')
-          try {
-            $process = Start-Process -FilePath $cmake -ArgumentList '-DBUILD_TYPE=Debug', '-P', 'cmake_install.cmake' -RedirectStandardOutput $stdout -RedirectStandardError $stderr -Wait -PassThru -NoNewWindow
-          } finally {
-            Pop-Location
-          }
-          '===== Direct INSTALL retry for diagnostics =====' | Add-Content $log
-          "direct install exit=$($process.ExitCode)" | Add-Content $log
-          Get-Content $stdout | Add-Content $log
-          Get-Content $stderr | Add-Content $log
-          Get-Content $log
       - uses: ilammy/msvc-dev-cmd@v1
-      - name: Prove the bundled PDFium default render
-        shell: powershell
-        run: |
-          $root = (Get-Location).Path
-          $log = Join-Path $root 'pdf-render-bundle.txt'
-          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
-          "Windows bundle probe root: $root" | Set-Content $log
-          "Windows bundle probe executable: $exe" | Add-Content $log
-          if (-not (Test-Path $exe -PathType Leaf)) {
-            $buildRoot = Join-Path $root 'build\windows'
-            if (Test-Path $buildRoot) {
-              Get-ChildItem -Path $buildRoot -Recurse -Filter 'LestangPdfEditor.exe' -ErrorAction SilentlyContinue |
-                ForEach-Object { "Discovered executable: $($_.FullName)" } | Add-Content $log
-            }
-            type $log
-            throw 'the Debug Windows bundle has no LestangPdfEditor.exe'
-          }
-          $bundle = (Resolve-Path (Split-Path -Parent $exe)).Path
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci\test_pdf_render_core.ps1 -BundleRoot $bundle >> $log 2>&1
-          if ($LASTEXITCODE -ne 0) {
-            type $log
-            exit 1
-          }
-          type $log
-        timeout-minutes: 10
-      - name: Prove the confined Dart portable render route
-        shell: powershell
-        env:
-          PDF_RENDER_PROBE_DOC: ${{ github.workspace }}\test\corpus\pdf-render-quadrants.pdf
-          PDF_RENDER_PROBE_OUT: ${{ github.workspace }}\pdf-render-worker-probe.json
-        run: |
-          $root = (Get-Location).Path
-          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
-          $report = Join-Path $root 'pdf-render-worker-probe.json'
-          $log = Join-Path $root 'pdf-render-worker-probe.log'
-          $err = Join-Path $root 'pdf-render-worker-probe.err'
-          $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
-          Remove-Item -Force $report, $log, $err, $debugLog -ErrorAction SilentlyContinue
-          $process = Start-Process -FilePath $exe -WorkingDirectory $root `
-            -ArgumentList '--portable-pdf-render-probe' `
-            -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
-          $passed = $false
-          if (Test-Path $report) {
-            type $report
-            try {
-              $passed = ((Get-Content -Raw $report | ConvertFrom-Json).ok -eq $true)
-            } catch {
-              $passed = $false
-            }
-          }
-          if (Test-Path $log) { type $log }
-          if (Test-Path $err) { type $err }
-          if ($process.ExitCode -ne 0 -or $passed -ne $true) {
-            if (Test-Path $debugLog) { Get-Content $debugLog -Tail 120 }
-            exit 1
-          }
-        timeout-minutes: 10
       - name: Choose the Windows worker build path
         # lot 568: use CMake when available and the MSVC developer
         # environment directly otherwise; runner routing is unchanged.
@@ -3847,6 +3746,107 @@ jobs:
             exit /b 1
           )
           type windows-build.txt
+      - name: Build the Windows app in debug
+        # lot 538: the tee of cmd answers the console and the tail
+        # at once, a red pub get never dies in silence ( the tee of
+        # PowerShell lost the last words of the run 50837884352,
+        # the shell of the native halves never loses a byte ), the
+        # doctor walks first: the toolchain of the machine answers
+        # the tail even when the build dies without a word
+        shell: cmd
+        run: |
+          rem Flutter resolves to flutter.bat. CALL is required inside this
+          rem generated cmd script, otherwise the first batch transfers control
+          rem and the following pub get and build lines never execute.
+          call flutter doctor -v >> windows-build.txt 2>&1
+          call flutter pub get --offline >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            call flutter pub get >> windows-build.txt 2>&1
+            if errorlevel 1 exit /b 1
+          )
+          call flutter build windows --debug --no-pub >> windows-build.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type windows-build.txt
+      - name: Capture the direct Windows INSTALL error
+        if: failure()
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $root = (Get-Location).Path
+          $log = Join-Path $root 'windows-build.txt'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products * -property installationPath
+          $cmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
+          $stdout = Join-Path $env:RUNNER_TEMP 'windows-install-stdout.txt'
+          $stderr = Join-Path $env:RUNNER_TEMP 'windows-install-stderr.txt'
+          Push-Location (Join-Path $root 'build\windows\x64')
+          try {
+            $process = Start-Process -FilePath $cmake -ArgumentList '-DBUILD_TYPE=Debug', '-P', 'cmake_install.cmake' -RedirectStandardOutput $stdout -RedirectStandardError $stderr -Wait -PassThru -NoNewWindow
+          } finally {
+            Pop-Location
+          }
+          '===== Direct INSTALL retry for diagnostics =====' | Add-Content $log
+          "direct install exit=$($process.ExitCode)" | Add-Content $log
+          Get-Content $stdout | Add-Content $log
+          Get-Content $stderr | Add-Content $log
+          Get-Content $log
+      - name: Prove the bundled PDFium default render
+        shell: powershell
+        run: |
+          $root = (Get-Location).Path
+          $log = Join-Path $root 'pdf-render-bundle.txt'
+          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          "Windows bundle probe root: $root" | Set-Content $log
+          "Windows bundle probe executable: $exe" | Add-Content $log
+          if (-not (Test-Path $exe -PathType Leaf)) {
+            $buildRoot = Join-Path $root 'build\windows'
+            if (Test-Path $buildRoot) {
+              Get-ChildItem -Path $buildRoot -Recurse -Filter 'LestangPdfEditor.exe' -ErrorAction SilentlyContinue |
+                ForEach-Object { "Discovered executable: $($_.FullName)" } | Add-Content $log
+            }
+            type $log
+            throw 'the Debug Windows bundle has no LestangPdfEditor.exe'
+          }
+          $bundle = (Resolve-Path (Split-Path -Parent $exe)).Path
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci\test_pdf_render_core.ps1 -BundleRoot $bundle >> $log 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            type $log
+            exit 1
+          }
+          type $log
+        timeout-minutes: 10
+      - name: Prove the confined Dart portable render route
+        shell: powershell
+        env:
+          PDF_RENDER_PROBE_DOC: ${{ github.workspace }}\test\corpus\pdf-render-quadrants.pdf
+          PDF_RENDER_PROBE_OUT: ${{ github.workspace }}\pdf-render-worker-probe.json
+        run: |
+          $root = (Get-Location).Path
+          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          $report = Join-Path $root 'pdf-render-worker-probe.json'
+          $log = Join-Path $root 'pdf-render-worker-probe.log'
+          $err = Join-Path $root 'pdf-render-worker-probe.err'
+          $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
+          Remove-Item -Force $report, $log, $err, $debugLog -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath $exe -WorkingDirectory $root `
+            -ArgumentList '--portable-pdf-render-probe' `
+            -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
+          $passed = $false
+          if (Test-Path $report) {
+            type $report
+            try {
+              $passed = ((Get-Content -Raw $report | ConvertFrom-Json).ok -eq $true)
+            } catch {
+              $passed = $false
+            }
+          }
+          if (Test-Path $log) { type $log }
+          if (Test-Path $err) { type $err }
+          if ($process.ExitCode -ne 0 -or $passed -ne $true) {
+            if (Test-Path $debugLog) { Get-Content $debugLog -Tail 120 }
+            exit 1
+          }
+        timeout-minutes: 10
       - name: Publish the Windows build evidence on the ci-log branch
         # lot 538: the step speaks PowerShell like the ping of
         # the PC ( the git of the service answers the clone and
