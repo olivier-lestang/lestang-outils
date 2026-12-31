@@ -380,7 +380,7 @@ std::string ReadDirSddl(const std::wstring &path) {
 // thread is busy here, so no concurrent check can close that handle.
 void LogChildModules(HANDLE process, DWORD pid) {
   std::map<std::string, bool> seen;
-  const ULONGLONG deadline = GetTickCount64() + 250;
+  const ULONGLONG deadline = GetTickCount64() + 1000;
   for (;;) {
     HMODULE modules[512];
     DWORD needed = 0;
@@ -395,8 +395,11 @@ void LogChildModules(HANDLE process, DWORD pid) {
         if (length == 0) continue;
         const std::string module = ToUtf8(std::wstring(name, length));
         if (seen.emplace(module, true).second) {
+          char base[32];
+          std::snprintf(base, sizeof(base), "%p",
+                        static_cast<void*>(modules[i]));
           AppendDebugLog("modules| pid=" + std::to_string(pid) +
-                         " loaded " + module);
+                         " base=" + std::string(base) + " loaded " + module);
         }
       }
     } else {

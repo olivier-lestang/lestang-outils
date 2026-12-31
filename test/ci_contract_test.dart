@@ -5733,6 +5733,12 @@ void main() {
       expect(ci, contains('windows-application-events.txt'));
       expect(ci, contains('0xc0000142'));
     });
+
+    test('native imports join the evidence', () {
+      expect(ci, contains('vswhere.exe'));
+      expect(ci, contains('/dependents'));
+      expect(ci, contains('windows-imports.txt'));
+    });
   });
 
   group('Lot 645 CI samples the confined loader', () {

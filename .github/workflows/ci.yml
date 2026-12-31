@@ -3871,6 +3871,24 @@ jobs:
             $eventText = 'No matching Application event.'
           }
           Set-Content (Join-Path $d 'windows-application-events.txt') -Value $eventText -Encoding utf8
+          $exe = Join-Path (Get-Location).Path 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          if (Test-Path $exe) {
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+            if (Test-Path $vswhere) {
+              $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+              $dumpbin = Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe') -ErrorAction SilentlyContinue |
+                Select-Object -Last 1
+              if ($null -ne $dumpbin) {
+                $dumpbinPath = $dumpbin.FullName
+                $files = @($exe) + @(Get-ChildItem (Split-Path $exe) -Filter '*.dll')
+                $importText = foreach ($file in $files) {
+                  "===== $($file.Name) ====="
+                  & $dumpbinPath /dependents $file.FullName 2>&1
+                }
+                $importText | Out-File (Join-Path $d 'windows-imports.txt') -Encoding utf8
+              }
+            }
+          }
           Set-Location $d
           git init -q .
           git config user.email "ci@lestang.invalid"
