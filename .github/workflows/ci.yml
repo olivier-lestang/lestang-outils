@@ -253,6 +253,7 @@ jobs:
           command -v clang++ >/dev/null 2>&1 || packages+=(clang)
           command -v g++ >/dev/null 2>&1 || packages+=(build-essential)
           if [ "${#packages[@]}" -gt 0 ]; then
+            # Retry transient APT failures without hiding a persistent failure.
             installed=false
             for attempt in 1 2 3; do
               if sudo apt-get update && sudo apt-get install -y "${packages[@]}"; then
