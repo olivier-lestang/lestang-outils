@@ -1,4 +1,4 @@
-/* Lot 580: the CI contracts of the lots walk one file. Every
+successfully downloaded text file (SHA: 0b19891bd6749ec23a735f64a3addac77c982554)/* Lot 580: the CI contracts of the lots walk one file. Every
    original suite keeps its header, its lot group and its pins
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
@@ -5766,6 +5766,10 @@ void main() {
       expect(debug, contains('GetMappedFileNameW'));
       expect(debug, contains('EnumProcessModules'));
       expect(debug, contains('exception-module|'));
+      expect(debug, contains('exception-detail|'));
+      expect(debug, contains('GetThreadContext'));
+      expect(debug, contains('LogExceptionStack'));
+      expect(debug, contains('stack| pid='));
       expect(debug, contains('WaitForDebugEvent'));
       expect(debug, contains('ContinueDebugEvent'));
       expect(debug, contains('LOAD_DLL_DEBUG_EVENT'));

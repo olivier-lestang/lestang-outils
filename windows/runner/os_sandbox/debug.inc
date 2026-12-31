@@ -1,4 +1,4 @@
-// Fragment of windows/runner/os_sandbox.cpp: ordered loader diagnostics.
+successfully downloaded text file (SHA: b43e989d345928ed875bfcf1d2394a533e19c46c)// Fragment of windows/runner/os_sandbox.cpp: ordered loader diagnostics.
 // Included inside the anonymous namespace after core.inc. This is temporary
 // lot 645 evidence; it changes no token, capability, ACL or Job limit.
 // Only the thread that attaches to a process can wait for and continue its
@@ -130,6 +130,105 @@ void LogModuleSnapshot(HANDLE process, DWORD pid,
   }
 }
 
+struct DebugModuleRange {
+  ULONG_PTR base;
+  ULONG_PTR size;
+  std::string name;
+};
+
+std::string DebugBaseName(const std::string& path) {
+  const size_t slash = path.find_last_of("\\/");
+  return slash == std::string::npos ? path : path.substr(slash + 1);
+}
+
+std::vector<DebugModuleRange> ReadDebugModuleRanges(HANDLE process) {
+  std::vector<DebugModuleRange> ranges;
+  HMODULE modules[512] = {};
+  DWORD bytes = 0;
+  if (!EnumProcessModules(process, modules, sizeof(modules), &bytes)) {
+    return ranges;
+  }
+  const DWORD count = bytes / sizeof(modules[0]);
+  for (DWORD i = 0; i < count; ++i) {
+    MODULEINFO info = {};
+    if (!GetModuleInformation(process, modules[i], &info, sizeof(info))) {
+      continue;
+    }
+    wchar_t path[kDebugPathCapacity] = {};
+    const DWORD length =
+        GetModuleFileNameExW(process, modules[i], path, kDebugPathCapacity);
+    ranges.push_back(DebugModuleRange{
+        reinterpret_cast<ULONG_PTR>(info.lpBaseOfDll), info.SizeOfImage,
+        length == 0 ? std::string() : ToUtf8(std::wstring(path, length))});
+  }
+  return ranges;
+}
+
+void LogExceptionStack(HANDLE process, DWORD pid, DWORD tid) {
+  HANDLE thread = OpenThread(THREAD_GET_CONTEXT, FALSE, tid);
+  if (thread == nullptr) {
+    AppendDebugLog("stack| pid=" + std::to_string(pid) +
+                   " tid=" + std::to_string(tid) +
+                   " open-error=" + std::to_string(GetLastError()));
+    return;
+  }
+  CONTEXT context = {};
+  context.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+  if (!GetThreadContext(thread, &context)) {
+    AppendDebugLog("stack| pid=" + std::to_string(pid) +
+                   " tid=" + std::to_string(tid) +
+                   " context-error=" + std::to_string(GetLastError()));
+    CloseHandle(thread);
+    return;
+  }
+#if defined(_M_X64)
+  const ULONG_PTR ip = context.Rip;
+  const ULONG_PTR sp = context.Rsp;
+  const ULONG_PTR fp = context.Rbp;
+#elif defined(_M_ARM64)
+  const ULONG_PTR ip = context.Pc;
+  const ULONG_PTR sp = context.Sp;
+  const ULONG_PTR fp = context.Fp;
+#else
+  CloseHandle(thread);
+  AppendDebugLog("stack| pid=" + std::to_string(pid) +
+                 " tid=" + std::to_string(tid) + " unsupported-architecture");
+  return;
+#endif
+  AppendDebugLog("context| pid=" + std::to_string(pid) +
+                 " tid=" + std::to_string(tid) + " ip=" + DebugHex(ip) +
+                 " sp=" + DebugHex(sp) + " fp=" + DebugHex(fp));
+  ULONG_PTR words[128] = {};
+  SIZE_T bytes = 0;
+  if (!ReadProcessMemory(process, reinterpret_cast<LPCVOID>(sp), words,
+                         sizeof(words), &bytes) ||
+      bytes == 0) {
+    AppendDebugLog("stack| pid=" + std::to_string(pid) +
+                   " tid=" + std::to_string(tid) +
+                   " read-error=" + std::to_string(GetLastError()));
+    CloseHandle(thread);
+    return;
+  }
+  const std::vector<DebugModuleRange> modules = ReadDebugModuleRanges(process);
+  const SIZE_T count = bytes / sizeof(words[0]);
+  for (SIZE_T i = 0; i < count; ++i) {
+    for (const DebugModuleRange& module : modules) {
+      if (words[i] < module.base ||
+          words[i] >= module.base + module.size) {
+        continue;
+      }
+      AppendDebugLog("stack| pid=" + std::to_string(pid) +
+                     " tid=" + std::to_string(tid) +
+                     " slot=" + std::to_string(i) +
+                     " value=" + DebugHex(words[i]) +
+                     " module=" + DebugBaseName(module.name) +
+                     " offset=" + DebugHex(words[i] - module.base));
+      break;
+    }
+  }
+  CloseHandle(thread);
+}
+
 void DebuggerLoop(DWORD pid, HANDLE process,
                   std::promise<DebugAttachResult> result) {
   const BOOL attached = DebugActiveProcess(pid);
@@ -173,7 +272,21 @@ void DebuggerLoop(DWORD pid, HANDLE process,
             " firstChance=" + std::to_string(info.dwFirstChance) +
             " code=" + DebugHex(code) + " address=" + DebugHex(address) +
             " module=" + module + " mapError=" + std::to_string(mapError));
+        std::string parameters;
+        const DWORD parameterCount =
+            info.ExceptionRecord.NumberParameters > 4
+                ? 4
+                : info.ExceptionRecord.NumberParameters;
+        for (DWORD i = 0; i < parameterCount; ++i) {
+          parameters += " info" + std::to_string(i) + "=" +
+                        DebugHex(info.ExceptionRecord.ExceptionInformation[i]);
+        }
+        AppendDebugLog("exception-detail| pid=" + std::to_string(eventPid) +
+                       " flags=" + DebugHex(info.ExceptionRecord.ExceptionFlags) +
+                       " parameters=" + std::to_string(parameterCount) +
+                       parameters);
         if (code == EXCEPTION_BREAKPOINT) {
+          LogExceptionStack(process, eventPid, event.dwThreadId);
           LogModuleSnapshot(process, eventPid, address);
         }
         if (code != EXCEPTION_BREAKPOINT || info.dwFirstChance == 0) {
