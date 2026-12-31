@@ -8,9 +8,10 @@ adapters, an explicit-document C ABI and the same real PDFium quadrant smoke on 
 Windows and macOS are present. The macOS production raw crop now dispatches
 to `PdfiumCore`; its former duplicate crop geometry and matrix code are
 removed. The whole-page BMP route remains unchanged for JPEG, vignette and
-OCR callers. CI must execute the smoke before any parity claim. Windows and
-Linux production migration and visual A/B captures remain pending until
-their own commits and checks land.
+OCR callers. Windows and Linux now wire their raw crops through the same C
+ABI and export it from their runners. CI must execute the builds and smoke
+before any parity claim. Runtime bundle probes and visual A/B captures remain
+pending.
 
 ## Context
 
@@ -51,7 +52,10 @@ work. Uniforming the routes by adding more Dart is explicitly rejected.
    lazy path/password cache and no silent renderer fallback. The C ABI writes
    the pixel sidecar synchronously in C++ and returns only the validated
    descriptor to Dart. Disposing the context closes every remaining document
-   before destroying the library. Memory opens above 4 GiB - 1 byte are
+   before destroying the library. The production worker keeps that context
+   process-lived while pdfrx coexists in the same confined process; document
+   handles still close explicitly, but no nested library destruction runs
+   during the session. Memory opens above 4 GiB - 1 byte are
    refused identically on every OS because PDFium's public size is an
    `unsigned long`, still 32 bit in the Windows x64 ABI.
 7. Every desktop backend pins PDFium chromium/8244. The archive SHA-256 pins
@@ -62,6 +66,12 @@ work. Uniforming the routes by adding more Dart is explicitly rejected.
    Version equality alone is not a pixel-parity claim.
 8. XPC/PowerBox/App Sandbox on macOS, Landlock/seccomp on Linux and the
    Windows sandbox remain thin adapters around this portable core.
+9. The confined Dart worker is only an FFI transport adapter. On Windows and
+   Linux every raw request requires a crop and an integer rotation; night
+   inversion and whole-page raw requests are refused explicitly. C++ writes
+   the sidecar before Dart validates its descriptor and exact size. No raw
+   failure falls back to pdfrx. Close disposes pdfrx first, then closes the
+   portable document and erases its bytes, then removes sandbox files.
 
 ## Consequences
 
@@ -72,16 +82,18 @@ failures. It prints full-buffer FNV-1a hashes for comparison across the three
 OS jobs. The same smoke opens the fixture from an owned memory buffer, checks
 that every rendered BGRA byte equals the file route, exercises explicit close,
 and refuses invalid or oversized memory inputs. The independently published
-Linux, Windows and macOS logs agreed on every rotation and fractional-crop
-hash, so those five full-buffer FNV-1a values are now golden assertions in
-the smoke itself.
+Linux, Windows and macOS logs agreed on every rotation, the fractional crop
+and the owned-memory render, so those six full-buffer FNV-1a values are now
+golden assertions in the smoke itself.
 
-The macOS raw-crop production route now uses the portable core and writes
-the same packed BGRA sidecar as before. Whole-page BMP output remains only
-for the established JPEG, vignette and OCR routes. Windows and Linux still
-use their existing renderers until their runner exports, sandbox packaging
-and production parity are proven. The CI jobs publish their real PDFium
-hash logs on their `ci-log` branches. The common golden is now enforced by
-the smoke. Pixel equality tests and visual A/B captures remain required
-before any claim of visual non-regression.
+The macOS raw-crop production route uses the portable core and writes the
+same packed BGRA sidecar as before. Whole-page BMP output remains only for
+the established JPEG, vignette and OCR routes. Windows and Linux raw crops
+now use the C ABI too; their other JPEG, text and reading routes remain on
+pdfrx until separate lots migrate them. The runner builds prove compilation
+and symbol export, not runtime bundle discovery or visual equality. The CI
+jobs publish their real PDFium hash logs on their `ci-log` branches, and the
+common golden is enforced by the smoke. Runtime bundle probes, production
+pixel comparisons and visual A/B captures remain required before any claim
+of visual non-regression.
 

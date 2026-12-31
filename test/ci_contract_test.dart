@@ -5275,7 +5275,7 @@ void main() {
     test('Dart validates and paints the bytes without converting them', () {
       expect(client, contains('bool nativeBgraTileOk'));
       expect(client, isNot(contains('bgraFromBmp24')));
-      expect(workerHandle, contains("'stride': w * 4"));
+      expect(workerHandle, contains("'stride': tile.stride"));
       expect(workerHandle, contains("'format': 'bgra8888'"));
       expect(workerHandle, contains("'orientation': 'top-down'"));
       expect(protocol, contains('int get stride => width * 4;'));
@@ -5301,6 +5301,15 @@ void main() {
     final windowsScript = File('tools/ci/test_pdf_render_core.ps1')
         .readAsStringSync();
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    final workerHandle = File('lib/render_worker/pdf_worker_handle.dart')
+        .readAsStringSync();
+    final workerMain = File('lib/render_worker/pdf_worker_main.dart')
+        .readAsStringSync();
+    final native = File('lib/render_worker/pdf_render_native.dart')
+        .readAsStringSync();
+    final linuxCMake = File('linux/runner/CMakeLists.txt').readAsStringSync();
+    final windowsCMake =
+        File('windows/runner/CMakeLists.txt').readAsStringSync();
 
     test('one C++ core owns geometry, rotation and direct BGRA rendering', () {
       final worker = _workerMainSource();
@@ -5340,9 +5349,46 @@ void main() {
       expect(core, contains('OpenDocumentMemory'));
     });
 
+    test('Windows and Linux raw crops use the portable C ABI without a fallback', () {
+      expect(workerMain, contains("part 'pdf_render_native.dart';"));
+      expect(workerMain, contains('required this.portableRender'));
+      expect(workerMain, contains('process-lived'));
+      expect(workerMain, contains('FPDF_DestroyLibrary'));
+      expect(native, contains('ffi.DynamicLibrary.process()'));
+      expect(native, contains('LestangPdfDocumentOpenFile'));
+      expect(native, contains('LestangPdfDocumentOpenMemory'));
+      expect(native, contains('LestangPdfDocumentClose'));
+      expect(native, contains('tile.stride != tile.width * 4'));
+      expect(native, contains('tile.bytes != tile.stride * tile.height'));
+      expect(native, contains('File(outputPath).lengthSync() != tile.bytes'));
+      expect(native, contains('toNativeUtf8(allocator: calloc)'));
+      expect(workerHandle, contains('portableRender.renderTile(path, page - 1'));
+      expect(workerHandle, contains('portable raw render requires a crop'));
+      expect(workerHandle, contains('portable raw render refuses invert'));
+      expect(workerHandle, contains("'stride': tile.stride"));
+      expect(workerHandle, contains("'bytes': tile.bytes"));
+      expect(workerHandle, contains('renderBytes: clear.bytes'));
+      expect(workerHandle,
+          isNot(contains('writeAsBytesSync(rendered.pixels)')));
+      final dispose = workerHandle.indexOf('doc?.dispose();');
+      final close = workerHandle.indexOf('portableRender.close(path);');
+      expect(dispose, greaterThanOrEqualTo(0));
+      expect(close, greaterThan(dispose));
+      expect(linuxCMake, contains('../native/common/pdf_render_c_api.cpp'));
+      expect(linuxCMake, contains(r'${CMAKE_DL_LIBS}'));
+      expect(windowsCMake,
+          contains('../native/common/pdf_render_c_api.cpp'));
+      expect(platform, contains('DefaultPdfiumLibraryPaths'));
+      expect(platform, contains('directory + "lib/libpdfium.so"'));
+      expect(platform, contains('directory + "pdfium.dll"'));
+      expect(platform, contains('The first existing file is selected once'));
+    });
+
     test('the real smoke proves file and memory pixel parity', () {
       expect(pdfiumSmoke, contains('TestMemoryParity'));
       expect(pdfiumSmoke, contains('file_bytes == memory_bytes'));
+      expect(pdfiumSmoke,
+          contains('std::fill(source.begin(), source.end(), 0xA5)'));
       expect(pdfiumSmoke, contains('HASH memory'));
       expect(pdfiumSmoke,
           contains('kMaxPortableDocumentBytes + 1ull'));
@@ -5365,6 +5411,7 @@ void main() {
       expect(pdfiumSmoke, contains('0x5f02340c7f572bc5ull'));
       expect(pdfiumSmoke, contains('0xf5dd166d604db7c5ull'));
       expect(pdfiumSmoke, contains('0x4ee71b2c9a1b7b6dull'));
+      expect(pdfiumSmoke, contains('0x36c26e3e1426b76cull'));
       expect(pdfiumSmoke, contains('PIXEL rotation='));
       expect(coreSmoke, contains('rotation one maps clockwise'));
       expect(coreSmoke,

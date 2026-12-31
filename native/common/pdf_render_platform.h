@@ -7,14 +7,21 @@
 #ifndef LESTANG_NATIVE_COMMON_PDF_RENDER_PLATFORM_H
 #define LESTANG_NATIVE_COMMON_PDF_RENDER_PLATFORM_H
 
+#include <filesystem>
 #include <string>
+#include <system_error>
+#include <vector>
 
 #if defined(_WIN32)
 #include <windows.h>
 #else
 #include <dlfcn.h>
 #include <unistd.h>
-#include <vector>
+#endif
+
+#if defined(__APPLE__)
+#include <cstdint>
+#include <mach-o/dyld.h>
 #endif
 
 namespace lestang::pdf_render {
@@ -51,17 +58,75 @@ inline std::string WideToUtf8(const std::wstring& input) {
   return output;
 }
 
-inline std::string DefaultPdfiumLibraryPath() {
+inline std::string PortableExecutableDirectory() {
   std::wstring path(32768, L'\0');
   const DWORD length = GetModuleFileNameW(nullptr, path.data(),
                                          static_cast<DWORD>(path.size()));
-  if (length == 0 || length >= path.size()) return "pdfium.dll";
+  if (length == 0 || length >= path.size()) return "";
   path.resize(length);
   const std::size_t slash = path.find_last_of(L"\\/");
-  if (slash == std::wstring::npos) return "pdfium.dll";
+  if (slash == std::wstring::npos) return "";
   path.resize(slash + 1);
-  path += L"pdfium.dll";
   return WideToUtf8(path);
+}
+
+#else
+
+inline std::string PortableExecutableDirectory() {
+#if defined(__APPLE__)
+  std::vector<char> buffer(4096, '\0');
+  std::uint32_t size = static_cast<std::uint32_t>(buffer.size());
+  if (_NSGetExecutablePath(buffer.data(), &size) != 0) {
+    buffer.resize(size);
+    if (_NSGetExecutablePath(buffer.data(), &size) != 0) return "";
+  }
+  const std::string executable(buffer.data());
+#else
+  std::vector<char> buffer(4096, '\0');
+  const ssize_t length = readlink("/proc/self/exe", buffer.data(),
+                                  buffer.size() - 1);
+  if (length <= 0 || static_cast<std::size_t>(length) >= buffer.size() - 1) {
+    return "";
+  }
+  const std::string executable(buffer.data(), static_cast<std::size_t>(length));
+#endif
+  const std::size_t slash = executable.find_last_of('/');
+  return slash == std::string::npos ? "" : executable.substr(0, slash + 1);
+}
+
+#endif
+
+// Only bundle locations are candidates, never a bare system library name.
+// The first existing file is selected once. A loader or symbol failure is
+// returned to the caller; it does not try a different PDFium build behind our
+// back. Both Flutter bundle layouts used by pdfium_dart are covered on Linux.
+inline std::vector<std::string> DefaultPdfiumLibraryPaths() {
+  const std::string directory = PortableExecutableDirectory();
+  if (directory.empty()) return {};
+#if defined(_WIN32)
+  return {directory + "pdfium.dll", directory + "../pdfium.dll"};
+#elif defined(__APPLE__)
+  return {directory + "../Frameworks/libpdfium.dylib",
+          directory + "Frameworks/libpdfium.dylib",
+          directory + "libpdfium.dylib"};
+#elif defined(__linux__)
+  return {directory + "lib/libpdfium.so",
+          directory + "../lib/libpdfium.so",
+          directory + "libpdfium.so"};
+#else
+  return {};
+#endif
+}
+
+inline std::string DefaultPdfiumLibraryPath() {
+  const std::vector<std::string> candidates = DefaultPdfiumLibraryPaths();
+  for (const std::string& candidate : candidates) {
+    std::error_code error;
+    const bool exists = std::filesystem::exists(
+        std::filesystem::u8path(candidate), error);
+    if (!error && exists) return candidate;
+  }
+  return candidates.empty() ? "" : candidates.front();
 }
 
 inline bool OpenPlatformLibrary(const std::string& requested_path,
@@ -70,6 +135,13 @@ inline bool OpenPlatformLibrary(const std::string& requested_path,
   *handle = nullptr;
   const std::string path = requested_path.empty() ? DefaultPdfiumLibraryPath()
                                                   : requested_path;
+  if (path.empty()) {
+    if (error != nullptr) {
+      *error = "the executable directory and its PDFium bundle are unknown";
+    }
+    return false;
+  }
+#if defined(_WIN32)
   const std::wstring wide = Utf8ToWide(path);
   if (wide.empty()) {
     if (error != nullptr) *error = "the PDFium path is not valid UTF-8";
@@ -79,72 +151,46 @@ inline bool OpenPlatformLibrary(const std::string& requested_path,
   if (library == nullptr) {
     if (error != nullptr) {
       *error = "LoadLibraryW failed with Windows error " +
-               std::to_string(static_cast<unsigned long>(GetLastError()));
+               std::to_string(static_cast<unsigned long>(GetLastError())) +
+               " for " + path;
     }
     return false;
   }
   *handle = reinterpret_cast<void*>(library);
   return true;
-}
-
-inline void* ResolvePlatformSymbol(void* handle, const char* name) {
-  if (handle == nullptr || name == nullptr) return nullptr;
-  return reinterpret_cast<void*>(
-      GetProcAddress(reinterpret_cast<HMODULE>(handle), name));
-}
-
-inline void ClosePlatformLibrary(void* handle) {
-  if (handle != nullptr) FreeLibrary(reinterpret_cast<HMODULE>(handle));
-}
-
 #else
-
-inline std::string DefaultPdfiumLibraryPath() {
-#if defined(__APPLE__)
-  return "libpdfium.dylib";
-#elif defined(__linux__)
-  std::vector<char> buffer(4096, '\0');
-  const ssize_t length = readlink("/proc/self/exe", buffer.data(),
-                                  buffer.size() - 1);
-  if (length <= 0) return "libpdfium.so";
-  const std::string executable(buffer.data(), static_cast<std::size_t>(length));
-  const std::size_t slash = executable.find_last_of('/');
-  if (slash == std::string::npos) return "libpdfium.so";
-  return executable.substr(0, slash + 1) + "lib/libpdfium.so";
-#else
-  return "libpdfium.so";
-#endif
-}
-
-inline bool OpenPlatformLibrary(const std::string& requested_path,
-                                void** handle, std::string* error) {
-  if (handle == nullptr) return false;
-  *handle = nullptr;
-  const std::string path = requested_path.empty() ? DefaultPdfiumLibraryPath()
-                                                  : requested_path;
   void* library = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
   if (library == nullptr) {
     if (error != nullptr) {
       const char* detail = dlerror();
-      *error = std::string("dlopen failed: ") +
+      *error = std::string("dlopen failed for ") + path + ": " +
                (detail == nullptr ? "unknown loader error" : detail);
     }
     return false;
   }
   *handle = library;
   return true;
+#endif
 }
 
 inline void* ResolvePlatformSymbol(void* handle, const char* name) {
   if (handle == nullptr || name == nullptr) return nullptr;
+#if defined(_WIN32)
+  return reinterpret_cast<void*>(
+      GetProcAddress(reinterpret_cast<HMODULE>(handle), name));
+#else
   return dlsym(handle, name);
+#endif
 }
 
 inline void ClosePlatformLibrary(void* handle) {
-  if (handle != nullptr) dlclose(handle);
-}
-
+  if (handle == nullptr) return;
+#if defined(_WIN32)
+  FreeLibrary(reinterpret_cast<HMODULE>(handle));
+#else
+  dlclose(handle);
 #endif
+}
 
 }  // namespace lestang::pdf_render
 

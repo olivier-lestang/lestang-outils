@@ -42,6 +42,9 @@ add_executable(${BINARY_NAME} WIN32
   # SHA-2, RC4, AES-CBC ), linked into the runner and resolved by Dart
   # on DynamicLibrary.process()
   "${CMAKE_SOURCE_DIR}/../native/pdf_crypt/pdf_crypt_native.cpp"
+  # lot 645: the confined Dart worker resolves the portable PDF renderer
+  # on DynamicLibrary.process(). PDFium geometry and BGRA pixels stay in C++.
+  "${CMAKE_SOURCE_DIR}/../native/common/pdf_render_c_api.cpp"
   # lot 403: the native OCR core ( the det prep, the det post, the
   # band splitter, the rec prep, the argmax, the CTC decode ),
   # linked into the runner and resolved by Dart on
@@ -355,3 +358,4 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+

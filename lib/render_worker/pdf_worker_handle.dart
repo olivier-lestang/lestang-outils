@@ -106,7 +106,28 @@ extension _PdfWorkerHandle on _PdfWorkerContext {
          AFTER their return: on this machine the only durations the log
          ever carried were the ones of the opens that FAILED. */
       Map<String, dynamic> answerOpen(
-          PdfDocument doc, DateTime since, String how) {
+          PdfDocument doc, DateTime since, String how,
+          {Uint8List? renderBytes, String? renderPassword}) {
+        final previous = docs.remove(path);
+        if (!identical(previous, doc)) {
+          Object? failure;
+          try {
+            previous?.dispose();
+          } catch (e) {
+            failure = e;
+          }
+          try {
+            portableRender.remember(path,
+                bytes: renderBytes,
+                password: renderPassword ?? pwOpen);
+          } catch (e) {
+            failure ??= e;
+          }
+          if (failure != null) {
+            doc.dispose();
+            throw failure;
+          }
+        }
         docs[path] = doc;
         wlog('lot 413: the core path of $path answered in '
             '${DateTime.now().difference(since).inMilliseconds} ms '
@@ -128,17 +149,11 @@ extension _PdfWorkerHandle on _PdfWorkerContext {
             passwordProvider: pwOpen.isNotEmpty
                 ? createSimplePasswordProvider(pwOpen)
                 : null);
-        docs[path] = doc;
         wlog('lot 412: pdfium answered $path in '
             '${DateTime.now().difference(t0).inMilliseconds} ms');
         /* the password validates the /U and /O entries of the
            report but never rides the answer */
-        return {
-          'ok': true,
-          'doc': WorkerDoc(path, doc.pages.length, [
-              for (final p in doc.pages) [p.width, p.height],
-            ], crypt: crypt).toMap(),
-        };
+        return answerOpen(doc, t0, 'direct file');
       } catch (e) {
         if (e is! _PdfiumSkipped) {
           wlog('lot 412: pdfium refused $path after '
@@ -247,7 +262,8 @@ extension _PdfWorkerHandle on _PdfWorkerContext {
                           '$tDec ms, pdfium read them in '
                           '${DateTime.now().difference(tRead).inMilliseconds} '
                           'ms, no clear file )');
-                      return answerOpen(doc, tCore, 'memory, no clear file');
+                      return answerOpen(doc, tCore, 'memory, no clear file',
+                          renderBytes: clear.bytes, renderPassword: '');
                     } catch (e) {
                       wlog('lot 433: pdfium refused the clear bytes of '
                           '$path ( $e ), the file pass answers');
@@ -338,7 +354,8 @@ extension _PdfWorkerHandle on _PdfWorkerContext {
                 try {
                   final doc = await PdfDocument.openFile(path);
                   return answerOpen(
-                      doc, tCore, 'file pass, the copy is clear');
+                      doc, tCore, 'file pass, the copy is clear',
+                      renderPassword: '');
                 } catch (e) {
                   wlog('lot 412: the clear copy of $path still refuses '
                       'the open ( $e )');
@@ -390,7 +407,8 @@ extension _PdfWorkerHandle on _PdfWorkerContext {
                       'place ( scheme ${enc.scheme.name}, ${res.engine} )');
                   final doc = await PdfDocument.openFile(path);
                   return answerOpen(
-                      doc, tCore, 'bytes pass, the copy is clear');
+                      doc, tCore, 'bytes pass, the copy is clear',
+                      renderPassword: '');
                 } else if (res.engine != 'native') {
                   /* lot 391: the engines of the lots before ( 'dart',
                      'native+dart', 'dart-after-native-veto' ) traced a
@@ -488,6 +506,41 @@ extension _PdfWorkerHandle on _PdfWorkerContext {
           'error': 'page $page outside 1..${doc.pages.length}',
         };
       }
+      /* Lot 645: every raw crop on Windows and Linux is produced by the
+         portable C++ core. The old pdfrx raw road is not a fallback: a
+         loader, document, geometry or pixel-contract failure answers here.
+         Whole-page raw asks and night inversion are refused explicitly. */
+      if (r['raw'] == true) {
+        if (invert) {
+          return {'ok': false, 'error': 'portable raw render refuses invert'};
+        }
+        if (rot is! int) {
+          return {
+            'ok': false,
+            'error': 'portable raw render needs an integer rotation',
+          };
+        }
+        if (cropPts.length != 4) {
+          return {'ok': false, 'error': 'portable raw render requires a crop'};
+        }
+        try {
+          final outputPath = '${outDir.path}/${payloadFileName(token, id)}';
+          final tile = portableRender.renderTile(path, page - 1,
+              scale.toDouble(), rot, cropPts, !bare, outputPath);
+          return {
+            'ok': true,
+            'bin': 'raw',
+            'w': tile.width,
+            'h': tile.height,
+            'stride': tile.stride,
+            'bytes': tile.bytes,
+            'format': 'bgra8888',
+            'orientation': 'top-down',
+          };
+        } catch (e) {
+          return {'ok': false, 'error': '$e'};
+        }
+      }
       try {
         final p = doc.pages[page - 1];
         /* the rotation of the tile bakes into the pixels ( lot
@@ -555,29 +608,9 @@ extension _PdfWorkerHandle on _PdfWorkerContext {
         if (rendered == null) {
           return {'ok': false, 'error': 'render failed'};
         }
-        /* lot 206douzecier: a raw render answers the BGRA buffer
-           alone, no encoder rides the tile: pdfium renders the clip
-           natively in a blink, while the pure Dart JPEG of the
-           crop of a zoomed page ( around 1.7 megapixels ) asked
-           half a minute to minutes of the debug VM, the tile
-           never landed inside the window of the client. The parent
-           uploads the bytes to the gpu, the zoom reads sharp
-           behind the debounce, the small base tiles keep the JPEG
-           road of the lot 181 */
-        if (r['raw'] == true) {
-          /* lot 229: the buffer lands raw in its sidecar file, no
-             base64 encode rides the answer; the JSON that names it
-             lands after the bytes, the parent never reads a
-             payload half written */
-          File('${outDir.path}/${payloadFileName(token, id)}')
-              .writeAsBytesSync(rendered.pixels);
-          final w = rendered.width;
-          final h = rendered.height;
-          rendered.dispose();
-          return {'ok': true, 'bin': 'raw', 'w': w, 'h': h,
-              'stride': w * 4, 'format': 'bgra8888',
-              'orientation': 'top-down'};
-        }
+        /* Lot 645: this pdfrx road now serves JPEG only. Raw crops
+           returned through the portable C++ branch above; they never
+           reach this encoder or a silent renderer fallback. */
         /* lot 206: the inversion died with the night mode, the
            plain pixels walk to the encoder without a copy: the
            peak of one boosted tile halves, the worker stays under
@@ -824,14 +857,32 @@ extension _PdfWorkerHandle on _PdfWorkerContext {
     if (cmd == 'close') {
       final path = r['path'];
       final doc = path is String ? docs.remove(path) : null;
+      Object? failure;
+      /* Lot 645: pdfrx releases its document before the portable handle
+         closes and erases the shared clear bytes. File cleanup comes last,
+         after both PDFium users have released the document. */
+      try {
+        doc?.dispose();
+      } catch (e) {
+        failure = e;
+      }
       if (path is String) {
+        try {
+          portableRender.close(path);
+        } catch (e) {
+          failure ??= e;
+        }
         /* lot 405: the ciphertext of a decrypted-in-place copy leaves with
            the document ( it is a whole second copy on the disk ) */
         final snap = encState.remove(path);
         if (snap != null) {
           /* lot 411: the key of the core leaves with the document, its
              zeroed bytes and its registry row with it */
-          snap.close();
+          try {
+            snap.close();
+          } catch (e) {
+            failure ??= e;
+          }
           try {
             final cipher = File(snap.cipherPath);
             if (cipher.existsSync()) cipher.deleteSync();
@@ -852,9 +903,10 @@ extension _PdfWorkerHandle on _PdfWorkerContext {
           }
         }
       }
-      doc?.dispose();
+      if (failure != null) return {'ok': false, 'error': '$failure'};
       return {'ok': true};
     }
     return {'ok': false, 'error': 'unknown cmd'};
   }
 }
+

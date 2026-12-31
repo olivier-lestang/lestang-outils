@@ -9,6 +9,7 @@
 #include "pdf_render_c_api.h"
 #include "pdf_render_core.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -273,6 +274,9 @@ bool TestMemoryParity(LestangPdfRenderContext* context,
       if (document != nullptr) LestangPdfDocumentClose(document, nullptr, 0);
     }
   } guard{opened};
+  // Overwrite and release the caller's copy before rendering. Parity now
+  // proves that the C ABI document owns its own bytes until close.
+  std::fill(source.begin(), source.end(), 0xA5);
   source.clear();
   source.shrink_to_fit();
 
@@ -304,9 +308,14 @@ bool TestMemoryParity(LestangPdfRenderContext* context,
     std::printf("memory parity errors: file=%s memory=%s\n",
                 file_error.c_str(), memory_error.c_str());
   } else {
+    const std::uint64_t hash = HashBytes(memory_bytes);
     std::printf("HASH memory width=%d height=%d fnv1a=%016llx\n",
                 memory_info.width, memory_info.height,
-                static_cast<unsigned long long>(HashBytes(memory_bytes)));
+                static_cast<unsigned long long>(hash));
+    ok = Pin("the memory render matches the cross-OS golden hash",
+             memory_info.width == 250 && memory_info.height == 125 &&
+                 hash == 0x36c26e3e1426b76cull) &&
+         ok;
   }
 
   std::memset(error_buffer, 0, sizeof(error_buffer));
