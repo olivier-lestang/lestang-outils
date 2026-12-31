@@ -1,0 +1,387 @@
+#ifndef LESTANG_NATIVE_PDF_WORKER_PAGE_TYPE_REPAIR_H
+#define LESTANG_NATIVE_PDF_WORKER_PAGE_TYPE_REPAIR_H
+
+#include "../pdf_crypt/pdf_crypt_native.h"
+
+#include <algorithm>
+#include <cerrno>
+#include <cctype>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <limits>
+#include <map>
+#include <regex>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace lestang::pdf_worker::page_repair {
+
+inline bool IsPdfWhitespace(unsigned char c) {
+  return c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
+}
+
+inline bool Contains(const std::string& raw, const std::string& needle) {
+  return raw.find(needle) != std::string::npos;
+}
+
+inline void ReplaceAllSameLength(const std::string& needle,
+                                 const std::string& replacement,
+                                 std::string* text) {
+  if (text == nullptr || needle.size() != replacement.size() ||
+      needle.empty()) {
+    return;
+  }
+  std::size_t pos = 0;
+  while ((pos = text->find(needle, pos)) != std::string::npos) {
+    text->replace(pos, needle.size(), replacement);
+    pos += replacement.size();
+  }
+}
+
+inline std::string RepairText(const std::string& text) {
+  static const char* const kTypes[] = {"Page", "Pages", "Annot",
+                                       "Catalog", "XRef"};
+  std::string out = text;
+  for (const char* name : kTypes) {
+    ReplaceAllSameLength("/Type (" + std::string(name) + ")",
+                         "/Type /" + std::string(name) + " ", &out);
+  }
+  static const char* const kProcNames[] = {"PDF", "Text", "ImageB",
+                                           "ImageC", "ImageI"};
+  std::size_t pos = 0;
+  while ((pos = out.find("/ProcSet", pos)) != std::string::npos) {
+    std::size_t open = pos + 8;
+    while (open < out.size() &&
+           IsPdfWhitespace(static_cast<unsigned char>(out[open]))) {
+      ++open;
+    }
+    if (open >= out.size() || out[open] != '[') {
+      pos += 8;
+      continue;
+    }
+    const std::size_t close = out.find(']', open + 1);
+    if (close == std::string::npos) break;
+    for (const char* name : kProcNames) {
+      const std::string needle = "(" + std::string(name) + ")";
+      const std::string replacement = "/" + std::string(name) + " ";
+      std::size_t at = open + 1;
+      while ((at = out.find(needle, at)) != std::string::npos &&
+             at < close) {
+        out.replace(at, needle.size(), replacement);
+        at += replacement.size();
+      }
+    }
+    pos = close + 1;
+  }
+  return out;
+}
+
+inline bool OpensStream(const std::string& raw, std::size_t at) {
+  if (at == 0) return true;
+  const unsigned char previous = static_cast<unsigned char>(raw[at - 1]);
+  return IsPdfWhitespace(previous) || previous == 62;
+}
+
+inline std::size_t ObjectStart(const std::string& raw, std::size_t at) {
+  const std::size_t object = raw.rfind("obj", at);
+  if (object != std::string::npos && at - object < 4096) return object + 3;
+  return at > 2048 ? at - 2048 : 0;
+}
+
+inline bool ParseSize(const std::string& text, std::size_t* value) {
+  if (value == nullptr || text.empty()) return false;
+  errno = 0;
+  char* end = nullptr;
+  const unsigned long long parsed = std::strtoull(text.c_str(), &end, 10);
+  if (errno == ERANGE || end != text.c_str() + text.size() ||
+      parsed > static_cast<unsigned long long>(
+                   std::numeric_limits<std::size_t>::max())) {
+    return false;
+  }
+  *value = static_cast<std::size_t>(parsed);
+  return true;
+}
+
+inline bool DirectLength(const std::string& window, std::size_t* length) {
+  const std::regex pattern("/Length\\s+([0-9]+)(\\s+[0-9]+\\s+R)?");
+  bool found = false;
+  std::size_t parsed = 0;
+  for (std::sregex_iterator it(window.begin(), window.end(), pattern), end;
+       it != end; ++it) {
+    const std::smatch& match = *it;
+    if (match[2].matched) return false;
+    if (!ParseSize(match[1].str(), &parsed)) return false;
+    found = true;
+  }
+  if (found && length != nullptr) *length = parsed;
+  return found;
+}
+
+inline bool FirstUnsigned(const std::string& window, const std::string& name,
+                          std::size_t* value) {
+  const std::regex pattern("/" + name + "\\s+([0-9]+)");
+  std::smatch match;
+  return std::regex_search(window, match, pattern) &&
+         ParseSize(match[1].str(), value);
+}
+
+inline std::string TrimRight(std::string text) {
+  while (!text.empty() &&
+         std::isspace(static_cast<unsigned char>(text.back())) != 0) {
+    text.pop_back();
+  }
+  return text;
+}
+
+inline std::map<int, std::string> LiftBrokenBodies(const std::string& text,
+                                                    std::size_t count,
+                                                    std::size_t first) {
+  std::vector<std::pair<int, std::size_t>> pairs;
+  const std::regex pair_pattern("([0-9]+)\\s+([0-9]+)");
+  for (std::sregex_iterator it(text.begin(), text.end(), pair_pattern), end;
+       it != end; ++it) {
+    const std::smatch& match = *it;
+    if (pairs.size() >= count ||
+        static_cast<std::size_t>(match.position()) >= first) {
+      break;
+    }
+    std::size_t number = 0;
+    std::size_t offset = 0;
+    if (!ParseSize(match[1].str(), &number) ||
+        !ParseSize(match[2].str(), &offset) ||
+        number > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+      return {};
+    }
+    pairs.emplace_back(static_cast<int>(number), offset);
+  }
+  std::map<int, std::string> lifted;
+  if (pairs.size() != count) return lifted;
+  for (std::size_t i = 0; i < pairs.size(); ++i) {
+    if (pairs[i].second > std::numeric_limits<std::size_t>::max() - first) {
+      continue;
+    }
+    const std::size_t start = first + pairs[i].second;
+    const std::size_t end =
+        i + 1 < pairs.size() && pairs[i + 1].second <=
+                                    std::numeric_limits<std::size_t>::max() -
+                                        first
+            ? first + pairs[i + 1].second
+            : text.size();
+    if (start < first || end < start || end > text.size()) continue;
+    const std::string body = TrimRight(text.substr(start, end - start));
+    const std::string repaired = RepairText(body);
+    if (repaired != body) lifted[pairs[i].first] = repaired;
+  }
+  return lifted;
+}
+
+struct XrefTail {
+  std::size_t size = 0;
+  std::string root;
+  std::size_t previous = 0;
+};
+
+inline bool LastXref(const std::string& raw, XrefTail* tail) {
+  if (tail == nullptr) return false;
+  const std::regex start_pattern("startxref\\s+([0-9]+)");
+  bool found = false;
+  std::size_t offset = 0;
+  for (std::sregex_iterator it(raw.begin(), raw.end(), start_pattern), end;
+       it != end; ++it) {
+    if (!ParseSize((*it)[1].str(), &offset)) return false;
+    found = true;
+  }
+  if (!found || offset >= raw.size()) return false;
+  const std::string window = raw.substr(offset);
+  std::smatch size_match;
+  std::smatch root_match;
+  if (!std::regex_search(window, size_match,
+                         std::regex("/Size\\s+([0-9]+)")) ||
+      !ParseSize(size_match[1].str(), &tail->size) ||
+      !std::regex_search(window, root_match,
+                         std::regex("/Root\\s+([0-9]+\\s+0\\s+R)"))) {
+    return false;
+  }
+  tail->root = root_match[1].str();
+  tail->previous = offset;
+  return true;
+}
+
+inline std::string PadOffset(std::size_t offset) {
+  char buffer[32];
+  std::snprintf(buffer, sizeof buffer, "%010llu",
+                static_cast<unsigned long long>(offset));
+  return buffer;
+}
+
+inline bool RepairInsideObjectStreams(const std::string& raw,
+                                      const std::string& base,
+                                      std::string* out) {
+  std::map<int, std::string> lifted;
+  std::size_t pos = 0;
+  while (pos < raw.size()) {
+    const std::size_t stream = raw.find("stream", pos);
+    if (stream == std::string::npos) break;
+    if (!OpensStream(raw, stream)) {
+      pos = stream + 6;
+      continue;
+    }
+    std::size_t content = stream + 6;
+    if (content < raw.size() && raw[content] == '\r') ++content;
+    if (content < raw.size() && raw[content] == '\n') ++content;
+    const std::size_t start = ObjectStart(raw, stream);
+    const std::string window = raw.substr(start, stream - start);
+    std::size_t declared = 0;
+    std::size_t content_end = 0;
+    if (DirectLength(window, &declared) && declared <= raw.size() &&
+        content <= raw.size() - declared) {
+      content_end = content + declared;
+      pos = content_end;
+    } else {
+      const std::size_t word = raw.find("endstream", content);
+      if (word == std::string::npos) break;
+      content_end = word;
+      pos = word + 9;
+    }
+    if (!Contains(window, "/ObjStm")) continue;
+    std::size_t count = 0;
+    std::size_t first = 0;
+    if (!FirstUnsigned(window, "N", &count) ||
+        !FirstUnsigned(window, "First", &first) || content_end < content) {
+      continue;
+    }
+    uint8_t* inflated = nullptr;
+    std::size_t inflated_size = 0;
+    const std::string compressed = raw.substr(content, content_end - content);
+    const int inflated_status = pdfc_inflate(
+        reinterpret_cast<const uint8_t*>(compressed.data()), compressed.size(),
+        &inflated, &inflated_size, 64u * 1024u * 1024u);
+    if (inflated_status != 0 || inflated == nullptr) {
+      pdfc_free(inflated);
+      continue;
+    }
+    const std::string plain(reinterpret_cast<const char*>(inflated),
+                            inflated_size);
+    pdfc_free(inflated);
+    auto bodies = LiftBrokenBodies(plain, count, first);
+    for (auto& entry : bodies) lifted[entry.first] = std::move(entry.second);
+  }
+  XrefTail tail;
+  if (lifted.empty() || !LastXref(raw, &tail) || out == nullptr) return false;
+  std::string updated = base;
+  updated.push_back('\n');
+  std::map<int, std::size_t> offsets;
+  for (const auto& entry : lifted) {
+    offsets[entry.first] = updated.size();
+    updated += std::to_string(entry.first) + " 0 obj\n" + entry.second +
+               "\nendobj\n";
+  }
+  const std::size_t start_xref = updated.size();
+  updated += "xref\n";
+  for (const auto& entry : offsets) {
+    updated += std::to_string(entry.first) + " 1\n" +
+               PadOffset(entry.second) + " 00000 n \n";
+  }
+  updated += "trailer\n<< /Size " + std::to_string(tail.size) + " /Root " +
+             tail.root + " /Prev " + std::to_string(tail.previous) +
+             " >>\nstartxref\n" + std::to_string(start_xref) + "\n%%EOF";
+  *out = std::move(updated);
+  return true;
+}
+
+inline bool RepairPageTypeStrings(const std::string& bytes, std::string* out) {
+  if (out == nullptr) return false;
+  out->clear();
+  static const char* const kPlainNeedles[] = {
+      "/Type (Page", "/Type (Pages", "/Type (Annot", "/Type (Catalog",
+      "/Type (XRef", "/ProcSet [ (", "/ProcSet[("};
+  bool plain_hit = false;
+  for (const char* needle : kPlainNeedles) {
+    plain_hit = plain_hit || Contains(bytes, needle);
+  }
+  const bool stream_hit = Contains(bytes, "/ObjStm");
+  if (!plain_hit && !stream_hit) return false;
+  std::string current = bytes;
+  bool changed = false;
+  if (plain_hit) {
+    const std::string repaired = RepairText(bytes);
+    if (repaired != bytes) {
+      current = repaired;
+      changed = true;
+    }
+  }
+  if (stream_hit) {
+    std::string lifted;
+    if (RepairInsideObjectStreams(bytes, current, &lifted)) {
+      *out = std::move(lifted);
+      return true;
+    }
+  }
+  if (changed) *out = std::move(current);
+  return changed;
+}
+
+inline int RunSelfTest() {
+  int failures = 0;
+  const auto expect = [&failures](bool condition, const char* name) {
+    if (!condition) {
+      ++failures;
+      std::fprintf(stderr, "page type repair self-test failed: %s\n", name);
+    }
+  };
+  std::string out;
+  const std::string healthy = "1 0 obj\n<< /Type /Catalog >>\nendobj\n";
+  expect(!RepairPageTypeStrings(healthy, &out), "healthy file");
+  const std::string loose =
+      "9 0 obj\n<< /Parent 6 0 R /MediaBox [0 0 200 300] /Type (Page) "
+      "/ProcSet [ (PDF) (Text) (ImageC) ] >>\nendobj\n";
+  expect(RepairPageTypeStrings(loose, &out) && out.size() == loose.size() &&
+             Contains(out, "/Type /Page ") && Contains(out, "/PDF ") &&
+             Contains(out, "/Text ") && Contains(out, "/ImageC ") &&
+             !Contains(out, "(Page)"),
+         "same-length loose patch");
+  const std::string bare =
+      "5 0 obj\n<< /Length 46 >>\nstream\n"
+      "BT (/Type \\(Page\\) inside a Tj) Tj ET\nendstream\nendobj\n";
+  expect(!RepairPageTypeStrings(bare, &out), "bare string");
+  const std::string titled =
+      "1 0 obj\n<< /Type /Page /T (Page) /ProcSet [ (PDF) ] >>\nendobj\n";
+  expect(RepairPageTypeStrings(titled, &out) && Contains(out, "/T (Page)") &&
+             Contains(out, "/ProcSet [ /PDF "),
+         "unrelated string");
+
+  static const unsigned char kBrokenCompressed[] = {
+      0x78, 0x9c, 0xb3, 0x54, 0x30, 0x50, 0xb0, 0xb1, 0x51, 0xd0,
+      0x0f, 0x48, 0x2c, 0x4a, 0xcd, 0x2b, 0x51, 0x30, 0x03, 0x72,
+      0x83, 0x14, 0xf4, 0x43, 0x2a, 0x0b, 0x52, 0x15, 0x34, 0x02,
+      0x12, 0xd3, 0x53, 0x35, 0x15, 0xec, 0xec, 0x00, 0xa7, 0xfc,
+      0x09, 0x6e};
+  const std::string header = "%PDF-1.7\n";
+  const std::string object =
+      "3 0 obj\n<< /Type /ObjStm /Length 42 /N 1 /First 4 "
+      "/Filter /FlateDecode >>\nstream\n";
+  const std::string compressed(
+      reinterpret_cast<const char*>(kBrokenCompressed),
+      sizeof kBrokenCompressed);
+  const std::size_t previous =
+      header.size() + object.size() + compressed.size() + 18;
+  const std::string broken_stream =
+      header + object + compressed + "\nendstream\nendobj\n" + "xref\n3 1\n" +
+      PadOffset(header.size()) +
+      " 00000 n \ntrailer\n<< /Size 10 /Root 2 0 R >>\nstartxref\n" +
+      std::to_string(previous) + "\n%%EOF";
+  expect(RepairPageTypeStrings(broken_stream, &out) &&
+             out.size() > broken_stream.size() &&
+             Contains(out, "9 0 obj\n<< /Parent 6 0 R /Type /Page ") &&
+             Contains(out, "/Prev " + std::to_string(previous)) &&
+             out.find("xref\n9 1\n", broken_stream.size()) !=
+                 std::string::npos,
+         "object-stream incremental update");
+  return failures;
+}
+
+}  // namespace lestang::pdf_worker::page_repair
+
+#endif  // LESTANG_NATIVE_PDF_WORKER_PAGE_TYPE_REPAIR_H

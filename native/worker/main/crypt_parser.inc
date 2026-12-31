@@ -692,7 +692,9 @@ void CryptReportOfJson(const std::string& skeleton,
 /* The docinfo body ( the scanDocInfo of the domain ): the Info fields,
    the markers of the dangerous entries, the crypt report, the exact
    key order of the pool answer. */
-std::string DocInfoJsonBody(const std::string& raw, int page_count) {
+std::string DocInfoJsonBody(const std::string& raw, int page_count,
+                            const std::string* stored_report = nullptr,
+                            const std::string* report_password = nullptr) {
   const std::string title = InfoFieldText(raw, "Title");
   const std::string author = InfoFieldText(raw, "Author");
   const std::string subject = InfoFieldText(raw, "Subject");
@@ -745,8 +747,10 @@ std::string DocInfoJsonBody(const std::string& raw, int page_count) {
   body += ",\"pageCount\":";
   body += std::to_string(page_count);
   body += ",\"crypt\":";
-  if (has_crypt) {
-    CryptReportOfJson(raw, crypt_scan, &body);
+  if (stored_report != nullptr) {
+    body += *stored_report;
+  } else if (has_crypt) {
+    CryptReportOfJson(raw, crypt_scan, &body, report_password);
   } else {
     body += "null";
   }

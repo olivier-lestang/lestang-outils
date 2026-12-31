@@ -939,7 +939,10 @@
             RawSigWalk::kOk &&
         sig_route_dicts.size() == 1 &&
         sig_route_dicts[0].byte_range == sig_br &&
-        sig_route_dicts[0].cms == sig_cms;
+        sig_route_dicts[0].cms == sig_cms &&
+        sig_route_dicts[0].has_object_id &&
+        sig_route_dicts[0].object_number == 1 &&
+        sig_route_dicts[0].generation == 0;
     const std::string sig_route_stream =
         "%PDF-1.4\n1 0 obj\n<< >>\nstream\n/ByteRange [0 37 42 30] "
         "/Contents <303030303030>\nendstream\nendobj\n";

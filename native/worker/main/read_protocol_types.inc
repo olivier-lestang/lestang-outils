@@ -7,6 +7,10 @@ struct RenderJobParams {
   bool has_scale = false;
   bool annotations = false;
   std::string password;
+  std::uint64_t crypt_session = 0;
+  std::string ciphertext_path;
+  std::string crypt_report_json;
+  bool persistent_open = false;
   double crop[4] = {0.0, 0.0, 0.0, 0.0};
   bool has_crop = false;
 };

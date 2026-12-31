@@ -117,6 +117,7 @@ add_executable(LestangPdfWorker
   "${CMAKE_SOURCE_DIR}/../native/pdf_worker/worker_main.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_worker/persistent_pdf_worker.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_worker/file_protocol_json.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker/document_open.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_worker/document_reads.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_worker/pdf_jpeg_encoder.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_crypt/pdf_crypt_native.cpp"

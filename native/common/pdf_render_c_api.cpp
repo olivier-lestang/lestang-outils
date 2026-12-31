@@ -78,6 +78,7 @@ LestangPdfDocument* OpenFailure(LestangPdfDocument* document,
     if (document->context != nullptr && document->handle != nullptr) {
       document->context->core.CloseDocument(document->handle);
     }
+    LestangPdfRenderContext::ReleaseDocumentExtras(document);
     LestangPdfRenderContext::VolatileZero(document->memory);
     delete document;
   }
@@ -208,6 +209,7 @@ int LestangPdfDocumentClose(LestangPdfDocument* document, char* error,
   }
   context->documents.erase(found);
   const RenderError closed = context->core.CloseDocument(document->handle);
+  LestangPdfRenderContext::ReleaseDocumentExtras(document);
   LestangPdfRenderContext::VolatileZero(document->memory);
   delete document;
   if (closed != RenderError::kNone) {

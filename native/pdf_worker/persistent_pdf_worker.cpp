@@ -1,6 +1,8 @@
 #include "persistent_pdf_worker.h"
 
+#include "document_open.h"
 #include "file_protocol_json.h"
+#include "page_type_repair.h"
 #include "pdf_jpeg_encoder.h"
 #include "../common/pdf_render_c_api.h"
 #include "../common/pdf_render_contract.h"
@@ -90,6 +92,17 @@ std::string SecretName(const std::string& token, int id) {
 
 std::string ErrorBody(const std::string& message) {
   return "{\"ok\":false,\"error\":" + protocol::JsonString(message) + "}";
+}
+
+std::string OpenRefusal(const std::string& message,
+                        const std::string& reason) {
+  const std::string safe_reason =
+      reason == "password" || reason == "certificate" ||
+              reason == "unsupported" || reason == "broken"
+          ? reason
+          : "broken";
+  return "{\"ok\":false,\"error\":" + protocol::JsonString(message) +
+         ",\"reason\":" + protocol::JsonString(safe_reason) + "}";
 }
 
 std::string FormatDouble(double value) {
@@ -431,22 +444,25 @@ class PersistentWorker {
       VolatileZero(&secret);
       return ErrorBody(secret_error.empty() ? "bad open secret" : secret_error);
     }
-    char native_error[kErrorCapacity] = {};
-    LestangPdfDocument* opened = LestangPdfDocumentOpenFile(
-        context_, path.c_str(), secret.c_str(), native_error, kErrorCapacity);
+    std::string open_error;
+    std::string refusal_reason;
+    LestangPdfDocument* opened =
+        OpenNativeDocument(context_, path, secret, &open_error, &refusal_reason);
     if (opened == nullptr) {
       VolatileZero(&secret);
-      return ErrorBody(native_error[0] == '\0' ? "the document cannot be opened"
-                                               : native_error);
+      return OpenRefusal(open_error.empty() ? "the document cannot be opened"
+                                            : open_error,
+                         refusal_reason);
     }
 
-    // The pages read uses the same open handle and supplies the native crypt
-    // report with the supplied password. The secret is erased immediately
-    // after that call and never rides the answer or the log.
+    // The pages read borrows the same open handle and its stored crypt report.
+    // The secret is erased immediately after that call and never rides the
+    // answer or the log.
+    char native_error[kErrorCapacity] = {};
     std::vector<char> json(kMaxOpenResponseBytes + 1u, '\0');
     const int read_status = LestangPdfDocumentReadJson(
-        context_, opened, path.c_str(), "pages", 0, "", secret.c_str(), nullptr,
-        0, json.data(), static_cast<unsigned long long>(json.size()),
+        context_, opened, path.c_str(), "pages", 0, "", "", nullptr, 0,
+        json.data(), static_cast<unsigned long long>(json.size()),
         native_error, kErrorCapacity);
     VolatileZero(&secret);
     if (read_status != 0) {
@@ -878,6 +894,8 @@ int RunPersistentPdfWorkerSelfTest() {
   Expect(protocol::JsonString("a\n\"b") == "\"a\\n\\\"b\"",
          "response escaping", &failures);
   Expect(RunPdfJpegEncoderSelfTest() == 0, "native JPEG encoder", &failures);
+  Expect(page_repair::RunSelfTest() == 0, "native page type repair",
+         &failures);
   Expect(IsToken("0123456789abcdef0123456789abcdef"),
          "session token accepted", &failures);
   Expect(!IsToken("../0123456789abcdef0123456789abc"),

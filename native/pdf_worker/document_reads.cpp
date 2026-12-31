@@ -75,6 +75,8 @@ bool TrustedFingerprintOk(const std::string& value) {
 namespace lestang::pdf_worker {
 
 bool ReadOpenDocumentJson(void* pdfium_library, void* document,
+                          const LestangPdfRenderContext* context,
+                          const LestangPdfDocument* open_document,
                           const std::string& input_path,
                           const std::string& kind, int page,
                           const std::string& query,
@@ -88,7 +90,9 @@ bool ReadOpenDocumentJson(void* pdfium_library, void* document,
     return false;
   };
   if (output_json == nullptr || pdfium_library == nullptr ||
-      document == nullptr || input_path.empty() ||
+      document == nullptr || context == nullptr || open_document == nullptr ||
+      !OwnsReadDocument(context, open_document) ||
+      open_document->handle != document || input_path.empty() ||
       input_path.find('\0') != std::string::npos) {
     return fail("invalid native document read");
   }
@@ -122,6 +126,10 @@ bool ReadOpenDocumentJson(void* pdfium_library, void* document,
   read_params.trusted = trusted;
   RenderJobParams open_params;
   open_params.password = password;
+  open_params.crypt_session = open_document->crypt_session;
+  open_params.ciphertext_path = open_document->ciphertext_path;
+  open_params.crypt_report_json = open_document->crypt_report_json;
+  open_params.persistent_open = true;
   JobResult outcome{};
   std::string json;
   const int status = ReadPdfStructureDocument(
@@ -187,8 +195,9 @@ int LestangPdfDocumentReadJson(
     std::string json;
     std::string read_error;
     if (!lestang::pdf_worker::ReadOpenDocumentJson(
-            context->core.library_handle(), document->handle, input_path, kind,
-            page, query, password, fingerprints, &json, &read_error)) {
+            context->core.library_handle(), document->handle, context, document,
+            input_path, kind, page, query, password, fingerprints, &json,
+            &read_error)) {
       CopyReadError(read_error, error, error_capacity);
       return static_cast<int>(RenderError::kDocumentLoad);
     }

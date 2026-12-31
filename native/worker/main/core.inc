@@ -105,6 +105,10 @@ struct RenderJobParams {
   // line: the CLI fills it from the per-job password file of the
   // service. Empty keeps the passwordless open of the earlier lots.
   std::string password;
+  std::uint64_t crypt_session = 0;
+  std::string ciphertext_path;
+  std::string crypt_report_json;
+  bool persistent_open = false;
   // Lot 609: the crop of the visible area ( ADR 0017 ): x, y, width
   // and height in display points, the rect the stage shows clipped to
   // the page. Decimals ride this crop and the exact scale above; the

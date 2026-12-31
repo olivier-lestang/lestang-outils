@@ -72,15 +72,15 @@ std::string Utf16LeToUtf8(const unsigned char* bytes, size_t byte_count) {
 // unresolvable destination keeps the page one of the domain contract
 // ( never a jump into the void ).
 int ReadDestPage(const PdfiumApi& api, void* document, void* dest,
-                void* action) {
+                void* action, bool unresolved_is_null = false) {
   void* resolved = dest;
   if (resolved == nullptr && action != nullptr &&
       api.action_get_type(action) == kPdfActionGoto) {
     resolved = api.action_get_dest(document, action);
   }
-  if (resolved == nullptr) return 1;
+  if (resolved == nullptr) return unresolved_is_null ? 0 : 1;
   const int page_index = api.dest_get_page_index(document, resolved);
-  if (page_index < 0) return 1;
+  if (page_index < 0) return unresolved_is_null ? 0 : 1;
   return page_index + 1;
 }
 
@@ -180,7 +180,7 @@ bool ReadOutlineNode(const PdfiumApi& api, void* document, void* bookmark,
 // remote action, the destination page of an internal one. The rects
 // stay in PDF page coordinates ( y up ), the contract of the reader.
 void ReadOneLink(const PdfiumApi& api, void* document, void* link,
-                 int page_number, std::string* json) {
+                 int page_number, bool persistent_open, std::string* json) {
   *json += "{\"page\":" + std::to_string(page_number) + ",\"rects\":[";
   const int quads = api.link_count_quad_points(link);
   bool first_rect = true;
@@ -228,9 +228,13 @@ void ReadOneLink(const PdfiumApi& api, void* document, void* link,
   *json += "]";
   void* action = api.link_get_action(link);
   const std::string uri = ReadActionUri(api, document, action);
-  *json += ",\"url\":\"" + JsonEscapeTitle(uri) + "\"";
-  const int dest_page =
-      ReadDestPage(api, document, api.link_get_dest(document, link), action);
+  if (persistent_open && uri.empty()) {
+    *json += ",\"url\":null";
+  } else {
+    *json += ",\"url\":\"" + JsonEscapeTitle(uri) + "\"";
+  }
+  const int dest_page = ReadDestPage(
+      api, document, api.link_get_dest(document, link), action, persistent_open);
   if (dest_page >= 1) {
     *json += ",\"dest\":" + std::to_string(dest_page);
   } else {
@@ -298,6 +302,10 @@ int ReadPdfStructureDocument(
     JobResult* outcome) {
   const int page_count =
       document != nullptr ? api.get_page_count(document) : 0;
+  const std::string& scan_path =
+      open_params.persistent_open && !open_params.ciphertext_path.empty()
+          ? open_params.ciphertext_path
+          : input_path;
   std::string json;
   bool ok = true;
   char count_line[192];
@@ -346,7 +354,8 @@ int ReadPdfStructureDocument(
              link != nullptr) {
         if (!first) json += ",";
         first = false;
-        ReadOneLink(api, document, link, page_index + 1, &json);
+        ReadOneLink(api, document, link, page_index + 1,
+                    open_params.persistent_open, &json);
       }
       api.close_page(page);
     }
@@ -447,7 +456,7 @@ int ReadPdfStructureDocument(
     // unreadable input answers the honest refusal, never a guessed
     // trust panel.
     std::string window;
-    if (!ReadTrustScanWindow(input_path, &window)) {
+    if (!ReadTrustScanWindow(scan_path, &window)) {
       
       if (outcome != nullptr) {
         *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
@@ -458,8 +467,16 @@ int ReadPdfStructureDocument(
       return 4;
     }
     const std::string skeleton = PdfSkeletonOf(window);
+    const std::string* stored_report =
+        open_params.persistent_open ? &open_params.crypt_report_json : nullptr;
+    const std::string* report_password =
+        open_params.persistent_open && !open_params.password.empty()
+            ? &open_params.password
+            : nullptr;
     json = "{\"kind\":\"docinfo\",\"info\":" +
-           DocInfoJsonBody(skeleton, page_count) + "}";
+           DocInfoJsonBody(skeleton, page_count, stored_report,
+                           report_password) +
+           "}";
   } else if (read_params.kind == "signatures") {
     // Lot 605: the signature read answers the panel. The walk needs no
     // pdfium page: it reads the raw bytes of the per-job copy, walks
@@ -474,7 +491,7 @@ int ReadPdfStructureDocument(
     // closes the library exactly once, a branch that closes it early
     // and falls through answers the same close twice and dies.
     std::string raw;
-    if (!ReadWholeFile(input_path, kSigScanBytes, &raw)) {
+    if (!ReadWholeFile(scan_path, kSigScanBytes, &raw)) {
       
       if (outcome != nullptr) {
         *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
@@ -486,20 +503,15 @@ int ReadPdfStructureDocument(
     }
     const std::string sig_skeleton = PdfSkeletonOf(raw);
     EncryptScanInfo sig_crypt_scan;
-    if (ParseEncryptOf(sig_skeleton, std::vector<unsigned char>(),
-                       &sig_crypt_scan)) {
-      
-      if (outcome != nullptr) {
-        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
-                             "read_failed",
-                             "the signatures of an encrypted document "
-                             "wait for their own lot"};
-      }
-      return 4;
+    bool sig_encrypted =
+        ParseEncryptOf(sig_skeleton, std::vector<unsigned char>(),
+                       &sig_crypt_scan);
+    if (open_params.persistent_open &&
+        sig_skeleton.find("/Encrypt") != std::string::npos) {
+      sig_encrypted = true;
     }
     std::vector<RawSigDict> sig_dicts;
     if (ReadRawSignatures(raw, &sig_dicts) == RawSigWalk::kOverBudget) {
-      
       if (outcome != nullptr) {
         *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
                              "read_failed",
@@ -507,6 +519,34 @@ int ReadPdfStructureDocument(
                              "accepted read budget"};
       }
       return 4;
+    }
+    const auto sig_refusal = [&outcome](const std::string& message) {
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "read_failed", message};
+      }
+      return 4;
+    };
+    if (sig_encrypted && !sig_dicts.empty()) {
+      if (!open_params.persistent_open) {
+        return sig_refusal(
+            "the signatures of an encrypted document wait for their own lot");
+      }
+      if (open_params.crypt_session == 0) {
+        return sig_refusal(
+            "the signature contents of an encrypted file wait for the "
+            "crypt session");
+      }
+      for (RawSigDict& sig_dict : sig_dicts) {
+        if (!sig_dict.has_object_id) {
+          return sig_refusal(
+              "an encrypted signature object number cannot be resolved");
+        }
+        if (!DecryptSignatureContent(open_params.crypt_session, &sig_dict)) {
+          return sig_refusal(
+              "an encrypted signature content cannot be decrypted");
+        }
+      }
     }
     const int64_t sig_now = static_cast<int64_t>(std::time(nullptr));
     json = "{\"kind\":\"signatures\",\"signatures\":[";
@@ -597,7 +637,11 @@ int ReadPdfStructureDocument(
     }
     json += "],\"crypt\":";
     std::string pages_window;
-    if (ReadTrustScanWindow(input_path, &pages_window)) {
+    if (open_params.persistent_open) {
+      json += open_params.crypt_report_json.empty()
+                  ? "null"
+                  : open_params.crypt_report_json;
+    } else if (ReadTrustScanWindow(scan_path, &pages_window)) {
       const std::string pages_skeleton = PdfSkeletonOf(pages_window);
       EncryptScanInfo pages_crypt_scan;
       if (ParseEncryptOf(pages_skeleton, std::vector<unsigned char>(),
@@ -608,15 +652,6 @@ int ReadPdfStructureDocument(
                           open_params.password.empty()
                               ? nullptr
                               : &open_params.password);
-        if (pages_crypt_json.size() >= 2 && pages_crypt_json.front() == '{' &&
-            pages_crypt_json.back() == '}') {
-          pages_crypt_json.insert(
-              pages_crypt_json.size() - 1,
-              std::string(",\"signed\":") +
-                  (pages_skeleton.find("/ByteRange") != std::string::npos
-                       ? "true"
-                       : "false"));
-        }
         json += pages_crypt_json;
       } else {
         json += "null";

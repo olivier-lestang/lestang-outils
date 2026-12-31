@@ -751,6 +751,9 @@ const size_t kSigScanBytes = 64u * 1024u * 1024u;
 struct RawSigDict {
   std::vector<int64_t> byte_range;
   std::vector<uint8_t> cms;
+  int32_t object_number = -1;
+  int32_t generation = -1;
+  bool has_object_id = false;
 };
 
 enum class RawSigWalk { kOk, kOverBudget };
@@ -833,6 +836,84 @@ bool SigLiteralBytes(const std::string& text, size_t at,
   return false;
 }
 
+bool CaptureSignatureObjectId(const std::string& skeleton, size_t hit,
+                              RawSigDict* dict) {
+  if (dict == nullptr) return false;
+  const size_t object_at = skeleton.rfind("obj", hit);
+  if (object_at == std::string::npos || hit - object_at > 4096 ||
+      (object_at > 0 && skeleton[object_at - 1] == 'd')) {
+    return false;
+  }
+  size_t cursor = object_at;
+  const auto skip_space_back = [&]() {
+    while (cursor > 0 && PdfIsRegexSpace(At(skeleton, cursor - 1))) --cursor;
+  };
+  const auto digits_back = [&](size_t* start) {
+    const size_t end = cursor;
+    while (cursor > 0 && PdfIsDigit(At(skeleton, cursor - 1))) --cursor;
+    *start = cursor;
+    return cursor < end;
+  };
+  skip_space_back();
+  const size_t generation_end = cursor;
+  size_t generation_start = 0;
+  if (!digits_back(&generation_start)) return false;
+  const std::string generation =
+      skeleton.substr(generation_start, generation_end - generation_start);
+  skip_space_back();
+  const size_t number_end = cursor;
+  size_t number_start = 0;
+  if (!digits_back(&number_start)) return false;
+  const std::string number =
+      skeleton.substr(number_start, number_end - number_start);
+  long long parsed_number = 0;
+  long long parsed_generation = 0;
+  if (!PdfTryParseInt64(number, &parsed_number) ||
+      !PdfTryParseInt64(generation, &parsed_generation) ||
+      parsed_number < 0 || parsed_generation < 0 ||
+      parsed_number > std::numeric_limits<int32_t>::max() ||
+      parsed_generation > std::numeric_limits<int32_t>::max()) {
+    return false;
+  }
+  dict->object_number = static_cast<int32_t>(parsed_number);
+  dict->generation = static_cast<int32_t>(parsed_generation);
+  dict->has_object_id = true;
+  return true;
+}
+
+class SignatureClearBuffer {
+ public:
+  ~SignatureClearBuffer() {
+    if (data_ == nullptr) return;
+    volatile uint8_t* bytes = data_;
+    for (size_t i = 0; i < size_; ++i) bytes[i] = 0;
+    pdfc_free(data_);
+  }
+
+  uint8_t** data() { return &data_; }
+  size_t* size() { return &size_; }
+  const uint8_t* bytes() const { return data_; }
+  size_t size_value() const { return size_; }
+
+ private:
+  uint8_t* data_ = nullptr;
+  size_t size_ = 0;
+};
+
+bool DecryptSignatureContent(uint64_t session, RawSigDict* dict) {
+  if (session == 0 || dict == nullptr || !dict->has_object_id) return false;
+  SignatureClearBuffer clear;
+  int fallback_used = 0;
+  const int status = pdfc_session_decrypt_stream(
+      session, dict->object_number, dict->generation,
+      dict->cms.empty() ? nullptr : dict->cms.data(), dict->cms.size(),
+      clear.data(), clear.size(), &fallback_used);
+  if (status != 0 || clear.bytes() == nullptr) return false;
+  std::vector<uint8_t> decrypted(clear.bytes(), clear.bytes() + clear.size_value());
+  dict->cms = std::move(decrypted);
+  return true;
+}
+
 RawSigWalk ReadRawSignatures(const std::string& raw,
                              std::vector<RawSigDict>* out) {
   out->clear();
@@ -913,6 +994,7 @@ RawSigWalk ReadRawSignatures(const std::string& raw,
     } else {
       continue;
     }
+    CaptureSignatureObjectId(skeleton, hit, &dict);
     if (out->size() >= kMaxSigDicts) return RawSigWalk::kOverBudget;
     out->push_back(std::move(dict));
   }
