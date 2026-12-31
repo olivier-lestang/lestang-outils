@@ -239,9 +239,6 @@ class PdfRenderClient {
     }
   }
 
-  /// Diagnostics for the production probe; no pixel bytes leave the lease.
-  Map<String, dynamic>? get nativeRawSnapshot => _nativeRaw?.probeSnapshot();
-
   /// Spawns the pool. The front shard spawns first and fails closed
   /// like the client before it ( lot 191 ): without a confinement
   /// the screen walks the in-process render and never learns the

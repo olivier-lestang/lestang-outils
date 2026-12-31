@@ -486,24 +486,23 @@ class _VisiblePageState extends State<VisiblePage> {
       if (!mounted || generation != _generation) return;
       final cell = _cells[k];
       if (cell == null || cell.image != null) return;
-      if (rawTile == null) {
+      if (t == null) {
         _failCell(k, generation, 'refused');
         return;
       }
       /* A short, long or truncated bitmap is REFUSED, never fitted into
          its seat: BoxFit.fill would hide the resampling this grid kills. */
-      if (rawTile.width != tile.width ||
-          rawTile.height != tile.height ||
-          rawTile.pixels.length != tile.width * tile.height * 4) {
+      if (t.width != tile.width ||
+          t.height != tile.height ||
+          t.pixels.length != tile.width * tile.height * 4) {
         _failCell(k, generation,
             'mismatch want=${tile.width}x${tile.height} '
-            'px=${rawTile.width}x${rawTile.height} '
-            'bytes=${rawTile.pixels.length}');
+            'px=${t.width}x${t.height} bytes=${t.pixels.length}');
         return;
       }
       late final ui.Image image;
       try {
-        image = await _decode(rawTile);
+        image = await _decode(t);
       } catch (e) {
         _failCell(k, generation, 'decode ${e.runtimeType}');
         return;
@@ -518,11 +517,11 @@ class _VisiblePageState extends State<VisiblePage> {
         return;
       }
       live.image = image;
-      live.bytes = rawTile.pixels.length;
+      live.bytes = t.pixels.length;
       live.failed = false;
       pdfViewLog('visible done $_name page=${widget.page} '
-          'cell=${k.$1},${k.$2} bytes=${rawTile.pixels.length} '
-          'px=${rawTile.width}x${rawTile.height}');
+          'cell=${k.$1},${k.$2} bytes=${t.pixels.length} '
+          'px=${t.width}x${t.height}');
       setState(() {});
     } finally {
       rawTile?.dispose();

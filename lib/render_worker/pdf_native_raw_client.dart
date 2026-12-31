@@ -1,5 +1,4 @@
 part of 'pdf_render_client.dart';
-part of 'pdf_render_client.dart';
 
 // Persistent dedicated C++ raw-render worker for Windows. Other PDF commands
 // stay on their existing explicit routes. Every raw tile owns one unnamed
@@ -106,7 +105,7 @@ class _PdfNativeRawClient {
         if (status?['alive'] == false) {
           throw StateError('the dedicated native worker died at startup');
         }
-        if (DateTime.now() >= startupDeadline) {
+        if (!DateTime.now().isBefore(startupDeadline)) {
           throw StateError('the dedicated native worker startup confinement '
               'was not proven: $status');
         }
@@ -516,7 +515,7 @@ class _PdfNativeRawClient {
     final pid = process.pid;
     if (pid != null) {
       final deadline = DateTime.now().add(const Duration(seconds: 5));
-      while (DateTime.now() < deadline) {
+      while (DateTime.now().isBefore(deadline)) {
         final status = await checkSpawnedConfined(pid);
         if (status != null && status['alive'] == false) break;
         await Future<void>.delayed(const Duration(milliseconds: 50));

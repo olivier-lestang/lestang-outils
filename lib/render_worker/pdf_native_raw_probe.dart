@@ -1,5 +1,4 @@
 part of 'pdf_render_client.dart';
-part of 'pdf_render_client.dart';
 
 // Boot-time production probe for the real Dart -> confined C++ raw route.
 // It deliberately uses the same client and lease consumer contract as the
