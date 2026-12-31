@@ -416,6 +416,7 @@ flutter::EncodableMap CheckChild(DWORD pid) {
   flutter::EncodableMap r;
   r[flutter::EncodableValue("inJob")] = flutter::EncodableValue(false);
   r[flutter::EncodableValue("integrity")] = flutter::EncodableValue(0);
+  r[flutter::EncodableValue("integrityKnown")] = flutter::EncodableValue(false);
   /* lot 206: a pid the system refuses to open means the child left
      the stage ( the memory cap of the job killed it mid tile, a
      crash ): the map answers alive = false, the Dart side reads a
@@ -520,6 +521,8 @@ flutter::EncodableMap CheckChild(DWORD pid) {
           DWORD level = *GetSidSubAuthority(sid, subCount - 1);
           r[flutter::EncodableValue("integrity")] =
               flutter::EncodableValue(static_cast<int>(level));
+          r[flutter::EncodableValue("integrityKnown")] =
+              flutter::EncodableValue(true);
         }
       }
     }

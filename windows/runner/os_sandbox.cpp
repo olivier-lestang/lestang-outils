@@ -26,6 +26,7 @@
 #include <cwchar>
 #include <filesystem>
 #include <future>
+#include <limits>
 #include <map>
 #include <string>
 #include <thread>
@@ -37,6 +38,91 @@ namespace {
 #include "os_sandbox/debug.inc"
 #include "os_sandbox/spawn.inc"
 }  // namespace
+
+namespace {
+
+bool NativeMapBool(const flutter::EncodableMap& values, const char* key,
+                   bool* out) {
+  const auto it = values.find(flutter::EncodableValue(std::string(key)));
+  if (it == values.end() || out == nullptr) return false;
+  const auto* value = std::get_if<bool>(&it->second);
+  if (value == nullptr) return false;
+  *out = *value;
+  return true;
+}
+
+bool NativeMapUint(const flutter::EncodableMap& values, const char* key,
+                   std::uint32_t* out) {
+  const auto it = values.find(flutter::EncodableValue(std::string(key)));
+  if (it == values.end() || out == nullptr) return false;
+  std::int64_t value = 0;
+  if (const auto* small = std::get_if<std::int32_t>(&it->second)) {
+    value = *small;
+  } else if (const auto* large = std::get_if<std::int64_t>(&it->second)) {
+    value = *large;
+  } else {
+    return false;
+  }
+  if (value < 0 || static_cast<std::uint64_t>(value) >
+                       std::numeric_limits<std::uint32_t>::max()) {
+    return false;
+  }
+  *out = static_cast<std::uint32_t>(value);
+  return true;
+}
+
+}  // namespace
+
+DWORD SpawnConfinedChild(const std::string& exe,
+                         const std::vector<std::string>& args,
+                         const std::string& work_dir, bool net,
+                         std::uint32_t memory_mb) {
+  return Spawn(exe, args, work_dir, net, memory_mb);
+}
+
+bool HardenConfinedDirectory(const std::string& path) {
+  std::wstring canonical;
+  std::error_code error;
+  return CanonicalContainerPathUtf8(path, &canonical) &&
+         std::filesystem::is_directory(std::filesystem::path(canonical), error) &&
+         !error && HardenDir(canonical);
+}
+
+ConfinedChildStatus CheckConfinedChild(DWORD pid) {
+  ConfinedChildStatus status;
+  const flutter::EncodableMap values = CheckChild(pid);
+  NativeMapBool(values, "alive", &status.alive);
+  NativeMapBool(values, "inJob", &status.in_job);
+  NativeMapBool(values, "appContainer", &status.app_container);
+  bool integrity_known = false;
+  NativeMapBool(values, "integrityKnown", &integrity_known);
+  status.has_integrity =
+      integrity_known && NativeMapUint(values, "integrity", &status.integrity);
+  status.has_exit_code = NativeMapUint(values, "exitCode", &status.exit_code);
+  return status;
+}
+
+bool TerminateConfinedChild(DWORD pid) {
+  const auto it = g_children.find(pid);
+  if (it == g_children.end()) return false;
+  HANDLE process = it->second.proc;
+  HANDLE job = it->second.job;
+  TerminateProcess(process, 1);
+  const DWORD wait = WaitForSingleObject(process, 5000);
+  CloseHandle(process);
+  CloseHandle(job);
+  g_children.erase(it);
+  return wait == WAIT_OBJECT_0;
+}
+
+std::string ConfinedContainerPath() {
+  const std::wstring path = ContainerDir();
+  return path.empty() ? std::string() : ToUtf8(path);
+}
+
+std::string LastConfinedSpawnFailure() {
+  return g_spawnFailure;
+}
 
 /* lot 259: the sweep of the exit. The window that closes ends
    the process without asking its Dart: the dispose of the pool

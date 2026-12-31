@@ -8,7 +8,6 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/render_worker/pdf_render_probe.dart';
 
 String _renderClientSource() => [
       'pdf_render_client.dart',
@@ -5462,28 +5461,60 @@ void main() {
       expect(ci, contains('pdf-render-bundle.txt'));
     });
 
-    test('the confined Dart worker probe is wired without a fallback', () {
-      final probe = File('lib/render_worker/pdf_render_probe.dart')
-          .readAsStringSync();
+    test('the confined C++ worker probe has no Dart child or fallback', () {
+      final probe =
+          File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
+      final nativeApi =
+          File('windows/runner/os_sandbox_native.h').readAsStringSync();
+      final sandbox =
+          File('windows/runner/os_sandbox.cpp').readAsStringSync();
+      final spawn =
+          File('windows/runner/os_sandbox/spawn.inc').readAsStringSync();
       final main = File('lib/main.dart').readAsStringSync();
       final windowsMain =
           File('windows/runner/main.cpp').readAsStringSync();
-      expect(probe, contains('PdfRenderClient.start()'));
-      expect(probe, contains('checkSpawnedConfined(pid)'));
-      expect(probe, contains("response['appContainer'] == true"));
-      expect(probe, contains('integrity <= 0x1000'));
-      expect(probe, contains('render.renderRaw('));
+      final runner =
+          File('windows/runner/CMakeLists.txt').readAsStringSync();
+      expect(probe, contains('SpawnConfinedChild('));
+      expect(probe, contains('LestangPdfWorker.exe'));
+      expect(probe, contains('CheckConfinedChild(pid)'));
+      expect(probe, contains('status.alive && status.in_job'));
+      expect(probe, contains('status.app_container || low_integrity'));
+      expect(probe, contains('status.integrity <= 0x1000'));
+      expect(probe, contains('ChildClient client(work, token, pid)'));
       expect(probe, contains('wholePageRawRefused'));
-      expect(probe, contains('await started.dispose()'));
-      expect(probe, contains('BigInt.parse'));
-      expect(probe, contains('confinementAttempts'));
-      expect(probe, contains('Duration(seconds: 15)'));
-      expect(probe, contains('Duration(seconds: 2)'));
-      expect(probe, contains('Map<String, dynamic>.from(response)'));
-      expect(main, contains('portablePdfRenderProbeWanted(args)'));
-      expect(main, contains('await runPortablePdfRenderProbe()'));
+      expect(probe, contains('TerminateConfinedChild(pid)'));
+      expect(probe, contains('report.cleanup_ok'));
+      expect(probe, contains('report.open_ok && cases_ok'));
+      expect(probe, contains('report.close_ok && report.dispose_ok'));
+      expect(probe, contains('14695981039346656037ull'));
+      expect(probe, contains('1099511628211ull'));
+      expect(probe, isNot(contains('FlutterEngine')));
+      expect(probe, isNot(contains('PdfRenderClient')));
+      expect(probe, isNot(contains('pdfrx')));
+      expect(nativeApi, contains('struct ConfinedChildStatus'));
+      expect(nativeApi, isNot(contains('Encodable')));
+      expect(sandbox, contains('integrity_known && NativeMapUint'));
+      expect(spawn, contains('flutter::EncodableValue("integrityKnown")'));
+      expect(
+          spawn,
+          contains('r[flutter::EncodableValue("integrityKnown")] =\n'
+              '              flutter::EncodableValue(true);'));
+      expect(main, isNot(contains('pdf_render_probe.dart')));
+      expect(main, isNot(contains('portablePdfRenderProbeWanted')));
+      expect(main, isNot(contains('runPortablePdfRenderProbe')));
       expect(windowsMain, contains('arg == "--portable-pdf-render-probe"'));
-      expect(ci, contains('Prove the confined Dart portable render route'));
+      expect(windowsMain, contains('RunPortablePdfWorkerProbe()'));
+      final nativeBranch =
+          windowsMain.indexOf('arg == "--portable-pdf-render-probe"');
+      final headlessBranch =
+          windowsMain.indexOf('RunHeadlessWorker(command_line_arguments)');
+      expect(nativeBranch, greaterThanOrEqualTo(0));
+      expect(headlessBranch, greaterThan(nativeBranch));
+      expect(runner, contains('"pdf_worker_probe.cpp"'));
+      expect(
+          runner, contains('native/pdf_worker/file_protocol_json.cpp'));
+      expect(ci, contains('Prove the confined C++ portable render route'));
       expect(ci, contains('--portable-pdf-render-probe'));
       expect(ci, contains('PDF_RENDER_PROBE_DOC'));
       expect(ci, contains('PDF_RENDER_PROBE_OUT'));
@@ -5492,6 +5523,7 @@ void main() {
       expect(ci, contains('pdf-render-worker-probe.err'));
       expect(ci, contains(r'Copy-Item $debugLog'));
       expect(ci, contains('ConvertFrom-Json'));
+      expect(ci, contains(r'$files += @(Get-Item $worker)'));
       for (final golden in <String>[
         '7e351d79983043c5',
         '06c0b7a4a3ab09c5',
@@ -5502,78 +5534,6 @@ void main() {
       ]) {
         expect(probe, contains(golden));
       }
-    });
-
-    test('the probe FNV-1a vectors match the native renderer contract', () {
-      expect(portableRenderFnv1aHex(<int>[]), 'cbf29ce484222325');
-      expect(portableRenderFnv1aHex(<int>[0x61]), 'af63dc4c8601ec8c');
-      expect(
-        portableRenderFnv1aHex(
-            <int>[0x66, 0x6f, 0x6f, 0x62, 0x61, 0x72]),
-        '85944171f73967e8',
-      );
-      expect(
-        portableRenderFnv1aHex(<int>[0, 1, 2, 3, 0xff]),
-        '3379bcd0c530506a',
-      );
-    });
-
-    test('the probe requires a live confined front worker', () {
-      expect(
-        portableRenderConfinementOk(<String, dynamic>{
-          'alive': true,
-          'inJob': true,
-          'appContainer': true,
-          'integrity': 0x4000,
-        }),
-        isTrue,
-      );
-      expect(
-        portableRenderConfinementOk(<String, dynamic>{
-          'alive': true,
-          'inJob': true,
-          'appContainer': false,
-          'integrity': 0x1000,
-        }),
-        isTrue,
-      );
-      expect(
-        portableRenderConfinementOk(<String, dynamic>{
-          'alive': true,
-          'inJob': true,
-          'appContainer': false,
-          'integrity': 0x4000,
-        }),
-        isFalse,
-      );
-      expect(
-        portableRenderConfinementOk(<String, dynamic>{
-          'alive': true,
-          'inJob': false,
-          'appContainer': true,
-          'integrity': 0x1000,
-        }),
-        isFalse,
-      );
-      expect(
-        portableRenderConfinementOk(<String, dynamic>{
-          'alive': false,
-          'inJob': true,
-          'appContainer': true,
-          'integrity': 0x1000,
-        }),
-        isFalse,
-      );
-      expect(
-        portableRenderConfinementOk(<String, dynamic>{
-          'alive': true,
-          'inJob': true,
-          'appContainer': false,
-          'integrity': null,
-        }),
-        isFalse,
-      );
-      expect(portableRenderConfinementOk(null), isFalse);
     });
 
     test('all three pinned archives and the CI steps are present', () {
@@ -5826,16 +5786,16 @@ void main() {
       expect(ci, contains('LestangPdfWorker.exe --pdf-worker-self-test'));
     });
 
-    test('the native self-test precedes the app and legacy Dart probe', () {
+    test('the native self-test precedes the app and native probe', () {
       final app = ci.indexOf('Build the Windows app in debug');
       final toolchain = ci.lastIndexOf('ilammy/msvc-dev-cmd@v1', app);
       final worker = ci.indexOf('Choose the Windows worker build path');
-      final legacyProbe =
-          ci.indexOf('Prove the confined Dart portable render route');
+      final nativeProbe =
+          ci.indexOf('Prove the confined C++ portable render route');
       expect(toolchain, greaterThanOrEqualTo(0));
       expect(worker, greaterThan(toolchain));
       expect(app, greaterThan(worker));
-      expect(legacyProbe, greaterThan(app));
+      expect(nativeProbe, greaterThan(app));
       expect(ci, contains('call flutter doctor -v >> windows-build.txt'));
     });
   });

@@ -1,6 +1,8 @@
 #ifndef RUNNER_OS_SANDBOX_H_
 #define RUNNER_OS_SANDBOX_H_
 
+#include "os_sandbox_native.h"
+
 #include <flutter/flutter_engine.h>
 
 // Registers the "os_sandbox" method channel on the engine ( lot 181 ).

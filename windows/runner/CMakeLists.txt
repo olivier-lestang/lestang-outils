@@ -39,13 +39,15 @@ add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
   "main.cpp"
   "os_sandbox.cpp"
+  "pdf_worker_probe.cpp"
   # lot 367: the native cryptography of the crypt panel ( MD5,
   # SHA-2, RC4, AES-CBC ), linked into the runner and resolved by Dart
   # on DynamicLibrary.process()
   "${CMAKE_SOURCE_DIR}/../native/pdf_crypt/pdf_crypt_native.cpp"
-  # lot 645: the confined Dart worker resolves the portable PDF renderer
-  # on DynamicLibrary.process(). PDFium geometry and BGRA pixels stay in C++.
+  # lot 645: the existing application client resolves the portable renderer
+  # on DynamicLibrary.process(). The dedicated C++ worker loads PDFium directly.
   "${CMAKE_SOURCE_DIR}/../native/common/pdf_render_c_api.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker/file_protocol_json.cpp"
   # lot 403: the native OCR core ( the det prep, the det post, the
   # band splitter, the rec prep, the argmax, the CTC decode ),
   # linked into the runner and resolved by Dart on

@@ -3815,7 +3815,7 @@ jobs:
           }
           type $log
         timeout-minutes: 10
-      - name: Prove the confined Dart portable render route
+      - name: Prove the confined C++ portable render route
         shell: powershell
         env:
           PDF_RENDER_PROBE_DOC: ${{ github.workspace }}\test\corpus\pdf-render-quadrants.pdf
@@ -3901,6 +3901,8 @@ jobs:
               if ($null -ne $dumpbin) {
                 $dumpbinPath = $dumpbin.FullName
                 $files = @(Get-Item $exe) + @(Get-ChildItem (Split-Path $exe) -Filter '*.dll')
+                $worker = Join-Path (Split-Path $exe) 'LestangPdfWorker.exe'
+                if (Test-Path $worker) { $files += @(Get-Item $worker) }
                 $importText = foreach ($file in $files) {
                   "===== $($file.Name) ====="
                   & $dumpbinPath /dependents $file.FullName 2>&1
