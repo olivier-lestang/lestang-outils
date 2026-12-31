@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "password": "user123",
+  "trustedRoot": "cb1d864470e772d965ff4035ec3b9089ae7fafc7d6eceedb40197c02708a7f16",
+  "fixtures": {
+    "pdf-render-probe.pdf": {
+      "base64": "pdf-render-probe.pdf.base64",
+      "sha256": "bc82015e84311e5361ad869fc6ec71742eed6385747f6dbc488964c025def9b3",
+      "bytes": 3297
+    },
+    "pdf-render-encrypted.pdf": {
+      "base64": "pdf-render-encrypted.pdf.base64",
+      "sha256": "0dc0af42383effc40ae24fdf80194728ca5a3615ae5e82532217a370f1563d7a",
+      "bytes": 1536
+    },
+    "pdf-render-signed-encrypted.pdf": {
+      "base64": "pdf-render-signed-encrypted.pdf.base64",
+      "sha256": "b05e17afdf360624b760c56d6a49c99fe94fedf4888566fe1f9f0db2c1923ea1",
+      "bytes": 3639
+    },
+    "pdf-render-repaired.pdf": {
+      "base64": "pdf-render-repaired.pdf.base64",
+      "sha256": "cc1d644ff328031265d620d416281b0178137ed8af825473d0f6532d0ba4bd2c",
+      "bytes": 545
+    }
+  },
+  "signedEncryptedByteRange": [
+    0,
+    1222,
+    2998,
+    641
+  ]
+}
