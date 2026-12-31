@@ -27,6 +27,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -97,6 +98,61 @@ std::wstring WideOf(const std::string& narrow) {
   return wide;
 }
 
+/* Lot 645: record the project resources as the confined child sees them.
+   FlutterEngineInitialize refuses a missing or unreadable kernel before any
+   Dart line runs, so the parent cannot distinguish a bad bundle copy from an
+   AppContainer ACL refusal without these observations. */
+void LogProjectResource(const std::wstring& work_dir,
+                        const std::filesystem::path& executable_dir,
+                        const wchar_t* relative, const std::string& name) {
+  const std::filesystem::path path = executable_dir / relative;
+  std::error_code ec;
+  const bool exists = std::filesystem::exists(path, ec);
+  ec.clear();
+  const uintmax_t size = std::filesystem::file_size(path, ec);
+  const bool hasSize = !ec;
+  const HANDLE file = ::CreateFileW(
+      path.c_str(), GENERIC_READ,
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_BACKUP_SEMANTICS,
+      nullptr);
+  const DWORD openError =
+      file == INVALID_HANDLE_VALUE ? ::GetLastError() : ERROR_SUCCESS;
+  if (file != INVALID_HANDLE_VALUE) ::CloseHandle(file);
+  WorkerCppLog(work_dir,
+               "cpp project " + name + " exists=" + (exists ? "true" : "false") +
+                   " bytes=" + (hasSize ? std::to_string(size) : "unknown") +
+                   " openError=" +
+                   std::to_string(static_cast<unsigned long>(openError)) +
+                   " path=" + Utf8FromUtf16(path.c_str()));
+}
+
+void LogProjectResources(const std::wstring& work_dir) {
+  wchar_t executable[MAX_PATH] = {};
+  const DWORD length = ::GetModuleFileNameW(nullptr, executable, MAX_PATH);
+  if (length == 0 || length >= MAX_PATH) {
+    WorkerCppLog(work_dir, "cpp project executable path unavailable");
+    return;
+  }
+  const std::filesystem::path executablePath(
+      std::wstring(executable, length));
+  const std::filesystem::path executableDir = executablePath.parent_path();
+  wchar_t currentDirectory[MAX_PATH] = {};
+  const DWORD currentLength =
+      ::GetCurrentDirectoryW(MAX_PATH, currentDirectory);
+  WorkerCppLog(work_dir,
+               "cpp project executable=" + Utf8FromUtf16(executable) +
+                   " cwd=" +
+                   (currentLength > 0 && currentLength < MAX_PATH
+                        ? Utf8FromUtf16(currentDirectory)
+                        : "unavailable"));
+  LogProjectResource(work_dir, executableDir, L"data\\flutter_assets",
+                     "assets");
+  LogProjectResource(work_dir, executableDir,
+                     L"data\\flutter_assets\\kernel_blob.bin", "kernel");
+  LogProjectResource(work_dir, executableDir, L"data\\icudtl.dat", "icu");
+}
+
 /* The headless engine of the render worker ( lot 206dixneufier ):
    the Dart of the worker loops on the in/ and out/ folders of its
    working directory, the parent kills the job when the app closes.
@@ -150,6 +206,7 @@ int RunHeadlessWorker(const std::vector<std::string>& args) {
      raised the assertion dialog of the UCRT and froze the child
      until the human clicked: no stream of the child is ever
      closed on a refused file anymore */
+  LogProjectResources(wide_work);
   flutter::DartProject project(L"data");
   project.set_dart_entrypoint_arguments(args);
   flutter::FlutterEngine engine(project);
@@ -302,3 +359,4 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   ::CoUninitialize();
   return EXIT_SUCCESS;
 }
+
