@@ -3853,7 +3853,8 @@ jobs:
                     ($probeReport.sharedStateRefused -eq $true) -and
                     ($probeReport.sharedCapacityRefused -eq $true) -and
                     ($probeReport.sharedMetadataRefused -eq $true) -and
-                    @($probeReport.cases).Count -eq 6
+                    ($probeReport.oversizedTileRefused -eq $true) -and
+                    @($probeReport.cases).Count -eq 7
                 }
               } catch {
                 $passed = $false
@@ -3906,9 +3907,10 @@ jobs:
                 ($probeReport.leasesReleased -eq $true) -and
                 ($probeReport.wholePageRawRefused -eq $true) -and
                 ($probeReport.invalidPageRefused -eq $true) -and
+                ($probeReport.oversizedTileRefused -eq $true) -and
                 ($probeReport.close -eq $true) -and
                 ($probeReport.dispose -eq $true) -and
-                @($probeReport.cases).Count -eq 6 -and
+                @($probeReport.cases).Count -eq 7 -and
                 @($probeReport.cases | Where-Object { $_.ok -ne $true }).Count -eq 0
             } catch {
               $passed = $false

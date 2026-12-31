@@ -5446,6 +5446,7 @@ void main() {
       expect(pdfiumSmoke, contains('0xf5dd166d604db7c5ull'));
       expect(pdfiumSmoke, contains('0x4ee71b2c9a1b7b6dull'));
       expect(pdfiumSmoke, contains('0x36c26e3e1426b76cull'));
+      expect(pdfiumSmoke, contains('0x1b62eec7fd2f07c5ull'));
       expect(pdfiumSmoke, contains('PIXEL rotation='));
       expect(coreSmoke, contains('rotation one maps clockwise'));
       expect(coreSmoke,
@@ -5564,6 +5565,9 @@ void main() {
       expect(ci, contains('sharedStateRefused'));
       expect(ci, contains('sharedCapacityRefused'));
       expect(ci, contains('sharedMetadataRefused'));
+      expect(probe, contains('oversizedTileRefused'));
+      expect(probe, contains('kMaxTileTransportBytes'));
+      expect(ci, contains('oversizedTileRefused'));
       expect(ci, contains(r'$files += @(Get-Item $worker)'));
       for (final golden in <String>[
         '7e351d79983043c5',
@@ -5572,6 +5576,7 @@ void main() {
         'f5dd166d604db7c5',
         '4ee71b2c9a1b7b6d',
         '36c26e3e1426b76c',
+        '1b62eec7fd2f07c5',
       ]) {
         expect(probe, contains(golden));
       }
@@ -6215,6 +6220,7 @@ void main() {
       expect(ci, contains('PDF_RENDER_PRODUCTION_PROBE_OUT'));
       expect(ci, contains(r'$probeReport.wholePageRawRefused'));
       expect(ci, contains(r'$probeReport.invalidPageRefused'));
+      expect(ci, contains(r'$probeReport.oversizedTileRefused'));
       expect(ci, contains(r'$probeReport.close'));
       expect(ci, contains(r'$probeReport.dispose'));
       expect(
@@ -6225,6 +6231,12 @@ void main() {
       expect(probe, contains("'leasesReleased': leasesReleased"));
       expect(probe, contains("'wholePageRawRefused': wholePageRawRefused"));
       expect(probe, contains("'invalidPageRefused': invalidPageRefused"));
+      expect(
+          probe, contains("'oversizedTileRefused': oversizedTileRefused"));
+      expect(probe, contains('pdfFnv1a64Hex(tile.pixels)'));
+      expect(probe, isNot(contains('BigInt')));
+      expect(probe, contains("'large-18mb'"));
+      expect(probe, contains("'1b62eec7fd2f07c5'"));
       expect(probe, contains("'close': closed"));
       expect(probe, contains("'dispose': disposed"));
       expect(adr, contains('ping, open, raw render and close'));

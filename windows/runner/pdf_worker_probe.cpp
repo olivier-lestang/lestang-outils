@@ -1,6 +1,7 @@
 #include "pdf_worker_probe.h"
 
 #include "os_sandbox_native.h"
+#include "../../native/common/pdf_render_contract.h"
 #include "../../native/common/pdf_render_platform.h"
 #include "../../native/common/pdf_shared_tile.h"
 #include "../../native/pdf_worker/file_protocol_json.h"
@@ -29,7 +30,6 @@ namespace fs = std::filesystem;
 using lestang::pdf_worker::protocol::Value;
 
 constexpr std::size_t kMaxResponseBytes = 4u * 1024u * 1024u;
-constexpr std::size_t kMaxPayloadBytes = 256u * 1024u * 1024u;
 
 fs::path PathFromUtf8(const std::string& value) {
   return lestang::pdf_render::FilesystemPathFromUtf8(value);
@@ -321,13 +321,15 @@ class SharedTile {
     }
     header.state = AcquireState();
     if (header.width <= 0 || header.height <= 0 ||
-        header.width > static_cast<std::int32_t>(kMaxPayloadBytes / 4u) ||
-        header.height > static_cast<std::int32_t>(kMaxPayloadBytes)) {
+        header.width > lestang::pdf_render::kMaxTileSidePx ||
+        header.height > lestang::pdf_render::kMaxTileSidePx) {
       *error = "the ready shared tile dimensions are invalid";
       return false;
     }
     const long long stride = static_cast<long long>(header.width) * 4ll;
     const long long bytes = stride * header.height;
+    const long long pixels =
+        static_cast<long long>(header.width) * header.height;
     if (header.state != tile::kStateReady) {
       *error = "the ready shared tile state is invalid";
       return false;
@@ -339,7 +341,10 @@ class SharedTile {
     }
     if (header.width <= 0 || header.height <= 0 || header.stride != stride ||
         header.bytes != bytes || bytes <= 0 ||
+        pixels > lestang::pdf_render::kMaxTilePixels ||
         static_cast<unsigned long long>(bytes) > capacity_ ||
+        static_cast<unsigned long long>(bytes) >
+            lestang::pdf_render::kMaxTileTransportBytes ||
         header.format != tile::kFormatBgra8888 ||
         header.orientation != tile::kOrientationTopDown) {
       *error = "the ready shared tile metadata is invalid";
@@ -524,6 +529,8 @@ constexpr ProbeCase kCases[] = {
      "4ee71b2c9a1b7b6d"},
     {"scaled-file", 1.25, 0, {0.0, 0.0, 200.0, 100.0}, 250, 125,
      "36c26e3e1426b76c"},
+    {"large-18mb", 15.0, 0, {0.0, 0.0, 200.0, 100.0}, 3000, 1500,
+     "1b62eec7fd2f07c5"},
 };
 
 struct CaseResult {
@@ -546,6 +553,7 @@ struct ProbeReport {
   bool shared_state_refused = false;
   bool shared_capacity_refused = false;
   bool shared_metadata_refused = false;
+  bool oversized_tile_refused = false;
   std::string doc;
   std::string error;
   std::string loader_debug = "none";
@@ -685,6 +693,8 @@ std::string ReportJson(const ProbeReport& report) {
                      JsonBool(report.shared_capacity_refused) +
                      ",\"sharedMetadataRefused\":" +
                      JsonBool(report.shared_metadata_refused) +
+                     ",\"oversizedTileRefused\":" +
+                     JsonBool(report.oversized_tile_refused) +
                      ",\"doc\":" +
                      lestang::pdf_worker::protocol::JsonString(report.doc) +
                      ",\"loaderDebug\":" +
@@ -896,7 +906,8 @@ int RunPortablePdfWorkerProbe() {
     if (!report.startup_only) {
       shared = std::make_unique<SharedTile>();
       std::string shared_error;
-      if (!shared->Create(1024u * 1024u, &shared_error)) {
+      if (!shared->Create(lestang::pdf_render::kMaxTileTransportBytes,
+                          &shared_error)) {
         fail(shared_error);
         break;
       }
@@ -1191,6 +1202,31 @@ int RunPortablePdfWorkerProbe() {
       break;
     }
 
+    // 4000 x 2000 exceeds only the five-million-pixel budget. A successful
+    // answer would prove that the worker silently lowered the exact scale.
+    call_error.clear();
+    const bool oversized_called = client.Call(
+        RenderFields(document_utf8, 20.0, 0, kCases[0].crop), &response,
+        &call_error, 45000, shared.get(),
+        lestang::pdf_render::kMaxTileTransportBytes);
+    bool oversized_ok = true;
+    std::string oversized_error;
+    std::error_code oversized_sidecar_error;
+    const bool oversized_sidecar_absent =
+        !fs::exists(client.payload_path(), oversized_sidecar_error) &&
+        !oversized_sidecar_error;
+    shared->Release();
+    report.oversized_tile_refused =
+        oversized_called && ReadBool(response, "ok", &oversized_ok) &&
+        !oversized_ok && ReadString(response, "error", &oversized_error) &&
+        oversized_error.find("refused") != std::string::npos &&
+        oversized_sidecar_absent;
+    if (!report.oversized_tile_refused) {
+      fail("the oversized tile was not refused at its exact scale: " +
+           call_error);
+      break;
+    }
+
     if (!client.Call(RenderFields(document_utf8, 1.0, 0, nullptr), &response,
                      &call_error)) {
       fail("whole-page raw refusal failed: " + call_error);
@@ -1239,7 +1275,8 @@ int RunPortablePdfWorkerProbe() {
     const bool remains = fs::exists(base, cleanup_error);
     report.cleanup_ok = remove_ok && !cleanup_error && !remains;
   }
-  bool cases_ok = report.cases.size() == 6;
+  bool cases_ok =
+      report.cases.size() == sizeof(kCases) / sizeof(kCases[0]);
   for (const CaseResult& result : report.cases) {
     cases_ok = cases_ok && result.ok;
   }
@@ -1251,6 +1288,7 @@ int RunPortablePdfWorkerProbe() {
        report.shared_state_refused && report.shared_capacity_refused &&
        report.shared_metadata_refused);
   const bool render_ok = report.open_ok && cases_ok && shared_ok &&
+                         report.oversized_tile_refused &&
                          report.whole_page_refused && report.close_ok;
   const bool desktop_ok =
       report.startup_only

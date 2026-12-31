@@ -111,6 +111,7 @@ import 'package:lestang_outils/core/workers.dart' show AppWorkers;
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 
+import 'pdf_fnv1a.dart';
 import 'pdf_pool_policy.dart';
 import 'pdf_shared_tile_ffi.dart';
 import 'pdf_tile_cache.dart';

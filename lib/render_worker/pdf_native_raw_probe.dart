@@ -30,17 +30,9 @@ const List<_PdfProductionProbeCase> _pdfProductionProbeCases =
       <double>[10.25, 20.25, 30.5, 20.5], 38, 26, '4ee71b2c9a1b7b6d'),
   _PdfProductionProbeCase('scaled-file', 1.25, 0,
       <double>[0, 0, 200, 100], 250, 125, '36c26e3e1426b76c'),
+  _PdfProductionProbeCase('large-18mb', 15.0, 0,
+      <double>[0, 0, 200, 100], 3000, 1500, '1b62eec7fd2f07c5'),
 ];
-
-String _pdfProductionFnv1a(Uint8List bytes) {
-  final prime = BigInt.parse('1099511628211');
-  final mask = (BigInt.one << 64) - BigInt.one;
-  var hash = BigInt.parse('14695981039346656037');
-  for (final byte in bytes) {
-    hash = ((hash ^ BigInt.from(byte)) * prime) & mask;
-  }
-  return hash.toRadixString(16).padLeft(16, '0');
-}
 
 Future<int> runPdfNativeRawProductionProbe() async {
   final document = Platform.environment['PDF_RENDER_PROBE_DOC'];
@@ -57,6 +49,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
   var leasesReleased = true;
   var wholePageRawRefused = false;
   var invalidPageRefused = false;
+  var oversizedTileRefused = false;
   var closed = false;
   var disposed = false;
   String? failure;
@@ -87,7 +80,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
         continue;
       }
       try {
-        final hash = _pdfProductionFnv1a(tile.pixels);
+        final hash = pdfFnv1a64Hex(tile.pixels);
         final caseOk = tile.hasLease &&
             tile.width == probe.width &&
             tile.height == probe.height &&
@@ -107,6 +100,15 @@ Future<int> runPdfNativeRawProductionProbe() async {
         ok = false;
       }
     }
+    // 4000 x 2000 exceeds the five-million-pixel budget while staying below
+    // the side and transport ceilings. The exact scale must be refused.
+    final oversized = await owned.renderRaw(document, 1, 20.0,
+        rotation: 0, crop: <double>[0, 0, 200, 100], annotations: true);
+    oversizedTileRefused = oversized == null &&
+        !owned.isDead &&
+        owned.activeLeaseCount == 0;
+    oversized?.dispose();
+    if (!oversizedTileRefused) ok = false;
     final invalidPage = await owned.renderRaw(document, 0, 1.0,
         rotation: 0, crop: <double>[0, 0, 200, 100], annotations: true);
     invalidPageRefused = invalidPage == null && !owned.isDead;
@@ -156,6 +158,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
     'leasesReleased': leasesReleased,
     'wholePageRawRefused': wholePageRawRefused,
     'invalidPageRefused': invalidPageRefused,
+    'oversizedTileRefused': oversizedTileRefused,
     'close': closed,
     'dispose': disposed,
     'disposal': disposal,

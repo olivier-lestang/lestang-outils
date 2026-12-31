@@ -291,6 +291,9 @@ bool TestLargeTile(LestangPdfRenderContext* context,
               info.width, info.height,
               static_cast<unsigned long long>(bytes.size()),
               static_cast<unsigned long long>(hash));
+  ok = Pin("the large tile matches the cross-OS golden hash",
+           hash == 0x1b62eec7fd2f07c5ull) &&
+       ok;
   return ok;
 }
 
