@@ -3878,6 +3878,53 @@ jobs:
             exit 1
           }
         timeout-minutes: 10
+      - name: Prove the production Dart shared-tile route
+        shell: powershell
+        env:
+          PDF_RENDER_PROBE_DOC: ${{ github.workspace }}\test\corpus\pdf-render-quadrants.pdf
+        run: |
+          $root = (Get-Location).Path
+          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          $report = Join-Path $root 'pdf-render-worker-probe-production.json'
+          $log = Join-Path $root 'pdf-render-worker-probe-production.log'
+          $err = Join-Path $root 'pdf-render-worker-probe-production.err'
+          $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
+          $modeDebugLog = Join-Path $root 'render-debug-production.log'
+          Remove-Item -Force $report, $log, $err, $debugLog, $modeDebugLog -ErrorAction SilentlyContinue
+          $env:PDF_RENDER_PRODUCTION_PROBE_OUT = $report
+          $process = Start-Process -FilePath $exe -WorkingDirectory $root `
+            -ArgumentList '--portable-pdf-production-probe' `
+            -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
+          $passed = $false
+          if (Test-Path $report) {
+            type $report
+            try {
+              $probeReport = Get-Content -Raw $report | ConvertFrom-Json
+              $passed = ($probeReport.ok -eq $true) -and
+                ($probeReport.confined -eq $true) -and
+                ($probeReport.sidecarFree -eq $true) -and
+                ($probeReport.leasesReleased -eq $true) -and
+                ($probeReport.wholePageRawRefused -eq $true) -and
+                ($probeReport.invalidPageRefused -eq $true) -and
+                ($probeReport.close -eq $true) -and
+                ($probeReport.dispose -eq $true) -and
+                @($probeReport.cases).Count -eq 6 -and
+                @($probeReport.cases | Where-Object { $_.ok -ne $true }).Count -eq 0
+            } catch {
+              $passed = $false
+            }
+          }
+          if (Test-Path $log) { type $log }
+          if (Test-Path $err) { type $err }
+          if (Test-Path $debugLog) {
+            Copy-Item $debugLog $modeDebugLog
+            Remove-Item -Force $debugLog
+          }
+          if ($process.ExitCode -ne 0 -or -not $passed) {
+            if (Test-Path $modeDebugLog) { Get-Content $modeDebugLog -Tail 120 }
+            exit 1
+          }
+        timeout-minutes: 10
       - name: Publish the Windows build evidence on the ci-log branch
         # lot 538: the step speaks PowerShell like the ping of
         # the PC ( the git of the service answers the clone and
