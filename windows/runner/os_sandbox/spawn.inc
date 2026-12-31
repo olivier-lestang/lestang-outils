@@ -326,6 +326,26 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
     AppendDebugLog("sandbox: the strict handle state of the child refused (" +
                    std::to_string(GetLastError()) + ")");
   }
+  /* Lot 645: record the loader-related policies without changing them.
+     PDFium imports USER32 and GDI32, so a win32k or low-integrity image
+     restriction must be visible before any loader flag is reconsidered. */
+  PROCESS_MITIGATION_SYSTEM_CALL_DISABLE_POLICY system_calls = {};
+  PROCESS_MITIGATION_IMAGE_LOAD_POLICY image_load = {};
+  const BOOL system_calls_ok = GetProcessMitigationPolicy(
+      pi.hProcess, ProcessSystemCallDisablePolicy, &system_calls,
+      sizeof(system_calls));
+  const DWORD system_calls_error =
+      system_calls_ok ? ERROR_SUCCESS : GetLastError();
+  const BOOL image_load_ok = GetProcessMitigationPolicy(
+      pi.hProcess, ProcessImageLoadPolicy, &image_load, sizeof(image_load));
+  const DWORD image_load_error = image_load_ok ? ERROR_SUCCESS : GetLastError();
+  AppendDebugLog(
+      "sandbox: child mitigation systemCalls=" +
+      (system_calls_ok ? std::to_string(system_calls.Flags)
+                       : "error-" + std::to_string(system_calls_error)) +
+      " imageLoad=" +
+      (image_load_ok ? std::to_string(image_load.Flags)
+                     : "error-" + std::to_string(image_load_error)));
 
   /* lot 206quater: the handle of the child and of its job stay in
      the table, the checks and the kills name the process itself,

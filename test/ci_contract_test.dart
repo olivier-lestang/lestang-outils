@@ -5783,7 +5783,15 @@ void main() {
       expect(attach, greaterThanOrEqualTo(0));
       expect(snaps, greaterThan(attach));
       expect(resume, greaterThan(snaps));
-      expect(ci, contains(r"$env:PDF_RENDER_PROBE_LOADER_DEBUG = 'none'"));
+      expect(
+          ci,
+          contains(
+              r"param([string]$mode, [bool]$startup, [string]$loader = 'none')"));
+      expect(ci, contains(r"$env:PDF_RENDER_PROBE_LOADER_DEBUG = $loader"));
+      expect(
+          ci,
+          contains(
+              "Invoke-ConfinedProbe -mode 'render-snaps' -startup \$false -loader 'snaps'"));
       expect(ci, isNot(contains('Image File Execution Options')));
       final startup = ci.indexOf("Invoke-ConfinedProbe -mode 'startup'");
       final render = ci.indexOf("Invoke-ConfinedProbe -mode 'render'");
@@ -5800,6 +5808,9 @@ void main() {
       expect(spawn, contains('Spawn(exe, argv, workDir, net, memoryMb, 0)'));
       expect(spawn, contains('if (native_pdf_worker) creationFlags |= DETACHED_PROCESS;'));
       expect(spawn, contains('(native_pdf_worker ? "detached" : "inherited")'));
+      expect(spawn, contains('ProcessSystemCallDisablePolicy'));
+      expect(spawn, contains('ProcessImageLoadPolicy'));
+      expect(spawn, contains('child mitigation systemCalls='));
       expect(
           File('windows/runner/os_sandbox_native.h').readAsStringSync(),
           contains('std::uint32_t loader_debug_mode = 0'));
@@ -5881,6 +5892,9 @@ void main() {
       }
       expect(ci, contains('LestangPdfWorker.exe full imports'));
       expect(ci, contains('windows-worker-imports.txt'));
+      expect(ci, contains('pdfium.dll full imports'));
+      expect(ci, contains('windows-pdfium-imports.txt'));
+      expect(ci, contains("'LestangPdfWorker.exe', 'pdfium.dll'"));
       expect(ci, contains('windows-worker-bundle.txt'));
       expect(ci, contains("'LestangPdfWorker.exe', 'MSVCP140D.dll'"));
     });

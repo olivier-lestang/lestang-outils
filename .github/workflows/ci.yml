@@ -3824,14 +3824,14 @@ jobs:
           $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
           $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
           function Invoke-ConfinedProbe {
-            param([string]$mode, [bool]$startup)
+            param([string]$mode, [bool]$startup, [string]$loader = 'none')
             $report = Join-Path $root "pdf-render-worker-probe-$mode.json"
             $log = Join-Path $root "pdf-render-worker-probe-$mode.log"
             $err = Join-Path $root "pdf-render-worker-probe-$mode.err"
             $modeDebugLog = Join-Path $root "render-debug-$mode.log"
             Remove-Item -Force $report, $log, $err, $debugLog, $modeDebugLog -ErrorAction SilentlyContinue
             $env:PDF_RENDER_PROBE_OUT = $report
-            $env:PDF_RENDER_PROBE_LOADER_DEBUG = 'none'
+            $env:PDF_RENDER_PROBE_LOADER_DEBUG = $loader
             if ($startup) {
               $env:PDF_RENDER_PROBE_STARTUP_ONLY = '1'
             } else {
@@ -3863,7 +3863,10 @@ jobs:
           Invoke-ConfinedProbe -mode 'startup' -startup $true
           if (-not $script:probePassed) { exit 1 }
           Invoke-ConfinedProbe -mode 'render' -startup $false
-          if (-not $script:probePassed) { exit 1 }
+          if (-not $script:probePassed) {
+            Invoke-ConfinedProbe -mode 'render-snaps' -startup $false -loader 'snaps'
+            exit 1
+          }
         timeout-minutes: 10
       - name: Publish the Windows build evidence on the ci-log branch
         # lot 538: the step speaks PowerShell like the ping of
@@ -3929,8 +3932,8 @@ jobs:
                 $importText | Out-File (Join-Path $d 'windows-imports.txt') -Encoding utf8
                 $headerNames = @(
                   'icudt79.dll', 'icuuc79.dll', 'icuin79.dll', 'flutter_windows.dll',
-                  'LestangPdfWorker.exe', 'MSVCP140D.dll', 'VCRUNTIME140D.dll',
-                  'VCRUNTIME140_1D.dll', 'ucrtbased.dll', 'MSVCP140.dll',
+                  'LestangPdfWorker.exe', 'pdfium.dll', 'MSVCP140D.dll',
+                  'VCRUNTIME140D.dll', 'VCRUNTIME140_1D.dll', 'ucrtbased.dll', 'MSVCP140.dll',
                   'VCRUNTIME140.dll', 'VCRUNTIME140_1.dll', 'ucrtbase.dll'
                 )
                 $headerText = foreach ($name in $headerNames) {
@@ -3947,6 +3950,14 @@ jobs:
                   ) + @(& $dumpbinPath /imports $worker 2>&1)
                   $workerImportText |
                     Out-File (Join-Path $d 'windows-worker-imports.txt') -Encoding utf8
+                }
+                $pdfium = Join-Path (Split-Path $exe) 'pdfium.dll'
+                if (Test-Path $pdfium) {
+                  $pdfiumImportText = @(
+                    '===== pdfium.dll full imports ====='
+                  ) + @(& $dumpbinPath /imports $pdfium 2>&1)
+                  $pdfiumImportText |
+                    Out-File (Join-Path $d 'windows-pdfium-imports.txt') -Encoding utf8
                 }
                 $bundleText = foreach ($name in @(
                   'LestangPdfWorker.exe', 'pdfium.dll', 'MSVCP140D.dll',
