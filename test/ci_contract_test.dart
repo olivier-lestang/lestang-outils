@@ -6096,6 +6096,123 @@ void main() {
       expect(lease, contains('nativeSharedCapacityFor'));
       expect(lease, contains('void dispose()'));
     });
+
+    test('shared handles name their owner on both sides of the route', () {
+      final view =
+          File('native/pdf_worker/shared_tile_view.h').readAsStringSync();
+      final probe =
+          File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
+      final lease =
+          File('lib/render_worker/pdf_shared_tile_ffi.dart').readAsStringSync();
+      final worker = File('native/pdf_worker/persistent_pdf_worker.cpp')
+          .readAsStringSync();
+      expect(view, contains('root.Find("ownsHandle")'));
+      expect(view, contains('owns_handle_ = true;'));
+      expect(view, contains('owns_handle_ = ownership->boolean;'));
+      expect(view, contains('if (owns_handle_ && mapping_ != nullptr'));
+      expect(probe, contains(r'\"ownsHandle\":false'));
+      expect(lease, contains("'ownsHandle': true"));
+      final renderStart =
+          worker.indexOf('std::string Render(Value* root, int id)');
+      final sharedOpen = worker.indexOf(
+          'shared->Open(*shared_value, id, &shared_error)', renderStart);
+      final invertRefusal = worker.indexOf(
+          'portable raw render refuses invert', renderStart);
+      final pageRefusal = worker.indexOf(
+          'if (page < 1) return ErrorBody("page out of range");', renderStart);
+      expect(sharedOpen, greaterThan(renderStart));
+      expect(sharedOpen, lessThan(invertRefusal));
+      expect(sharedOpen, lessThan(pageRefusal));
+    });
+
+    test('Windows raw production has one supervised route and no fallback', () {
+      final client = File('lib/render_worker/pdf_native_raw_client.dart')
+          .readAsStringSync();
+      final facade =
+          File('lib/render_worker/pdf_render_facade.dart').readAsStringSync();
+      final viewer = File('lib/pdf_editor/ui/viewer/rendered_page.dart')
+          .readAsStringSync();
+      final bundle = File('lib/core/os_sandbox/src/sandbox_bundle.dart')
+          .readAsStringSync();
+      final spawn = File('lib/core/os_sandbox/src/sandboxed_process.dart')
+          .readAsStringSync();
+      expect('part of \'pdf_render_client.dart\';'.allMatches(client).length, 1);
+      expect(client, contains("['--pdf-worker', workDir.path, token]"));
+      expect(client, contains('crop == null || page < 1'));
+      expect(client,
+          contains("windowsBundleSibling: 'LestangPdfWorker.exe'"));
+      expect(client, contains('duplicateSpawnedHandle(pid, owned.handle)'));
+      expect(client,
+          contains('PdfRawTile(pixels, width, height, onDispose: release)'));
+      expect(client, contains("status['integrity'] == 4096"));
+      expect(client, contains("status['jobMemoryLimitMb'] == 2048"));
+      expect(client, contains('final startupDeadline'));
+      expect(client, contains('!DateTime.now().isBefore(startupDeadline)'));
+      expect(client, contains('while (DateTime.now().isBefore(deadline))'));
+      expect(client, contains('SandboxedProcess? spawned'));
+      expect(client, contains('if (!closed && !_dead)'));
+      expect(client, contains('var requestStarted = false;'));
+      expect(client, contains('var refusalAnswered = false;'));
+      expect(
+          client, contains('if (requestStarted && !refusalAnswered && !_dead)'));
+      expect(client, isNot(contains('payloadFileName')));
+      expect(client, contains('TerminateProcess is asynchronous'));
+      expect(client, contains("status['alive'] == false) break"));
+      expect(facade, isNot(contains('nativeRawSnapshot')));
+      final rawStart = facade.indexOf('Future<PdfRawTile?> renderRaw');
+      final windowsStart = facade.indexOf('if (Platform.isWindows) {', rawStart);
+      final windowsEnd = facade.indexOf('/* lot 231:', windowsStart);
+      final windowsRaw = facade.substring(windowsStart, windowsEnd);
+      expect(windowsRaw, contains('return _renderRawSlow'));
+      expect(windowsRaw, isNot(contains('_rawFlights')));
+      final slowStart = facade.indexOf('Future<PdfRawTile?> _renderRawSlow');
+      final slowWindowsStart =
+          facade.indexOf('if (Platform.isWindows) {', slowStart);
+      final slowWindowsEnd =
+          facade.indexOf('/* Lot 645: on macOS', slowWindowsStart);
+      final slowWindows =
+          facade.substring(slowWindowsStart, slowWindowsEnd);
+      expect(slowWindows, contains('return native.renderRaw'));
+      expect(slowWindows, isNot(contains('s.renderRaw')));
+      expect(viewer, contains('t.width != tile.width'));
+      expect(viewer, contains('rawTile?.dispose();'));
+      expect(viewer, contains('codec?.dispose();'));
+      expect(viewer, contains('descriptor?.dispose();'));
+      expect(viewer, contains('buffer?.dispose();'));
+      expect(bundle, contains('containerBundleSiblingExe'));
+      expect(bundle, contains("_nameOf(f.path) == 'LestangPdfWorker.exe'"));
+      expect(spawn, contains('String? windowsBundleSibling'));
+    });
+
+    test('the production probe proves the real route and its cleanup', () {
+      final main = File('lib/main.dart').readAsStringSync();
+      final runnerMain = File('windows/runner/main.cpp').readAsStringSync();
+      final probe = File('lib/render_worker/pdf_native_raw_probe.dart')
+          .readAsStringSync();
+      final adr = File('docs/adr/0019-portable-pdf-render-contract.md')
+          .readAsStringSync();
+      expect('part of \'pdf_render_client.dart\';'.allMatches(probe).length, 1);
+      expect(main, contains("'--portable-pdf-production-probe'"));
+      expect(runnerMain, contains('arg == "--portable-pdf-production-probe"'));
+      expect(ci, contains('Prove the production Dart shared-tile route'));
+      expect(ci, contains('PDF_RENDER_PRODUCTION_PROBE_OUT'));
+      expect(ci, contains(r'$probeReport.wholePageRawRefused'));
+      expect(ci, contains(r'$probeReport.invalidPageRefused'));
+      expect(ci, contains(r'$probeReport.close'));
+      expect(ci, contains(r'$probeReport.dispose'));
+      expect(
+          ci.indexOf('Prove the production Dart shared-tile route'),
+          greaterThan(
+              ci.indexOf('Prove the confined C++ portable render route')));
+      expect(probe, contains("'sidecarFree': sidecarFree"));
+      expect(probe, contains("'leasesReleased': leasesReleased"));
+      expect(probe, contains("'wholePageRawRefused': wholePageRawRefused"));
+      expect(probe, contains("'invalidPageRefused': invalidPageRefused"));
+      expect(probe, contains("'close': closed"));
+      expect(probe, contains("'dispose': disposed"));
+      expect(adr, contains('ping, open, raw render and close'));
+      expect(adr, contains('not zero-copy end to end'));
+    });
   });
 
 }

@@ -4,21 +4,28 @@
 
 Accepted for the lot 645 implementation. The portable contract smoke, the
 chromium/8244 package alignment, the shared C++ renderer, its thin library
-adapters, an explicit-document C ABI and the same real PDFium quadrant smoke on Linux,
-Windows and macOS are present. The macOS production raw crop now dispatches
+adapters, an explicit-document C ABI and the same real PDFium quadrant smoke on
+Linux, Windows and macOS are present. The macOS production raw crop dispatches
 to `PdfiumCore`; its former duplicate crop geometry and matrix code are
-removed. The whole-page BMP route remains unchanged for JPEG, vignette and
-OCR callers. Windows and Linux now wire their raw crops through the same C
-ABI and export it from their runners. The Linux and Windows build jobs are
-wired to compare the bundled PDFium bytes with the pinned archive and to run
-the quadrant smoke from the bundle with a null library path. Their published
-logs are wired to carry the evidence for default bundle discovery. A Windows
-boot-time probe wires the real confined Dart client to the six native goldens
-and the whole-page raw refusal. Its first report did not prove confinement, so
-the probe now allows a bounded 15 second startup walk and publishes every
-complete native response plus `render-debug.log`. It remains wired rather than
-validated until a passing report is read. The equivalent Linux Dart probe and
-visual A/B captures remain pending.
+removed. The whole-page BMP route remains unchanged for JPEG, vignette and OCR
+callers.
+
+Windows raw crops now have a dedicated persistent C++ worker and a versioned
+shared-section lease. The confined native probe has published passing evidence
+for the six goldens, the generation, state, capacity and metadata refusals, and
+the required AppContainer, private desktop, integrity and Job Object limits.
+Run [53007485572](https://github.com/olivier-lestang/lestang-outils/actions/runs/53007485572)
+on `1fc19e4` passed 16/16 jobs. Its published production report is `ok` and
+proves the same six hashes through the real Dart client, strict confinement,
+sidecar absence, lease release, both raw refusals, close and dispose. This is
+probe-scope validation, not a visual non-regression claim. The dedicated worker
+currently migrates ping, open, raw render and close only. JPEG, search, outline,
+links, docinfo, text and signatures keep their existing explicit routes.
+
+The shared transport removes the raw sidecar, its file read and the intermediate
+Dart byte buffer. It is not zero-copy end to end:
+`ImmutableBuffer.fromUint8List` still copies the pixels into the Flutter engine.
+The equivalent Linux Dart probe and visual A/B captures remain pending.
 
 ## Context
 
@@ -56,15 +63,15 @@ work. Uniforming the routes by adding more Dart is explicitly rejected.
 6. The C ABI owns one library initialization and explicit document handles per
    worker context. File and memory opens are separate; a memory document owns
    its bytes until after `FPDF_CloseDocument`, then erases them. There is no
-   lazy path/password cache and no silent renderer fallback. The C ABI writes
-   the pixel sidecar synchronously in C++ and returns only the validated
-   descriptor to Dart. Disposing the context closes every remaining document
-   before destroying the library. The production worker keeps that context
-   process-lived while pdfrx coexists in the same confined process; document
-   handles still close explicitly, but no nested library destruction runs
-   during the session. Memory opens above 4 GiB - 1 byte are
-   refused identically on every OS because PDFium's public size is an
-   `unsigned long`, still 32 bit in the Windows x64 ABI.
+   lazy path/password cache and no silent renderer fallback. The C ABI supports
+   the established synchronous sidecar route and a caller-provided packed buffer
+   with exact capacity validation. On the Windows raw production route, the
+   dedicated C++ worker keeps its context process-lived and PDFium writes
+   directly into the shared section. That child contains no Dart, isolate,
+   Flutter or ICU. Disposing the context closes every remaining document before
+   destroying the library. Memory opens above 4 GiB - 1 byte are refused
+   identically on every OS because PDFium's public size is an `unsigned long`,
+   still 32 bit in the Windows x64 ABI.
 7. Every desktop backend pins PDFium chromium/8244. The archive SHA-256 pins
    are:
    - macOS arm64: `507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7`;
@@ -73,12 +80,15 @@ work. Uniforming the routes by adding more Dart is explicitly rejected.
    Version equality alone is not a pixel-parity claim.
 8. XPC/PowerBox/App Sandbox on macOS, Landlock/seccomp on Linux and the
    Windows sandbox remain thin adapters around this portable core.
-9. The confined Dart worker is only an FFI transport adapter. On Windows and
-   Linux every raw request requires a crop and an integer rotation; night
-   inversion and whole-page raw requests are refused explicitly. C++ writes
-   the sidecar before Dart validates its descriptor and exact size. No raw
-   failure falls back to pdfrx. Close disposes pdfrx first, then closes the
-   portable document and erases its bytes, then removes sandbox files.
+9. The OS adapters remain thin transport and sandbox boundaries. Every raw
+   request requires a crop and an integer rotation; night inversion and
+   whole-page raw requests are refused explicitly. Windows raw production uses
+   the dedicated native worker and a shared tile, not a Dart-worker sidecar.
+   Existing routes that still use a sidecar validate its descriptor and exact
+   size before consuming it. No raw failure falls back to pdfrx, Lanczos,
+   resampling or a silent scale reduction. An invalid or uncertain open or
+   close answer kills the dedicated worker so no document or duplicated handle
+   can remain in a persistent child.
 
 ## Consequences
 
@@ -95,29 +105,59 @@ golden assertions in the smoke itself.
 
 The macOS raw-crop production route uses the portable core and writes the
 same packed BGRA sidecar as before. Whole-page BMP output remains only for
-the established JPEG, vignette and OCR routes. Windows and Linux raw crops
-now use the C ABI too; their other JPEG, text and reading routes remain on
-pdfrx until separate lots migrate them. The runner builds alone prove
+the established JPEG, vignette and OCR routes. Windows raw crops use the
+dedicated C++ worker and shared tiles. Linux raw crops retain their explicit
+C ABI sidecar route until a separate migration. Other JPEG, text and reading
+routes remain on their existing renderers. Runner builds alone prove
 compilation and symbol export, not visual equality. The CI jobs publish their
-real PDFium hash logs on their `ci-log` branches, and the
-common golden is enforced by the smoke. The app build jobs also compile the
-smoke at the bundle root, require the bundled library hash to equal the pinned
-archive library hash, and pass `--default` so the C ABI resolves PDFium from
-that executable location. A green published run will prove packaging and
-native default discovery, not the Dart FFI route or visual equality. Until
-that log is read, this control is wired rather than validated. The Windows
-build job also starts the real `PdfRenderClient` through the headless runner.
-It polls for at most 15 seconds until the front worker proves itself alive
-inside its Job Object and either in an AppContainer or at low integrity; each
-native call is bounded to 2 seconds and every complete response is recorded.
-Only then does it compare all six full-buffer hashes through `renderRaw`. It
-requires the whole-page raw request to be refused and publishes the JSON report
-with stdout, stderr and `render-debug.log`. This probe crosses the real
-parent/channel/confined-worker/FFI/C++ route; it does not substitute a direct
-native call for the Dart transport. Its passing report is required before
-calling the route validated. No equivalent Linux headless probe is claimed.
+real PDFium hash logs on their `ci-log` branches, and the common golden is
+enforced by the smoke.
+
+The confined native Windows probe requires alive, inJob, AppContainer, a
+private desktop, known integrity 4096 and a 2048 MiB Job limit. It compares
+all six full-buffer hashes, refuses a whole-page raw request and exercises
+shared generation, state, capacity and metadata corruption. The production
+Dart probe crosses the real parent, channel, confined worker, FFI and C++
+route. Every raw call owns one lease and bypasses `_rawFlights`; the parent
+owns the section, the child receives a single-use duplicated handle and
+`PdfRawTile.dispose` releases the parent lease. The native worker takes that
+handle before any early refusal, while Dart refuses an invalid page before
+allocating a section. The probe requires `ok`, `confined`, `sidecarFree`,
+`leasesReleased`, `wholePageRawRefused`, `invalidPageRefused`, `close`,
+`dispose`, six cases and all six expected hashes. Run `53007485572` satisfies
+those probe-scope requirements. No equivalent Linux headless probe is claimed.
 Production pixel comparisons and visual A/B captures remain required before
 any claim of visual non-regression.
+
+## Windows dedicated-worker evidence
+
+Run [52995878758](https://github.com/olivier-lestang/lestang-outils/actions/runs/52995878758)
+on `c5124d2` exposed an invalid shared handle, `0xC0000008`, at rotation 1.
+`da07bbe` separated the probe's inherited handle from the production child's
+single-use duplicated handle. Run
+[52998175556](https://github.com/olivier-lestang/lestang-outils/actions/runs/52998175556)
+then passed 16/16 jobs and published six matching native shared-tile goldens,
+the four corruption refusals, strict confinement, close, dispose and cleanup.
+Its PE evidence identifies an x64 Windows CUI worker whose imports are limited
+to KERNEL32 and the CRT, with no Dart, Flutter or ICU dependency.
+
+The first production routing change, `064c51f`, failed Dart compilation in run
+[52999897494](https://github.com/olivier-lestang/lestang-outils/actions/runs/52999897494).
+`c4e6ba2` corrected the single `part of` directive, the `DateTime.isBefore`
+comparisons and the recording-client contract; run
+[53000799718](https://github.com/olivier-lestang/lestang-outils/actions/runs/53000799718)
+passed 16/16 jobs. These results do not substitute for the production probe.
+The follow-up `a990945` keeps the worker alive after a definitive open refusal
+but kills it after an invalid or uncertain post-request open answer, extending
+the existing uncertain-close rule. `b834522` then moved shared-handle ownership
+ahead of every early native refusal and added the Dart invalid-page guard; run
+[53004304691](https://github.com/olivier-lestang/lestang-outils/actions/runs/53004304691)
+passed 16/16 jobs with the same six native goldens. `8283810` added the headless
+production entry and passed run
+[53005781946](https://github.com/olivier-lestang/lestang-outils/actions/runs/53005781946).
+Finally, `1fc19e4` enabled the production workflow step. Run `53007485572` and
+its [published evidence](https://github.com/olivier-lestang/lestang-outils/commit/081456c6222cd888095872c7cb527505e338a4d7)
+contain the passing production JSON, stdout, stderr and debug log.
 
 ## Windows AppContainer boot evidence
 
@@ -138,9 +178,11 @@ The runner logs the installed hook count and fallback count. The adapter does
 not change the Job Object, ACLs, capabilities, AppContainer or integrity level,
 and the window path does not install it.
 
-This adapter is wired rather than validated. Run
+Run
 [52932999740](https://github.com/olivier-lestang/lestang-outils/actions/runs/52932999740)
-stopped before compiling it because that self-hosted runner had no `nuget.exe`.
-A passing confined Dart report, including all six hashes, the whole-page raw
-refusal, confinement and ordered disposal, is still required before calling the
-Windows route validated.
+stopped before compiling this adapter because that self-hosted runner had no
+`nuget.exe`. The later native evidence above proves the dedicated worker route,
+not by itself this import-table fallback. The production report of run
+`53007485572` now proves all six hashes, both raw refusals, confinement,
+sidecar absence, lease release and ordered disposal at probe scope. It does not
+separately prove this import-table fallback or visual equality.
