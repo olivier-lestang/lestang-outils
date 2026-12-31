@@ -5624,6 +5624,11 @@ void main() {
 
     test('only a refused DOS path retries as NT GLOBALROOT', () {
       expect(adapter, contains('GetModuleHandleW(L"flutter_windows.dll")'));
+      expect(
+          adapter,
+          contains(
+              'IMAGE_SNAP_BY_ORDINAL(names[thunk_index].u1.Ordinal)'));
+      expect(adapter, isNot(contains('IMAGE_SNAP_BY_ORIGINAL')));
       expect(adapter, contains('direct_error != ERROR_ACCESS_DENIED'));
       expect(adapter,
           contains('(flags & kVolumeNameMask) != VOLUME_NAME_DOS'));

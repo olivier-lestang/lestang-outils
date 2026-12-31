@@ -149,7 +149,7 @@ std::size_t InstallFlutterEngineFallback() {
       if (names[thunk_index].u1.AddressOfData == 0) {
         break;
       }
-      if (IMAGE_SNAP_BY_ORIGINAL(names[thunk_index].u1.Ordinal)) {
+      if (IMAGE_SNAP_BY_ORDINAL(names[thunk_index].u1.Ordinal)) {
         continue;
       }
       const auto import_name = reinterpret_cast<const IMAGE_IMPORT_BY_NAME*>(
