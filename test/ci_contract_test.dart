@@ -717,7 +717,8 @@ void main() {
         expect(ci, contains('  windows-build:'));
         expect(ci, contains(r"if: vars.CI_WINDOWS != 'false' && needs.changes.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"));
         expect(ci, contains(r'runs-on: ${{ fromJson(needs.runners.outputs.windows) }}'));
-        expect(ci, contains('flutter build windows --debug'));
+        expect(ci, contains('call flutter build windows --debug'));
+        expect(ci, contains('call flutter pub get --offline'));
         /* the SDK of the build walks the same pin as the other
            bands, the cache answers the pub store of the second
            run */
@@ -5469,4 +5470,5 @@ void main() {
   });
 
 }
+
 

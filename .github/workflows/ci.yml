@@ -3654,13 +3654,16 @@ jobs:
         # the tail even when the build dies without a word
         shell: cmd
         run: |
-          flutter doctor -v > windows-build.txt 2>&1
-          flutter pub get --offline >> windows-build.txt 2>&1
+          rem Flutter resolves to flutter.bat. CALL is required inside this
+          rem generated cmd script, otherwise the first batch transfers control
+          rem and the following pub get and build lines never execute.
+          call flutter doctor -v > windows-build.txt 2>&1
+          call flutter pub get --offline >> windows-build.txt 2>&1
           if errorlevel 1 (
-            flutter pub get >> windows-build.txt 2>&1
+            call flutter pub get >> windows-build.txt 2>&1
             if errorlevel 1 exit /b 1
           )
-          flutter build windows --debug --no-pub >> windows-build.txt 2>&1
+          call flutter build windows --debug --no-pub >> windows-build.txt 2>&1
           if errorlevel 1 exit /b 1
           type windows-build.txt
       - uses: ilammy/msvc-dev-cmd@v1
