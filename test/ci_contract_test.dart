@@ -6376,6 +6376,12 @@ void main() {
     final runner = File('windows/runner/CMakeLists.txt').readAsStringSync();
     final standalone = File('windows/worker/CMakeLists.txt').readAsStringSync();
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    final repair =
+        File('native/pdf_worker/page_type_repair.h').readAsStringSync();
+    final productionProbe =
+        File('lib/render_worker/pdf_native_raw_probe.dart').readAsStringSync();
+    final parityTest =
+        File('test/page_type_repair_test.dart').readAsStringSync();
 
     test('native open has its fragment includes and honest refusal reasons', () {
       expect(open, contains('#include <cstdio>'));
@@ -6455,6 +6461,34 @@ void main() {
       expect(generator, contains('sig.fixture_cms(digest)'));
       expect(generator, contains('hashlib.sha256'));
       expect(generator, contains('base64.b64encode'));
+    });
+
+    test('page repair keeps the Dart whitespace and result parity', () {
+      expect(repair, contains('IsDartRegexWhitespace'));
+      expect(repair, contains('IsDartTrimWhitespace'));
+      expect(repair, contains('DartRegexWhitespacePattern'));
+      expect(repair, contains('plain_hit && CarriesBrokenType(bytes)'));
+      expect(repair, contains('if (CarriesBrokenType(body))'));
+      expect(repair, contains('"Dart RegExp whitespace"'));
+      expect(repair, contains('"Dart trim and object-header whitespace"'));
+      expect(parityTest,
+          contains('Dart RegExp whitespace repairs a ProcSet array'));
+      expect(parityTest,
+          contains('an unrecognized ProcSet string keeps the Dart result shape'));
+      expect(parityTest,
+          contains('object headers and trimRight keep Dart Unicode semantics'));
+    });
+
+    test('a native dispose failure cannot skip the facade cleanup', () {
+      final nativeDispose =
+          productionProbe.indexOf("failure ??= 'native dispose:");
+      final disposalStatus =
+          productionProbe.indexOf("failure ??= 'native disposal status:");
+      final facadeDispose =
+          productionProbe.indexOf("failure ??= 'facade dispose:");
+      expect(nativeDispose, greaterThan(-1));
+      expect(disposalStatus, greaterThan(nativeDispose));
+      expect(facadeDispose, greaterThan(disposalStatus));
     });
 
     test('every native worker build owns the new translation units', () {

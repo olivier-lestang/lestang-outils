@@ -298,13 +298,23 @@ Future<int> runPdfNativeRawProductionProbe() async {
   } finally {
     final ownedClient = client;
     if (ownedClient != null) {
-      await ownedClient.dispose();
-      final pid = workerPid;
-      final status = pid == null ? null : await checkSpawnedConfined(pid);
-      disposal = status;
-      disposed = ownedClient.isDead &&
-          status != null &&
-          status['alive'] == false;
+      try {
+        await ownedClient.dispose();
+      } catch (e) {
+        ok = false;
+        failure ??= 'native dispose: $e';
+      }
+      try {
+        final pid = workerPid;
+        final status = pid == null ? null : await checkSpawnedConfined(pid);
+        disposal = status;
+        disposed = ownedClient.isDead &&
+            status != null &&
+            status['alive'] == false;
+      } catch (e) {
+        ok = false;
+        failure ??= 'native disposal status: $e';
+      }
     }
     final runningFacade = facade;
     if (runningFacade != null) {
@@ -312,7 +322,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
         await runningFacade.dispose();
       } catch (e) {
         ok = false;
-        failure = 'facade dispose: $e';
+        failure ??= 'facade dispose: $e';
       }
     }
   }

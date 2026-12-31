@@ -22,6 +22,21 @@ inline bool IsPdfWhitespace(unsigned char c) {
   return c == 0 || c == 9 || c == 10 || c == 12 || c == 13 || c == 32;
 }
 
+// Dart RegExp \s and String.trimRight do not use the PDF whitespace set.
+// The repair input is latin1, so these are the complete relevant subsets.
+inline bool IsDartRegexWhitespace(unsigned char c) {
+  return (c >= 9 && c <= 13) || c == 32 || c == 0xA0;
+}
+
+inline bool IsDartTrimWhitespace(unsigned char c) {
+  return IsDartRegexWhitespace(c) || c == 0x85;
+}
+
+inline const std::string& DartRegexWhitespacePattern() {
+  static const std::string pattern = "[\\t\\n\\v\\f\\r \\xA0]";
+  return pattern;
+}
+
 inline bool Contains(const std::string& raw, const std::string& needle) {
   return raw.find(needle) != std::string::npos;
 }
@@ -54,7 +69,7 @@ inline std::string RepairText(const std::string& text) {
   while ((pos = out.find("/ProcSet", pos)) != std::string::npos) {
     std::size_t open = pos + 8;
     while (open < out.size() &&
-           IsPdfWhitespace(static_cast<unsigned char>(out[open]))) {
+           IsDartRegexWhitespace(static_cast<unsigned char>(out[open]))) {
       ++open;
     }
     if (open >= out.size() || out[open] != '[') {
@@ -76,6 +91,32 @@ inline std::string RepairText(const std::string& text) {
     pos = close + 1;
   }
   return out;
+}
+
+inline bool CarriesBrokenType(const std::string& text) {
+  static const char* const kTypes[] = {"Page", "Pages", "Annot",
+                                       "Catalog", "XRef"};
+  for (const char* name : kTypes) {
+    if (Contains(text, "/Type (" + std::string(name) + ")")) return true;
+  }
+  std::size_t pos = 0;
+  while ((pos = text.find("/ProcSet", pos)) != std::string::npos) {
+    std::size_t open = pos + 8;
+    while (open < text.size() &&
+           IsDartRegexWhitespace(static_cast<unsigned char>(text[open]))) {
+      ++open;
+    }
+    if (open >= text.size() || text[open] != '[') {
+      pos += 8;
+      continue;
+    }
+    const std::size_t close = text.find(']', open + 1);
+    if (close == std::string::npos) break;
+    const std::size_t parenthesis = text.find('(', open + 1);
+    if (parenthesis != std::string::npos && parenthesis < close) return true;
+    pos = close + 1;
+  }
+  return false;
 }
 
 inline bool OpensStream(const std::string& raw, std::size_t at) {
@@ -105,7 +146,9 @@ inline bool ParseSize(const std::string& text, std::size_t* value) {
 }
 
 inline bool DirectLength(const std::string& window, std::size_t* length) {
-  const std::regex pattern("/Length\\s+([0-9]+)(\\s+[0-9]+\\s+R)?");
+  const std::string space = DartRegexWhitespacePattern();
+  const std::regex pattern("/Length" + space + "+([0-9]+)(" + space +
+                           "+[0-9]+" + space + "+R)?");
   bool found = false;
   std::size_t parsed = 0;
   for (std::sregex_iterator it(window.begin(), window.end(), pattern), end;
@@ -121,7 +164,8 @@ inline bool DirectLength(const std::string& window, std::size_t* length) {
 
 inline bool FirstUnsigned(const std::string& window, const std::string& name,
                           std::size_t* value) {
-  const std::regex pattern("/" + name + "\\s+([0-9]+)");
+  const std::regex pattern("/" + name + DartRegexWhitespacePattern() +
+                           "+([0-9]+)");
   std::smatch match;
   return std::regex_search(window, match, pattern) &&
          ParseSize(match[1].str(), value);
@@ -129,7 +173,7 @@ inline bool FirstUnsigned(const std::string& window, const std::string& name,
 
 inline std::string TrimRight(std::string text) {
   while (!text.empty() &&
-         std::isspace(static_cast<unsigned char>(text.back())) != 0) {
+         IsDartTrimWhitespace(static_cast<unsigned char>(text.back()))) {
     text.pop_back();
   }
   return text;
@@ -139,7 +183,9 @@ inline std::map<int, std::string> LiftBrokenBodies(const std::string& text,
                                                     std::size_t count,
                                                     std::size_t first) {
   std::vector<std::pair<int, std::size_t>> pairs;
-  const std::regex pair_pattern("([0-9]+)\\s+([0-9]+)");
+  const std::regex pair_pattern("([0-9]+)" +
+                                DartRegexWhitespacePattern() +
+                                "+([0-9]+)");
   for (std::sregex_iterator it(text.begin(), text.end(), pair_pattern), end;
        it != end; ++it) {
     const std::smatch& match = *it;
@@ -171,8 +217,9 @@ inline std::map<int, std::string> LiftBrokenBodies(const std::string& text,
             : text.size();
     if (start < first || end < start || end > text.size()) continue;
     const std::string body = TrimRight(text.substr(start, end - start));
-    const std::string repaired = RepairText(body);
-    if (repaired != body) lifted[pairs[i].first] = repaired;
+    if (CarriesBrokenType(body)) {
+      lifted[pairs[i].first] = RepairText(body);
+    }
   }
   return lifted;
 }
@@ -185,7 +232,9 @@ struct XrefTail {
 
 inline bool LastXref(const std::string& raw, XrefTail* tail) {
   if (tail == nullptr) return false;
-  const std::regex start_pattern("startxref\\s+([0-9]+)");
+  const std::regex start_pattern("startxref" +
+                                 DartRegexWhitespacePattern() +
+                                 "+([0-9]+)");
   bool found = false;
   std::size_t offset = 0;
   for (std::sregex_iterator it(raw.begin(), raw.end(), start_pattern), end;
@@ -197,11 +246,13 @@ inline bool LastXref(const std::string& raw, XrefTail* tail) {
   const std::string window = raw.substr(offset);
   std::smatch size_match;
   std::smatch root_match;
+  const std::string space = DartRegexWhitespacePattern();
   if (!std::regex_search(window, size_match,
-                         std::regex("/Size\\s+([0-9]+)")) ||
+                         std::regex("/Size" + space + "+([0-9]+)")) ||
       !ParseSize(size_match[1].str(), &tail->size) ||
       !std::regex_search(window, root_match,
-                         std::regex("/Root\\s+([0-9]+\\s+0\\s+R)"))) {
+                         std::regex("/Root" + space + "+([0-9]+" + space +
+                                    "+0" + space + "+R)"))) {
     return false;
   }
   tail->root = root_match[1].str();
@@ -309,12 +360,11 @@ inline bool RepairPageTypeStrings(const std::string& bytes, std::string* out) {
   if (!plain_hit && !stream_hit) return false;
   std::string current = bytes;
   bool changed = false;
-  if (plain_hit) {
-    const std::string repaired = RepairText(bytes);
-    if (repaired != bytes) {
-      current = repaired;
-      changed = true;
-    }
+  if (plain_hit && CarriesBrokenType(bytes)) {
+    // The Dart original reports a repair for every recognized ProcSet array
+    // carrying a parenthesis, even when no known name changes its bytes.
+    current = RepairText(bytes);
+    changed = true;
   }
   if (stream_hit) {
     std::string lifted;
@@ -355,6 +405,21 @@ inline int RunSelfTest() {
   expect(RepairPageTypeStrings(titled, &out) && Contains(out, "/T (Page)") &&
              Contains(out, "/ProcSet [ /PDF "),
          "unrelated string");
+  std::string unicode_loose =
+      "1 0 obj\n<< /Type (Page) /ProcSet";
+  unicode_loose.push_back(static_cast<char>(0xA0));
+  unicode_loose += "[(PDF)] >>\nendobj\n";
+  std::string unicode_expected = " /ProcSet";
+  unicode_expected.push_back(static_cast<char>(0xA0));
+  unicode_expected += "[/PDF ]";
+  expect(RepairPageTypeStrings(unicode_loose, &out) &&
+             Contains(out, unicode_expected),
+         "Dart RegExp whitespace");
+  const std::string unknown_procset =
+      "1 0 obj\n<< /Type /Page /ProcSet [ (Unknown) ] >>\nendobj\n";
+  expect(RepairPageTypeStrings(unknown_procset, &out) &&
+             out == unknown_procset,
+         "unrecognized ProcSet parity");
 
   static const unsigned char kBrokenCompressed[] = {
       0x78, 0x9c, 0xb3, 0x54, 0x30, 0x50, 0xb0, 0xb1, 0x51, 0xd0,
@@ -383,6 +448,33 @@ inline int RunSelfTest() {
              out.find("xref\n9 1\n", broken_stream.size()) !=
                  std::string::npos,
          "object-stream incremental update");
+
+  static const unsigned char kUnicodeCompressed[] = {
+      0x78, 0x9c, 0xb3, 0x5c, 0x60, 0xa0, 0x60, 0x63, 0xa3, 0xa0,
+      0x1f, 0x50, 0x94, 0x9f, 0x1c, 0x9c, 0x5a, 0xa2, 0x10, 0xad,
+      0xa0, 0x11, 0x9a, 0x97, 0x9d, 0x97, 0x5f, 0x9e, 0xa7, 0xa9,
+      0x10, 0xab, 0x60, 0x67, 0xd7, 0xba, 0x00, 0x00, 0xb4, 0x1e,
+      0x0a, 0xcb};
+  const std::string unicode_compressed(
+      reinterpret_cast<const char*>(kUnicodeCompressed),
+      sizeof kUnicodeCompressed);
+  const std::string unicode_object =
+      "3 0 obj\n<< /Type /ObjStm /Length " +
+      std::to_string(unicode_compressed.size()) +
+      " /N 1 /First 4 /Filter /FlateDecode >>\nstream\n";
+  const std::size_t unicode_previous = header.size() +
+      unicode_object.size() + unicode_compressed.size() + 18;
+  const std::string unicode_stream =
+      header + unicode_object + unicode_compressed +
+      "\nendstream\nendobj\n" + "xref\n3 1\n" + PadOffset(header.size()) +
+      " 00000 n \ntrailer\n<< /Size 10 /Root 2 0 R >>\nstartxref\n" +
+      std::to_string(unicode_previous) + "\n%%EOF";
+  expect(RepairPageTypeStrings(unicode_stream, &out) &&
+             Contains(out,
+                      "9 0 obj\n<< /ProcSet [ (Unknown) ] >>\nendobj\n") &&
+             out.find("xref\n9 1\n", unicode_stream.size()) !=
+                 std::string::npos,
+         "Dart trim and object-header whitespace");
   return failures;
 }
 
