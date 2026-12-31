@@ -510,6 +510,18 @@ int ReadPdfStructureDocument(
         sig_skeleton.find("/Encrypt") != std::string::npos) {
       sig_encrypted = true;
     }
+    if (!open_params.persistent_open && sig_encrypted) {
+      // The one-shot Apple route keeps its original refusal for every
+      // encrypted document, including an empty signature list and an
+      // over-budget raw walk. Only the persistent Windows route decrypts.
+      if (outcome != nullptr) {
+        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                             "read_failed",
+                             "the signatures of an encrypted document "
+                             "wait for their own lot"};
+      }
+      return 4;
+    }
     std::vector<RawSigDict> sig_dicts;
     if (ReadRawSignatures(raw, &sig_dicts) == RawSigWalk::kOverBudget) {
       if (outcome != nullptr) {
@@ -536,11 +548,8 @@ int ReadPdfStructureDocument(
       return sig_refusal(
           "the signatures inside encrypted object streams are unresolved");
     }
-    if (sig_encrypted && !sig_dicts.empty()) {
-      if (!open_params.persistent_open) {
-        return sig_refusal(
-            "the signatures of an encrypted document wait for their own lot");
-      }
+    if (open_params.persistent_open && sig_encrypted &&
+        !sig_dicts.empty()) {
       if (open_params.crypt_session == 0) {
         return sig_refusal(
             "the signature contents of an encrypted file wait for the "

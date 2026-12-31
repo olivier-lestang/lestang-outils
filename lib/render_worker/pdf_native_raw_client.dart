@@ -333,10 +333,16 @@ class _PdfNativeRawClient {
       },
           secret: password,
           timeout: requestTimeoutOf('open', fileBytes: openBytes));
-      if (response['ok'] != true) {
-        refusalAnswered = true;
+      if (response['ok'] == false) {
         final reason = response['reason'];
-        final refusal = reason is String ? reason : 'broken';
+        final refusal = reason is String ? reason : '';
+        if (refusal != 'password' &&
+            refusal != 'certificate' &&
+            refusal != 'unsupported' &&
+            refusal != 'broken') {
+          throw StateError('the native open refusal is invalid');
+        }
+        refusalAnswered = true;
         renderDebugLog('native open refused ($refusal): '
             '${response['error']}');
         if (target != null) {
@@ -345,6 +351,9 @@ class _PdfNativeRawClient {
           } catch (_) {}
         }
         return _PdfNativeOpenResult(null, refusal);
+      }
+      if (response['ok'] != true) {
+        throw StateError('the native open answer is invalid');
       }
       final rawDoc = response['doc'];
       final doc = rawDoc is Map<String, dynamic>

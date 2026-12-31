@@ -6152,6 +6152,8 @@ void main() {
           File('lib/render_worker/pdf_render_facade.dart').readAsStringSync();
       final reads = File('lib/render_worker/pdf_render_reads.dart')
           .readAsStringSync();
+      final structure = File('native/worker/main/structure_read.inc')
+          .readAsStringSync();
       final viewer = File('lib/pdf_editor/ui/viewer/rendered_page.dart')
           .readAsStringSync();
       final bundle = File('lib/core/os_sandbox/src/sandbox_bundle.dart')
@@ -6175,8 +6177,17 @@ void main() {
       expect(client, contains('if (!closed && !_dead)'));
       expect(client, contains('var requestStarted = false;'));
       expect(client, contains('var refusalAnswered = false;'));
+      expect(client, contains("if (response['ok'] == false) {"));
+      expect(client, contains("refusal != 'password'"));
+      expect(client, contains("if (response['ok'] != true) {"));
       expect(
           client, contains('if (requestStarted && !refusalAnswered && !_dead)'));
+      final oneShotSignatureRefusal = structure.indexOf(
+          'if (!open_params.persistent_open && sig_encrypted) {');
+      final signatureWalk =
+          structure.indexOf('std::vector<RawSigDict> sig_dicts;');
+      expect(oneShotSignatureRefusal, greaterThan(-1));
+      expect(oneShotSignatureRefusal, lessThan(signatureWalk));
       expect(client, contains("if (response['bin'] == 'jpeg')"));
       expect('payloadFileName(token, id)'.allMatches(client).length, 1);
       expect(client, contains('TerminateProcess is asynchronous'));
