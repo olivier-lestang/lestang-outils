@@ -10,7 +10,8 @@
 // unconfined child ever runs.
 DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
             const std::string &workDir, bool net, uint32_t memoryMb,
-            uint32_t loaderDebugMode) {
+            uint32_t loaderDebugMode,
+            const std::vector<HANDLE>& extraInheritedHandles) {
   /* lot 206vingtier: every leg of the refusal tells its call and
      its code, the run reads the exact broken leg of the spawn */
   g_spawnFailure.clear();
@@ -220,10 +221,24 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
     g_spawnFailure = "the standard handle contract is invalid";
     return 0;
   }
-  HANDLE inheritedHandles[] = {inputRead, pipeWrite};
+  std::vector<HANDLE> inheritedHandles = {inputRead, pipeWrite};
+  for (const HANDLE handle : extraInheritedHandles) {
+    DWORD flags = 0;
+    bool duplicate = handle == nullptr || handle == INVALID_HANDLE_VALUE;
+    for (const HANDLE existing : inheritedHandles) {
+      duplicate = duplicate || handle == existing;
+    }
+    if (duplicate || !GetHandleInformation(handle, &flags) ||
+        (flags & HANDLE_FLAG_INHERIT) == 0) {
+      g_spawnFailure = "an additional inherited handle is invalid, duplicate or not inheritable";
+      return 0;
+    }
+    inheritedHandles.push_back(handle);
+  }
   if (!UpdateProcThreadAttribute(
-          attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inheritedHandles,
-          sizeof(inheritedHandles), nullptr, nullptr)) {
+          attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+          inheritedHandles.data(),
+          inheritedHandles.size() * sizeof(HANDLE), nullptr, nullptr)) {
     g_spawnFailure = "the explicit handle list refused (code " +
                      std::to_string(GetLastError()) + ")";
     return 0;
@@ -846,7 +861,7 @@ void HandleCall(
         }
       }
     }
-    const DWORD pid = Spawn(exe, argv, workDir, net, memoryMb, 0);
+    const DWORD pid = Spawn(exe, argv, workDir, net, memoryMb, 0, {});
     if (pid == 0) {
       /* lot 206vingtier: the refusal carries the leg and the code
          of the native call, the log of the run names the exact
@@ -975,4 +990,5 @@ void HandleCall(
     result->NotImplemented();
   }
 }
+
 

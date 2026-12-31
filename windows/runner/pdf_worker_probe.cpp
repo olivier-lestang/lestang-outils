@@ -2,6 +2,7 @@
 
 #include "os_sandbox_native.h"
 #include "../../native/common/pdf_render_platform.h"
+#include "../../native/common/pdf_shared_tile.h"
 #include "../../native/pdf_worker/file_protocol_json.h"
 
 #include <windows.h>
@@ -9,11 +10,13 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <limits>
 #include <locale>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -210,6 +213,169 @@ bool ResponseSucceeded(const Value& root, std::string* error) {
   return true;
 }
 
+enum class SharedCorruption { kNone, kGeneration, kState, kCapacity, kMetadata };
+
+class SharedTile {
+ public:
+  SharedTile() = default;
+  ~SharedTile() {
+    if (view_ != nullptr) UnmapViewOfFile(view_);
+    if (mapping_ != nullptr) CloseHandle(mapping_);
+  }
+
+  SharedTile(const SharedTile&) = delete;
+  SharedTile& operator=(const SharedTile&) = delete;
+
+  bool Create(std::size_t pixel_capacity, std::string* error) {
+    namespace tile = lestang::pdf_render::shared_tile;
+    view_bytes_ = tile::kHeaderBytes + pixel_capacity;
+    const std::uint64_t size = view_bytes_;
+    mapping_ = CreateFileMappingW(
+        INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
+        static_cast<DWORD>(size >> 32), static_cast<DWORD>(size & 0xffffffffu),
+        nullptr);
+    if (mapping_ == nullptr) {
+      *error = "the shared tile section cannot be created";
+      return false;
+    }
+    if (!SetHandleInformation(mapping_, HANDLE_FLAG_INHERIT,
+                              HANDLE_FLAG_INHERIT)) {
+      *error = "the shared tile section cannot be made inheritable";
+      return false;
+    }
+    view_ = static_cast<unsigned char*>(
+        MapViewOfFile(mapping_, FILE_MAP_ALL_ACCESS, 0, 0, view_bytes_));
+    if (view_ == nullptr) {
+      *error = "the shared tile section cannot be mapped by the parent";
+      return false;
+    }
+    std::memset(view_, 0, tile::kHeaderBytes);
+    return true;
+  }
+
+  HANDLE handle() const { return mapping_; }
+
+  bool ProtectParentHandle(std::string* error) {
+    if (!SetHandleInformation(mapping_, HANDLE_FLAG_INHERIT, 0)) {
+      *error = "the parent shared tile handle cannot be made non-inheritable";
+      return false;
+    }
+    return true;
+  }
+
+  bool Reserve(int request, std::size_t capacity, SharedCorruption corruption,
+               std::string* error) {
+    namespace tile = lestang::pdf_render::shared_tile;
+    if (view_ == nullptr || request <= 0 || capacity == 0 ||
+        capacity > view_bytes_ - tile::kHeaderBytes) {
+      *error = "the shared tile reservation is invalid";
+      return false;
+    }
+    ++generation_;
+    if (generation_ == 0) ++generation_;
+    request_ = static_cast<std::uint32_t>(request);
+    capacity_ = capacity;
+    tile::Reserve(view_, view_bytes_, generation_, request_, capacity_);
+    switch (corruption) {
+      case SharedCorruption::kGeneration:
+        tile::Write32(view_, tile::kGenerationOffset, generation_ + 1u);
+        break;
+      case SharedCorruption::kState:
+        InterlockedExchange(StatePointer(), 99);
+        break;
+      case SharedCorruption::kCapacity:
+        tile::Write64(view_, tile::kCapacityOffset, capacity_ - 1u);
+        break;
+      case SharedCorruption::kMetadata:
+        tile::Write32(view_, tile::kWidthOffset, 1u);
+        break;
+      case SharedCorruption::kNone:
+        break;
+    }
+    return true;
+  }
+
+  std::string RequestFields() const {
+    namespace tile = lestang::pdf_render::shared_tile;
+    return ",\"shm\":{\"handle\":\"" +
+           std::to_string(reinterpret_cast<UINT_PTR>(mapping_)) +
+           "\",\"bytes\":\"" + std::to_string(view_bytes_) +
+           "\",\"generation\":" + std::to_string(generation_) +
+           ",\"request\":" + std::to_string(request_) +
+           ",\"offset\":\"" + std::to_string(tile::kHeaderBytes) +
+           "\",\"capacity\":\"" + std::to_string(capacity_) + "\"}";
+  }
+
+  bool ReadReady(std::vector<unsigned char>* pixels, std::string* error) {
+    namespace tile = lestang::pdf_render::shared_tile;
+    tile::Header header;
+    if (view_ == nullptr) {
+      *error = "the ready shared tile is not mapped";
+      return false;
+    }
+    header.state = AcquireState();
+    if (!tile::Decode(view_, view_bytes_, &header)) {
+      *error = "the ready shared tile header is invalid";
+      return false;
+    }
+    header.state = AcquireState();
+    if (header.width <= 0 || header.height <= 0 ||
+        header.width > static_cast<std::int32_t>(kMaxPayloadBytes / 4u) ||
+        header.height > static_cast<std::int32_t>(kMaxPayloadBytes)) {
+      *error = "the ready shared tile dimensions are invalid";
+      return false;
+    }
+    const long long stride = static_cast<long long>(header.width) * 4ll;
+    const long long bytes = stride * header.height;
+    if (header.state != tile::kStateReady) {
+      *error = "the ready shared tile state is invalid";
+      return false;
+    }
+    if (header.generation != generation_ || header.request != request_ ||
+        header.offset != tile::kHeaderBytes || header.capacity != capacity_) {
+      *error = "the ready shared tile generation or request is stale";
+      return false;
+    }
+    if (header.width <= 0 || header.height <= 0 || header.stride != stride ||
+        header.bytes != bytes || bytes <= 0 ||
+        static_cast<unsigned long long>(bytes) > capacity_ ||
+        header.format != tile::kFormatBgra8888 ||
+        header.orientation != tile::kOrientationTopDown) {
+      *error = "the ready shared tile metadata is invalid";
+      return false;
+    }
+    pixels->resize(static_cast<std::size_t>(bytes));
+    std::memcpy(pixels->data(), view_ + tile::kHeaderBytes, pixels->size());
+    return true;
+  }
+
+  void Release() {
+    if (view_ != nullptr) {
+      InterlockedExchange(
+          StatePointer(),
+          static_cast<LONG>(lestang::pdf_render::shared_tile::kStateConsumed));
+    }
+  }
+
+ private:
+  volatile LONG* StatePointer() {
+    return reinterpret_cast<volatile LONG*>(
+        view_ + lestang::pdf_render::shared_tile::kStateOffset);
+  }
+
+  std::uint32_t AcquireState() {
+    return static_cast<std::uint32_t>(
+        InterlockedCompareExchange(StatePointer(), 0, 0));
+  }
+
+  HANDLE mapping_ = nullptr;
+  unsigned char* view_ = nullptr;
+  std::size_t view_bytes_ = 0;
+  std::size_t capacity_ = 0;
+  std::uint32_t generation_ = 0;
+  std::uint32_t request_ = 0;
+};
+
 class ChildClient {
  public:
   ChildClient(fs::path work_dir, std::string token, DWORD pid,
@@ -221,11 +387,18 @@ class ChildClient {
         has_last_status_(has_last_status) {}
 
   bool Call(const std::string& fields, Value* response, std::string* error,
-            int timeout_ms = 45000) {
+            int timeout_ms = 45000, SharedTile* shared = nullptr,
+            std::size_t shared_capacity = 0,
+            SharedCorruption corruption = SharedCorruption::kNone) {
     if (response == nullptr || error == nullptr) return false;
     error->clear();
     const int id = next_id_++;
     last_id_ = id;
+    std::string transport_fields = fields;
+    if (shared != nullptr) {
+      if (!shared->Reserve(id, shared_capacity, corruption, error)) return false;
+      transport_fields += shared->RequestFields();
+    }
     const fs::path in_dir = work_dir_ / "in";
     const fs::path out_dir = work_dir_ / "out";
     const fs::path request = in_dir / PathFromUtf8(RequestName(token_, id));
@@ -237,7 +410,7 @@ class ChildClient {
     const std::string body = "{\"v\":2,\"id\":" + std::to_string(id) +
                              ",\"token\":" +
                              lestang::pdf_worker::protocol::JsonString(token_) +
-                             ",\"pri\":0," + fields + "}";
+                             ",\"pri\":0," + transport_fields + "}";
     if (!WriteAtomic(request, body, error)) return false;
 
     const auto deadline = std::chrono::steady_clock::now() +
@@ -367,6 +540,11 @@ struct CaseResult {
 struct ProbeReport {
   bool ok = false;
   std::string route = "native C++ LestangPdfWorker file protocol";
+  bool shared_transport = false;
+  bool shared_generation_refused = false;
+  bool shared_state_refused = false;
+  bool shared_capacity_refused = false;
+  bool shared_metadata_refused = false;
   std::string doc;
   std::string error;
   std::string loader_debug = "none";
@@ -496,6 +674,16 @@ std::string ReportJson(const ProbeReport& report) {
   std::string json = "{\"ok\":" + JsonBool(report.ok) +
                      ",\"route\":" +
                      lestang::pdf_worker::protocol::JsonString(report.route) +
+                     ",\"sharedTransport\":" +
+                     JsonBool(report.shared_transport) +
+                     ",\"sharedGenerationRefused\":" +
+                     JsonBool(report.shared_generation_refused) +
+                     ",\"sharedStateRefused\":" +
+                     JsonBool(report.shared_state_refused) +
+                     ",\"sharedCapacityRefused\":" +
+                     JsonBool(report.shared_capacity_refused) +
+                     ",\"sharedMetadataRefused\":" +
+                     JsonBool(report.shared_metadata_refused) +
                      ",\"doc\":" +
                      lestang::pdf_worker::protocol::JsonString(report.doc) +
                      ",\"loaderDebug\":" +
@@ -573,6 +761,7 @@ int RunPortablePdfWorkerProbe() {
 
   fs::path base;
   DWORD pid = 0;
+  std::unique_ptr<SharedTile> shared;
   std::uint32_t loader_debug_mode = 0;
   bool succeeded = false;
   auto fail = [&report](const std::string& message) {
@@ -703,18 +892,38 @@ int RunPortablePdfWorkerProbe() {
       fail("the confined bundle or work directory ACL cannot be read");
       break;
     }
+    if (!report.startup_only) {
+      shared = std::make_unique<SharedTile>();
+      std::string shared_error;
+      if (!shared->Create(1024u * 1024u, &shared_error)) {
+        fail(shared_error);
+        break;
+      }
+      report.shared_transport = true;
+      report.route = "native C++ LestangPdfWorker file protocol + inherited Windows section";
+    }
     std::vector<std::string> worker_args;
     if (report.startup_only) {
       worker_args = {"--pdf-worker-startup-smoke", work_utf8, token};
     } else {
       worker_args = {"--pdf-worker", work_utf8, token, pdfium_utf8};
     }
+    const std::vector<HANDLE> inherited_handles =
+        shared == nullptr ? std::vector<HANDLE>{}
+                          : std::vector<HANDLE>{shared->handle()};
     pid = SpawnConfinedChild(worker_utf8, worker_args, work_utf8, false, 2048,
-                             loader_debug_mode);
+                             loader_debug_mode, inherited_handles);
     report.pid = pid;
     if (pid == 0) {
       fail("the confined spawn refused: " + LastConfinedSpawnFailure());
       break;
+    }
+    if (shared != nullptr) {
+      std::string protect_error;
+      if (!shared->ProtectParentHandle(&protect_error)) {
+        fail(protect_error);
+        break;
+      }
     }
 
     const auto confinement_deadline =
@@ -875,9 +1084,15 @@ int RunPortablePdfWorkerProbe() {
       report.cases.push_back(CaseResult{});
       CaseResult& result = report.cases.back();
       result.expected = &probe_case;
-      if (!client.Call(RenderFields(document_utf8, probe_case.scale,
-                                    probe_case.rotation, probe_case.crop),
-                       &response, &call_error)) {
+      const long long expected_bytes =
+          static_cast<long long>(probe_case.width) * probe_case.height * 4ll;
+      const bool called = client.Call(
+          RenderFields(document_utf8, probe_case.scale, probe_case.rotation,
+                       probe_case.crop),
+          &response, &call_error, 45000, shared.get(),
+          static_cast<std::size_t>(expected_bytes));
+      if (!called) {
+        shared->Release();
         result.error = call_error;
         fail(std::string(probe_case.name) + ": " + call_error);
         break;
@@ -890,7 +1105,7 @@ int RunPortablePdfWorkerProbe() {
       std::string orientation;
       const bool descriptor_ok =
           ReadBool(response, "ok", &ok) && ok &&
-          ReadString(response, "bin", &bin) && bin == "raw" &&
+          ReadString(response, "bin", &bin) && bin == "shared" &&
           ReadInt(response, "w", &result.width) &&
           ReadInt(response, "h", &result.height) &&
           ReadInt(response, "stride", &result.stride) &&
@@ -901,14 +1116,15 @@ int RunPortablePdfWorkerProbe() {
       result.declared_bytes = declared_bytes;
       std::vector<unsigned char> pixels;
       const bool payload_ok =
-          descriptor_ok &&
-          ReadBytes(client.payload_path(), kMaxPayloadBytes, &pixels,
-                    &result.error);
+          descriptor_ok && shared->ReadReady(&pixels, &result.error);
+      std::error_code sidecar_error;
+      const bool sidecar_absent =
+          !fs::exists(client.payload_path(), sidecar_error) && !sidecar_error;
+      shared->Release();
       result.payload_bytes = pixels.size();
       if (payload_ok) result.fnv1a = Hex64(Fnv1a(pixels));
-      const long long expected_bytes =
-          static_cast<long long>(probe_case.width) * probe_case.height * 4ll;
-      result.ok = payload_ok && result.width == probe_case.width &&
+      result.ok = payload_ok && sidecar_absent &&
+                  result.width == probe_case.width &&
                   result.height == probe_case.height &&
                   result.stride == probe_case.width * 4 &&
                   result.declared_bytes == expected_bytes &&
@@ -916,14 +1132,63 @@ int RunPortablePdfWorkerProbe() {
                   result.fnv1a == probe_case.fnv1a;
       if (!result.ok) {
         if (result.error.empty()) {
-          result.error = descriptor_ok ? "the pixel golden does not match"
-                                       : ResponseError(response);
+          result.error = !sidecar_absent
+                             ? "the shared render wrote a sidecar payload"
+                             : descriptor_ok ? "the pixel golden does not match"
+                                             : ResponseError(response);
         }
         fail(std::string(probe_case.name) + ": " + result.error);
         break;
       }
     }
     if (!report.error.empty()) break;
+
+    auto expect_shared_refusal = [&](SharedCorruption corruption,
+                                     const std::string& expected_error,
+                                     bool* refused) {
+      const std::size_t capacity = 200u * 100u * 4u;
+      call_error.clear();
+      const bool called = client.Call(
+          RenderFields(document_utf8, 1.0, 0, kCases[0].crop), &response,
+          &call_error, 45000, shared.get(), capacity, corruption);
+      *refused = false;
+      if (called) {
+        bool response_ok = true;
+        std::string message;
+        *refused = ReadBool(response, "ok", &response_ok) && !response_ok &&
+                   ReadString(response, "error", &message) &&
+                   message.find(expected_error) != std::string::npos;
+        if (!*refused && call_error.empty()) {
+          call_error = "the worker did not refuse the corrupted shared tile";
+        }
+      }
+      shared->Release();
+      std::error_code sidecar_error;
+      *refused = *refused &&
+                 !fs::exists(client.payload_path(), sidecar_error) &&
+                 !sidecar_error;
+      return *refused;
+    };
+    if (!expect_shared_refusal(SharedCorruption::kGeneration, "generation",
+                               &report.shared_generation_refused)) {
+      fail("the stale shared generation was not refused: " + call_error);
+      break;
+    }
+    if (!expect_shared_refusal(SharedCorruption::kState, "state",
+                               &report.shared_state_refused)) {
+      fail("the invalid shared state was not refused: " + call_error);
+      break;
+    }
+    if (!expect_shared_refusal(SharedCorruption::kCapacity, "capacity",
+                               &report.shared_capacity_refused)) {
+      fail("the invalid shared capacity was not refused: " + call_error);
+      break;
+    }
+    if (!expect_shared_refusal(SharedCorruption::kMetadata, "metadata",
+                               &report.shared_metadata_refused)) {
+      fail("the invalid shared metadata was not refused: " + call_error);
+      break;
+    }
 
     if (!client.Call(RenderFields(document_utf8, 1.0, 0, nullptr), &response,
                      &call_error)) {
@@ -979,7 +1244,12 @@ int RunPortablePdfWorkerProbe() {
   }
   const bool low_integrity = report.sandbox.has_integrity &&
                              report.sandbox.integrity <= 0x1000;
-  const bool render_ok = report.open_ok && cases_ok &&
+  const bool shared_ok =
+      report.startup_only ||
+      (report.shared_transport && report.shared_generation_refused &&
+       report.shared_state_refused && report.shared_capacity_refused &&
+       report.shared_metadata_refused);
+  const bool render_ok = report.open_ok && cases_ok && shared_ok &&
                          report.whole_page_refused && report.close_ok;
   const bool desktop_ok =
       report.startup_only
@@ -1000,7 +1270,7 @@ int RunPortablePdfWorkerProbe() {
   if (report.ok && report.error.empty()) {
     report.route = report.startup_only
                        ? "native C++ confined startup smoke, no PDFium or PDF"
-                       : "native C++ confined LestangPdfWorker, no Flutter child";
+                       : "native C++ confined LestangPdfWorker shared tiles, no Flutter child or sidecar";
   }
 
   if (output.empty()) {
@@ -1023,3 +1293,4 @@ int RunPortablePdfWorkerProbe() {
   ProbeLog("portable C++ PDF worker probe: " + output + "\n");
   return report.ok ? 0 : 1;
 }
+

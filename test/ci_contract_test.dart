@@ -5542,6 +5542,11 @@ void main() {
       expect(ci, contains(r'Copy-Item $debugLog'));
       expect(ci, contains(r'Copy-Item $debugLog $modeDebugLog'));
       expect(ci, contains('ConvertFrom-Json'));
+      expect(ci, contains('sharedTransport'));
+      expect(ci, contains('sharedGenerationRefused'));
+      expect(ci, contains('sharedStateRefused'));
+      expect(ci, contains('sharedCapacityRefused'));
+      expect(ci, contains('sharedMetadataRefused'));
       expect(ci, contains(r'$files += @(Get-Item $worker)'));
       for (final golden in <String>[
         '7e351d79983043c5',
@@ -5758,8 +5763,14 @@ void main() {
     test('the confined child receives valid inherited standard handles', () {
       expect(spawn, contains('CreatePipe(&inputRead, &inputWrite'));
       expect(spawn, contains('PROC_THREAD_ATTRIBUTE_HANDLE_LIST'));
-      expect(spawn, contains('HANDLE inheritedHandles[] = {inputRead, pipeWrite};'));
-      expect(spawn, contains('sizeof(inheritedHandles)'));
+      expect(
+          spawn,
+          contains(
+              'std::vector<HANDLE> inheritedHandles = {inputRead, pipeWrite};'));
+      expect(spawn, contains('extraInheritedHandles'));
+      expect(spawn, contains('PROC_THREAD_ATTRIBUTE_HANDLE_LIST'));
+      expect(spawn, contains('HANDLE_FLAG_INHERIT'));
+      expect(spawn, contains('inheritedHandles.size() * sizeof(HANDLE)'));
       expect(spawn, contains('si.StartupInfo.hStdInput = inputRead;'));
       expect(spawn, contains('si.StartupInfo.hStdOutput = pipeWrite;'));
       expect(spawn, contains('si.StartupInfo.hStdError = pipeWrite;'));
@@ -5875,7 +5886,13 @@ void main() {
       expect(spawn, contains('desktopGuard.release();'));
       expect(spawn, contains('CloseChildProc(it->second);'));
       expect(spawn, contains('PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES'));
-      expect(spawn, contains('HANDLE inheritedHandles[] = {inputRead, pipeWrite};'));
+      expect(
+          spawn,
+          contains(
+              'std::vector<HANDLE> inheritedHandles = {inputRead, pipeWrite};'));
+      expect(spawn, contains('extraInheritedHandles'));
+      expect(spawn, contains('PROC_THREAD_ATTRIBUTE_HANDLE_LIST'));
+      expect(spawn, contains('HANDLE_FLAG_INHERIT'));
       expect(core, contains('HDESK desktop = nullptr;'));
       expect(core, contains('if (child.desktop != nullptr) CloseDesktop(child.desktop);'));
       expect(core, contains('JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE |'));
@@ -5920,6 +5937,45 @@ void main() {
       expect(worker, contains('portable raw render refuses invert'));
       expect(worker, isNot(contains('FlutterEngine')));
       expect(worker, isNot(contains('pdfrx')));
+    });
+
+    test('the confined golden route uses validated shared tiles', () {
+      final probe =
+          File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
+      final shared =
+          File('native/common/pdf_shared_tile.h').readAsStringSync();
+      final view = File('native/pdf_worker/shared_tile_view.h')
+          .readAsStringSync();
+      final core = File('native/common/pdf_render_core.h').readAsStringSync();
+      final api = File('native/common/pdf_render_c_api.cpp').readAsStringSync();
+      expect(probe, contains('CreateFileMappingW('));
+      expect(probe, contains('INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE'));
+      expect(probe, contains('bin == "shared"'));
+      expect(probe, contains('shared->ReadReady(&pixels, &result.error)'));
+      expect(probe, contains('SharedCorruption::kGeneration'));
+      expect(probe, contains('SharedCorruption::kState'));
+      expect(probe, contains('SharedCorruption::kCapacity'));
+      expect(probe, contains('SharedCorruption::kMetadata'));
+      expect(probe, contains('report.shared_generation_refused'));
+      expect(probe, contains('report.shared_state_refused'));
+      expect(probe, contains('report.shared_capacity_refused'));
+      expect(probe, contains('report.shared_metadata_refused'));
+      expect(probe, contains('sidecar_absent'));
+      expect(shared, contains('constexpr std::size_t kHeaderBytes = 128u;'));
+      expect(shared, contains('kStateReserved'));
+      expect(shared, contains('kStateReady'));
+      expect(shared, contains('kGenerationOffset'));
+      expect(view, contains('MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS'));
+      expect(view, contains('InterlockedExchange'));
+      expect(view, contains('the shared tile generation or request is stale'));
+      expect(view, contains('the reserved shared tile metadata is invalid'));
+      expect(core, contains('unsigned char* external_buffer = nullptr'));
+      expect(core, contains('external_capacity < result->descriptor.bytes'));
+      expect(core, contains('kPdfiumBitmapBgra, pixels, result->descriptor.stride'));
+      expect(api, contains('LestangPdfRenderTileToBuffer'));
+      expect(api, contains('const bool buffer_output = output_buffer != nullptr;'));
+      expect(worker, contains('LestangPdfRenderTileToBuffer('));
+      expect(worker, contains('shared->Publish(tile, &shared_error)'));
     });
 
     test('the confined startup smoke precedes PDFium and the request loop', () {

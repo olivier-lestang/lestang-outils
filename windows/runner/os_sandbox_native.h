@@ -37,7 +37,8 @@ DWORD SpawnConfinedChild(const std::string& exe,
                          const std::vector<std::string>& args,
                          const std::string& work_dir, bool net,
                          std::uint32_t memory_mb,
-                         std::uint32_t loader_debug_mode = 0);
+                         std::uint32_t loader_debug_mode = 0,
+                         const std::vector<HANDLE>& inherited_handles = {});
 bool HardenConfinedDirectory(const std::string& path);
 std::string ConfinedPathSddl(const std::string& path);
 ConfinedChildStatus CheckConfinedChild(DWORD pid);
@@ -46,3 +47,4 @@ std::string ConfinedContainerPath();
 std::string LastConfinedSpawnFailure();
 
 #endif  // RUNNER_OS_SANDBOX_NATIVE_H_
+

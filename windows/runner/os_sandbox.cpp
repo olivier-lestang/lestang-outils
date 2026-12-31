@@ -107,8 +107,10 @@ DWORD SpawnConfinedChild(const std::string& exe,
                          const std::vector<std::string>& args,
                          const std::string& work_dir, bool net,
                          std::uint32_t memory_mb,
-                         std::uint32_t loader_debug_mode) {
-  return Spawn(exe, args, work_dir, net, memory_mb, loader_debug_mode);
+                         std::uint32_t loader_debug_mode,
+                         const std::vector<HANDLE>& inherited_handles) {
+  return Spawn(exe, args, work_dir, net, memory_mb, loader_debug_mode,
+               inherited_handles);
 }
 
 bool HardenConfinedDirectory(const std::string& path) {
