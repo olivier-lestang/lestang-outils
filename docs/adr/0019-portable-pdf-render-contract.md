@@ -32,7 +32,11 @@ shards and fails closed when the confined worker cannot start. Linux and macOS
 keep their existing routes. The production probe is wired for every command,
 with deterministic plain, repaired-page, RC4-40 encrypted and signed-encrypted
 fixtures. Its compilation and confined-run evidence must pass before this lot is
-called complete. No visual non-regression claim is made.
+called complete. No visual non-regression claim is made. The native open ports
+the same-length loose repair and the object-stream incremental update. Dart and
+C++ tests pin the latin1 RegExp and `trimRight` whitespace cases and the
+unrecognized `/ProcSet` result shape. Probe cleanup remains best effort after a
+native disposal error so the facade disposal is still attempted.
 
 Persistent encrypted signature reads refuse an encrypted file that contains an
 object stream, even when the raw walk discovers no signature. The current C++
