@@ -56,6 +56,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
   final output = Platform.environment['PDF_RENDER_PRODUCTION_PROBE_OUT'];
   final cases = <Map<String, dynamic>>[];
   final commands = <String, bool>{
+    'facadeStartup': false,
     'open': false,
     'jpeg': false,
     'text': false,
@@ -74,6 +75,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
   final details = <String, dynamic>{};
   final closeResults = <String, bool>{};
   _PdfNativeRawClient? client;
+  PdfRenderClient? facade;
   Map<String, dynamic>? snapshot;
   Map<String, dynamic>? confinement;
   Map<String, dynamic>? disposal;
@@ -105,7 +107,17 @@ Future<int> runPdfNativeRawProductionProbe() async {
     final trustedRoot =
         _pdfProductionProbeEnv('PDF_RENDER_PROBE_TRUSTED_ROOT');
 
-    final owned = await _PdfNativeRawClient.start();
+    final runningFacade = await PdfRenderClient.start();
+    facade = runningFacade;
+    final native = runningFacade._nativeRaw;
+    commands['facadeStartup'] = runningFacade._shards.isEmpty &&
+        native != null &&
+        !native.isDead &&
+        identical(runningFacade.process, native.process);
+    if (native == null) {
+      throw StateError('the production facade started no native worker');
+    }
+    final owned = native;
     client = owned;
     final pid = owned.process.pid;
     if (pid == null) throw StateError('the production worker has no pid');
@@ -293,6 +305,15 @@ Future<int> runPdfNativeRawProductionProbe() async {
       disposed = ownedClient.isDead &&
           status != null &&
           status['alive'] == false;
+    }
+    final runningFacade = facade;
+    if (runningFacade != null) {
+      try {
+        await runningFacade.dispose();
+      } catch (e) {
+        ok = false;
+        failure = 'facade dispose: $e';
+      }
     }
   }
   final commandsOk =

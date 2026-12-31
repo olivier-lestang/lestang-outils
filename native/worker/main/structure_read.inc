@@ -506,9 +506,11 @@ int ReadPdfStructureDocument(
     bool sig_encrypted =
         ParseEncryptOf(sig_skeleton, std::vector<unsigned char>(),
                        &sig_crypt_scan);
-    if (open_params.persistent_open &&
-        sig_skeleton.find("/Encrypt") != std::string::npos) {
-      sig_encrypted = true;
+    if (open_params.persistent_open) {
+      // The open report is authoritative on this route. A random /Encrypt
+      // marker in an unprotected document must not turn into a false refusal.
+      sig_encrypted = !open_params.crypt_report_json.empty() &&
+                      open_params.crypt_report_json != "null";
     }
     if (!open_params.persistent_open && sig_encrypted) {
       // The one-shot Apple route keeps its original refusal for every
@@ -540,7 +542,7 @@ int ReadPdfStructureDocument(
       return 4;
     };
     if (open_params.persistent_open && sig_encrypted &&
-        raw.find("/ObjStm") != std::string::npos) {
+        sig_skeleton.find("/ObjStm") != std::string::npos) {
       // The ciphertext object stream needs its own object key before its
       // contained dictionaries can even be discovered. Returning the empty
       // list would claim that no signature exists. This route refuses that

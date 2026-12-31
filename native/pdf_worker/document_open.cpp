@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <filesystem>
@@ -100,7 +102,8 @@ std::string UpperAscii(std::string value) {
 }
 
 std::string RefusalReason(bool has_crypt, const EncryptScanInfo& crypt,
-                          lestang::pdf_render::RenderError direct_status) {
+                          lestang::pdf_render::RenderError direct_status,
+                          bool key_unlocked) {
   using lestang::pdf_render::RenderError;
   if (!has_crypt) {
     return direct_status == RenderError::kPasswordRefused ? "password"
@@ -114,7 +117,9 @@ std::string RefusalReason(bool has_crypt, const EncryptScanInfo& crypt,
   if (!crypt.dict_resolved || crypt.scheme == PDFC_SCHEME_UNKNOWN) {
     return "unsupported";
   }
-  return "password";
+  // A validated key followed by a decrypt or memory-open failure is a broken
+  // or unsupported document path, not a wrong-password answer.
+  return key_unlocked ? "broken" : "password";
 }
 
 void AddKeyLockedReport(std::string* report, bool locked) {
@@ -280,7 +285,9 @@ LestangPdfDocument* OpenNativeDocument(LestangPdfRenderContext* context,
             "the native crypt core refused the encrypted document copy";
       }
     }
-    return refuse(open_error, RefusalReason(has_crypt, crypt, direct_status));
+    return refuse(open_error,
+                  RefusalReason(has_crypt, crypt, direct_status,
+                                session.handle != 0));
   } catch (const std::exception& exception) {
     return refuse(exception.what(), "broken");
   } catch (...) {

@@ -1,3 +1,5 @@
+// Private native definitions shared by the portable C ABI implementation and
+// the existing-document read adapter. Never install this header as a public API.
 #ifndef LESTANG_NATIVE_COMMON_PDF_RENDER_C_API_INTERNAL_H
 #define LESTANG_NATIVE_COMMON_PDF_RENDER_C_API_INTERNAL_H
 
@@ -55,5 +57,6 @@ struct LestangPdfRenderContext {
     for (std::size_t i = 0; i < text.size(); ++i) data[i] = 0;
   }
 };
+
 
 #endif  // LESTANG_NATIVE_COMMON_PDF_RENDER_C_API_INTERNAL_H

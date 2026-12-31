@@ -6188,6 +6188,11 @@ void main() {
           structure.indexOf('std::vector<RawSigDict> sig_dicts;');
       expect(oneShotSignatureRefusal, greaterThan(-1));
       expect(oneShotSignatureRefusal, lessThan(signatureWalk));
+      expect(structure,
+          contains('open_params.crypt_report_json != "null"'));
+      expect(structure,
+          contains('sig_skeleton.find("/ObjStm") != std::string::npos'));
+      expect(structure, isNot(contains('raw.find("/ObjStm")')));
       expect(client, contains("if (response['bin'] == 'jpeg')"));
       expect('payloadFileName(token, id)'.allMatches(client).length, 1);
       expect(client, contains('TerminateProcess is asynchronous'));
@@ -6284,6 +6289,8 @@ void main() {
       expect(ci, contains('PDF_RENDER_PROBE_PASSWORD'));
       expect(ci, contains('PDF_RENDER_PROBE_TRUSTED_ROOT'));
       expect(ci, contains(r'$probeReport.commands.PSObject.Properties'));
+      expect(ci,
+          contains(r'@($probeReport.commands.PSObject.Properties).Count -eq 15'));
       expect(ci, contains(r'$probeReport.wholePageRawRefused'));
       expect(ci, contains(r'$probeReport.invalidPageRefused'));
       expect(ci, contains(r'$probeReport.oversizedTileRefused'));
@@ -6312,10 +6319,13 @@ void main() {
       expect(nativeProbe, isNot(contains('const long long pixels =')));
       expect(sharedContract, contains('static_assert(sizeof(void*) == 8'));
       expect(sharedContract, contains('sizeof(std::size_t) == 8'));
+      expect(probe, contains('await PdfRenderClient.start()'));
+      expect(probe, contains('runningFacade._shards.isEmpty'));
       expect(probe, contains("'close': closed"));
       expect(probe, contains("'dispose': disposed"));
       expect(probe, contains('closeResults.length == 5'));
       for (final command in <String>[
+        'facadeStartup',
         'open',
         'jpeg',
         'text',
@@ -6343,7 +6353,9 @@ void main() {
       expect(adr, contains('Lot 645 migrated\nping, open, raw render and close'));
       expect(adr, contains('Lot 646 moves the Windows production open,'));
       expect(adr, contains('Windows starts zero Flutter/pdfrx'));
-      expect(adr, contains('signatures inside encrypted object\nstreams'));
+      expect(adr,
+          contains('refuse an encrypted file that contains an\nobject stream'));
+      expect(adr, contains('even when the raw walk discovers no signature'));
       expect(adr, contains('Base64 sidecars'));
       expect(adr, contains('Pixel hashing stays in the native C++ probe'));
       expect(adr, contains('not zero-copy end to end'));
@@ -6351,6 +6363,7 @@ void main() {
   });
 
   group('Lot 646 CI compiles native reads and direct-memory JPEG', () {
+    final open = File('native/pdf_worker/document_open.cpp').readAsStringSync();
     final worker =
         File('native/pdf_worker/persistent_pdf_worker.cpp').readAsStringSync();
     final reads =
@@ -6363,6 +6376,18 @@ void main() {
     final runner = File('windows/runner/CMakeLists.txt').readAsStringSync();
     final standalone = File('windows/worker/CMakeLists.txt').readAsStringSync();
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('native open has its fragment includes and honest refusal reasons', () {
+      expect(open, contains('#include <cstdio>'));
+      expect(open, contains('#include <cstdlib>'));
+      expect(open, contains('SessionGuard session;'));
+      expect(open, contains('DocumentGuard document(context);'));
+      expect(open, contains('bool key_unlocked'));
+      expect(open, contains('return key_unlocked ? "broken" : "password";'));
+      expect(open, contains('pdfc_session_decrypt_pdf_ex'));
+      expect(open, contains('context->core.OpenDocumentMemory'));
+      expect(open, isNot(contains('pdfc_session_decrypt_file')));
+    });
 
     test('reads borrow the open document and answer direct shard shapes', () {
       expect(reads, contains('ReadOpenDocumentJson'));

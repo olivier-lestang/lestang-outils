@@ -111,8 +111,8 @@ add_executable(${BINARY_NAME} WIN32
 
 # Lot 645: the confined PDF worker is its own C++ executable. It deliberately
 # has no Flutter, Dart or ICU dependency. The app depends on this target only
-# to place the worker beside pdfium.dll in the bundle; the production Dart
-# client is not switched to this executable until the confined C++ probe passes.
+# to place the worker beside pdfium.dll in the bundle; since lot 646 the
+# production Dart client routes every Windows PDF command through it.
 add_executable(LestangPdfWorker
   "${CMAKE_SOURCE_DIR}/../native/pdf_worker/worker_main.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_worker/persistent_pdf_worker.cpp"

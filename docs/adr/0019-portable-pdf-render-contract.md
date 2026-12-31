@@ -34,10 +34,12 @@ with deterministic plain, repaired-page, RC4-40 encrypted and signed-encrypted
 fixtures. Its compilation and confined-run evidence must pass before this lot is
 called complete. No visual non-regression claim is made.
 
-Persistent encrypted signature reads refuse signatures inside encrypted object
-streams when the contained object identity cannot be resolved. This explicit
-limitation avoids a false empty list or a signature verified with a guessed
-object key. It is not full legacy parity for that shape.
+Persistent encrypted signature reads refuse an encrypted file that contains an
+object stream, even when the raw walk discovers no signature. The current C++
+route cannot decrypt the stream container and resolve the identity of every
+contained object before it claims an empty list. This broader fail-closed
+limitation also avoids a signature verified with a guessed object key. It is
+not full legacy parity for that shape.
 
 The shared transport removes the raw sidecar, its file read and the intermediate
 Dart byte buffer. It is not zero-copy end to end:
