@@ -5741,24 +5741,29 @@ void main() {
     });
   });
 
-  group('Lot 645 CI samples the confined loader', () {
+  group('Lot 645 CI traces the confined loader', () {
+    final debug =
+        File('windows/runner/os_sandbox/debug.inc').readAsStringSync();
     final spawn =
         File('windows/runner/os_sandbox/spawn.inc').readAsStringSync();
+    final runner = File('windows/runner/os_sandbox.cpp').readAsStringSync();
 
-    test('module sampling reads the spawned handle without changing confinement', () {
-      expect(spawn, contains('void LogChildModules(HANDLE process, DWORD pid)'));
+    test('ordered loader events keep the Job and AppContainer spawn', () {
       expect(
           spawn,
-          contains('void LogChildModules(HANDLE process, DWORD pid);'));
-      expect(spawn, contains('EnumProcessModules(process, modules'));
-      expect(spawn, contains('GetModuleBaseNameW(process, modules[i]'));
-      expect(spawn, contains('LogChildModules(pi.hProcess, pi.dwProcessId);'));
-      expect(spawn, contains('"modules| pid="'));
-      expect('LogChildModules(pi.hProcess, pi.dwProcessId);'
-          .allMatches(spawn)
-          .length, 1);
+          contains(
+              'EXTENDED_STARTUPINFO_PRESENT | DEBUG_ONLY_THIS_PROCESS'));
+      expect(spawn, contains('AssignProcessToJobObject(job, pi.hProcess)'));
+      expect(spawn, contains('g_debugProcesses[pi.dwProcessId]'));
+      expect(runner, contains('#include "os_sandbox/debug.inc"'));
+      expect(debug, contains('WaitForDebugEvent'));
+      expect(debug, contains('ContinueDebugEvent'));
+      expect(debug, contains('LOAD_DLL_DEBUG_EVENT'));
+      expect(debug, contains('EXCEPTION_DEBUG_EVENT'));
+      expect(debug, contains('EXIT_PROCESS_DEBUG_EVENT'));
     });
   });
+
 }
 
 

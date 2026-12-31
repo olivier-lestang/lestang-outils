@@ -8,8 +8,6 @@
 // be granted or when the job refuses the process, the spawn answers
 // 0 and the caller falls back to its in-process path. No
 // unconfined child ever runs.
-void LogChildModules(HANDLE process, DWORD pid);
-
 DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
             const std::string &workDir, bool net, uint32_t memoryMb) {
   /* lot 206vingtier: every leg of the refusal tells its call and
@@ -169,9 +167,10 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   si.StartupInfo.hStdInput = nullptr;
   si.StartupInfo.hStdOutput = pipeWrite;
   si.StartupInfo.hStdError = pipeWrite;
+  std::unique_lock<std::mutex> debugLock(g_debugMutex);
   const BOOL ok = CreateProcessW(
       exePath.c_str(), cmd.data(), nullptr, nullptr, TRUE,
-      EXTENDED_STARTUPINFO_PRESENT, nullptr,
+      EXTENDED_STARTUPINFO_PRESENT | DEBUG_ONLY_THIS_PROCESS, nullptr,
       dir.empty() ? nullptr : dir.c_str(), &si.StartupInfo, &pi);
   /* Read the error before CloseHandle or a C++ guard can overwrite it. */
   const DWORD createError = ok ? ERROR_SUCCESS : GetLastError();
@@ -197,6 +196,24 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
                      ", the child died before its job)";
     return 0;
   }
+  HANDLE debugProcess = nullptr;
+  if (!DuplicateHandle(GetCurrentProcess(), pi.hProcess,
+                       GetCurrentProcess(), &debugProcess, 0, FALSE,
+                       DUPLICATE_SAME_ACCESS)) {
+    const DWORD debugError = GetLastError();
+    TerminateProcess(pi.hProcess, 1);
+    g_spawnFailure = "the loader debugger handle refused (code " +
+                     std::to_string(debugError) + ")";
+    return 0;
+  }
+  ScopedHandle debugGuard(debugProcess);
+  g_debugProcesses[pi.dwProcessId] = debugProcess;
+  debugGuard.release();
+  if (!g_debugThreadStarted) {
+    std::thread(DebuggerLoop).detach();
+    g_debugThreadStarted = true;
+  }
+  debugLock.unlock();
   threadGuard.reset();
   std::thread reader(PipeReader, pipeRead);
   reader.detach();
@@ -234,7 +251,6 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   g_children[pi.dwProcessId] = ChildProc{pi.hProcess, job};
   processGuard.release();
   jobGuard.release();
-  LogChildModules(pi.hProcess, pi.dwProcessId);
   return pi.dwProcessId;
 }
 
@@ -373,51 +389,6 @@ std::string ReadDirSddl(const std::wstring &path) {
   }
   LocalFree(sd);
   return out;
-}
-
-// Lot 645 diagnostic: sample the loader without changing the child.
-// The spawn handle already belongs to the confined child table. The platform
-// thread is busy here, so no concurrent check can close that handle.
-void LogChildModules(HANDLE process, DWORD pid) {
-  std::map<std::string, bool> seen;
-  const ULONGLONG deadline = GetTickCount64() + 1000;
-  for (;;) {
-    HMODULE modules[512];
-    DWORD needed = 0;
-    if (EnumProcessModules(process, modules, sizeof(modules), &needed)) {
-      const DWORD available =
-          static_cast<DWORD>(needed / sizeof(HMODULE));
-      const DWORD count = available < 512 ? available : 512;
-      for (DWORD i = 0; i < count; ++i) {
-        wchar_t name[MAX_PATH] = {};
-        const DWORD length =
-            GetModuleBaseNameW(process, modules[i], name, MAX_PATH);
-        if (length == 0) continue;
-        const std::string module = ToUtf8(std::wstring(name, length));
-        if (seen.emplace(module, true).second) {
-          char base[32];
-          std::snprintf(base, sizeof(base), "%p",
-                        static_cast<void*>(modules[i]));
-          AppendDebugLog("modules| pid=" + std::to_string(pid) +
-                         " base=" + std::string(base) + " loaded " + module);
-        }
-      }
-    } else {
-      const DWORD error = GetLastError();
-      if (WaitForSingleObject(process, 0) != WAIT_TIMEOUT) {
-        AppendDebugLog("modules| pid=" + std::to_string(pid) +
-                       " enum failed code=" + std::to_string(error));
-        break;
-      }
-    }
-    if (WaitForSingleObject(process, 0) != WAIT_TIMEOUT) break;
-    if (GetTickCount64() >= deadline) {
-      AppendDebugLog("modules| pid=" + std::to_string(pid) +
-                     " sample complete");
-      break;
-    }
-    Sleep(1);
-  }
 }
 
 // Reads the confinement of a spawned child ( lot 191 ): inJob tells

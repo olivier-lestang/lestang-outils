@@ -3880,7 +3880,7 @@ jobs:
                 Select-Object -Last 1
               if ($null -ne $dumpbin) {
                 $dumpbinPath = $dumpbin.FullName
-                $files = @($exe) + @(Get-ChildItem (Split-Path $exe) -Filter '*.dll')
+                $files = @(Get-Item $exe) + @(Get-ChildItem (Split-Path $exe) -Filter '*.dll')
                 $importText = foreach ($file in $files) {
                   "===== $($file.Name) ====="
                   & $dumpbinPath /dependents $file.FullName 2>&1

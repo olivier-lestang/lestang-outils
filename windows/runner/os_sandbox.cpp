@@ -25,6 +25,7 @@
 #include <cwchar>
 #include <filesystem>
 #include <map>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <utility>
@@ -32,6 +33,7 @@
 
 namespace {
 #include "os_sandbox/core.inc"
+#include "os_sandbox/debug.inc"
 #include "os_sandbox/spawn.inc"
 }  // namespace
 
