@@ -56,6 +56,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
   var sidecarFree = false;
   var leasesReleased = true;
   var wholePageRawRefused = false;
+  var invalidPageRefused = false;
   var closed = false;
   var disposed = false;
   String? failure;
@@ -106,6 +107,11 @@ Future<int> runPdfNativeRawProductionProbe() async {
         ok = false;
       }
     }
+    final invalidPage = await owned.renderRaw(document, 0, 1.0,
+        rotation: 0, crop: <double>[0, 0, 200, 100], annotations: true);
+    invalidPageRefused = invalidPage == null && !owned.isDead;
+    invalidPage?.dispose();
+    if (!invalidPageRefused) ok = false;
     final wholePage = await owned.renderRaw(document, 1, 1.0,
         rotation: 0, crop: null, annotations: true);
     wholePageRawRefused = wholePage == null;
@@ -149,6 +155,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
     'sidecarFree': sidecarFree,
     'leasesReleased': leasesReleased,
     'wholePageRawRefused': wholePageRawRefused,
+    'invalidPageRefused': invalidPageRefused,
     'close': closed,
     'dispose': disposed,
     'disposal': disposal,

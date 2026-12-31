@@ -473,6 +473,19 @@ class PersistentWorker {
   }
 
   std::string Render(Value* root, int id) {
+    const Value* shared_value = root->Find("shm");
+#if defined(_WIN32)
+    // Own a duplicated production handle before any early refusal. The
+    // unique_ptr closes it on every return, including invalid pages and crops.
+    std::unique_ptr<SharedTileView> shared;
+    if (shared_value != nullptr) {
+      shared = std::make_unique<SharedTileView>();
+      std::string shared_error;
+      if (!shared->Open(*shared_value, id, &shared_error)) {
+        return ErrorBody(shared_error);
+      }
+    }
+#endif
     const Value* invert = root->Find("invert");
     if (invert != nullptr && invert->type == Value::Type::kBool &&
         invert->boolean) {
@@ -519,24 +532,15 @@ class PersistentWorker {
     if (document == documents_.end()) return ErrorBody("not open");
     if (page < 1) return ErrorBody("page out of range");
 
-    const Value* shared_value = root->Find("shm");
     fs::path output;
     std::string output_utf8;
     std::error_code ignored;
-#if defined(_WIN32)
-    std::unique_ptr<SharedTileView> shared;
-#endif
+#if !defined(_WIN32)
     if (shared_value != nullptr) {
-#if defined(_WIN32)
-      shared = std::make_unique<SharedTileView>();
-      std::string shared_error;
-      if (!shared->Open(*shared_value, id, &shared_error)) {
-        return ErrorBody(shared_error);
-      }
-#else
       return ErrorBody("shared tiles require the Windows section transport");
+    }
 #endif
-    } else {
+    if (shared_value == nullptr) {
       const std::string payload_name = PayloadName(token_, id);
       output = out_dir_ / PathFromUtf8(payload_name);
       fs::remove(output, ignored);

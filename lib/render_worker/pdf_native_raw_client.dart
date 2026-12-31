@@ -342,7 +342,7 @@ class _PdfNativeRawClient {
       String? password,
       int pri = 0}) async {
     final capacity = nativeSharedCapacityFor(crop, scale);
-    if (_dead || capacity == null || crop == null) return null;
+    if (_dead || capacity == null || crop == null || page < 1) return null;
     if (!await open(path, password: password)) return null;
     final workerPath = _copies[path];
     final pid = process.pid;
