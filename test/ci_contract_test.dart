@@ -5250,7 +5250,7 @@ void main() {
       expect(contract, contains('constexpr int kPdfiumBitmapBgra = 4;'));
       expect(contract, contains('CopyBgraToPackedTopDown'));
       expect(core, contains('FPDFBitmap_CreateEx'));
-      expect(core, contains('buffer != result->pixels.data()'));
+      expect(core, contains('buffer != pixels'));
       expect(core, contains('ValidateTileBuffer'));
       expect(apple, contains('core.RenderTile(document, request, &result)'));
       expect(apple, contains('WriteBgraSidecar'));
@@ -5327,7 +5327,7 @@ void main() {
       expect(core, contains('const PdfiumRectF clipping'));
       expect(core, contains('&matrix, &clipping'));
       expect(core, contains('kPdfiumBitmapBgra'));
-      expect(core, contains('buffer != result->pixels.data()'));
+      expect(core, contains('buffer != pixels'));
       expect(core, contains('ValidateTileBuffer'));
       expect(platform, contains('LoadLibraryW'));
       expect(platform, contains('dlopen'));
