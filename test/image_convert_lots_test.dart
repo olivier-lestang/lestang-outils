@@ -1378,6 +1378,12 @@ void main() {
         expect(root,
             contains('folder on Windows at install time ( the angle brackets )'));
         expect(root, contains('imgc_vendor_stage'));
+        // GNUInstallDirs caches the full man path before the staging prefix.
+        expect(root, contains(r'set(CMAKE_INSTALL_FULL_MANDIR'));
+        expect(
+            root,
+            contains(
+                r'"${CMAKE_BINARY_DIR}/imgc_vendor_stage/share/man" CACHE PATH "" FORCE'));
         // the brotli cmake installs four man pages through an unguarded
         // rule, the docs ride the vendor again since this lot
         for (final page in <String>[

@@ -87,6 +87,11 @@ endfunction()
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
 
+# Lot 645: GNUInstallDirs caches the full man path on the first
+# configure, when the default prefix still names Program Files. Keep
+# the vendor pages in the staging tree on every configure.
+set(CMAKE_INSTALL_FULL_MANDIR
+  "${CMAKE_BINARY_DIR}/imgc_vendor_stage/share/man" CACHE PATH "" FORCE)
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
