@@ -5652,6 +5652,32 @@ void main() {
   });
 
 
+
+  group('Lot 645 CI pins the portable NuGet bootstrap', () {
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('Windows supplies NuGet only when absent and verifies its hash', () {
+      const stepName = 'Provide the pinned NuGet CLI when the runner lacks it';
+      expect(ci, contains(stepName));
+      expect(ci.indexOf(stepName),
+          lessThan(ci.indexOf('Build the Windows app in debug')));
+      expect(
+          ci,
+          contains(
+              'if (Get-Command nuget.exe -ErrorAction SilentlyContinue) { exit 0 }'));
+      expect(
+          ci,
+          contains(
+              'https://dist.nuget.org/win-x86-commandline/v8.0.1/nuget.exe'));
+      expect(
+          ci,
+          contains(
+              '9D5477E6945035F9200391F20E42446590F8EAB173A0FEF5DD34C00E6F2E67B7'));
+      expect(ci, contains(r'Get-FileHash -Algorithm SHA256 $nugetExe'));
+      expect(ci, contains(r'Add-Content $env:GITHUB_PATH $nugetDir'));
+      expect(ci, isNot(contains('/latest/nuget.exe')));
+    });
+  });
 }
 
 
