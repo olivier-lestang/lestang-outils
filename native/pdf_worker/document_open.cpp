@@ -137,6 +137,10 @@ struct ClearBufferGuard {
   }
 };
 
+void CloseCryptSession(std::uint64_t handle) {
+  (void)pdfc_session_close(handle);
+}
+
 struct SessionGuard {
   std::uint64_t handle = 0;
   ~SessionGuard() {
@@ -241,6 +245,7 @@ LestangPdfDocument* OpenNativeDocument(LestangPdfRenderContext* context,
 
     document.document = new LestangPdfDocument();
     document.document->context = context;
+    document.document->close_crypt_session = &CloseCryptSession;
     const RenderError direct = context->core.OpenDocument(
         input_path, password, &document.document->handle);
     if (direct == RenderError::kNone) {

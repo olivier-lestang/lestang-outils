@@ -6373,6 +6373,8 @@ void main() {
     final jpeg =
         File('native/pdf_worker/pdf_jpeg_encoder.cpp').readAsStringSync();
     final api = File('native/common/pdf_render_c_api.cpp').readAsStringSync();
+    final apiInternal =
+        File('native/common/pdf_render_c_api_internal.h').readAsStringSync();
     final runner = File('windows/runner/CMakeLists.txt').readAsStringSync();
     final standalone = File('windows/worker/CMakeLists.txt').readAsStringSync();
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
@@ -6393,6 +6395,24 @@ void main() {
       expect(open, contains('pdfc_session_decrypt_pdf_ex'));
       expect(open, contains('context->core.OpenDocumentMemory'));
       expect(open, isNot(contains('pdfc_session_decrypt_file')));
+    });
+
+    test('the portable C API keeps crypt linking out of macOS', () {
+      expect(apiInternal, isNot(contains('../pdf_crypt/pdf_crypt_native.h')));
+      expect(apiInternal, isNot(contains('pdfc_session_close')));
+      expect(
+          apiInternal,
+          contains('void (*close_crypt_session)(std::uint64_t) = nullptr;'));
+      expect(
+          apiInternal,
+          contains(
+              'document->close_crypt_session(document->crypt_session);'));
+      expect(open, contains('void CloseCryptSession(std::uint64_t handle)'));
+      expect(open, contains('(void)pdfc_session_close(handle);'));
+      expect(
+          open,
+          contains(
+              'document.document->close_crypt_session = &CloseCryptSession;'));
     });
 
     test('reads borrow the open document and answer direct shard shapes', () {
