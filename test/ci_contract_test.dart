@@ -5896,7 +5896,10 @@ void main() {
       expect(ci, contains('windows-pdfium-imports.txt'));
       expect(ci, contains("'LestangPdfWorker.exe', 'pdfium.dll'"));
       expect(ci, contains('windows-worker-bundle.txt'));
-      expect(ci, contains("'LestangPdfWorker.exe', 'MSVCP140D.dll'"));
+      expect(
+          ci,
+          contains(
+              "'LestangPdfWorker.exe', 'pdfium.dll', 'MSVCP140D.dll'"));
     });
 
     test('the file protocol parser is strict and bounded', () {
@@ -5930,5 +5933,6 @@ void main() {
   });
 
 }
+
 
 
