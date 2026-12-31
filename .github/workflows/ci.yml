@@ -3858,6 +3858,19 @@ jobs:
           if (Test-Path $debugLog) {
             Copy-Item $debugLog (Join-Path $d 'render-debug.log')
           }
+          $events = Get-WinEvent -FilterHashtable @{
+            LogName = 'Application'
+            StartTime = (Get-Date).AddMinutes(-30)
+          } -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'LestangPdfEditor|flutter_windows|0xc0000142' }
+          $eventText = $events |
+            Sort-Object TimeCreated |
+            Format-List TimeCreated, Id, ProviderName, Message |
+            Out-String
+          if ([string]::IsNullOrWhiteSpace($eventText)) {
+            $eventText = 'No matching Application event.'
+          }
+          Set-Content (Join-Path $d 'windows-application-events.txt') -Value $eventText -Encoding utf8
           Set-Location $d
           git init -q .
           git config user.email "ci@lestang.invalid"

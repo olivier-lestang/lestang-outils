@@ -5727,6 +5727,12 @@ void main() {
           contains(
               r'Set-Content (Join-Path $d "pdf-render-bundle.txt") -Encoding utf8'));
     });
+
+    test('Windows error events join the evidence', () {
+      expect(ci, contains('Get-WinEvent -FilterHashtable'));
+      expect(ci, contains('windows-application-events.txt'));
+      expect(ci, contains('0xc0000142'));
+    });
   });
 }
 
