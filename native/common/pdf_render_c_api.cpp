@@ -1,6 +1,7 @@
 #include "pdf_render_c_api.h"
 
 #include "pdf_render_core.h"
+#include "pdf_render_platform.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -63,7 +64,8 @@ bool WritePackedTile(const std::string& path,
     if (error != nullptr) *error = "empty tile output path";
     return false;
   }
-  const std::filesystem::path output = std::filesystem::u8path(path);
+  const std::filesystem::path output =
+      lestang::pdf_render::FilesystemPathFromUtf8(path);
   std::ofstream stream(output, std::ios::binary | std::ios::trunc);
   if (!stream.is_open()) {
     if (error != nullptr) *error = "the tile output cannot be opened";

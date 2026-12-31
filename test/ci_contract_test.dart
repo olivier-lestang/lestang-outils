@@ -5334,6 +5334,22 @@ void main() {
       expect(platform, contains('DefaultPdfiumLibraryPath'));
     });
 
+    test('UTF-8 filesystem paths compile as both C++17 and C++20', () {
+      expect(platform,
+          contains('inline std::filesystem::path FilesystemPathFromUtf8'));
+      expect(platform, contains('#if defined(__cpp_char8_t)'));
+      expect(platform, contains('std::filesystem::path(converted)'));
+      expect(platform, contains('return std::filesystem::u8path(utf8);'));
+      expect(platform, contains('FilesystemPathFromUtf8(candidate)'));
+      expect(platform,
+          isNot(contains('std::filesystem::u8path(candidate)')));
+      expect(platform, contains('inline std::string FilesystemPathToUtf8'));
+      expect(cApi, contains('FilesystemPathFromUtf8(path)'));
+      expect(cApi, isNot(contains('std::filesystem::u8path(path)')));
+      expect(pdfiumSmoke, contains('FilesystemPathToUtf8(output)'));
+      expect(pdfiumSmoke, isNot(contains('output.u8string()')));
+    });
+
     test('the C ABI owns explicit file and memory document lifetimes', () {
       expect(cApi, contains('std::set<LestangPdfDocument*> documents'));
       expect(cApi, contains('LestangPdfDocumentOpenFile'));

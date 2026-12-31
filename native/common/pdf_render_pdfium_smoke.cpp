@@ -66,7 +66,8 @@ int Render(LestangPdfRenderContext* context, LestangPdfDocument* document,
   bytes->clear();
   error->clear();
   LestangPdfRenderRequestC request{};
-  const std::string output_path = output.u8string();
+  const std::string output_path =
+      lestang::pdf_render::FilesystemPathToUtf8(output);
   request.output_path = output_path.c_str();
   request.page_index = page_index;
   request.scale = scale;

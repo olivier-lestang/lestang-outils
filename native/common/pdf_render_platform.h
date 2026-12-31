@@ -26,6 +26,35 @@
 
 namespace lestang::pdf_render {
 
+// C++20 deprecates u8path and changes u8string to std::u8string. Keep the
+// UTF-8 conversion explicit so the same adapters compile as C++17 and C++20.
+inline std::filesystem::path FilesystemPathFromUtf8(const std::string& utf8) {
+#if defined(__cpp_char8_t)
+  std::u8string converted;
+  converted.reserve(utf8.size());
+  for (const unsigned char byte : utf8) {
+    converted.push_back(static_cast<char8_t>(byte));
+  }
+  return std::filesystem::path(converted);
+#else
+  return std::filesystem::u8path(utf8);
+#endif
+}
+
+inline std::string FilesystemPathToUtf8(const std::filesystem::path& path) {
+#if defined(__cpp_char8_t)
+  const std::u8string utf8 = path.u8string();
+  std::string converted;
+  converted.reserve(utf8.size());
+  for (const char8_t code_unit : utf8) {
+    converted.push_back(static_cast<char>(code_unit));
+  }
+  return converted;
+#else
+  return path.u8string();
+#endif
+}
+
 #if defined(_WIN32)
 
 inline std::wstring Utf8ToWide(const std::string& input) {
@@ -123,7 +152,7 @@ inline std::string DefaultPdfiumLibraryPath() {
   for (const std::string& candidate : candidates) {
     std::error_code error;
     const bool exists = std::filesystem::exists(
-        std::filesystem::u8path(candidate), error);
+        FilesystemPathFromUtf8(candidate), error);
     if (!error && exists) return candidate;
   }
   return candidates.empty() ? "" : candidates.front();
