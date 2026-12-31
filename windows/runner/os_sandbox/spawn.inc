@@ -50,6 +50,13 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
         "the executable, workDir or an argument is invalid UTF-8, contains NUL, or is outside the canonical container boundary";
     return 0;
   }
+  /* The dedicated C++ worker keeps the Windows strict-handle default.
+     Only the Flutter/Dart children need the legacy relaxed policy. The
+     executable name distinguishes them because both use --pdf-worker. */
+  const std::wstring exe_name =
+      std::filesystem::path(exePath).filename().wstring();
+  const bool native_pdf_worker =
+      _wcsicmp(exe_name.c_str(), L"LestangPdfWorker.exe") == 0;
 
   HANDLE job = MakeJob(ocr, memoryMb);
   if (job == nullptr) {
@@ -89,11 +96,11 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   si.StartupInfo.cb = sizeof(si);
   PROCESS_INFORMATION pi = {};
   SIZE_T attrSize = 0;
-  InitializeProcThreadAttributeList(nullptr, 2, 0, &attrSize);
+  InitializeProcThreadAttributeList(nullptr, 3, 0, &attrSize);
   std::vector<BYTE> attrBuf(attrSize);
   auto *attrs =
       reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrBuf.data());
-  if (!InitializeProcThreadAttributeList(attrs, 2, 0, &attrSize)) {
+  if (!InitializeProcThreadAttributeList(attrs, 3, 0, &attrSize)) {
     g_spawnFailure = "the attribute list refused (code " +
                      std::to_string(GetLastError()) + ")";
     return 0;
@@ -124,16 +131,20 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
      The policy was never a wall of this sandbox: the container,
      the low integrity and the job stay, the child answers the
      lenient semantics its runtime was built for. */
-  DWORD64 mitigation =
-      PROCESS_CREATION_MITIGATION_POLICY_STRICT_HANDLE_CHECKS_ALWAYS_OFF;
-  if (!UpdateProcThreadAttribute(
-          attrs, 0, PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY, &mitigation,
-          sizeof(mitigation), nullptr, nullptr)) {
-    /* best effort: a Windows that refuses the relaxed policy keeps
-       the child of today, the refusal says itself in the log and
-       the witness below tells the truth of every spawn */
-    AppendDebugLog("sandbox: the mitigation policy refused (code " +
-                   std::to_string(GetLastError()) + ")");
+  if (!native_pdf_worker) {
+    DWORD64 mitigation =
+        PROCESS_CREATION_MITIGATION_POLICY_STRICT_HANDLE_CHECKS_ALWAYS_OFF;
+    if (!UpdateProcThreadAttribute(
+            attrs, 0, PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY, &mitigation,
+            sizeof(mitigation), nullptr, nullptr)) {
+      /* best effort: a Windows that refuses the relaxed policy keeps
+         the child of today, the refusal says itself in the log and
+         the witness below tells the truth of every spawn */
+      AppendDebugLog("sandbox: the mitigation policy refused (code " +
+                     std::to_string(GetLastError()) + ")");
+    }
+  } else {
+    AppendDebugLog("sandbox: the native PDF worker keeps strict handles");
   }
 
   /* lot 206quinquier: the attribute list travels WITH the startup
@@ -158,34 +169,58 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
      answers, the pipe then carries the rest alone */
   HANDLE pipeRead = nullptr;
   HANDLE pipeWrite = nullptr;
+  HANDLE inputRead = nullptr;
+  HANDLE inputWrite = nullptr;
   SECURITY_ATTRIBUTES inheritable = {sizeof(SECURITY_ATTRIBUTES), nullptr,
                                      TRUE};
   if (!CreatePipe(&pipeRead, &pipeWrite, &inheritable, 0)) {
-    g_spawnFailure = "the stderr pipe refused (code " +
+    g_spawnFailure = "the stdout/stderr pipe refused (code " +
                      std::to_string(GetLastError()) + ")";
     return 0;
   }
   ScopedHandle pipeReadGuard(pipeRead);
   ScopedHandle pipeWriteGuard(pipeWrite);
-  HANDLE nullInput = CreateFileW(L"NUL", GENERIC_READ,
-                                 FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                 &inheritable, OPEN_EXISTING,
-                                 FILE_ATTRIBUTE_NORMAL, nullptr);
-  if (nullInput == INVALID_HANDLE_VALUE) {
-    g_spawnFailure = "the standard input NUL handle refused (code " +
+  if (!CreatePipe(&inputRead, &inputWrite, &inheritable, 0)) {
+    g_spawnFailure = "the stdin pipe refused (code " +
                      std::to_string(GetLastError()) + ")";
     return 0;
   }
-  ScopedHandle nullInputGuard(nullInput);
-  if (!SetHandleInformation(nullInput, HANDLE_FLAG_INHERIT,
+  ScopedHandle inputReadGuard(inputRead);
+  ScopedHandle inputWriteGuard(inputWrite);
+  /* Only the two child ends are inheritable. stdout and stderr share
+     one pipe, so the explicit list contains that handle exactly once:
+     duplicate entries make CreateProcessW fail with ERROR_INVALID_PARAMETER. */
+  if (!SetHandleInformation(pipeRead, HANDLE_FLAG_INHERIT, 0) ||
+      !SetHandleInformation(inputWrite, HANDLE_FLAG_INHERIT, 0) ||
+      !SetHandleInformation(inputRead, HANDLE_FLAG_INHERIT,
+                            HANDLE_FLAG_INHERIT) ||
+      !SetHandleInformation(pipeWrite, HANDLE_FLAG_INHERIT,
                             HANDLE_FLAG_INHERIT)) {
-    g_spawnFailure = "the standard input inheritance refused (code " +
+    g_spawnFailure = "the standard handle inheritance refused (code " +
                      std::to_string(GetLastError()) + ")";
     return 0;
   }
-  SetHandleInformation(pipeRead, HANDLE_FLAG_INHERIT, 0);
+  DWORD inputFlags = 0;
+  DWORD outputFlags = 0;
+  if (!GetHandleInformation(inputRead, &inputFlags) ||
+      !GetHandleInformation(pipeWrite, &outputFlags) ||
+      (inputFlags & HANDLE_FLAG_INHERIT) == 0 ||
+      (outputFlags & HANDLE_FLAG_INHERIT) == 0 ||
+      GetFileType(inputRead) != FILE_TYPE_PIPE ||
+      GetFileType(pipeWrite) != FILE_TYPE_PIPE) {
+    g_spawnFailure = "the standard handle contract is invalid";
+    return 0;
+  }
+  HANDLE inheritedHandles[] = {inputRead, pipeWrite};
+  if (!UpdateProcThreadAttribute(
+          attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inheritedHandles,
+          sizeof(inheritedHandles), nullptr, nullptr)) {
+    g_spawnFailure = "the explicit handle list refused (code " +
+                     std::to_string(GetLastError()) + ")";
+    return 0;
+  }
   si.StartupInfo.dwFlags |= STARTF_USESTDHANDLES;
-  si.StartupInfo.hStdInput = nullInput;
+  si.StartupInfo.hStdInput = inputRead;
   si.StartupInfo.hStdOutput = pipeWrite;
   si.StartupInfo.hStdError = pipeWrite;
   const BOOL ok = CreateProcessW(
@@ -194,12 +229,15 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
       dir.empty() ? nullptr : dir.c_str(), &si.StartupInfo, &pi);
   /* Read the error before CloseHandle or a C++ guard can overwrite it. */
   const DWORD createError = ok ? ERROR_SUCCESS : GetLastError();
-  /* The parent no longer needs its write end. Every other handle stays
+  /* The parent no longer needs any child end. Every other handle stays
      owned until the child table has taken it, including on exceptions. */
+  inputReadGuard.reset();
+  inputWriteGuard.reset();
   pipeWriteGuard.reset();
   if (ok) {
     AppendDebugLog("stdio| pid=" + std::to_string(pi.dwProcessId) +
-                   " input=NUL output=pipe error=pipe");
+                   " input=pipe output=pipe error=pipe inherited=2 strict=" +
+                   (native_pdf_worker ? "default" : "legacy"));
   }
   ScopedHandle processGuard(pi.hProcess);
   ScopedHandle threadGuard(pi.hThread);
@@ -736,7 +774,7 @@ void HandleCall(
         }
       }
     }
-    const DWORD pid = Spawn(exe, argv, workDir, net, memoryMb, 2);
+    const DWORD pid = Spawn(exe, argv, workDir, net, memoryMb, 0);
     if (pid == 0) {
       /* lot 206vingtier: the refusal carries the leg and the code
          of the native call, the log of the run names the exact

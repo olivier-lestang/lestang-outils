@@ -28,13 +28,14 @@ struct ConfinedChildStatus {
 
 // Loader diagnostics are temporary lot 645 probes. Mode 0 attaches no
 // debugger, mode 1 attaches only the debugger, and mode 2 also enables
-// loader snaps. The default preserves the existing diagnostic spawn.
+// loader snaps. Production and default probe spawns attach neither.
 DWORD SpawnConfinedChild(const std::string& exe,
                          const std::vector<std::string>& args,
                          const std::string& work_dir, bool net,
                          std::uint32_t memory_mb,
-                         std::uint32_t loader_debug_mode = 2);
+                         std::uint32_t loader_debug_mode = 0);
 bool HardenConfinedDirectory(const std::string& path);
+std::string ConfinedPathSddl(const std::string& path);
 ConfinedChildStatus CheckConfinedChild(DWORD pid);
 bool TerminateConfinedChild(DWORD pid);
 std::string ConfinedContainerPath();

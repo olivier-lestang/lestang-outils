@@ -3823,15 +3823,20 @@ jobs:
           $root = (Get-Location).Path
           $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
           $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
-          $failed = $false
-          foreach ($mode in @('snaps', 'attach', 'none')) {
+          function Invoke-ConfinedProbe {
+            param([string]$mode, [bool]$startup)
             $report = Join-Path $root "pdf-render-worker-probe-$mode.json"
             $log = Join-Path $root "pdf-render-worker-probe-$mode.log"
             $err = Join-Path $root "pdf-render-worker-probe-$mode.err"
             $modeDebugLog = Join-Path $root "render-debug-$mode.log"
             Remove-Item -Force $report, $log, $err, $debugLog, $modeDebugLog -ErrorAction SilentlyContinue
             $env:PDF_RENDER_PROBE_OUT = $report
-            $env:PDF_RENDER_PROBE_LOADER_DEBUG = $mode
+            $env:PDF_RENDER_PROBE_LOADER_DEBUG = 'none'
+            if ($startup) {
+              $env:PDF_RENDER_PROBE_STARTUP_ONLY = '1'
+            } else {
+              $env:PDF_RENDER_PROBE_STARTUP_ONLY = '0'
+            }
             $process = Start-Process -FilePath $exe -WorkingDirectory $root `
               -ArgumentList '--portable-pdf-render-probe' `
               -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
@@ -3850,12 +3855,15 @@ jobs:
               Copy-Item $debugLog $modeDebugLog
               Remove-Item -Force $debugLog
             }
-            if ($process.ExitCode -ne 0 -or $passed -ne $true) {
-              $failed = $true
-              if (Test-Path $modeDebugLog) { Get-Content $modeDebugLog -Tail 120 }
+            $script:probePassed = $process.ExitCode -eq 0 -and $passed -eq $true
+            if (-not $script:probePassed -and (Test-Path $modeDebugLog)) {
+              Get-Content $modeDebugLog -Tail 120
             }
           }
-          if ($failed) { exit 1 }
+          Invoke-ConfinedProbe -mode 'startup' -startup $true
+          if (-not $script:probePassed) { exit 1 }
+          Invoke-ConfinedProbe -mode 'render' -startup $false
+          if (-not $script:probePassed) { exit 1 }
         timeout-minutes: 10
       - name: Publish the Windows build evidence on the ci-log branch
         # lot 538: the step speaks PowerShell like the ping of
@@ -3919,7 +3927,13 @@ jobs:
                   & $dumpbinPath /dependents $file.FullName 2>&1
                 }
                 $importText | Out-File (Join-Path $d 'windows-imports.txt') -Encoding utf8
-                $headerText = foreach ($name in @('icudt79.dll', 'icuuc79.dll', 'icuin79.dll', 'flutter_windows.dll')) {
+                $headerNames = @(
+                  'icudt79.dll', 'icuuc79.dll', 'icuin79.dll', 'flutter_windows.dll',
+                  'LestangPdfWorker.exe', 'MSVCP140D.dll', 'VCRUNTIME140D.dll',
+                  'VCRUNTIME140_1D.dll', 'ucrtbased.dll', 'MSVCP140.dll',
+                  'VCRUNTIME140.dll', 'VCRUNTIME140_1.dll', 'ucrtbase.dll'
+                )
+                $headerText = foreach ($name in $headerNames) {
                   $file = Join-Path (Split-Path $exe) $name
                   if (Test-Path $file) {
                     "===== $name ====="
@@ -3927,6 +3941,27 @@ jobs:
                   }
                 }
                 $headerText | Out-File (Join-Path $d 'windows-headers.txt') -Encoding utf8
+                if (Test-Path $worker) {
+                  $workerImportText = @(
+                    '===== LestangPdfWorker.exe full imports ====='
+                  ) + @(& $dumpbinPath /imports $worker 2>&1)
+                  $workerImportText |
+                    Out-File (Join-Path $d 'windows-worker-imports.txt') -Encoding utf8
+                }
+                $bundleText = foreach ($name in @(
+                  'LestangPdfWorker.exe', 'pdfium.dll', 'MSVCP140D.dll',
+                  'VCRUNTIME140D.dll', 'VCRUNTIME140_1D.dll', 'ucrtbased.dll',
+                  'MSVCP140.dll', 'VCRUNTIME140.dll', 'VCRUNTIME140_1.dll',
+                  'ucrtbase.dll'
+                )) {
+                  $file = Join-Path (Split-Path $exe) $name
+                  if (Test-Path $file) {
+                    $item = Get-Item $file
+                    $hash = (Get-FileHash -Algorithm SHA256 $file).Hash
+                    "$name length=$($item.Length) sha256=$hash"
+                  }
+                }
+                $bundleText | Out-File (Join-Path $d 'windows-worker-bundle.txt') -Encoding utf8
               }
             }
           }

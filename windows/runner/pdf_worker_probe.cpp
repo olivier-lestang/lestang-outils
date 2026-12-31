@@ -369,7 +369,16 @@ struct ProbeReport {
   std::string route = "native C++ LestangPdfWorker file protocol";
   std::string doc;
   std::string error;
-  std::string loader_debug = "snaps";
+  std::string loader_debug = "none";
+  bool startup_only = false;
+  bool startup_ready = false;
+  bool has_startup_exit = false;
+  std::uint32_t startup_exit_code = 0;
+  bool startup_exit_ok = false;
+  std::vector<std::string> runtime_libraries;
+  std::string bundle_sddl;
+  std::string worker_sddl;
+  std::string work_sddl;
   DWORD pid = 0;
   bool has_sandbox = false;
   ConfinedChildStatus sandbox;
@@ -412,6 +421,70 @@ std::string SandboxJson(const ConfinedChildStatus& status) {
          "}";
 }
 
+std::string StringArrayJson(const std::vector<std::string>& values) {
+  std::string json = "[";
+  for (std::size_t i = 0; i < values.size(); ++i) {
+    if (i != 0) json += ',';
+    json += lestang::pdf_worker::protocol::JsonString(values[i]);
+  }
+  json += "]";
+  return json;
+}
+
+bool CopyRuntimeLibraries(const fs::path& source_dir, const fs::path& bundle,
+                          std::vector<std::string>* copied,
+                          std::string* error) {
+  const std::vector<std::string> debug = {
+      "MSVCP140D.dll", "VCRUNTIME140D.dll", "VCRUNTIME140_1D.dll",
+      "ucrtbased.dll"};
+  const std::vector<std::string> release = {
+      "MSVCP140.dll", "VCRUNTIME140.dll", "VCRUNTIME140_1.dll",
+      "ucrtbase.dll"};
+  bool debug_present = false;
+  bool release_present = false;
+  for (const std::string& name : debug) {
+    std::error_code ec;
+    debug_present = debug_present || fs::exists(source_dir / name, ec);
+    if (ec) {
+      *error = "the Debug CRT bundle cannot be inspected";
+      return false;
+    }
+  }
+  for (const std::string& name : release) {
+    std::error_code ec;
+    release_present = release_present || fs::exists(source_dir / name, ec);
+    if (ec) {
+      *error = "the Release CRT bundle cannot be inspected";
+      return false;
+    }
+  }
+  if (!debug_present && !release_present) {
+    *error = "the worker CRT runtime libraries are absent from the app bundle";
+    return false;
+  }
+  const std::vector<std::string>& names = debug_present ? debug : release;
+  for (const std::string& name : names) {
+    const fs::path source = source_dir / name;
+    std::error_code ec;
+    if (!fs::is_regular_file(source, ec) || ec) {
+      *error = "the worker CRT runtime library is missing: " + name;
+      return false;
+    }
+    fs::copy_file(source, bundle / name, fs::copy_options::none, ec);
+    if (ec) {
+      *error = "the worker CRT runtime library cannot be copied: " + name;
+      return false;
+    }
+    copied->push_back(name);
+  }
+  return true;
+}
+
+bool SddlReadable(const std::string& value) {
+  return !value.empty() && value.rfind("read failed", 0) != 0 &&
+         value.rfind("sddl failed", 0) != 0;
+}
+
 std::string ReportJson(const ProbeReport& report) {
   std::string json = "{\"ok\":" + JsonBool(report.ok) +
                      ",\"route\":" +
@@ -421,6 +494,23 @@ std::string ReportJson(const ProbeReport& report) {
                      ",\"loaderDebug\":" +
                      lestang::pdf_worker::protocol::JsonString(
                          report.loader_debug) +
+                     ",\"startupOnly\":" + JsonBool(report.startup_only) +
+                     ",\"startupReady\":" + JsonBool(report.startup_ready) +
+                     ",\"startupExit\":" +
+                     NullableUint64(report.has_startup_exit,
+                                    report.startup_exit_code) +
+                     ",\"startupExitOk\":" + JsonBool(report.startup_exit_ok) +
+                     ",\"runtimeLibraries\":" +
+                     StringArrayJson(report.runtime_libraries) +
+                     ",\"bundleSddl\":" +
+                     lestang::pdf_worker::protocol::JsonString(
+                         report.bundle_sddl) +
+                     ",\"workerSddl\":" +
+                     lestang::pdf_worker::protocol::JsonString(
+                         report.worker_sddl) +
+                     ",\"workSddl\":" +
+                     lestang::pdf_worker::protocol::JsonString(
+                         report.work_sddl) +
                      ",\"pid\":" + std::to_string(report.pid) +
                      ",\"error\":" +
                      lestang::pdf_worker::protocol::JsonString(report.error) +
@@ -476,18 +566,29 @@ int RunPortablePdfWorkerProbe() {
 
   fs::path base;
   DWORD pid = 0;
-  std::uint32_t loader_debug_mode = 2;
+  std::uint32_t loader_debug_mode = 0;
   bool succeeded = false;
   auto fail = [&report](const std::string& message) {
     if (report.error.empty()) report.error = message;
   };
 
   do {
+    const std::string startup_only =
+        EnvironmentUtf8(L"PDF_RENDER_PROBE_STARTUP_ONLY");
+    if (startup_only.empty() || startup_only == "0") {
+      report.startup_only = false;
+    } else if (startup_only == "1") {
+      report.startup_only = true;
+    } else {
+      fail("PDF_RENDER_PROBE_STARTUP_ONLY must be 0 or 1");
+      break;
+    }
     const std::string loader_debug =
         EnvironmentUtf8(L"PDF_RENDER_PROBE_LOADER_DEBUG");
     if (!loader_debug.empty()) report.loader_debug = loader_debug;
-    if (report.loader_debug == "none") {
+    if (report.loader_debug.empty() || report.loader_debug == "none") {
       loader_debug_mode = 0;
+      report.loader_debug = "none";
     } else if (report.loader_debug == "attach") {
       loader_debug_mode = 1;
     } else if (report.loader_debug == "snaps") {
@@ -496,8 +597,8 @@ int RunPortablePdfWorkerProbe() {
       fail("PDF_RENDER_PROBE_LOADER_DEBUG must be none, attach or snaps");
       break;
     }
-    if (report.doc.empty()) {
-      fail("PDF_RENDER_PROBE_DOC is required");
+    if (!report.startup_only && report.doc.empty()) {
+      fail("PDF_RENDER_PROBE_DOC is required for the render probe");
       break;
     }
     if (exe_dir.empty()) {
@@ -556,18 +657,26 @@ int RunPortablePdfWorkerProbe() {
       fail("LestangPdfWorker.exe cannot be copied into the container");
       break;
     }
-    error.clear();
-    fs::copy_file(source_pdfium, pdfium, fs::copy_options::none, error);
-    if (error) {
-      fail("pdfium.dll cannot be copied into the container");
+    std::string bundle_error;
+    if (!CopyRuntimeLibraries(PathFromUtf8(exe_dir), bundle,
+                              &report.runtime_libraries, &bundle_error)) {
+      fail(bundle_error);
       break;
     }
-    error.clear();
-    fs::copy_file(PathFromUtf8(report.doc), document,
-                  fs::copy_options::none, error);
-    if (error) {
-      fail("the PDF fixture cannot be copied into the working directory");
-      break;
+    if (!report.startup_only) {
+      error.clear();
+      fs::copy_file(source_pdfium, pdfium, fs::copy_options::none, error);
+      if (error) {
+        fail("pdfium.dll cannot be copied into the container");
+        break;
+      }
+      error.clear();
+      fs::copy_file(PathFromUtf8(report.doc), document,
+                    fs::copy_options::none, error);
+      if (error) {
+        fail("the PDF fixture cannot be copied into the working directory");
+        break;
+      }
     }
 
     const std::string worker_utf8 = PathToUtf8(worker);
@@ -578,10 +687,23 @@ int RunPortablePdfWorkerProbe() {
       fail("the working directory cannot be hardened");
       break;
     }
-    pid = SpawnConfinedChild(
-        worker_utf8,
-        std::vector<std::string>{"--pdf-worker", work_utf8, token, pdfium_utf8},
-        work_utf8, false, 2048, loader_debug_mode);
+    report.bundle_sddl = ConfinedPathSddl(PathToUtf8(bundle));
+    report.worker_sddl = ConfinedPathSddl(worker_utf8);
+    report.work_sddl = ConfinedPathSddl(work_utf8);
+    if (!SddlReadable(report.bundle_sddl) ||
+        !SddlReadable(report.worker_sddl) ||
+        !SddlReadable(report.work_sddl)) {
+      fail("the confined bundle or work directory ACL cannot be read");
+      break;
+    }
+    std::vector<std::string> worker_args;
+    if (report.startup_only) {
+      worker_args = {"--pdf-worker-startup-smoke", work_utf8, token};
+    } else {
+      worker_args = {"--pdf-worker", work_utf8, token, pdfium_utf8};
+    }
+    pid = SpawnConfinedChild(worker_utf8, worker_args, work_utf8, false, 2048,
+                             loader_debug_mode);
     report.pid = pid;
     if (pid == 0) {
       fail("the confined spawn refused: " + LastConfinedSpawnFailure());
@@ -616,6 +738,77 @@ int RunPortablePdfWorkerProbe() {
       std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
     if (!report.error.empty()) break;
+
+    if (report.startup_only) {
+      const fs::path ready = work / "startup-smoke.ready";
+      const fs::path release = work / "startup-smoke.release";
+      const std::string expected_ready = "ready " + token + "\n";
+      const auto ready_deadline =
+          std::chrono::steady_clock::now() + std::chrono::seconds(15);
+      for (;;) {
+        std::string content;
+        std::string read_error;
+        if (ReadText(ready, 128, &content, &read_error)) {
+          if (content != expected_ready) {
+            fail("the startup ready marker token is invalid");
+          } else {
+            report.startup_ready = true;
+          }
+          break;
+        }
+        const ConfinedChildStatus status = CheckConfinedChild(pid);
+        report.last_sandbox = status;
+        report.has_last_sandbox = true;
+        if (!status.alive) {
+          fail(status.has_exit_code
+                   ? "the startup smoke exited before its ready marker, code " +
+                         std::to_string(status.exit_code)
+                   : "the startup smoke exited before its ready marker");
+          break;
+        }
+        if (std::chrono::steady_clock::now() >= ready_deadline) {
+          fail("the startup smoke ready marker timed out");
+          break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      }
+      if (!report.error.empty() || !report.startup_ready) break;
+
+      std::string release_error;
+      if (!WriteAtomic(release, "release " + token + "\n", &release_error)) {
+        fail("the startup release marker cannot be written: " + release_error);
+        break;
+      }
+      const auto exit_deadline =
+          std::chrono::steady_clock::now() + std::chrono::seconds(15);
+      for (;;) {
+        const ConfinedChildStatus status = CheckConfinedChild(pid);
+        report.last_sandbox = status;
+        report.has_last_sandbox = true;
+        if (!status.alive) {
+          report.has_startup_exit = status.has_exit_code;
+          if (status.has_exit_code) {
+            report.startup_exit_code = status.exit_code;
+          }
+          report.startup_exit_ok =
+              status.has_exit_code && status.exit_code == 0;
+          succeeded = report.startup_exit_ok;
+          if (!report.startup_exit_ok) {
+            fail(status.has_exit_code
+                     ? "the startup smoke returned a nonzero exit code " +
+                           std::to_string(status.exit_code)
+                     : "the startup smoke exit code is unavailable");
+          }
+          break;
+        }
+        if (std::chrono::steady_clock::now() >= exit_deadline) {
+          fail("the startup smoke did not exit after its release");
+          break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      }
+      break;
+    }
 
     ChildClient client(work, token, pid, report.last_sandbox,
                        report.has_last_sandbox);
@@ -760,7 +953,9 @@ int RunPortablePdfWorkerProbe() {
     report.last_sandbox = status;
     report.has_last_sandbox = true;
   }
-  if (pid != 0) {
+  if (pid != 0 && report.startup_only && report.startup_exit_ok) {
+    report.dispose_ok = true;
+  } else if (pid != 0) {
     report.dispose_ok = TerminateConfinedChild(pid);
   }
   if (!base.empty()) {
@@ -777,13 +972,19 @@ int RunPortablePdfWorkerProbe() {
   }
   const bool low_integrity = report.sandbox.has_integrity &&
                              report.sandbox.integrity <= 0x1000;
+  const bool render_ok = report.open_ok && cases_ok &&
+                         report.whole_page_refused && report.close_ok;
+  const bool route_ok = report.startup_only
+                            ? report.startup_ready && report.startup_exit_ok
+                            : render_ok;
   report.ok = succeeded && report.error.empty() && report.has_sandbox &&
               report.sandbox.alive && report.sandbox.in_job &&
-              (report.sandbox.app_container || low_integrity) &&
-              report.open_ok && cases_ok && report.whole_page_refused &&
-              report.close_ok && report.dispose_ok && report.cleanup_ok;
+              (report.sandbox.app_container || low_integrity) && route_ok &&
+              report.dispose_ok && report.cleanup_ok;
   if (report.ok && report.error.empty()) {
-    report.route = "native C++ confined LestangPdfWorker, no Flutter child";
+    report.route = report.startup_only
+                       ? "native C++ confined startup smoke, no PDFium or PDF"
+                       : "native C++ confined LestangPdfWorker, no Flutter child";
   }
 
   if (output.empty()) {

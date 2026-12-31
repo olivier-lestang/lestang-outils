@@ -5489,14 +5489,14 @@ void main() {
       expect(probe, contains('TerminateConfinedChild(pid)'));
       expect(probe, contains('report.cleanup_ok'));
       expect(probe, contains('report.open_ok && cases_ok'));
-      expect(probe, contains('report.close_ok && report.dispose_ok'));
+      expect(probe, contains('report.dispose_ok && report.cleanup_ok'));
       expect(probe, contains('14695981039346656037ull'));
       expect(probe, contains('1099511628211ull'));
       expect(probe, isNot(contains('FlutterEngine')));
       expect(probe, isNot(contains('PdfRenderClient')));
       expect(probe, isNot(contains('pdfrx')));
       expect(nativeApi, contains('struct ConfinedChildStatus'));
-      expect(nativeApi, contains('std::uint32_t loader_debug_mode = 2'));
+      expect(nativeApi, contains('std::uint32_t loader_debug_mode = 0'));
       expect(nativeApi, isNot(contains('Encodable')));
       expect(probe, contains('PDF_RENDER_PROBE_LOADER_DEBUG'));
       expect(probe, contains('report.has_last_sandbox = true'));
@@ -5530,10 +5530,13 @@ void main() {
       expect(ci, contains('PDF_RENDER_PROBE_DOC'));
       expect(ci, contains('PDF_RENDER_PROBE_OUT'));
       expect(ci, contains('PDF_RENDER_PROBE_LOADER_DEBUG'));
+      expect(ci, contains('PDF_RENDER_PROBE_STARTUP_ONLY'));
       expect(ci, contains("pdf-render-worker-probe-\$mode.json"));
       expect(ci, contains("pdf-render-worker-probe-\$mode.log"));
       expect(ci, contains("pdf-render-worker-probe-\$mode.err"));
-      expect(ci, contains("@('snaps', 'attach', 'none')"));
+      expect(ci, contains("Invoke-ConfinedProbe -mode 'startup' -startup \$true"));
+      expect(ci, contains("Invoke-ConfinedProbe -mode 'render' -startup \$false"));
+      expect(ci, isNot(contains("@('snaps', 'attach', 'none')")));
       expect(ci, contains(r'Copy-Item $debugLog'));
       expect(ci, contains(r'Copy-Item $debugLog $modeDebugLog'));
       expect(ci, contains('ConvertFrom-Json'));
@@ -5751,12 +5754,17 @@ void main() {
     });
 
     test('the confined child receives valid inherited standard handles', () {
-      expect(spawn, contains('CreateFileW(L"NUL", GENERIC_READ,'));
-      expect(spawn, contains('ScopedHandle nullInputGuard(nullInput)'));
-      expect(spawn, contains('si.StartupInfo.hStdInput = nullInput;'));
+      expect(spawn, contains('CreatePipe(&inputRead, &inputWrite'));
+      expect(spawn, contains('PROC_THREAD_ATTRIBUTE_HANDLE_LIST'));
+      expect(spawn, contains('HANDLE inheritedHandles[] = {inputRead, pipeWrite};'));
+      expect(spawn, contains('sizeof(inheritedHandles)'));
+      expect(spawn, contains('si.StartupInfo.hStdInput = inputRead;'));
       expect(spawn, contains('si.StartupInfo.hStdOutput = pipeWrite;'));
       expect(spawn, contains('si.StartupInfo.hStdError = pipeWrite;'));
-      expect(spawn, contains('stdio| pid='));
+      expect(spawn, contains('GetFileType(inputRead) != FILE_TYPE_PIPE'));
+      expect(spawn, contains('GetFileType(pipeWrite) != FILE_TYPE_PIPE'));
+      expect(spawn, contains('input=pipe output=pipe error=pipe inherited=2'));
+      expect(spawn, isNot(contains('CreateFileW(L"NUL"')));
       expect(spawn, isNot(contains('si.StartupInfo.hStdInput = nullptr;')));
     });
 
@@ -5775,9 +5783,24 @@ void main() {
       expect(attach, greaterThanOrEqualTo(0));
       expect(snaps, greaterThan(attach));
       expect(resume, greaterThan(snaps));
-      expect(ci, contains("@('snaps', 'attach', 'none')"));
-      expect(ci, contains(r'$env:PDF_RENDER_PROBE_LOADER_DEBUG = $mode'));
+      expect(ci, contains(r"$env:PDF_RENDER_PROBE_LOADER_DEBUG = 'none'"));
       expect(ci, isNot(contains('Image File Execution Options')));
+      final startup = ci.indexOf("Invoke-ConfinedProbe -mode 'startup'");
+      final render = ci.indexOf("Invoke-ConfinedProbe -mode 'render'");
+      expect(startup, greaterThanOrEqualTo(0));
+      expect(render, greaterThan(startup));
+      expect(ci.indexOf('if (-not \$script:probePassed) { exit 1 }', startup),
+          lessThan(render));
+    });
+
+    test('the native worker keeps strict handles and production spawns no debugger', () {
+      expect(spawn, contains('const bool native_pdf_worker ='));
+      expect(spawn, contains('if (!native_pdf_worker) {'));
+      expect(spawn, contains('L"LestangPdfWorker.exe"'));
+      expect(spawn, contains('Spawn(exe, argv, workDir, net, memoryMb, 0)'));
+      expect(
+          File('windows/runner/os_sandbox_native.h').readAsStringSync(),
+          contains('std::uint32_t loader_debug_mode = 0'));
     });
   });
 
@@ -5799,6 +5822,58 @@ void main() {
       expect(worker, contains('portable raw render refuses invert'));
       expect(worker, isNot(contains('FlutterEngine')));
       expect(worker, isNot(contains('pdfrx')));
+    });
+
+    test('the confined startup smoke precedes PDFium and the request loop', () {
+      final probe =
+          File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
+      final header =
+          File('native/pdf_worker/persistent_pdf_worker.h').readAsStringSync();
+      final main = File('native/pdf_worker/worker_main.cpp').readAsStringSync();
+      final start =
+          worker.indexOf('int RunPersistentPdfWorkerStartupSmoke(int argc');
+      final end = worker.indexOf('int RunPersistentPdfWorker(int argc', start);
+      expect(start, greaterThanOrEqualTo(0));
+      expect(end, greaterThan(start));
+      final smoke = worker.substring(start, end);
+      expect(smoke, contains('startup-smoke.ready'));
+      expect(smoke, contains('startup-smoke.release'));
+      expect(smoke, contains('content != "release " + token'));
+      expect(smoke, isNot(contains('PersistentWorker')));
+      expect(smoke, isNot(contains('LestangPdf')));
+      expect(header, contains('RunPersistentPdfWorkerStartupSmoke'));
+      expect(main, contains('"--pdf-worker-startup-smoke"'));
+      expect(probe, contains('PDF_RENDER_PROBE_STARTUP_ONLY'));
+      expect(probe, contains('"--pdf-worker-startup-smoke", work_utf8, token'));
+      expect(probe, contains('report.startup_ready = true'));
+      expect(probe, contains('report.startup_exit_ok'));
+      expect(probe, contains('ConfinedPathSddl'));
+      expect(probe, contains('runtimeLibraries'));
+      expect(probe.indexOf('if (report.startup_only) {'),
+          lessThan(probe.indexOf('ChildClient client(')));
+    });
+
+    test('the mini-bundle carries the matching CRT and publishes PE evidence', () {
+      expect(runner, contains(r'$<TARGET_RUNTIME_DLLS:LestangPdfWorker>'));
+      expect(standalone, contains(r'$<TARGET_RUNTIME_DLLS:LestangPdfWorker>'));
+      final probe =
+          File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
+      for (final library in <String>[
+        'MSVCP140D.dll',
+        'VCRUNTIME140D.dll',
+        'VCRUNTIME140_1D.dll',
+        'ucrtbased.dll',
+        'MSVCP140.dll',
+        'VCRUNTIME140.dll',
+        'VCRUNTIME140_1.dll',
+        'ucrtbase.dll',
+      ]) {
+        expect(probe, contains(library));
+      }
+      expect(ci, contains('LestangPdfWorker.exe full imports'));
+      expect(ci, contains('windows-worker-imports.txt'));
+      expect(ci, contains('windows-worker-bundle.txt'));
+      expect(ci, contains("'LestangPdfWorker.exe', 'MSVCP140D.dll'"));
     });
 
     test('the file protocol parser is strict and bounded', () {

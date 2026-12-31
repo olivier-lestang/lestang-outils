@@ -653,6 +653,67 @@ int RunPersistentPdfWorkerSelfTest() {
   return 0;
 }
 
+int RunPersistentPdfWorkerStartupSmoke(int argc, char** argv) {
+  if (argc != 4 ||
+      std::string(argv[1]) != "--pdf-worker-startup-smoke") {
+    std::fprintf(
+        stderr,
+        "usage: --pdf-worker-startup-smoke <workDir> <token>\n");
+    return 64;
+  }
+  const std::string work_dir = argv[2];
+  const std::string token = argv[3];
+  if (work_dir.empty() || HasNul(work_dir) || !protocol::ValidUtf8(work_dir) ||
+      !IsToken(token)) {
+    std::fprintf(stderr, "the startup smoke arguments are invalid\n");
+    return 64;
+  }
+  const fs::path root = PathFromUtf8(work_dir);
+  std::error_code error;
+  if (!fs::is_directory(root, error) || error) {
+    std::fprintf(stderr, "the startup smoke work directory is unavailable\n");
+    return 2;
+  }
+  const fs::path ready = root / "startup-smoke.ready";
+  const fs::path release = root / "startup-smoke.release";
+  if (fs::exists(ready, error) || fs::exists(release, error) || error) {
+    std::fprintf(stderr, "the startup smoke markers must be absent\n");
+    return 2;
+  }
+  std::string write_error;
+  if (!WriteAtomic(ready, "ready " + token + "\n", &write_error)) {
+    std::fprintf(stderr, "the startup smoke ready marker failed: %s\n",
+                 write_error.c_str());
+    return 2;
+  }
+  std::fprintf(stderr, "native pdf worker startup smoke: ready\n");
+  const auto deadline = std::chrono::steady_clock::now() +
+                        std::chrono::seconds(15);
+  for (;;) {
+    const bool released = fs::exists(release, error);
+    if (error) {
+      std::fprintf(stderr, "the startup smoke release cannot be inspected\n");
+      return 2;
+    }
+    if (released) {
+      std::string content;
+      std::string read_error;
+      if (!ReadBoundedFile(release, 128, &content, &read_error) ||
+          content != "release " + token + "\n") {
+        std::fprintf(stderr, "the startup smoke release token is invalid\n");
+        return 2;
+      }
+      std::fprintf(stderr, "native pdf worker startup smoke: released\n");
+      return 0;
+    }
+    if (std::chrono::steady_clock::now() >= deadline) {
+      std::fprintf(stderr, "the startup smoke release timed out\n");
+      return 3;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  }
+}
+
 int RunPersistentPdfWorker(int argc, char** argv) {
   if (argc < 4 || argc > 5 || std::string(argv[1]) != "--pdf-worker") {
     std::fprintf(stderr,

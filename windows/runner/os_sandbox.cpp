@@ -106,6 +106,17 @@ bool HardenConfinedDirectory(const std::string& path) {
          !error && HardenDir(canonical);
 }
 
+std::string ConfinedPathSddl(const std::string& path) {
+  std::wstring canonical;
+  std::error_code error;
+  if (!CanonicalContainerPathUtf8(path, &canonical) ||
+      !std::filesystem::exists(std::filesystem::path(canonical), error) ||
+      error) {
+    return std::string();
+  }
+  return ReadDirSddl(canonical);
+}
+
 ConfinedChildStatus CheckConfinedChild(DWORD pid) {
   ConfinedChildStatus status;
   const flutter::EncodableMap values = CheckChild(pid);

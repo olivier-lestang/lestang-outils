@@ -14,6 +14,12 @@ namespace lestang::pdf_worker {
 // Returns a process exit code and never falls back to another renderer.
 int RunPersistentPdfWorker(int argc, char** argv);
 
+// Runs --pdf-worker-startup-smoke <workDir> <token>. This proves process
+// entry and confined file access without loading PDFium, opening a PDF or
+// starting the request loop. The parent releases the child with a token-bound
+// marker file; the smoke exits zero only after that exact release.
+int RunPersistentPdfWorkerStartupSmoke(int argc, char** argv);
+
 // Parser and protocol self-tests that need no PDFium library. The confined
 // integration probe separately proves real document opening and pixel hashes.
 int RunPersistentPdfWorkerSelfTest();
