@@ -71,13 +71,31 @@ bool NativeMapUint(const flutter::EncodableMap& values, const char* key,
   return true;
 }
 
+bool NativeMapUint64(const flutter::EncodableMap& values, const char* key,
+                     std::uint64_t* out) {
+  const auto it = values.find(flutter::EncodableValue(std::string(key)));
+  if (it == values.end() || out == nullptr) return false;
+  std::int64_t value = 0;
+  if (const auto* int32_value = std::get_if<std::int32_t>(&it->second)) {
+    value = *int32_value;
+  } else if (const auto* int64_value = std::get_if<std::int64_t>(&it->second)) {
+    value = *int64_value;
+  } else {
+    return false;
+  }
+  if (value < 0) return false;
+  *out = static_cast<std::uint64_t>(value);
+  return true;
+}
+
 }  // namespace
 
 DWORD SpawnConfinedChild(const std::string& exe,
                          const std::vector<std::string>& args,
                          const std::string& work_dir, bool net,
-                         std::uint32_t memory_mb) {
-  return Spawn(exe, args, work_dir, net, memory_mb);
+                         std::uint32_t memory_mb,
+                         std::uint32_t loader_debug_mode) {
+  return Spawn(exe, args, work_dir, net, memory_mb, loader_debug_mode);
 }
 
 bool HardenConfinedDirectory(const std::string& path) {
@@ -99,6 +117,17 @@ ConfinedChildStatus CheckConfinedChild(DWORD pid) {
   status.has_integrity =
       integrity_known && NativeMapUint(values, "integrity", &status.integrity);
   status.has_exit_code = NativeMapUint(values, "exitCode", &status.exit_code);
+  status.has_job_counters =
+      NativeMapUint64(values, "jobMemoryLimitMb",
+                      &status.job_memory_limit_mb) &&
+      NativeMapUint64(values, "jobPeakMemoryMb",
+                      &status.job_peak_memory_mb);
+  status.has_system_counters =
+      NativeMapUint64(values, "systemCommitMb", &status.system_commit_mb) &&
+      NativeMapUint64(values, "systemCommitLimitMb",
+                      &status.system_commit_limit_mb) &&
+      NativeMapUint64(values, "systemCommitPeakMb",
+                      &status.system_commit_peak_mb);
   return status;
 }
 

@@ -5481,7 +5481,10 @@ void main() {
       expect(probe, contains('status.alive && status.in_job'));
       expect(probe, contains('status.app_container || low_integrity'));
       expect(probe, contains('status.integrity <= 0x1000'));
-      expect(probe, contains('ChildClient client(work, token, pid)'));
+      expect(
+          probe,
+          contains(
+              'ChildClient client(work, token, pid, report.last_sandbox,'));
       expect(probe, contains('wholePageRawRefused'));
       expect(probe, contains('TerminateConfinedChild(pid)'));
       expect(probe, contains('report.cleanup_ok'));
@@ -5493,8 +5496,16 @@ void main() {
       expect(probe, isNot(contains('PdfRenderClient')));
       expect(probe, isNot(contains('pdfrx')));
       expect(nativeApi, contains('struct ConfinedChildStatus'));
+      expect(nativeApi, contains('std::uint32_t loader_debug_mode = 2'));
       expect(nativeApi, isNot(contains('Encodable')));
+      expect(probe, contains('PDF_RENDER_PROBE_LOADER_DEBUG'));
+      expect(probe, contains('report.has_last_sandbox = true'));
+      expect(probe, contains(r'\"lastSandbox\"'));
+      expect(probe, contains(r'\"jobPeakMemoryMb\"'));
+      expect(probe, contains(r'\"systemCommitLimitMb\"'));
       expect(sandbox, contains('integrity_known && NativeMapUint'));
+      expect(sandbox, contains('NativeMapUint64(values, "jobMemoryLimitMb"'));
+      expect(sandbox, contains('NativeMapUint64(values, "systemCommitMb"'));
       expect(spawn, contains('flutter::EncodableValue("integrityKnown")'));
       expect(
           spawn,
@@ -5518,10 +5529,13 @@ void main() {
       expect(ci, contains('--portable-pdf-render-probe'));
       expect(ci, contains('PDF_RENDER_PROBE_DOC'));
       expect(ci, contains('PDF_RENDER_PROBE_OUT'));
-      expect(ci, contains('pdf-render-worker-probe.json'));
-      expect(ci, contains('pdf-render-worker-probe.log'));
-      expect(ci, contains('pdf-render-worker-probe.err'));
+      expect(ci, contains('PDF_RENDER_PROBE_LOADER_DEBUG'));
+      expect(ci, contains("pdf-render-worker-probe-\$mode.json"));
+      expect(ci, contains("pdf-render-worker-probe-\$mode.log"));
+      expect(ci, contains("pdf-render-worker-probe-\$mode.err"));
+      expect(ci, contains("@('snaps', 'attach', 'none')"));
       expect(ci, contains(r'Copy-Item $debugLog'));
+      expect(ci, contains(r'Copy-Item $debugLog $modeDebugLog'));
       expect(ci, contains('ConvertFrom-Json'));
       expect(ci, contains(r'$files += @(Get-Item $worker)'));
       for (final golden in <String>[
@@ -5736,16 +5750,23 @@ void main() {
       expect(debug, contains('EXIT_PROCESS_DEBUG_EVENT'));
     });
 
-    test('loader snaps stay process local and precede the resume', () {
+    test('loader diagnostics are selectable and stay process local', () {
       expect(debug, contains('NtQueryInformationProcess'));
       expect(debug, contains('0xBC'));
       expect(debug, contains('flags | 0x2'));
       expect(debug, contains('WriteProcessMemory'));
       expect(debug, contains('loader-snaps|'));
+      expect(spawn, contains('if (loaderDebugMode != 0)'));
+      expect(spawn, contains('if (loaderDebugMode == 2)'));
+      expect(spawn, contains('loader-mode|'));
+      final attach = spawn.indexOf('if (loaderDebugMode != 0)');
       final snaps = spawn.indexOf('EnableLoaderSnaps(pi.hProcess, pi.dwProcessId);');
       final resume = spawn.indexOf('ResumeThread(pi.hThread)');
-      expect(snaps, greaterThanOrEqualTo(0));
+      expect(attach, greaterThanOrEqualTo(0));
+      expect(snaps, greaterThan(attach));
       expect(resume, greaterThan(snaps));
+      expect(ci, contains("@('snaps', 'attach', 'none')"));
+      expect(ci, contains(r'$env:PDF_RENDER_PROBE_LOADER_DEBUG = $mode'));
       expect(ci, isNot(contains('Image File Execution Options')));
     });
   });

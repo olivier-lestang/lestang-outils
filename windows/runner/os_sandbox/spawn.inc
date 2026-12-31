@@ -9,10 +9,15 @@
 // 0 and the caller falls back to its in-process path. No
 // unconfined child ever runs.
 DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
-            const std::string &workDir, bool net, uint32_t memoryMb) {
+            const std::string &workDir, bool net, uint32_t memoryMb,
+            uint32_t loaderDebugMode) {
   /* lot 206vingtier: every leg of the refusal tells its call and
      its code, the run reads the exact broken leg of the spawn */
   g_spawnFailure.clear();
+  if (loaderDebugMode > 2) {
+    g_spawnFailure = "the loader diagnostic mode is invalid";
+    return 0;
+  }
   /* lot 489: the exact role argument selects the OCR policy. */
   bool ocr = false;
   for (const auto &a : args) {
@@ -195,36 +200,42 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
                      ", the child died before its job)";
     return 0;
   }
-  HANDLE debugProcess = nullptr;
-  if (!DuplicateHandle(GetCurrentProcess(), pi.hProcess,
-                       GetCurrentProcess(), &debugProcess, 0, FALSE,
-                       DUPLICATE_SAME_ACCESS)) {
-    const DWORD debugError = GetLastError();
-    TerminateProcess(pi.hProcess, 1);
-    g_spawnFailure = "the loader debugger handle refused (code " +
-                     std::to_string(debugError) + ")";
-    return 0;
+  AppendDebugLog("loader-mode|" + std::to_string(pi.dwProcessId) + "|" +
+                 std::to_string(loaderDebugMode));
+  if (loaderDebugMode != 0) {
+    HANDLE debugProcess = nullptr;
+    if (!DuplicateHandle(GetCurrentProcess(), pi.hProcess,
+                         GetCurrentProcess(), &debugProcess, 0, FALSE,
+                         DUPLICATE_SAME_ACCESS)) {
+      const DWORD debugError = GetLastError();
+      TerminateProcess(pi.hProcess, 1);
+      g_spawnFailure = "the loader debugger handle refused (code " +
+                       std::to_string(debugError) + ")";
+      return 0;
+    }
+    ScopedHandle debugGuard(debugProcess);
+    std::promise<DebugAttachResult> attachPromise;
+    auto attachFuture = attachPromise.get_future();
+    std::thread(DebuggerLoop, pi.dwProcessId, debugProcess,
+                std::move(attachPromise)).detach();
+    debugGuard.release();
+    if (attachFuture.wait_for(std::chrono::seconds(10)) !=
+        std::future_status::ready) {
+      TerminateProcess(pi.hProcess, 1);
+      g_spawnFailure = "the loader debugger attach timed out";
+      return 0;
+    }
+    const DebugAttachResult attach = attachFuture.get();
+    if (!attach.attached) {
+      TerminateProcess(pi.hProcess, 1);
+      g_spawnFailure = "the loader debugger attach refused (code " +
+                       std::to_string(attach.error) + ")";
+      return 0;
+    }
+    if (loaderDebugMode == 2) {
+      EnableLoaderSnaps(pi.hProcess, pi.dwProcessId);
+    }
   }
-  ScopedHandle debugGuard(debugProcess);
-  std::promise<DebugAttachResult> attachPromise;
-  auto attachFuture = attachPromise.get_future();
-  std::thread(DebuggerLoop, pi.dwProcessId, debugProcess,
-              std::move(attachPromise)).detach();
-  debugGuard.release();
-  if (attachFuture.wait_for(std::chrono::seconds(10)) !=
-      std::future_status::ready) {
-    TerminateProcess(pi.hProcess, 1);
-    g_spawnFailure = "the loader debugger attach timed out";
-    return 0;
-  }
-  const DebugAttachResult attach = attachFuture.get();
-  if (!attach.attached) {
-    TerminateProcess(pi.hProcess, 1);
-    g_spawnFailure = "the loader debugger attach refused (code " +
-                     std::to_string(attach.error) + ")";
-    return 0;
-  }
-  EnableLoaderSnaps(pi.hProcess, pi.dwProcessId);
   if (ResumeThread(pi.hThread) == static_cast<DWORD>(-1)) {
     const DWORD resumeError = GetLastError();
     TerminateProcess(pi.hProcess, 1);
@@ -705,7 +716,7 @@ void HandleCall(
         }
       }
     }
-    const DWORD pid = Spawn(exe, argv, workDir, net, memoryMb);
+    const DWORD pid = Spawn(exe, argv, workDir, net, memoryMb, 2);
     if (pid == 0) {
       /* lot 206vingtier: the refusal carries the leg and the code
          of the native call, the log of the run names the exact

@@ -17,12 +17,23 @@ struct ConfinedChildStatus {
   std::uint32_t integrity = 0;
   bool has_exit_code = false;
   std::uint32_t exit_code = 0;
+  bool has_job_counters = false;
+  std::uint64_t job_memory_limit_mb = 0;
+  std::uint64_t job_peak_memory_mb = 0;
+  bool has_system_counters = false;
+  std::uint64_t system_commit_mb = 0;
+  std::uint64_t system_commit_limit_mb = 0;
+  std::uint64_t system_commit_peak_mb = 0;
 };
 
+// Loader diagnostics are temporary lot 645 probes. Mode 0 attaches no
+// debugger, mode 1 attaches only the debugger, and mode 2 also enables
+// loader snaps. The default preserves the existing diagnostic spawn.
 DWORD SpawnConfinedChild(const std::string& exe,
                          const std::vector<std::string>& args,
                          const std::string& work_dir, bool net,
-                         std::uint32_t memory_mb);
+                         std::uint32_t memory_mb,
+                         std::uint32_t loader_debug_mode = 2);
 bool HardenConfinedDirectory(const std::string& path);
 ConfinedChildStatus CheckConfinedChild(DWORD pid);
 bool TerminateConfinedChild(DWORD pid);

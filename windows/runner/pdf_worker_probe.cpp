@@ -212,8 +212,13 @@ bool ResponseSucceeded(const Value& root, std::string* error) {
 
 class ChildClient {
  public:
-  ChildClient(fs::path work_dir, std::string token, DWORD pid)
-      : work_dir_(std::move(work_dir)), token_(std::move(token)), pid_(pid) {}
+  ChildClient(fs::path work_dir, std::string token, DWORD pid,
+              ConfinedChildStatus& last_status, bool& has_last_status)
+      : work_dir_(std::move(work_dir)),
+        token_(std::move(token)),
+        pid_(pid),
+        last_status_(last_status),
+        has_last_status_(has_last_status) {}
 
   bool Call(const std::string& fields, Value* response, std::string* error,
             int timeout_ms = 45000) {
@@ -260,6 +265,8 @@ class ChildClient {
         return true;
       }
       const ConfinedChildStatus status = CheckConfinedChild(pid_);
+      last_status_ = status;
+      has_last_status_ = true;
       if (!status.alive) {
         *error = status.has_exit_code
                      ? "the worker exited with code " +
@@ -283,6 +290,8 @@ class ChildClient {
   fs::path work_dir_;
   std::string token_;
   DWORD pid_;
+  ConfinedChildStatus& last_status_;
+  bool& has_last_status_;
   int next_id_ = 1;
   int last_id_ = 0;
 };
@@ -360,9 +369,12 @@ struct ProbeReport {
   std::string route = "native C++ LestangPdfWorker file protocol";
   std::string doc;
   std::string error;
+  std::string loader_debug = "snaps";
   DWORD pid = 0;
   bool has_sandbox = false;
   ConfinedChildStatus sandbox;
+  bool has_last_sandbox = false;
+  ConfinedChildStatus last_sandbox;
   bool open_ok = false;
   int pages = 0;
   std::vector<double> page_size;
@@ -373,30 +385,51 @@ struct ProbeReport {
   bool cleanup_ok = false;
 };
 
+std::string NullableUint64(bool present, std::uint64_t value) {
+  return present ? std::to_string(value) : "null";
+}
+
+std::string SandboxJson(const ConfinedChildStatus& status) {
+  return "{\"alive\":" + JsonBool(status.alive) +
+         ",\"inJob\":" + JsonBool(status.in_job) +
+         ",\"appContainer\":" + JsonBool(status.app_container) +
+         ",\"integrity\":" +
+         NullableUint64(status.has_integrity, status.integrity) +
+         ",\"exitCode\":" +
+         NullableUint64(status.has_exit_code, status.exit_code) +
+         ",\"jobMemoryLimitMb\":" +
+         NullableUint64(status.has_job_counters, status.job_memory_limit_mb) +
+         ",\"jobPeakMemoryMb\":" +
+         NullableUint64(status.has_job_counters, status.job_peak_memory_mb) +
+         ",\"systemCommitMb\":" +
+         NullableUint64(status.has_system_counters, status.system_commit_mb) +
+         ",\"systemCommitLimitMb\":" +
+         NullableUint64(status.has_system_counters,
+                        status.system_commit_limit_mb) +
+         ",\"systemCommitPeakMb\":" +
+         NullableUint64(status.has_system_counters,
+                        status.system_commit_peak_mb) +
+         "}";
+}
+
 std::string ReportJson(const ProbeReport& report) {
   std::string json = "{\"ok\":" + JsonBool(report.ok) +
                      ",\"route\":" +
                      lestang::pdf_worker::protocol::JsonString(report.route) +
                      ",\"doc\":" +
                      lestang::pdf_worker::protocol::JsonString(report.doc) +
+                     ",\"loaderDebug\":" +
+                     lestang::pdf_worker::protocol::JsonString(
+                         report.loader_debug) +
                      ",\"pid\":" + std::to_string(report.pid) +
                      ",\"error\":" +
                      lestang::pdf_worker::protocol::JsonString(report.error) +
-                     ",\"sandbox\":";
-  if (!report.has_sandbox) {
-    json += "null";
-  } else {
-    json += "{\"alive\":" + JsonBool(report.sandbox.alive) +
-            ",\"inJob\":" + JsonBool(report.sandbox.in_job) +
-            ",\"appContainer\":" + JsonBool(report.sandbox.app_container) +
-            ",\"integrity\":";
-    if (report.sandbox.has_integrity) {
-      json += std::to_string(report.sandbox.integrity);
-    } else {
-      json += "null";
-    }
-    json += "}";
-  }
+                     ",\"sandbox\":" +
+                     (report.has_sandbox ? SandboxJson(report.sandbox) : "null") +
+                     ",\"lastSandbox\":" +
+                     (report.has_last_sandbox
+                          ? SandboxJson(report.last_sandbox)
+                          : "null");
   json += ",\"open\":" + JsonBool(report.open_ok) +
           ",\"pages\":" + std::to_string(report.pages) + ",\"pageSize\":[";
   for (std::size_t i = 0; i < report.page_size.size(); ++i) {
@@ -443,12 +476,26 @@ int RunPortablePdfWorkerProbe() {
 
   fs::path base;
   DWORD pid = 0;
+  std::uint32_t loader_debug_mode = 2;
   bool succeeded = false;
   auto fail = [&report](const std::string& message) {
     if (report.error.empty()) report.error = message;
   };
 
   do {
+    const std::string loader_debug =
+        EnvironmentUtf8(L"PDF_RENDER_PROBE_LOADER_DEBUG");
+    if (!loader_debug.empty()) report.loader_debug = loader_debug;
+    if (report.loader_debug == "none") {
+      loader_debug_mode = 0;
+    } else if (report.loader_debug == "attach") {
+      loader_debug_mode = 1;
+    } else if (report.loader_debug == "snaps") {
+      loader_debug_mode = 2;
+    } else {
+      fail("PDF_RENDER_PROBE_LOADER_DEBUG must be none, attach or snaps");
+      break;
+    }
     if (report.doc.empty()) {
       fail("PDF_RENDER_PROBE_DOC is required");
       break;
@@ -534,7 +581,7 @@ int RunPortablePdfWorkerProbe() {
     pid = SpawnConfinedChild(
         worker_utf8,
         std::vector<std::string>{"--pdf-worker", work_utf8, token, pdfium_utf8},
-        work_utf8, false, 2048);
+        work_utf8, false, 2048, loader_debug_mode);
     report.pid = pid;
     if (pid == 0) {
       fail("the confined spawn refused: " + LastConfinedSpawnFailure());
@@ -545,6 +592,8 @@ int RunPortablePdfWorkerProbe() {
         std::chrono::steady_clock::now() + std::chrono::seconds(15);
     for (;;) {
       const ConfinedChildStatus status = CheckConfinedChild(pid);
+      report.last_sandbox = status;
+      report.has_last_sandbox = true;
       const bool low_integrity =
           status.has_integrity && status.integrity <= 0x1000;
       if (status.alive && status.in_job &&
@@ -568,7 +617,8 @@ int RunPortablePdfWorkerProbe() {
     }
     if (!report.error.empty()) break;
 
-    ChildClient client(work, token, pid);
+    ChildClient client(work, token, pid, report.last_sandbox,
+                       report.has_last_sandbox);
     Value response;
     std::string call_error;
     if (!client.Call("\"cmd\":\"ping\"", &response, &call_error, 10000) ||
@@ -704,6 +754,12 @@ int RunPortablePdfWorkerProbe() {
     succeeded = true;
   } while (false);
 
+  if (pid != 0 &&
+      (!report.has_last_sandbox || report.last_sandbox.alive)) {
+    const ConfinedChildStatus status = CheckConfinedChild(pid);
+    report.last_sandbox = status;
+    report.has_last_sandbox = true;
+  }
   if (pid != 0) {
     report.dispose_ok = TerminateConfinedChild(pid);
   }

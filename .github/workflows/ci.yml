@@ -3819,33 +3819,43 @@ jobs:
         shell: powershell
         env:
           PDF_RENDER_PROBE_DOC: ${{ github.workspace }}\test\corpus\pdf-render-quadrants.pdf
-          PDF_RENDER_PROBE_OUT: ${{ github.workspace }}\pdf-render-worker-probe.json
         run: |
           $root = (Get-Location).Path
           $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
-          $report = Join-Path $root 'pdf-render-worker-probe.json'
-          $log = Join-Path $root 'pdf-render-worker-probe.log'
-          $err = Join-Path $root 'pdf-render-worker-probe.err'
           $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
-          Remove-Item -Force $report, $log, $err, $debugLog -ErrorAction SilentlyContinue
-          $process = Start-Process -FilePath $exe -WorkingDirectory $root `
-            -ArgumentList '--portable-pdf-render-probe' `
-            -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
-          $passed = $false
-          if (Test-Path $report) {
-            type $report
-            try {
-              $passed = ((Get-Content -Raw $report | ConvertFrom-Json).ok -eq $true)
-            } catch {
-              $passed = $false
+          $failed = $false
+          foreach ($mode in @('snaps', 'attach', 'none')) {
+            $report = Join-Path $root "pdf-render-worker-probe-$mode.json"
+            $log = Join-Path $root "pdf-render-worker-probe-$mode.log"
+            $err = Join-Path $root "pdf-render-worker-probe-$mode.err"
+            $modeDebugLog = Join-Path $root "render-debug-$mode.log"
+            Remove-Item -Force $report, $log, $err, $debugLog, $modeDebugLog -ErrorAction SilentlyContinue
+            $env:PDF_RENDER_PROBE_OUT = $report
+            $env:PDF_RENDER_PROBE_LOADER_DEBUG = $mode
+            $process = Start-Process -FilePath $exe -WorkingDirectory $root `
+              -ArgumentList '--portable-pdf-render-probe' `
+              -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
+            $passed = $false
+            if (Test-Path $report) {
+              type $report
+              try {
+                $passed = ((Get-Content -Raw $report | ConvertFrom-Json).ok -eq $true)
+              } catch {
+                $passed = $false
+              }
+            }
+            if (Test-Path $log) { type $log }
+            if (Test-Path $err) { type $err }
+            if (Test-Path $debugLog) {
+              Copy-Item $debugLog $modeDebugLog
+              Remove-Item -Force $debugLog
+            }
+            if ($process.ExitCode -ne 0 -or $passed -ne $true) {
+              $failed = $true
+              if (Test-Path $modeDebugLog) { Get-Content $modeDebugLog -Tail 120 }
             }
           }
-          if (Test-Path $log) { type $log }
-          if (Test-Path $err) { type $err }
-          if ($process.ExitCode -ne 0 -or $passed -ne $true) {
-            if (Test-Path $debugLog) { Get-Content $debugLog -Tail 120 }
-            exit 1
-          }
+          if ($failed) { exit 1 }
         timeout-minutes: 10
       - name: Publish the Windows build evidence on the ci-log branch
         # lot 538: the step speaks PowerShell like the ping of
@@ -3871,8 +3881,9 @@ jobs:
             Get-Content pdf-render-bundle.txt |
               Set-Content (Join-Path $d "pdf-render-bundle.txt") -Encoding utf8
           }
-          foreach ($name in @('pdf-render-worker-probe.json', 'pdf-render-worker-probe.log', 'pdf-render-worker-probe.err')) {
-            if (Test-Path $name) { Copy-Item $name (Join-Path $d $name) }
+          foreach ($pattern in @('pdf-render-worker-probe-*.json', 'pdf-render-worker-probe-*.log', 'pdf-render-worker-probe-*.err', 'render-debug-*.log')) {
+            Get-ChildItem -Path (Get-Location).Path -Filter $pattern -File -ErrorAction SilentlyContinue |
+              ForEach-Object { Copy-Item $_.FullName (Join-Path $d $_.Name) }
           }
           $debugLog = Join-Path (Get-Location).Path 'build\windows\x64\runner\Debug\render-debug.log'
           if (Test-Path $debugLog) {
