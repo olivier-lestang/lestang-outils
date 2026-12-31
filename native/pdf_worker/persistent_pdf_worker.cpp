@@ -3,6 +3,10 @@
 #include "file_protocol_json.h"
 #include "../common/pdf_render_c_api.h"
 #include "../common/pdf_render_platform.h"
+#include "../common/pdf_shared_tile.h"
+#if defined(_WIN32)
+#include "shared_tile_view.h"
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -16,6 +20,7 @@
 #include <limits>
 #include <locale>
 #include <map>
+#include <memory>
 #include <set>
 #include <sstream>
 #include <string>
@@ -514,26 +519,63 @@ class PersistentWorker {
     if (document == documents_.end()) return ErrorBody("not open");
     if (page < 1) return ErrorBody("page out of range");
 
-    const std::string payload_name = PayloadName(token_, id);
-    const fs::path output = out_dir_ / PathFromUtf8(payload_name);
+    const Value* shared_value = root->Find("shm");
+    fs::path output;
+    std::string output_utf8;
     std::error_code ignored;
-    fs::remove(output, ignored);
-    const std::string output_utf8 = PathToUtf8(output);
+#if defined(_WIN32)
+    std::unique_ptr<SharedTileView> shared;
+#endif
+    if (shared_value != nullptr) {
+#if defined(_WIN32)
+      shared = std::make_unique<SharedTileView>();
+      std::string shared_error;
+      if (!shared->Open(*shared_value, id, &shared_error)) {
+        return ErrorBody(shared_error);
+      }
+#else
+      return ErrorBody("shared tiles require the Windows section transport");
+#endif
+    } else {
+      const std::string payload_name = PayloadName(token_, id);
+      output = out_dir_ / PathFromUtf8(payload_name);
+      fs::remove(output, ignored);
+      output_utf8 = PathToUtf8(output);
+    }
     LestangPdfRenderRequestC request{};
     request.scale = scale_value->number;
     request.crop_x = points[0];
     request.crop_y = points[1];
     request.crop_width = points[2];
     request.crop_height = points[3];
+#if defined(_WIN32)
+    if (shared == nullptr) request.output_path = output_utf8.c_str();
+#else
     request.output_path = output_utf8.c_str();
+#endif
     request.page_index = page - 1;
     request.rotation_quarter_turns = rotation;
     request.annotations = annotations ? 1 : 0;
     LestangPdfTileInfo tile{};
     char native_error[kErrorCapacity] = {};
-    if (LestangPdfRenderTile(context_, document->second, &request, &tile,
-                             native_error, kErrorCapacity) != 0) {
-      fs::remove(output, ignored);
+    int render_status = 0;
+#if defined(_WIN32)
+    if (shared != nullptr) {
+      render_status = LestangPdfRenderTileToBuffer(
+          context_, document->second, &request, shared->pixels(),
+          shared->capacity(), &tile, native_error, kErrorCapacity);
+    } else {
+      render_status = LestangPdfRenderTile(
+          context_, document->second, &request, &tile, native_error,
+          kErrorCapacity);
+    }
+#else
+    render_status = LestangPdfRenderTile(
+        context_, document->second, &request, &tile, native_error,
+        kErrorCapacity);
+#endif
+    if (render_status != 0) {
+      if (shared_value == nullptr) fs::remove(output, ignored);
       return ErrorBody(native_error[0] == '\0' ? "render failed" : native_error);
     }
     const long long expected_stride =
@@ -543,11 +585,18 @@ class PersistentWorker {
         tile.stride != expected_stride || tile.bytes != expected_bytes ||
         tile.format != LESTANG_PDF_FORMAT_BGRA8888 ||
         tile.orientation != LESTANG_PDF_ORIENTATION_TOP_DOWN) {
-      fs::remove(output, ignored);
+      if (shared_value == nullptr) fs::remove(output, ignored);
       return ErrorBody("the native tile descriptor violates the transport contract");
     }
-    return "{\"ok\":true,\"bin\":\"raw\",\"w\":" +
-           std::to_string(tile.width) + ",\"h\":" +
+#if defined(_WIN32)
+    if (shared != nullptr) {
+      std::string shared_error;
+      if (!shared->Publish(tile, &shared_error)) return ErrorBody(shared_error);
+    }
+#endif
+    return std::string("{\"ok\":true,\"bin\":") +
+           (shared_value == nullptr ? "\"raw\"" : "\"shared\"") +
+           ",\"w\":" + std::to_string(tile.width) + ",\"h\":" +
            std::to_string(tile.height) + ",\"stride\":" +
            std::to_string(tile.stride) + ",\"bytes\":" +
            std::to_string(tile.bytes) +
@@ -644,6 +693,27 @@ int RunPersistentPdfWorkerSelfTest() {
          "session token accepted", &failures);
   Expect(!IsToken("../0123456789abcdef0123456789abc"),
          "unsafe session token refused", &failures);
+  unsigned char shared_bytes[256] = {};
+  pdf_render::shared_tile::Reserve(shared_bytes, sizeof(shared_bytes), 7u, 9u,
+                                   64u);
+  pdf_render::shared_tile::Header shared_header;
+  Expect(pdf_render::shared_tile::Decode(shared_bytes, sizeof(shared_bytes),
+                                         &shared_header) &&
+             shared_header.state == pdf_render::shared_tile::kStateReserved &&
+             shared_header.generation == 7u && shared_header.request == 9u &&
+             shared_header.offset == pdf_render::shared_tile::kHeaderBytes &&
+             shared_header.capacity == 64u &&
+             pdf_render::shared_tile::MetadataIsEmpty(shared_header),
+         "shared tile reserve contract", &failures);
+  pdf_render::shared_tile::PublishMetadata(shared_bytes, 2, 3, 8, 24);
+  Expect(pdf_render::shared_tile::Decode(shared_bytes, sizeof(shared_bytes),
+                                         &shared_header) &&
+             shared_header.width == 2 && shared_header.height == 3 &&
+             shared_header.stride == 8 && shared_header.bytes == 24 &&
+             shared_header.format == pdf_render::shared_tile::kFormatBgra8888 &&
+             shared_header.orientation ==
+                 pdf_render::shared_tile::kOrientationTopDown,
+         "shared tile metadata contract", &failures);
   if (failures != 0) {
     std::fprintf(stderr, "persistent pdf worker self-test: %d failure(s)\n",
                  failures);
@@ -746,3 +816,4 @@ int RunPersistentPdfWorker(int argc, char** argv) {
 }
 
 }  // namespace lestang::pdf_worker
+

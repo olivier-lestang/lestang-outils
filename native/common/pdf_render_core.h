@@ -345,8 +345,12 @@ class PdfiumCore {
     return RenderError::kNone;
   }
 
+  // A non-null external buffer removes the owning-vector allocation. PDFium
+  // still writes the same packed top-down BGRA descriptor on either route.
   RenderError RenderTile(void* document, const RenderRequest& request,
-                         RenderResult* result) {
+                         RenderResult* result,
+                         unsigned char* external_buffer = nullptr,
+                         std::size_t external_capacity = 0) {
     if (result == nullptr) {
       return Fail(RenderError::kInvalidArgument, "null render result");
     }
@@ -405,13 +409,20 @@ class PdfiumCore {
     result->matrix = MakeRenderMatrix(result->page_size, request.scale,
                                       request.rotation_quarter_turns,
                                       result->pixel_crop);
-    result->pixels.resize(result->descriptor.bytes);
+    unsigned char* pixels = external_buffer;
+    if (pixels == nullptr) {
+      result->pixels.resize(result->descriptor.bytes);
+      pixels = result->pixels.data();
+    } else if (external_capacity < result->descriptor.bytes) {
+      return Fail(RenderError::kBufferSizeMismatch,
+                  "the external tile buffer is too small");
+    }
 
     // PDFium stores the topmost scan line first. A positive packed stride thus
     // makes the external buffer exactly the portable top-down transport.
     void* bitmap = api_.bitmap_create_ex(
         result->descriptor.width, result->descriptor.height,
-        kPdfiumBitmapBgra, result->pixels.data(), result->descriptor.stride);
+        kPdfiumBitmapBgra, pixels, result->descriptor.stride);
     if (bitmap == nullptr) {
       return Fail(RenderError::kBitmapCreate,
                   "PDFium could not create the external BGRA bitmap");
@@ -432,12 +443,12 @@ class PdfiumCore {
                                         request.annotations ? 1 : 0);
     const void* buffer = api_.bitmap_buffer(bitmap);
     const int stride = api_.bitmap_stride(bitmap);
-    if (buffer != result->pixels.data() || stride != result->descriptor.stride) {
+    if (buffer != pixels || stride != result->descriptor.stride) {
       return Fail(RenderError::kBitmapLayout,
                   "PDFium changed the packed BGRA buffer layout");
     }
     const RenderError valid = ValidateTileBuffer(
-        result->descriptor, result->pixels.data(), result->pixels.size());
+        result->descriptor, pixels, result->descriptor.bytes);
     if (valid != RenderError::kNone) {
       return Fail(valid, "the rendered tile violates the transport contract");
     }
@@ -459,4 +470,5 @@ class PdfiumCore {
 }  // namespace lestang::pdf_render
 
 #endif  // LESTANG_NATIVE_COMMON_PDF_RENDER_CORE_H
+
 

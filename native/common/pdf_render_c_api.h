@@ -1,5 +1,6 @@
-/* C ABI for confined PDF workers. Pixel bytes go from PDFium to the
-   output file inside C++; the caller receives only validated metadata. */
+/* C ABI for confined PDF workers. PDFium writes either to the synchronous
+   sidecar file or to a caller-owned external buffer inside C++. The caller
+   receives only validated metadata, never an unowned pixel pointer. */
 #ifndef LESTANG_NATIVE_COMMON_PDF_RENDER_C_API_H
 #define LESTANG_NATIVE_COMMON_PDF_RENDER_C_API_H
 
@@ -77,6 +78,16 @@ LESTANG_PDF_RENDER_C_EXPORT int LestangPdfRenderTile(
     LestangPdfRenderContext* context, LestangPdfDocument* document,
     const LestangPdfRenderRequestC* request, LestangPdfTileInfo* out_info,
     char* error, int error_capacity);
+
+// Shared-memory route. request->output_path must be null. PDFium writes
+// directly into output_buffer; capacity may exceed, but never underrun, the
+// validated tile descriptor. The caller retains ownership of the buffer.
+LESTANG_PDF_RENDER_C_EXPORT int LestangPdfRenderTileToBuffer(
+    LestangPdfRenderContext* context, LestangPdfDocument* document,
+    const LestangPdfRenderRequestC* request, void* output_buffer,
+    unsigned long long output_capacity, LestangPdfTileInfo* out_info,
+    char* error, int error_capacity);
 LESTANG_PDF_RENDER_C_EXPORT const char* LestangPdfRenderPortableVersion();
 
 #endif  // LESTANG_NATIVE_COMMON_PDF_RENDER_C_API_H
+

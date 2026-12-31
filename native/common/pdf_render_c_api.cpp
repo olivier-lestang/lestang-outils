@@ -311,18 +311,28 @@ int LestangPdfDocumentGetPageSize(LestangPdfDocument* document,
   }
 }
 
-int LestangPdfRenderTile(LestangPdfRenderContext* context,
-                         LestangPdfDocument* document,
-                         const LestangPdfRenderRequestC* request,
-                         LestangPdfTileInfo* out_info, char* error,
-                         int error_capacity) {
+namespace {
+
+int RenderTileInternal(LestangPdfRenderContext* context,
+                       LestangPdfDocument* document,
+                       const LestangPdfRenderRequestC* request,
+                       void* output_buffer,
+                       unsigned long long output_capacity,
+                       LestangPdfTileInfo* out_info, char* error,
+                       int error_capacity) {
   using lestang::pdf_render::RenderError;
   try {
     if (out_info != nullptr) *out_info = LestangPdfTileInfo{};
+    const bool buffer_output = output_buffer != nullptr;
+    const bool invalid_route =
+        request == nullptr ||
+        (buffer_output
+             ? request->output_path != nullptr || output_capacity == 0
+             : request->output_path == nullptr);
     if (context == nullptr || request == nullptr || out_info == nullptr ||
-        request->output_path == nullptr ||
-        !OwnsDocument(context, document)) {
-      CopyError("invalid portable render request", error, error_capacity);
+        invalid_route || !OwnsDocument(context, document)) {
+      CopyError("invalid portable render request or output route", error,
+                error_capacity);
       return static_cast<int>(RenderError::kInvalidArgument);
     }
 
@@ -334,18 +344,27 @@ int LestangPdfRenderTile(LestangPdfRenderContext* context,
         request->crop_x, request->crop_y, request->crop_width,
         request->crop_height};
     portable.annotations = request->annotations != 0;
+    const std::size_t capacity =
+        output_capacity >=
+                static_cast<unsigned long long>(
+                    std::numeric_limits<std::size_t>::max())
+            ? std::numeric_limits<std::size_t>::max()
+            : static_cast<std::size_t>(output_capacity);
     lestang::pdf_render::RenderResult result;
-    const RenderError rendered =
-        context->core.RenderTile(document->handle, portable, &result);
+    const RenderError rendered = context->core.RenderTile(
+        document->handle, portable, &result,
+        static_cast<unsigned char*>(output_buffer), capacity);
     if (rendered != RenderError::kNone) {
       CopyError(context->core.last_error(), error, error_capacity);
       return static_cast<int>(rendered);
     }
 
-    std::string write_error;
-    if (!WritePackedTile(request->output_path, result, &write_error)) {
-      CopyError(write_error, error, error_capacity);
-      return static_cast<int>(RenderError::kOutputWrite);
+    if (!buffer_output) {
+      std::string write_error;
+      if (!WritePackedTile(request->output_path, result, &write_error)) {
+        CopyError(write_error, error, error_capacity);
+        return static_cast<int>(RenderError::kOutputWrite);
+      }
     }
     *out_info = LestangPdfTileInfo{
         result.descriptor.width, result.descriptor.height,
@@ -361,6 +380,27 @@ int LestangPdfRenderTile(LestangPdfRenderContext* context,
   }
 }
 
+}  // namespace
+
+int LestangPdfRenderTile(LestangPdfRenderContext* context,
+                         LestangPdfDocument* document,
+                         const LestangPdfRenderRequestC* request,
+                         LestangPdfTileInfo* out_info, char* error,
+                         int error_capacity) {
+  return RenderTileInternal(context, document, request, nullptr, 0, out_info,
+                            error, error_capacity);
+}
+
+int LestangPdfRenderTileToBuffer(
+    LestangPdfRenderContext* context, LestangPdfDocument* document,
+    const LestangPdfRenderRequestC* request, void* output_buffer,
+    unsigned long long output_capacity, LestangPdfTileInfo* out_info,
+    char* error, int error_capacity) {
+  return RenderTileInternal(context, document, request, output_buffer,
+                            output_capacity, out_info, error, error_capacity);
+}
+
 const char* LestangPdfRenderPortableVersion() {
   return lestang::pdf_render::kPortablePdfiumVersion;
 }
+
