@@ -41,7 +41,12 @@ C ABI receives the crypt-session closer from the persistent worker, so the
 macOS and Linux core smokes keep no crypt-library link dependency. Page repair
 uses bounded latin1 scanners instead of `std::regex`, preserving the Dart
 whitespace behavior without the GCC 15 standard-library warning. Fixture tests
-trim text whitespace around Base64 sidecars before strict decoding.
+trim text whitespace around Base64 sidecars before strict decoding. The
+encrypted fixture generator requires the trailer's `/Encrypt 12 0 R` reference
+to resolve to object 12. The manifest publishes distinct root and leaf
+fingerprints; the production probe trusts the leaf certificate fingerprint,
+matching the existing signature verification semantics, and reports the crypt
+maps and verdict fields needed to diagnose a refusal without logging secrets.
 
 Persistent encrypted signature reads refuse an encrypted file that contains an
 object stream, even when the raw walk discovers no signature. The current C++
