@@ -532,7 +532,7 @@ bool CryptCheckEmptyPassword(const EncryptScanInfo& e, int* user_ok,
 bool CryptCheckPasswordOf(const EncryptScanInfo& e,
                           const std::string& password, int* user_ok,
                           int* owner_ok, uint8_t* file_key,
-                          size_t* file_key_len) {
+                          size_t* file_key_len, int* core_rc = nullptr) {
   static const unsigned char kPdfPad[32] = {
       0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41, 0x64, 0x00, 0x4E,
       0x56, 0xFF, 0xFA, 0x01, 0x08, 0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68,
@@ -564,6 +564,7 @@ bool CryptCheckPasswordOf(const EncryptScanInfo& e,
       e.u.size(), o_ptr, e.o.size(), ue_ptr, e.ue.size(), oe_ptr,
       e.oe.size(), id_ptr, e.id0.size(), pw, pw_len, user_ok, owner_ok,
       file_key, file_key_len, 32);
+  if (core_rc != nullptr) *core_rc = rc;
   return rc == 0;
 }
 

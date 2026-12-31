@@ -129,6 +129,27 @@ void AddKeyLockedReport(std::string* report, bool locked) {
                      (locked ? "true" : "false"));
 }
 
+void AddOpenCryptDiagnostics(std::string* report,
+                             const EncryptScanInfo& crypt,
+                             std::size_t password_size, int core_rc,
+                             int user_ok, int owner_ok,
+                             std::size_t file_key_size, bool session_open) {
+  // Temporary lot 646 investigation data: sizes and verdicts only, never the
+  // password, key or crypt entries themselves.
+  if (report == nullptr || report->size() < 2 || report->back() != '}') return;
+  report->insert(report->size() - 1,
+                 ",\"openDebug\":{\"u\":" +
+                     std::to_string(crypt.u.size()) + ",\"o\":" +
+                     std::to_string(crypt.o.size()) + ",\"id\":" +
+                     std::to_string(crypt.id0.size()) + ",\"pw\":" +
+                     std::to_string(password_size) + ",\"rc\":" +
+                     std::to_string(core_rc) + ",\"user\":" +
+                     std::to_string(user_ok) + ",\"owner\":" +
+                     std::to_string(owner_ok) + ",\"key\":" +
+                     std::to_string(file_key_size) + ",\"session\":" +
+                     (session_open ? "true" : "false") + "}");
+}
+
 struct ClearBufferGuard {
   uint8_t* data = nullptr;
   std::size_t capacity = 0;
@@ -224,8 +245,9 @@ LestangPdfDocument* OpenNativeDocument(LestangPdfRenderContext* context,
       int owner_ok = 0;
       uint8_t file_key[32] = {};
       std::size_t file_key_size = 0;
+      int crypt_core_rc = -999;
       CryptCheckPasswordOf(crypt, password, &user_ok, &owner_ok, file_key,
-                           &file_key_size);
+                           &file_key_size, &crypt_core_rc);
       if ((user_ok != 0 || owner_ok != 0) && file_key_size != 0) {
         session.handle = pdfc_session_adopt(
             crypt.scheme, crypt.length_bytes, crypt.encrypt_metadata ? 1 : 0,
@@ -235,6 +257,9 @@ LestangPdfDocument* OpenNativeDocument(LestangPdfRenderContext* context,
       const std::string* password_ptr =
           password.empty() ? nullptr : &password;
       CryptReportOfJson(skeleton, crypt, &crypt_report, password_ptr);
+      AddOpenCryptDiagnostics(&crypt_report, crypt, password.size(),
+                              crypt_core_rc, user_ok, owner_ok, file_key_size,
+                              session.handle != 0);
       if (session.handle != 0) {
         AddKeyLockedReport(&crypt_report,
                            pdfc_session_locked(session.handle) == 1);
