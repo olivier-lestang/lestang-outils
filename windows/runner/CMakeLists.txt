@@ -124,12 +124,17 @@ target_include_directories(LestangPdfWorker PRIVATE
 target_compile_definitions(LestangPdfWorker PRIVATE
   "NOMINMAX" "_WIN32_WINNT=0x0A00" "WINVER=0x0A00")
 target_compile_options(LestangPdfWorker PRIVATE /W4 /WX /wd4100 /EHsc)
+include("${CMAKE_SOURCE_DIR}/../cmake/pdf_worker_runtime.cmake")
+lestang_pdf_worker_find_crt(
+  LESTANG_PDF_WORKER_CRT_DEBUG LESTANG_PDF_WORKER_CRT_RELEASE)
 add_dependencies(${BINARY_NAME} LestangPdfWorker)
 add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
     $<TARGET_FILE:LestangPdfWorker> $<TARGET_FILE_DIR:${BINARY_NAME}>
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    $<TARGET_RUNTIME_DLLS:${BINARY_NAME}> $<TARGET_FILE_DIR:${BINARY_NAME}>
+    "$<$<CONFIG:Debug>:${LESTANG_PDF_WORKER_CRT_DEBUG}>"
+    "$<$<NOT:$<CONFIG:Debug>>:${LESTANG_PDF_WORKER_CRT_RELEASE}>"
+    $<TARGET_FILE_DIR:${BINARY_NAME}>
   COMMAND_EXPAND_LISTS VERBATIM)
 
 # lot 527: the vendored libwebp answers the WebP encode and decode of

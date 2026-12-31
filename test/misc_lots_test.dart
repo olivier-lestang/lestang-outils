@@ -795,8 +795,8 @@ void main() {
         expect(native, contains('_wcsnicmp'));
         expect(spawn, contains('CanonicalContainerPathUtf8(exe, &exePath)'));
         expect(spawn, contains('CanonicalContainerPathUtf8(workDir, &workPath)'));
-        expect(native.split('CanonicalContainerPathUtf8(path, &canonical)').length - 1, 3,
-            reason: 'hardenDir, dirAcl and the native probe share the same boundary');
+        expect(native.split('CanonicalContainerPathUtf8(path, &canonical)').length - 1, 4,
+            reason: 'hardenDir, dirAcl, the SDDL evidence and the native probe share the same boundary');
         expect(client, contains("createTemp('lestang-render-')"));
         expect(bundle, contains('Future<String?> containerBundleExe()'));
       });

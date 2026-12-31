@@ -47,3 +47,12 @@ set_target_properties(LestangPdfWorker PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/worker"
   RUNTIME_OUTPUT_DIRECTORY_PROFILE "${CMAKE_BINARY_DIR}/worker"
   RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/worker")
+include("${CMAKE_SOURCE_DIR}/../cmake/pdf_worker_runtime.cmake")
+lestang_pdf_worker_find_crt(
+  LESTANG_PDF_WORKER_CRT_DEBUG LESTANG_PDF_WORKER_CRT_RELEASE)
+add_custom_command(TARGET LestangPdfWorker POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "$<$<CONFIG:Debug>:${LESTANG_PDF_WORKER_CRT_DEBUG}>"
+    "$<$<NOT:$<CONFIG:Debug>>:${LESTANG_PDF_WORKER_CRT_RELEASE}>"
+    $<TARGET_FILE_DIR:LestangPdfWorker>
+  COMMAND_EXPAND_LISTS VERBATIM)

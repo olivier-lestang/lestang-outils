@@ -5854,9 +5854,15 @@ void main() {
     });
 
     test('the mini-bundle carries the matching CRT and publishes PE evidence', () {
-      expect(runner, contains(r'$<TARGET_RUNTIME_DLLS:${BINARY_NAME}>'));
-      expect(
-          standalone, isNot(contains(r'$<TARGET_RUNTIME_DLLS:LestangPdfWorker>')));
+      final runtime =
+          File('windows/cmake/pdf_worker_runtime.cmake').readAsStringSync();
+      expect(runtime, contains('include(InstallRequiredSystemLibraries)'));
+      expect(runtime, contains('CMAKE_INSTALL_DEBUG_LIBRARIES_ONLY TRUE'));
+      expect(runtime, contains('CMAKE_INSTALL_UCRT_LIBRARIES TRUE'));
+      expect(runner, contains('../cmake/pdf_worker_runtime.cmake'));
+      expect(standalone, contains('../cmake/pdf_worker_runtime.cmake'));
+      expect(runner, contains(r'$<$<CONFIG:Debug>:'));
+      expect(standalone, contains(r'$<$<NOT:$<CONFIG:Debug>>:'));
       final probe =
           File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
       for (final library in <String>[
