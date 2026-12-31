@@ -6322,7 +6322,7 @@ void main() {
       expect(probe, contains('await PdfRenderClient.start()'));
       expect(probe, contains('PDF_RENDER_PROBE_TRUSTED_LEAF'));
       expect(probe, contains('trusted: <String>[trustedLeaf]'));
-      expect(probe, contains("'signedCrypt': signedCrypt"));
+      expect(probe, contains("details['signedCrypt'] = signedCrypt"));
       expect(probe, contains('runningFacade._shards.isEmpty'));
       expect(probe, contains("'close': closed"));
       expect(probe, contains("'dispose': disposed"));
