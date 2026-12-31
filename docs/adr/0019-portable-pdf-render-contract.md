@@ -119,3 +119,28 @@ calling the route validated. No equivalent Linux headless probe is claimed.
 Production pixel comparisons and visual A/B captures remain required before
 any claim of visual non-regression.
 
+## Windows AppContainer boot evidence
+
+Run [52907476832](https://github.com/olivier-lestang/lestang-outils/actions/runs/52907476832)
+isolated the headless boot failure before the first Dart line. The assets
+directory opened and `GetFileInformationByHandle` succeeded, but the normal
+`GetFinalPathNameByHandleW` DOS query failed with `ERROR_ACCESS_DENIED`. The
+same handle returned its NT path with `VOLUME_NAME_NT`. Prefixing that path
+with `\\?\GLOBALROOT` allowed the kernel attributes, open, 16-byte read, size,
+file mapping and full read-only view to succeed for all 138,343,288 bytes.
+This ruled out a missing kernel and a refusal of the measured file mapping.
+
+The headless worker now installs a narrow import-table fallback in
+`flutter_windows.dll`. It calls the Windows API normally first. Only a DOS
+query that fails with `ERROR_ACCESS_DENIED` is retried with `VOLUME_NAME_NT`;
+the retry must return a `\Device\...` path before `\\?\GLOBALROOT` is prefixed.
+The runner logs the installed hook count and fallback count. The adapter does
+not change the Job Object, ACLs, capabilities, AppContainer or integrity level,
+and the window path does not install it.
+
+This adapter is wired rather than validated. Run
+[52932999740](https://github.com/olivier-lestang/lestang-outils/actions/runs/52932999740)
+stopped before compiling it because that self-hosted runner had no `nuget.exe`.
+A passing confined Dart report, including all six hashes, the whole-page raw
+refusal, confinement and ordered disposal, is still required before calling the
+Windows route validated.
