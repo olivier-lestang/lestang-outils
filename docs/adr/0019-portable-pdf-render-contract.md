@@ -12,15 +12,20 @@ callers.
 
 Windows raw crops now have a dedicated persistent C++ worker and a versioned
 shared-section lease. The confined native probe has published passing evidence
-for the six goldens, the generation, state, capacity and metadata refusals, and
-the required AppContainer, private desktop, integrity and Job Object limits.
-Run [53007485572](https://github.com/olivier-lestang/lestang-outils/actions/runs/53007485572)
-on `1fc19e4` passed 16/16 jobs. At that revision, its published production
-report was `ok` and proved the same six hashes through the real Dart client,
-strict confinement, sidecar absence, lease release, both raw refusals, close
-and dispose. This is probe-scope validation, not a visual non-regression claim. The dedicated worker
-currently migrates ping, open, raw render and close only. JPEG, search, outline,
-links, docinfo, text and signatures keep their existing explicit routes.
+for seven goldens, including the 18 MB tile, the generation, state, capacity
+and metadata refusals, and the required AppContainer, private desktop,
+integrity and Job Object limits. Run
+[53015086473](https://github.com/olivier-lestang/lestang-outils/actions/runs/53015086473)
+on `f1e29cf` passed 16/16 jobs. Its
+[published evidence](https://github.com/olivier-lestang/lestang-outils/commit/62b164b2870d2ac0eb23d3601c5d1fa0407f8152)
+contains seven native C++ hashes, including `1b62eec7fd2f07c5` for the 18,000,000-byte
+tile. The production report is `ok` with seven exact descriptors, strict
+confinement, sidecar absence, lease release, raw refusals, close, dispose and
+cleanup. PE headers identify an x64 Windows CUI worker whose imports are
+limited to KERNEL32 and the CRT, with no Dart, Flutter or ICU dependency. This
+is probe-scope validation, not a visual non-regression claim. The dedicated
+worker currently migrates ping, open, raw render and close only. JPEG, search,
+outline, links, docinfo, text and signatures keep their existing explicit routes.
 
 The shared transport removes the raw sidecar, its file read and the intermediate
 Dart byte buffer. It is not zero-copy end to end:
@@ -132,11 +137,11 @@ early refusal, while Dart refuses an invalid page before allocating a section.
 The production probe requires `ok`, `confined`, `sidecarFree`,
 `leasesReleased`, `wholePageRawRefused`, `invalidPageRefused`, `close`,
 `dispose` and seven cases with exact dimensions, strides and byte counts. Run
-`53007485572` satisfied the earlier six-case requirements. The additional
-large-tile case and this split of hashing responsibilities require a fresh
-passing run before they are cited as evidence. No equivalent Linux headless
-probe is claimed. Production pixel comparisons and visual A/B captures remain
-required before any claim of visual non-regression.
+`53007485572` satisfied the earlier six-case requirements. Run `53015086473`
+then satisfied the seven-case requirements with native-only pixel hashing and
+the additional large-tile case. No equivalent Linux headless probe is claimed.
+Production pixel comparisons and visual A/B captures remain required before
+any claim of visual non-regression.
 
 ## Windows dedicated-worker evidence
 
@@ -167,6 +172,17 @@ production entry and passed run
 Finally, `1fc19e4` enabled the production workflow step. Run `53007485572` and
 its [published evidence](https://github.com/olivier-lestang/lestang-outils/commit/081456c6222cd888095872c7cb527505e338a4d7)
 contain the passing production JSON, stdout, stderr and debug log.
+
+The large-tile revision failed run
+[53013298314](https://github.com/olivier-lestang/lestang-outils/actions/runs/53013298314)
+when MSVC refused a local `pixels` variable that shadowed the `ReadReady`
+parameter. `0c4dda3` renamed the local pixel count, moved all pixel hashing
+back to the native probe and added compile-time 64-bit pointer and size guards.
+`f1e29cf` removed the redundant Dart hash file. Run `53015086473` and its
+[published evidence](https://github.com/olivier-lestang/lestang-outils/commit/62b164b2870d2ac0eb23d3601c5d1fa0407f8152)
+then contained seven matching native hashes, seven production descriptors,
+strict confinement, sidecar absence, lease release, ordered disposal and the
+x64 PE/import reports.
 
 ## Windows AppContainer boot evidence
 
