@@ -1,4 +1,3 @@
-successfully downloaded text file (SHA: 7bbedbc34b30f155923b7652b351240c3ce4dc79)
 cmake_minimum_required(VERSION 3.14)
 project(runner LANGUAGES C CXX)
 
