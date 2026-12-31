@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: 0b19891bd6749ec23a735f64a3addac77c982554)/* Lot 580: the CI contracts of the lots walk one file. Every
+/* Lot 580: the CI contracts of the lots walk one file. Every
    original suite keeps its header, its lot group and its pins
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private

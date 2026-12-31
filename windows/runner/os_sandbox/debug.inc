@@ -1,4 +1,4 @@
-successfully downloaded text file (SHA: b43e989d345928ed875bfcf1d2394a533e19c46c)// Fragment of windows/runner/os_sandbox.cpp: ordered loader diagnostics.
+// Fragment of windows/runner/os_sandbox.cpp: ordered loader diagnostics.
 // Included inside the anonymous namespace after core.inc. This is temporary
 // lot 645 evidence; it changes no token, capability, ACL or Job limit.
 // Only the thread that attaches to a process can wait for and continue its
