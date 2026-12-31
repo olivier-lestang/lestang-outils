@@ -6397,8 +6397,11 @@ void main() {
       expect(open, contains('return key_unlocked ? "broken" : "password";'));
       expect(open, contains('pdfc_session_decrypt_pdf_ex'));
       expect(open, contains('context->core.OpenDocumentMemory'));
-      expect(open, contains('AddOpenCryptDiagnostics'));
-      expect(open, contains('crypt_core_rc'));
+      expect(open, contains('PersistentOpenPasswordBytes'));
+      expect(open, contains('RunOpenNativeDocumentSelfTest'));
+      expect(open, contains('kPersistentOpenPasswordPad[i - length]'));
+      expect(worker, contains('RunOpenNativeDocumentSelfTest()'));
+      expect(open, isNot(contains('openDebug')));
       expect(open, isNot(contains('pdfc_session_decrypt_file')));
     });
 

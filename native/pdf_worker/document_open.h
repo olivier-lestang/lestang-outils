@@ -16,6 +16,9 @@ LestangPdfDocument* OpenNativeDocument(LestangPdfRenderContext* context,
                                        std::string* error,
                                        std::string* refusal_reason);
 
+// Pins the persistent route's revision password bytes without logging them.
+int RunOpenNativeDocumentSelfTest();
+
 }  // namespace lestang::pdf_worker
 
 #endif  // LESTANG_NATIVE_PDF_WORKER_DOCUMENT_OPEN_H

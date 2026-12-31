@@ -903,6 +903,8 @@ int RunPersistentPdfWorkerSelfTest() {
   Expect(RunPdfJpegEncoderSelfTest() == 0, "native JPEG encoder", &failures);
   Expect(page_repair::RunSelfTest() == 0, "native page type repair",
          &failures);
+  Expect(RunOpenNativeDocumentSelfTest() == 0,
+         "native persistent open password bytes", &failures);
   Expect(IsToken("0123456789abcdef0123456789abcdef"),
          "session token accepted", &failures);
   Expect(!IsToken("../0123456789abcdef0123456789abc"),

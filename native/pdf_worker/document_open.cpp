@@ -129,26 +129,36 @@ void AddKeyLockedReport(std::string* report, bool locked) {
                      (locked ? "true" : "false"));
 }
 
-void AddOpenCryptDiagnostics(std::string* report,
-                             const EncryptScanInfo& crypt,
-                             std::size_t password_size, int core_rc,
-                             int user_ok, int owner_ok,
-                             std::size_t file_key_size, bool session_open) {
-  // Temporary lot 646 investigation data: sizes and verdicts only, never the
-  // password, key or crypt entries themselves.
-  if (report == nullptr || report->size() < 2 || report->back() != '}') return;
-  report->insert(report->size() - 1,
-                 ",\"openDebug\":{\"u\":" +
-                     std::to_string(crypt.u.size()) + ",\"o\":" +
-                     std::to_string(crypt.o.size()) + ",\"id\":" +
-                     std::to_string(crypt.id0.size()) + ",\"pw\":" +
-                     std::to_string(password_size) + ",\"rc\":" +
-                     std::to_string(core_rc) + ",\"user\":" +
-                     std::to_string(user_ok) + ",\"owner\":" +
-                     std::to_string(owner_ok) + ",\"key\":" +
-                     std::to_string(file_key_size) + ",\"session\":" +
-                     (session_open ? "true" : "false") + "}");
+const unsigned char kPersistentOpenPasswordPad[32] = {
+    0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41,
+    0x64, 0x00, 0x4E, 0x56, 0xFF, 0xFA, 0x01, 0x08,
+    0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80,
+    0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A};
+
+std::string PersistentOpenPasswordBytes(const EncryptScanInfo& crypt,
+                                        const std::string& password) {
+  if (crypt.r >= 5) return password.substr(0, 127);
+  // The shared report fragment keeps its one-shot Apple behavior. This
+  // persistent Windows route hands it a complete revision-encoded buffer:
+  // its 32-byte R2-R4 input is then copied verbatim by the core. The padding
+  // starts at pad[0] after the password, never at pad[password.size()].
+  std::string encoded(32, '\0');
+  const std::size_t length = std::min<std::size_t>(password.size(), 32);
+  for (std::size_t i = 0; i < encoded.size(); ++i) {
+    encoded[i] = static_cast<char>(i < length
+                                       ? static_cast<unsigned char>(password[i])
+                                       : kPersistentOpenPasswordPad[i - length]);
+  }
+  return encoded;
 }
+
+struct SecretStringGuard {
+  explicit SecretStringGuard(std::string* value) : text(value) {}
+  ~SecretStringGuard() {
+    if (text != nullptr) LestangPdfRenderContext::VolatileZero(*text);
+  }
+  std::string* text;
+};
 
 struct ClearBufferGuard {
   uint8_t* data = nullptr;
@@ -210,6 +220,8 @@ LestangPdfDocument* OpenNativeDocument(LestangPdfRenderContext* context,
   if (refusal_reason != nullptr) refusal_reason->clear();
   SessionGuard session;
   DocumentGuard document(context);
+  std::string crypt_password;
+  SecretStringGuard crypt_password_guard(&crypt_password);
   const auto refuse = [&](const std::string& message,
                           const std::string& reason) {
     if (error != nullptr) *error = message;
@@ -241,13 +253,13 @@ LestangPdfDocument* OpenNativeDocument(LestangPdfRenderContext* context,
         ParseEncryptOf(skeleton, std::vector<unsigned char>(), &crypt);
     std::string crypt_report;
     if (has_crypt) {
+      crypt_password = PersistentOpenPasswordBytes(crypt, password);
       int user_ok = 0;
       int owner_ok = 0;
       uint8_t file_key[32] = {};
       std::size_t file_key_size = 0;
-      int crypt_core_rc = -999;
-      CryptCheckPasswordOf(crypt, password, &user_ok, &owner_ok, file_key,
-                           &file_key_size, &crypt_core_rc);
+      CryptCheckPasswordOf(crypt, crypt_password, &user_ok, &owner_ok,
+                           file_key, &file_key_size);
       if ((user_ok != 0 || owner_ok != 0) && file_key_size != 0) {
         session.handle = pdfc_session_adopt(
             crypt.scheme, crypt.length_bytes, crypt.encrypt_metadata ? 1 : 0,
@@ -255,11 +267,8 @@ LestangPdfDocument* OpenNativeDocument(LestangPdfRenderContext* context,
       }
       WipeKey(file_key, sizeof file_key);
       const std::string* password_ptr =
-          password.empty() ? nullptr : &password;
+          password.empty() ? nullptr : &crypt_password;
       CryptReportOfJson(skeleton, crypt, &crypt_report, password_ptr);
-      AddOpenCryptDiagnostics(&crypt_report, crypt, password.size(),
-                              crypt_core_rc, user_ok, owner_ok, file_key_size,
-                              session.handle != 0);
       if (session.handle != 0) {
         AddKeyLockedReport(&crypt_report,
                            pdfc_session_locked(session.handle) == 1);
@@ -323,6 +332,30 @@ LestangPdfDocument* OpenNativeDocument(LestangPdfRenderContext* context,
   } catch (...) {
     return refuse("unknown native document open failure", "broken");
   }
+}
+
+int RunOpenNativeDocumentSelfTest() {
+  EncryptScanInfo crypt{};
+  crypt.r = 2;
+  std::string encoded = PersistentOpenPasswordBytes(crypt, "user123");
+  SecretStringGuard encoded_guard(&encoded);
+  bool ok = encoded.size() == 32 && encoded.compare(0, 7, "user123") == 0 &&
+            static_cast<unsigned char>(encoded[7]) == 0x28 &&
+            static_cast<unsigned char>(encoded[8]) == 0xBF &&
+            static_cast<unsigned char>(encoded[31]) == 0x2F;
+
+  const std::string full_width(32, 'x');
+  std::string full_encoded = PersistentOpenPasswordBytes(crypt, full_width);
+  SecretStringGuard full_guard(&full_encoded);
+  ok = ok && full_encoded == full_width;
+
+  crypt.r = 6;
+  const std::string long_password(128, 'y');
+  std::string raw_encoded = PersistentOpenPasswordBytes(crypt, long_password);
+  SecretStringGuard raw_guard(&raw_encoded);
+  ok = ok && raw_encoded.size() == 127 &&
+       raw_encoded == std::string(127, 'y');
+  return ok ? 0 : 1;
 }
 
 }  // namespace lestang::pdf_worker
