@@ -40,6 +40,8 @@ import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
     show WindowFadeIn, canSpawnDetachedProcess, ensureEditorLauncherBundle,
         spawnEditorWindow, spawnToolsWindow;
 import 'package:lestang_outils/render_worker/pdf_worker_main.dart';
+import 'package:lestang_outils/render_worker/pdf_render_probe.dart'
+    show portablePdfRenderProbeWanted, runPortablePdfRenderProbe;
 import 'package:lestang_outils/core/os_sandbox/image_worker_main.dart'
     show runImageWorker;
 import 'package:lestang_outils/core/os_sandbox/image_worker_protocol.dart'
@@ -148,6 +150,13 @@ Future<void> main(List<String> args) async {
 
   if (args.contains('--pdf-worker')) {
     await runPdfWorker(args);
+    return;
+  }
+
+  /* Lot 645: the confined portable-render evidence is also a boot-time
+     diagnostic. It starts the real client and never opens the app window. */
+  if (portablePdfRenderProbeWanted(args)) {
+    await runPortablePdfRenderProbe();
     return;
   }
 

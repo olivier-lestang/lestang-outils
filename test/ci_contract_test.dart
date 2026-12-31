@@ -8,6 +8,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lestang_outils/render_worker/pdf_render_probe.dart';
 
 String _renderClientSource() => [
       'pdf_render_client.dart',
@@ -5459,6 +5460,115 @@ void main() {
       expect(ci, contains('ci-log-linux-build'));
       expect(ci, contains('ci-log-windows-build'));
       expect(ci, contains('pdf-render-bundle.txt'));
+    });
+
+    test('the confined Dart worker probe is wired without a fallback', () {
+      final probe = File('lib/render_worker/pdf_render_probe.dart')
+          .readAsStringSync();
+      final main = File('lib/main.dart').readAsStringSync();
+      final windowsMain =
+          File('windows/runner/main.cpp').readAsStringSync();
+      expect(probe, contains('PdfRenderClient.start()'));
+      expect(probe, contains('checkSpawnedConfined(pid)'));
+      expect(probe, contains("response['appContainer'] == true"));
+      expect(probe, contains('integrity <= 0x1000'));
+      expect(probe, contains('render.renderRaw('));
+      expect(probe, contains('wholePageRawRefused'));
+      expect(probe, contains('await started.dispose()'));
+      expect(probe, contains('BigInt.parse'));
+      expect(main, contains('portablePdfRenderProbeWanted(args)'));
+      expect(main, contains('await runPortablePdfRenderProbe()'));
+      expect(windowsMain, contains('arg == "--portable-pdf-render-probe"'));
+      expect(ci, contains('Prove the confined Dart portable render route'));
+      expect(ci, contains('--portable-pdf-render-probe'));
+      expect(ci, contains('PDF_RENDER_PROBE_DOC'));
+      expect(ci, contains('PDF_RENDER_PROBE_OUT'));
+      expect(ci, contains('pdf-render-worker-probe.json'));
+      expect(ci, contains('pdf-render-worker-probe.log'));
+      expect(ci, contains('pdf-render-worker-probe.err'));
+      expect(ci, contains('ConvertFrom-Json'));
+      for (final golden in <String>[
+        '7e351d79983043c5',
+        '06c0b7a4a3ab09c5',
+        '5f02340c7f572bc5',
+        'f5dd166d604db7c5',
+        '4ee71b2c9a1b7b6d',
+        '36c26e3e1426b76c',
+      ]) {
+        expect(probe, contains(golden));
+      }
+    });
+
+    test('the probe FNV-1a vectors match the native renderer contract', () {
+      expect(portableRenderFnv1aHex(<int>[]), 'cbf29ce484222325');
+      expect(portableRenderFnv1aHex(<int>[0x61]), 'af63dc4c8601ec8c');
+      expect(
+        portableRenderFnv1aHex(
+            <int>[0x66, 0x6f, 0x6f, 0x62, 0x61, 0x72]),
+        '85944171f73967e8',
+      );
+      expect(
+        portableRenderFnv1aHex(<int>[0, 1, 2, 3, 0xff]),
+        '3379bcd0c530506a',
+      );
+    });
+
+    test('the probe requires a live confined front worker', () {
+      expect(
+        portableRenderConfinementOk(<String, dynamic>{
+          'alive': true,
+          'inJob': true,
+          'appContainer': true,
+          'integrity': 0x4000,
+        }),
+        isTrue,
+      );
+      expect(
+        portableRenderConfinementOk(<String, dynamic>{
+          'alive': true,
+          'inJob': true,
+          'appContainer': false,
+          'integrity': 0x1000,
+        }),
+        isTrue,
+      );
+      expect(
+        portableRenderConfinementOk(<String, dynamic>{
+          'alive': true,
+          'inJob': true,
+          'appContainer': false,
+          'integrity': 0x4000,
+        }),
+        isFalse,
+      );
+      expect(
+        portableRenderConfinementOk(<String, dynamic>{
+          'alive': true,
+          'inJob': false,
+          'appContainer': true,
+          'integrity': 0x1000,
+        }),
+        isFalse,
+      );
+      expect(
+        portableRenderConfinementOk(<String, dynamic>{
+          'alive': false,
+          'inJob': true,
+          'appContainer': true,
+          'integrity': 0x1000,
+        }),
+        isFalse,
+      );
+      expect(
+        portableRenderConfinementOk(<String, dynamic>{
+          'alive': true,
+          'inJob': true,
+          'appContainer': false,
+          'integrity': null,
+        }),
+        isFalse,
+      );
+      expect(portableRenderConfinementOk(null), isFalse);
     });
 
     test('all three pinned archives and the CI steps are present', () {

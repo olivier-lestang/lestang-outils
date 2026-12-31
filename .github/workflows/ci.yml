@@ -3692,6 +3692,38 @@ jobs:
           }
           type $log
         timeout-minutes: 10
+      - name: Prove the confined Dart portable render route
+        shell: powershell
+        env:
+          PDF_RENDER_PROBE_DOC: ${{ github.workspace }}\test\corpus\pdf-render-quadrants.pdf
+          PDF_RENDER_PROBE_OUT: ${{ github.workspace }}\pdf-render-worker-probe.json
+        run: |
+          $root = (Get-Location).Path
+          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          $report = Join-Path $root 'pdf-render-worker-probe.json'
+          $log = Join-Path $root 'pdf-render-worker-probe.log'
+          $err = Join-Path $root 'pdf-render-worker-probe.err'
+          $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
+          Remove-Item -Force $report, $log, $err, $debugLog -ErrorAction SilentlyContinue
+          $process = Start-Process -FilePath $exe -WorkingDirectory $root `
+            -ArgumentList '--portable-pdf-render-probe' `
+            -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
+          $passed = $false
+          if (Test-Path $report) {
+            type $report
+            try {
+              $passed = ((Get-Content -Raw $report | ConvertFrom-Json).ok -eq $true)
+            } catch {
+              $passed = $false
+            }
+          }
+          if (Test-Path $log) { type $log }
+          if (Test-Path $err) { type $err }
+          if ($process.ExitCode -ne 0 -or $passed -ne $true) {
+            if (Test-Path $debugLog) { Get-Content $debugLog -Tail 120 }
+            exit 1
+          }
+        timeout-minutes: 10
       - name: Choose the Windows worker build path
         # lot 568: use CMake when available and the MSVC developer
         # environment directly otherwise; runner routing is unchanged.
@@ -3775,6 +3807,9 @@ jobs:
           }
           if (Test-Path pdf-render-bundle.txt) {
             Copy-Item pdf-render-bundle.txt (Join-Path $d "pdf-render-bundle.txt")
+          }
+          foreach ($name in @('pdf-render-worker-probe.json', 'pdf-render-worker-probe.log', 'pdf-render-worker-probe.err')) {
+            if (Test-Path $name) { Copy-Item $name (Join-Path $d $name) }
           }
           Set-Location $d
           git init -q .

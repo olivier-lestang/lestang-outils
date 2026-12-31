@@ -203,7 +203,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
      frame, the headless branch answers before any window, any view
      and any console attach.
      lot 215: the confined network worker and the boot check of the
-     default reader walk the same branch. The stock window path
+     default reader walk the same branch. Lot 645: the parent of the
+     confined portable-render probe stays headless too. The stock window path
      built EVERY child without a window of its own: a hidden
      FlutterWindow, its view controller and a D3D surface born
      inside the sandbox for the net worker, a hidden window held
@@ -213,7 +214,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
      the pump of ProcessMessages feeds it */
   for (const auto& arg : command_line_arguments) {
     if (arg == "--pdf-worker" || arg == "--net-worker" ||
-        arg == "--pdf-default-check") {
+        arg == "--pdf-default-check" ||
+        arg == "--portable-pdf-render-probe") {
       const int code = RunHeadlessWorker(command_line_arguments);
       ::CoUninitialize();
       return code;
