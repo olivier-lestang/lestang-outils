@@ -427,7 +427,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
   for (const auto& arg : command_line_arguments) {
     if (arg == "--pdf-worker" || arg == "--net-worker" ||
-        arg == "--pdf-default-check") {
+        arg == "--pdf-default-check" ||
+        arg == "--portable-pdf-production-probe") {
       const int code = RunHeadlessWorker(command_line_arguments);
       ::CoUninitialize();
       return code;
