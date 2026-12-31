@@ -19,13 +19,18 @@
 
 namespace {
 
-#if defined(__GNUC__)
+#if defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4505)
+#elif defined(__GNUC__)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
 #endif
 #include "../worker/main/docinfo.inc"
 #include "../worker/main/crypt_parser.inc"
-#if defined(__GNUC__)
+#if defined(_MSC_VER)
+#pragma warning(pop)
+#elif defined(__GNUC__)
 #pragma GCC diagnostic pop
 #endif
 
@@ -204,7 +209,7 @@ LestangPdfDocument* OpenNativeDocument(LestangPdfRenderContext* context,
     EncryptScanInfo crypt{};
     const bool has_crypt =
         ParseEncryptOf(skeleton, std::vector<unsigned char>(), &crypt);
-    std::string crypt_report = "null";
+    std::string crypt_report;
     if (has_crypt) {
       int user_ok = 0;
       int owner_ok = 0;
@@ -225,6 +230,8 @@ LestangPdfDocument* OpenNativeDocument(LestangPdfRenderContext* context,
         AddKeyLockedReport(&crypt_report,
                            pdfc_session_locked(session.handle) == 1);
       }
+    } else {
+      crypt_report = "null";
     }
 
     document.document = new LestangPdfDocument();

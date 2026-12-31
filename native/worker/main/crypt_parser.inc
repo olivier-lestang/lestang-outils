@@ -748,7 +748,7 @@ std::string DocInfoJsonBody(const std::string& raw, int page_count,
   body += std::to_string(page_count);
   body += ",\"crypt\":";
   if (stored_report != nullptr) {
-    body += *stored_report;
+    body += stored_report->empty() ? "null" : *stored_report;
   } else if (has_crypt) {
     CryptReportOfJson(raw, crypt_scan, &body, report_password);
   } else {

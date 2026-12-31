@@ -507,7 +507,14 @@ class PersistentWorker {
       }
       documents_.erase(previous);
     }
-    documents_[path] = opened;
+    try {
+      documents_[path] = opened;
+    } catch (...) {
+      // OpenNativeDocument already registered the handle with the context.
+      // Close that exact handle if the worker map cannot take its ownership.
+      LestangPdfDocumentClose(opened, native_error, kErrorCapacity);
+      throw;
+    }
     return "{\"ok\":true,\"doc\":{\"path\":" +
            protocol::JsonString(path) + "," + body + "}}";
   }

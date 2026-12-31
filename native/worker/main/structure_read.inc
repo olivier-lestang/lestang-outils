@@ -652,6 +652,18 @@ int ReadPdfStructureDocument(
                           open_params.password.empty()
                               ? nullptr
                               : &open_params.password);
+        // Keep the one-shot Apple answer byte-for-byte compatible. The
+        // persistent open uses its stored report and never appends a twin.
+        if (pages_crypt_json.size() >= 2 &&
+            pages_crypt_json.front() == '{' &&
+            pages_crypt_json.back() == '}') {
+          pages_crypt_json.insert(
+              pages_crypt_json.size() - 1,
+              std::string(",\"signed\":") +
+                  (pages_skeleton.find("/ByteRange") != std::string::npos
+                       ? "true"
+                       : "false"));
+        }
         json += pages_crypt_json;
       } else {
         json += "null";
