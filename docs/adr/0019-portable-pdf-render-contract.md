@@ -3,12 +3,14 @@
 ## Status
 
 Accepted for the lot 645 implementation. The portable contract smoke, the
-native macOS BGRA crop route and the chromium/8244 package alignment are
-already present. The core lot adds the shared C++ renderer, its thin library
+chromium/8244 package alignment, the shared C++ renderer, its thin library
 adapters, a caching C ABI and the same real PDFium quadrant smoke on Linux,
-Windows and macOS. CI must execute that smoke before any parity claim.
-Windows and Linux production migration and visual A/B captures remain
-pending until their own commits and checks land.
+Windows and macOS are present. The macOS production raw crop now dispatches
+to `PdfiumCore`; its former duplicate crop geometry and matrix code are
+removed. The whole-page BMP route remains unchanged for JPEG, vignette and
+OCR callers. CI must execute the smoke before any parity claim. Windows and
+Linux production migration and visual A/B captures remain pending until
+their own commits and checks land.
 
 ## Context
 
@@ -64,8 +66,12 @@ scale and crops, absent pages, invalid scales, budget refusals and output
 failures. It prints full-buffer FNV-1a hashes for comparison across the three
 OS jobs. A common golden hash will be pinned only after the actual logs agree.
 
-The production routes are not changed by this lot. Whole-page BMP output
-remains only for the established JPEG, vignette and OCR routes. Windows and
-Linux still use their existing renderers until their runner exports, sandbox
-packaging and production parity are proven. Pixel equality tests and visual
-A/B captures remain required before any claim of visual non-regression.
+The macOS raw-crop production route now uses the portable core and writes
+the same packed BGRA sidecar as before. Whole-page BMP output remains only
+for the established JPEG, vignette and OCR routes. Windows and Linux still
+use their existing renderers until their runner exports, sandbox packaging
+and production parity are proven. The CI jobs publish their real PDFium
+hash logs on their `ci-log` branches so a later lot can pin a common golden
+only after the logs agree. Pixel equality tests and visual A/B captures
+remain required before any claim of visual non-regression.
+

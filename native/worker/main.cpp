@@ -7,6 +7,7 @@
 
 #include "../common/worker_measurement.h"
 #include "../common/pdf_render_contract.h"
+#include "../common/pdf_render_core.h"
 
 #include <cerrno>
 #include <cstring>
@@ -65,3 +66,4 @@ int main(int argc, char** argv) {
 #include "main/self_test.inc"
 #include "main/dispatch.inc"
 }
+

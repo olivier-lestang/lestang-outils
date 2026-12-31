@@ -5147,6 +5147,10 @@ void main() {
     final core = File('native/worker/main/core.inc').readAsStringSync();
     final apple = File('native/worker/main/render_apple.inc')
         .readAsStringSync();
+    final portableCore = File('native/common/pdf_render_core.h')
+        .readAsStringSync();
+    final portableContract = File('native/common/pdf_render_contract.h')
+        .readAsStringSync();
     final selfTest = File('native/worker/main/self_test.inc')
         .readAsStringSync();
     final appDelegate = File('macos/Runner/AppDelegate.swift')
@@ -5180,8 +5184,9 @@ void main() {
       expect(channel, contains('scale requires a crop'));
       expect(service, contains('scale requires a crop.'));
       expect(core, contains('if (parsed.has_scale && !parsed.has_crop) return false;'));
-      expect(apple, contains('FPDF_RenderPageBitmapWithMatrix'));
-      expect(apple, contains('static_cast<float>(-start_x)'));
+      expect(apple, contains('core.RenderTile(document, request, &result)'));
+      expect(portableCore, contains('FPDF_RenderPageBitmapWithMatrix'));
+      expect(portableContract, contains('static_cast<float>(-crop.x)'));
       expect(selfTest, contains('params_scale_ok'));
       expect(selfTest, contains('params_scale_refused'));
       expect(appDelegate, contains('scale: 0'));
@@ -5201,6 +5206,7 @@ void main() {
   group('Lot 645 CI pins the portable native BGRA tile', () {
     final contract = File('native/common/pdf_render_contract.h')
         .readAsStringSync();
+    final core = File('native/common/pdf_render_core.h').readAsStringSync();
     final apple = File('native/worker/main/render_apple.inc')
         .readAsStringSync();
     final client = _renderClientSource();
@@ -5242,11 +5248,13 @@ void main() {
       expect(contract, contains('constexpr int kBytesPerPixel = 4;'));
       expect(contract, contains('constexpr int kPdfiumBitmapBgra = 4;'));
       expect(contract, contains('CopyBgraToPackedTopDown'));
-      expect(apple, contains('FPDFBitmap_CreateEx'));
+      expect(core, contains('FPDFBitmap_CreateEx'));
+      expect(core, contains('buffer != result->pixels.data()'));
+      expect(core, contains('ValidateTileBuffer'));
+      expect(apple, contains('core.RenderTile(document, request, &result)'));
       expect(apple, contains('WriteBgraSidecar'));
       expect(apple, contains(r'\"format\":\"bgra8888\"'));
       expect(apple, contains(r'\"orientation\":\"top-down\"'));
-      expect(apple, contains('buffer == bgra_pixels.data()'));
     });
 
     test('the service and channel refuse and relay every mismatch', () {
@@ -5293,6 +5301,13 @@ void main() {
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
     test('one C++ core owns geometry, rotation and direct BGRA rendering', () {
+      final worker = _workerMainSource();
+      expect(File('native/worker/main.cpp').readAsStringSync(),
+          contains('../common/pdf_render_core.h'));
+      expect(worker, contains('int RenderPdfCropPortable('));
+      expect(worker, contains('return RenderPdfCropPortable('));
+      expect(worker, contains('core.RenderTile(document, request, &result)'));
+      expect(worker, contains('WriteBgraSidecar(output_path, result.descriptor)'));
       expect(core, contains('class PdfiumCore'));
       expect(core, contains('MakeRenderMatrix'));
       expect(core, contains('DisplayPageSize'));
@@ -5349,7 +5364,14 @@ void main() {
       expect(ci, contains('test_pdf_render_core.sh Darwin'));
       expect(ci, contains('test_pdf_render_core.ps1'));
       expect(ci, contains('pdf_render_c_api.cpp'));
+      expect(ci, contains('cp pdf-render-core.txt "\$d/pdf-render-core.txt"'));
+      expect(ci,
+          contains('cp pdf-render-core-msvc.txt "\$d/pdf-render-core-msvc.txt"'));
+      expect(ci,
+          contains('cp pdf-render-core-clang.txt "\$d/pdf-render-core-clang.txt"'));
+      expect(ci, contains('Publish the portable PDF parity smoke'));
     });
   });
 
 }
+

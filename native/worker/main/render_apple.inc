@@ -291,18 +291,157 @@ bool WriteBgraSidecar(
   return ok;
 }
 
-// Lot 596: the render core shared by the lot 594 CLI probe and the
-// activated production role handler. The probe exit codes stay the ones
-// the lot 594 script already pins; the outcome carries the honest error
-// codes of each refusal for the production job result. The per-user
-// process rlimit of POSIX stays out of this path. Lot 597 adds the
-// validated render parameters of the channel route: the requested page
-// and DPI keep the lot 596 defaults when the params stay empty, and the
-// 1600 pixel cap of the bitmap stays.
+// Lot 645: the visible-area crop uses the portable C++ renderer on macOS.
+// The established whole-page BMP route below remains separate for JPEG,
+// vignette and OCR callers. No pixel conversion or resampling lives here.
+std::string PortableCropErrorName(lestang::pdf_render::RenderError error) {
+  using lestang::pdf_render::RenderError;
+  if (error == RenderError::kTileBudget ||
+      error == RenderError::kTransportBudget) {
+    return "crop_budget";
+  }
+  return lestang::pdf_render::RenderErrorName(error);
+}
+
+int RenderPdfCropPortable(const std::string& input_path,
+                          const std::string& output_path,
+                          const RenderJobParams& render_params,
+                          JobResult* outcome) {
+  using lestang::pdf_render::RenderError;
+
+  lestang::pdf_render::PdfiumCore core;
+  std::string error;
+  const std::string library_path = PdfiumLibraryPath();
+  if (!core.Open(library_path, &error)) {
+    WriteRenderEvent("{\"event\":\"pdfium_dlopen\",\"ok\":false,"
+                     "\"error\":\"library_unavailable\",\"detail\":\"" +
+                     EscapeProbeJson(error) + "\"}\n");
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "pdfium_unavailable", error};
+    }
+    return 3;
+  }
+  WriteRenderEvent("{\"event\":\"pdfium_dlopen\",\"ok\":true,\"library\":\"" +
+                   EscapeProbeJson(library_path) + "\"}\n");
+
+  void* document = nullptr;
+  const RenderError opened =
+      core.OpenDocument(input_path, render_params.password, &document);
+  if (opened != RenderError::kNone) {
+    const bool password = opened == RenderError::kPasswordRefused;
+    WriteRenderEvent("{\"event\":\"pdfium_load\",\"ok\":false,\"error\":\"" +
+                     PortableCropErrorName(opened) + "\",\"detail\":\"" +
+                     EscapeProbeJson(core.last_error()) + "\"}\n");
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           password ? "password_refused" : "render_failed",
+                           core.last_error()};
+    }
+    return 4;
+  }
+  struct DocumentGuard {
+    lestang::pdf_render::PdfiumCore& core;
+    void* document;
+    ~DocumentGuard() { core.CloseDocument(document); }
+  } document_guard{core, document};
+
+  lestang::pdf_render::RenderRequest request;
+  request.page_index = render_params.page - 1;
+  request.scale = render_params.has_scale
+      ? render_params.scale
+      : render_params.dpi / 72.0;
+  request.rotation_quarter_turns = 0;
+  request.crop = lestang::pdf_render::CropRectPoints{
+      render_params.crop[0], render_params.crop[1],
+      render_params.crop[2], render_params.crop[3]};
+  request.annotations = render_params.annotations;
+  lestang::pdf_render::RenderResult result;
+  const RenderError rendered = core.RenderTile(document, request, &result);
+  if (rendered != RenderError::kNone) {
+    WriteRenderEvent("{\"event\":\"pdfium_render\",\"ok\":false,\"error\":\"" +
+                     PortableCropErrorName(rendered) +
+                     "\",\"detail\":\"" +
+                     EscapeProbeJson(core.last_error()) + "\"}\n");
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "render_failed", core.last_error()};
+    }
+    return rendered == RenderError::kBitmapCreate ||
+                   rendered == RenderError::kBitmapLayout
+               ? 5
+               : 4;
+  }
+
+  long long non_white = 0;
+  for (std::size_t offset = 0; offset < result.pixels.size(); offset += 4) {
+    if (result.pixels[offset] < 250 || result.pixels[offset + 1] < 250 ||
+        result.pixels[offset + 2] < 250) {
+      ++non_white;
+    }
+  }
+  bool write_ok = false;
+  FILE* output = std::fopen(output_path.c_str(), "wb");
+  if (output != nullptr) {
+    write_ok = std::fwrite(result.pixels.data(), 1, result.pixels.size(),
+                           output) == result.pixels.size();
+    if (std::fclose(output) != 0) write_ok = false;
+  }
+  if (write_ok) {
+    write_ok = WriteBgraSidecar(output_path, result.descriptor);
+  }
+  if (!write_ok) {
+    std::remove(output_path.c_str());
+    std::remove((output_path + ".json").c_str());
+    WriteRenderEvent("{\"event\":\"pdfium_output_written\",\"ok\":false,"
+                     "\"error\":\"output_write_failed\"}\n");
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "render_failed",
+                           "the portable BGRA tile cannot be written"};
+    }
+    return 5;
+  }
+
+  char line[512];
+  int written = std::snprintf(
+      line, sizeof(line),
+      "{\"event\":\"pdfium_render\",\"ok\":true,\"width_px\":%d,"
+      "\"height_px\":%d,\"non_white_pixels\":%lld,\"core\":\"portable\"}\n",
+      result.descriptor.width, result.descriptor.height, non_white);
+  WriteRenderEvent(std::string(line, static_cast<std::size_t>(written)));
+  WriteRenderEvent(
+      "{\"event\":\"pdfium_output_written\",\"ok\":true,\"bytes\":" +
+      std::to_string(static_cast<unsigned long long>(result.descriptor.bytes)) +
+      ",\"path\":\"" + EscapeProbeJson(output_path) + "\"}\n");
+  if (outcome != nullptr) {
+    char message_line[240];
+    const int message_written = std::snprintf(
+        message_line, sizeof(message_line),
+        "rendered page %d at %dx%d pixels, %lld non-white pixels, "
+        "%llu bytes through the portable C++ core",
+        render_params.page, result.descriptor.width, result.descriptor.height,
+        non_white,
+        static_cast<unsigned long long>(result.descriptor.bytes));
+    *outcome = JobResult{
+        0, "", std::string(message_line,
+                           static_cast<std::size_t>(message_written))};
+  }
+  return 0;
+}
+
+// Lot 596: the established whole-page BMP route remains for the CLI probe,
+// JPEG, vignette and OCR callers. Lot 645 dispatches every raw crop to the
+// portable C++ core above, so this function has no duplicate crop geometry,
+// matrix, BGRA conversion or silent scale reduction.
 int RenderPdfPageToBitmap(const std::string& input_path,
                           const std::string& output_path,
                           const RenderJobParams& render_params,
                           JobResult* outcome) {
+  if (render_params.has_crop) {
+    return RenderPdfCropPortable(input_path, output_path, render_params,
+                                 outcome);
+  }
   const std::string library_path = PdfiumLibraryPath();
   void* library = dlopen(library_path.c_str(), RTLD_NOW | RTLD_LOCAL);
   if (library == nullptr) {
@@ -332,25 +471,14 @@ int RenderPdfPageToBitmap(const std::string& input_path,
     }
     return 3;
   }
-  // The whole-page BMP road keeps working with older pinned libraries.
-  // A raw crop refuses honestly when CreateEx is absent: it never falls
-  // back to a BMP and never resamples the answer in Dart.
-  *reinterpret_cast<void**>(&api.bitmap_create_ex) =
-      dlsym(library, "FPDFBitmap_CreateEx");
   WriteRenderEvent("{\"event\":\"pdfium_dlopen\",\"ok\":true,\"library\":\"" +
                    EscapeProbeJson(library_path) + "\"}\n");
   api.init_library();
-  // Lot 599: the opening secret of the document walks the pdfium load
-  // call alone, an empty password keeps the passwordless open of the
-  // earlier lots.
   void* document = api.load_document(
       input_path.c_str(),
       render_params.password.empty() ? nullptr : render_params.password.c_str());
   if (document == nullptr) {
     const unsigned long load_error = api.get_last_error();
-    // Lot 599: 4 is the pdfium password error, the document asks for a
-    // password or refuses the one it got; the honest refusal names it so
-    // the door above can tell a locked document from a broken one.
     if (load_error == 4) {
       WriteRenderEvent("{\"event\":\"pdfium_load\",\"ok\":false,"
                        "\"error\":\"password\"}\n");
@@ -386,7 +514,8 @@ int RenderPdfPageToBitmap(const std::string& input_path,
         "{\"event\":\"pdfium_load\",\"ok\":false,"
         "\"error\":\"no_pages\",\"pages\":%d}\n",
         pages);
-    WriteRenderEvent(std::string(page_line, static_cast<size_t>(page_written)));
+    WriteRenderEvent(std::string(page_line,
+                                 static_cast<size_t>(page_written)));
     api.close_document(document);
     api.destroy_library();
     if (outcome != nullptr) {
@@ -395,8 +524,6 @@ int RenderPdfPageToBitmap(const std::string& input_path,
     }
     return 4;
   }
-  // Lot 597: a page beyond the document answers the honest refusal before
-  // pdfium is asked for it.
   if (render_params.page > pages) {
     WriteRenderEvent("{\"event\":\"pdfium_load\",\"ok\":false,"
                      "\"error\":\"page_absent\"}\n");
@@ -437,128 +564,9 @@ int RenderPdfPageToBitmap(const std::string& input_path,
   int height_px = static_cast<int>(height_pt * scale + 0.5);
   if (width_px < 1) width_px = 1;
   if (height_px < 1) height_px = 1;
-  // Lot 609: the crop of the visible area ( ADR 0017 ). The rect is
-  // display points, the pixels read the same scale as the page, the
-  // crop clamps to the page box and the caps keep the raster inside
-  // the byte bound of the channel: 4096 pixels a side and five
-  // million pixels a raster. A raw crop rides the 32 MiB portable
-  // transport bound; the whole-page BMP road keeps its older bound. A crop
-  // smaller than one pixel answers the honest refusal: a clamp that
-  // shrinks the raster would stretch it on the stage, the exact blur
-  // this lot kills. The whole-page road keeps the 1600 pixel cap of
-  // the lots 596 to 598 untouched.
-  int start_x = 0;
-  int start_y = 0;
-  if (render_params.has_crop) {
-    double crop_x = render_params.crop[0];
-    double crop_y = render_params.crop[1];
-    double crop_w = render_params.crop[2];
-    double crop_h = render_params.crop[3];
-    if (crop_x > width_pt) crop_x = width_pt;
-    if (crop_y > height_pt) crop_y = height_pt;
-    if (crop_x + crop_w > width_pt) crop_w = width_pt - crop_x;
-    if (crop_y + crop_h > height_pt) crop_h = height_pt - crop_y;
-    // The virtual page keeps its exact fractional physical extent. The
-    // crop origin and bitmap dimensions all round onto that same grid;
-    // the fractional right and bottom remainder stays at the page edge.
-    const int full_w_px = static_cast<int>(width_pt * scale);
-    const int full_h_px = static_cast<int>(height_pt * scale);
-    int crop_w_px = 0;
-    int crop_h_px = 0;
-    if (full_w_px > 0 && full_h_px > 0) {
-      start_x = static_cast<int>(crop_x * scale + 0.5);
-      start_y = static_cast<int>(crop_y * scale + 0.5);
-      if (start_x < 0) start_x = 0;
-      if (start_y < 0) start_y = 0;
-      if (start_x > full_w_px - 1) start_x = full_w_px - 1;
-      if (start_y > full_h_px - 1) start_y = full_h_px - 1;
-      crop_w_px = static_cast<int>(crop_w * scale + 0.5);
-      crop_h_px = static_cast<int>(crop_h * scale + 0.5);
-      if (crop_w_px > full_w_px - start_x) {
-        crop_w_px = full_w_px - start_x;
-      }
-      if (crop_h_px > full_h_px - start_y) {
-        crop_h_px = full_h_px - start_y;
-      }
-    }
-    if (crop_w_px < 1 || crop_h_px < 1) {
-      WriteRenderEvent("{\"event\":\"pdfium_render\",\"ok\":false,"
-                       "\"error\":\"crop_absent\"}\n");
-      api.close_page(page);
-      api.close_document(document);
-      api.destroy_library();
-      if (outcome != nullptr) {
-        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
-                             "render_failed",
-                             "the crop is smaller than one pixel"};
-      }
-      return 4;
-    }
-    if (crop_w_px > 4096 || crop_h_px > 4096 ||
-        static_cast<long long>(crop_w_px) * crop_h_px > 5000000) {
-      WriteRenderEvent("{\"event\":\"pdfium_render\",\"ok\":false,"
-                       "\"error\":\"crop_budget\"}\n");
-      api.close_page(page);
-      api.close_document(document);
-      api.destroy_library();
-      if (outcome != nullptr) {
-        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
-                             "render_failed",
-                             "the crop exceeds the bitmap budget"};
-      }
-      return 4;
-    }
-    width_px = crop_w_px;
-    height_px = crop_h_px;
-  } else {
-    if (width_px > 1600) width_px = 1600;
-    if (height_px > 1600) height_px = 1600;
-  }
-  lestang::pdf_render::TileDescriptor bgra_descriptor{};
-  std::vector<unsigned char> bgra_pixels;
-  if (render_params.has_crop) {
-    const lestang::pdf_render::RenderError shape =
-        lestang::pdf_render::MakeTileDescriptor(
-            width_px, height_px, &bgra_descriptor);
-    if (shape != lestang::pdf_render::RenderError::kNone) {
-      WriteRenderEvent("{\"event\":\"pdfium_render\",\"ok\":false,"
-                       "\"error\":\"crop_budget\"}\n");
-      api.close_page(page);
-      api.close_document(document);
-      api.destroy_library();
-      if (outcome != nullptr) {
-        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
-                             "render_failed",
-                             "the crop exceeds the portable tile contract"};
-      }
-      return 4;
-    }
-    if (api.bitmap_create_ex == nullptr) {
-      WriteRenderEvent("{\"event\":\"pdfium_dlopen\",\"ok\":false,"
-                       "\"error\":\"symbol_missing\","
-                       "\"name\":\"FPDFBitmap_CreateEx\"}\n");
-      api.close_page(page);
-      api.close_document(document);
-      api.destroy_library();
-      if (outcome != nullptr) {
-        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
-                             "pdfium_unavailable",
-                             "FPDFBitmap_CreateEx is absent; no BMP fallback"};
-      }
-      return 3;
-    }
-    bgra_pixels.resize(bgra_descriptor.bytes);
-  }
-  void* bitmap = nullptr;
-  if (render_params.has_crop) {
-    // PDFium scan lines start at the visual top. A positive packed stride
-    // therefore makes row zero of this external buffer the top-down row.
-    bitmap = api.bitmap_create_ex(
-        width_px, height_px, lestang::pdf_render::kPdfiumBitmapBgra,
-        bgra_pixels.data(), bgra_descriptor.stride);
-  } else {
-    bitmap = api.bitmap_create(width_px, height_px, 0);
-  }
+  if (width_px > 1600) width_px = 1600;
+  if (height_px > 1600) height_px = 1600;
+  void* bitmap = api.bitmap_create(width_px, height_px, 0);
   if (bitmap == nullptr) {
     WriteRenderEvent("{\"event\":\"pdfium_render\",\"ok\":false,"
                      "\"error\":\"bitmap_failed\"}\n");
@@ -573,39 +581,23 @@ int RenderPdfPageToBitmap(const std::string& input_path,
     return 5;
   }
   api.bitmap_fill_rect(bitmap, 0, 0, width_px, height_px, 0xFFFFFFFFu);
-  // Lot 598: the last argument is the flag set, FPDF_ANNOT ( 0x01 )
-  // draws the baked annotations of the page. A crop uses the matrix
-  // road: PDFium owns its display matrix ( rotation and y inversion ),
-  // our matrix only scales that display space and moves its origin by
-  // the INTEGER physical crop offset. The bitmap clips the tile; size_x
-  // and size_y are never mistaken for the size of the whole page.
   const int render_flags = render_params.annotations ? 1 : 0;
-  if (render_params.has_crop) {
-    const PdfiumMatrixF matrix = {
-        static_cast<float>(scale), 0.0f, 0.0f, static_cast<float>(scale),
-        static_cast<float>(-start_x), static_cast<float>(-start_y)};
-    api.render_page_bitmap_with_matrix(bitmap, page, &matrix, nullptr,
-                                       render_flags);
-  } else {
-    api.render_page_bitmap(bitmap, page, 0, 0, width_px, height_px, 0,
-                           render_flags);
-  }
+  api.render_page_bitmap(bitmap, page, 0, 0, width_px, height_px, 0,
+                         render_flags);
   api.close_page(page);
   api.close_document(document);
   unsigned char* buffer = api.bitmap_buffer(bitmap);
   const int stride = api.bitmap_stride(bitmap);
   const int bytes_per_pixel = width_px > 0 ? stride / width_px : 0;
-  const bool bgra_layout_ok = !render_params.has_crop ||
-      (bytes_per_pixel == lestang::pdf_render::kBytesPerPixel &&
-       stride == bgra_descriptor.stride && buffer == bgra_pixels.data());
-  if (buffer == nullptr || bytes_per_pixel < 3 || !bgra_layout_ok) {
+  if (buffer == nullptr || bytes_per_pixel < 3) {
     char layout_line[128];
     const int layout_written = std::snprintf(
         layout_line, sizeof(layout_line),
         "{\"event\":\"pdfium_render\",\"ok\":false,"
         "\"error\":\"bitmap_layout\",\"stride\":%d}\n",
         stride);
-    WriteRenderEvent(std::string(layout_line, static_cast<size_t>(layout_written)));
+    WriteRenderEvent(
+        std::string(layout_line, static_cast<size_t>(layout_written)));
     api.bitmap_destroy(bitmap);
     api.destroy_library();
     if (outcome != nullptr) {
@@ -615,88 +607,62 @@ int RenderPdfPageToBitmap(const std::string& input_path,
     }
     return 5;
   }
-  long long non_white = 0;
-  long long file_size = 0;
-  bool write_ok = false;
-  if (render_params.has_crop) {
-    file_size = static_cast<long long>(bgra_descriptor.bytes);
-    for (int y = 0; y < height_px; ++y) {
-      const unsigned char* source =
-          buffer + static_cast<size_t>(y) * static_cast<size_t>(stride);
-      for (int x = 0; x < width_px; ++x) {
-        const unsigned char* pixel =
-            source + static_cast<size_t>(x) * lestang::pdf_render::kBytesPerPixel;
-        if (pixel[0] < 250 || pixel[1] < 250 || pixel[2] < 250) {
-          ++non_white;
-        }
-      }
-    }
-    FILE* output = std::fopen(output_path.c_str(), "wb");
-    if (output != nullptr) {
-      write_ok = std::fwrite(buffer, 1, bgra_descriptor.bytes, output) ==
-                 bgra_descriptor.bytes;
-      if (std::fclose(output) != 0) write_ok = false;
-    }
-    if (write_ok) write_ok = WriteBgraSidecar(output_path, bgra_descriptor);
+
+  const int row_bytes = ((width_px * 3 + 3) / 4) * 4;
+  const long long data_size =
+      static_cast<long long>(row_bytes) * height_px;
+  const long long file_size = 54 + data_size;
+  FILE* output = std::fopen(output_path.c_str(), "wb");
+  if (output == nullptr) {
+    WriteRenderEvent("{\"event\":\"pdfium_output_written\",\"ok\":false,"
+                     "\"error\":\"output_open_failed\"}\n");
     api.bitmap_destroy(bitmap);
     api.destroy_library();
-  } else {
-    // Whole-page probes, vignettes and OCR keep the established BMP road.
-    const int row_bytes = ((width_px * 3 + 3) / 4) * 4;
-    const long long data_size =
-        static_cast<long long>(row_bytes) * height_px;
-    file_size = 54 + data_size;
-    FILE* output = std::fopen(output_path.c_str(), "wb");
-    if (output == nullptr) {
-      WriteRenderEvent("{\"event\":\"pdfium_output_written\",\"ok\":false,"
-                       "\"error\":\"output_open_failed\"}\n");
-      api.bitmap_destroy(bitmap);
-      api.destroy_library();
-      if (outcome != nullptr) {
-        *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
-                             "render_failed",
-                             "the output bitmap cannot be opened"};
-      }
-      return 5;
+    if (outcome != nullptr) {
+      *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
+                           "render_failed",
+                           "the output bitmap cannot be opened"};
     }
-    unsigned char header[54] = {0};
-    header[0] = 'B';
-    header[1] = 'M';
-    PutBmp32(header + 2, static_cast<unsigned int>(file_size));
-    PutBmp32(header + 10, 54);
-    PutBmp32(header + 14, 40);
-    PutBmp32(header + 18, static_cast<unsigned int>(width_px));
-    PutBmp32(header + 22, static_cast<unsigned int>(height_px));
-    PutBmp16(header + 26, 1);
-    PutBmp16(header + 28, 24);
-    PutBmp32(header + 34, static_cast<unsigned int>(data_size));
-    write_ok = std::fwrite(header, 1, 54, output) == 54;
-    std::vector<unsigned char> row(static_cast<size_t>(row_bytes));
-    for (int y = height_px - 1; write_ok && y >= 0; --y) {
-      std::fill(row.begin(), row.end(), 0);
-      const unsigned char* source =
-          buffer + static_cast<size_t>(y) * stride;
-      for (int x = 0; x < width_px; ++x) {
-        const unsigned char blue =
-            source[static_cast<size_t>(x) * bytes_per_pixel];
-        const unsigned char green =
-            source[static_cast<size_t>(x) * bytes_per_pixel + 1];
-        const unsigned char red =
-            source[static_cast<size_t>(x) * bytes_per_pixel + 2];
-        row[static_cast<size_t>(x) * 3] = blue;
-        row[static_cast<size_t>(x) * 3 + 1] = green;
-        row[static_cast<size_t>(x) * 3 + 2] = red;
-        if (blue < 250 || green < 250 || red < 250) {
-          ++non_white;
-        }
-      }
-      write_ok = std::fwrite(row.data(), 1, static_cast<size_t>(row_bytes),
-                             output) == static_cast<size_t>(row_bytes);
-    }
-    std::fclose(output);
-    api.bitmap_destroy(bitmap);
-    api.destroy_library();
+    return 5;
   }
+  unsigned char header[54] = {0};
+  header[0] = 'B';
+  header[1] = 'M';
+  PutBmp32(header + 2, static_cast<unsigned int>(file_size));
+  PutBmp32(header + 10, 54);
+  PutBmp32(header + 14, 40);
+  PutBmp32(header + 18, static_cast<unsigned int>(width_px));
+  PutBmp32(header + 22, static_cast<unsigned int>(height_px));
+  PutBmp16(header + 26, 1);
+  PutBmp16(header + 28, 24);
+  PutBmp32(header + 34, static_cast<unsigned int>(data_size));
+  bool write_ok = std::fwrite(header, 1, 54, output) == 54;
+  long long non_white = 0;
+  std::vector<unsigned char> row(static_cast<size_t>(row_bytes));
+  for (int y = height_px - 1; write_ok && y >= 0; --y) {
+    std::fill(row.begin(), row.end(), 0);
+    const unsigned char* source =
+        buffer + static_cast<size_t>(y) * static_cast<size_t>(stride);
+    for (int x = 0; x < width_px; ++x) {
+      const unsigned char blue =
+          source[static_cast<size_t>(x) * bytes_per_pixel];
+      const unsigned char green =
+          source[static_cast<size_t>(x) * bytes_per_pixel + 1];
+      const unsigned char red =
+          source[static_cast<size_t>(x) * bytes_per_pixel + 2];
+      row[static_cast<size_t>(x) * 3] = blue;
+      row[static_cast<size_t>(x) * 3 + 1] = green;
+      row[static_cast<size_t>(x) * 3 + 2] = red;
+      if (blue < 250 || green < 250 || red < 250) {
+        ++non_white;
+      }
+    }
+    write_ok = std::fwrite(row.data(), 1, static_cast<size_t>(row_bytes),
+                           output) == static_cast<size_t>(row_bytes);
+  }
+  if (std::fclose(output) != 0) write_ok = false;
+  api.bitmap_destroy(bitmap);
+  api.destroy_library();
   if (!write_ok) {
     WriteRenderEvent("{\"event\":\"pdfium_output_written\",\"ok\":false,"
                      "\"error\":\"output_write_failed\"}\n");
@@ -732,4 +698,3 @@ int RenderPdfPageToBitmap(const std::string& input_path,
   }
   return 0;
 }
-

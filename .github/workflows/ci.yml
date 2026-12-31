@@ -1118,6 +1118,8 @@ jobs:
           [ -f profile.txt ] || exit 0
           d=$(mktemp -d)
           cp profile.txt "$d/profile.txt"
+          # Lot 645: the real PDFium hashes are parity evidence too.
+          cp pdf-render-core.txt "$d/pdf-render-core.txt" 2>/dev/null || true
           # A red run also keeps its failure tail beside the profile. The
           # old force-push replaced that tail and hid the only diagnosis.
           cp ci-tail-native.txt "$d/ci-tail-native.txt" 2>/dev/null || true
@@ -2448,6 +2450,8 @@ jobs:
           [ -f profile-msvc.txt ] || exit 0
           d=$(mktemp -d)
           cp profile-msvc.txt "$d/profile-msvc.txt"
+          # Lot 645: publish the same real PDFium hash evidence as Linux.
+          cp pdf-render-core-msvc.txt "$d/pdf-render-core-msvc.txt" 2>/dev/null || true
           # Preserve the failure tail next to the profile instead of
           # replacing it with a force-push that contains only timings.
           cp ci-tail-msvc.txt "$d/ci-tail-msvc.txt" 2>/dev/null || true
@@ -3296,6 +3300,29 @@ jobs:
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-macos
 
+      # Lot 645: success also publishes the real PDFium quadrant hashes.
+      # The next parity lot can then pin one common golden instead of
+      # assuming equality from the archive version alone.
+      - name: Publish the portable PDF parity smoke
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f pdf-render-core-clang.txt ] || exit 0
+          d=$(mktemp -d)
+          cp pdf-render-core-clang.txt "$d/pdf-render-core-clang.txt"
+          cp ci-tail-macos.txt "$d/ci-tail-macos.txt" 2>/dev/null || true
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add .
+          git commit -q -m "macos PDF parity of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-macos
+
 
   # lot 535: the MacBook of the house answers the band behind the
   # heartbeat probe, and one job answers the whole suite: five
@@ -3695,6 +3722,7 @@ jobs:
           git add ci-tail-windows-build.txt
           git commit -q -m "windows-build tail of run $env:GITHUB_RUN_ID"
           git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
+
 
 
 

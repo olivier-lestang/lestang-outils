@@ -38,6 +38,12 @@ cover the portable helpers. The `image_apple`, `render_apple`,
 dispatch, the built-in self-test statements and the request dispatch in that
 order. Each fragment header states its role and inclusion context.
 
+Since lot 645, the macOS raw-crop route calls `PdfiumCore` from
+`native/common/pdf_render_core.h`. The core owns the exact scale, crop,
+rotation matrix, direct packed BGRA rendering and refusal codes. The Apple
+fragment keeps only the XPC job adaptation, probe events, sidecar writing and
+the established whole-page BMP route for JPEG, vignette and OCR callers.
+
 ## Linux production worker target (lot 577)
 
 The real `linux/runner/CMakeLists.txt` builds `LestangPdfEditorWorker` with
@@ -330,3 +336,4 @@ read params self-test of lot 611 accepts the `pages` kind and refuses
 its page, query and trusted keys, and the crypt report self-test walks
 a supplied password while keeping the exact key order of the domain
 report.
+
