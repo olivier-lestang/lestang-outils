@@ -5414,6 +5414,23 @@ void main() {
       expect(coreSmoke, contains('file and memory opens refuse'));
     });
 
+    test('the real smoke measures a large tile at the exact requested scale',
+        () {
+      expect(pdfiumSmoke, contains('TestLargeTile'));
+      expect(pdfiumSmoke, contains('output_dir / "large-18mb.bgra"'));
+      expect(
+          pdfiumSmoke,
+          contains(
+              '0, 15.0, 0, full, &info, &bytes, &error'));
+      expect(pdfiumSmoke, contains('info.width == 3000'));
+      expect(pdfiumSmoke, contains('info.height == 1500'));
+      expect(pdfiumSmoke, contains('info.bytes == 18000000'));
+      expect(pdfiumSmoke, contains('bytes.size() == 18000000u'));
+      expect(pdfiumSmoke, contains('HASH large'));
+      expect(pdfiumSmoke,
+          contains('rotations && fractional && large && memory'));
+    });
+
     test('the same real quadrant, rotation, crop and refusal smoke runs everywhere', () {
       expect(fixture, contains('/MediaBox [0 0 200 100]'));
       expect(fixture, contains('1 0 0 rg 0 50 100 50 re f'));

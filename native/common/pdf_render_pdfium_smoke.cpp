@@ -249,6 +249,51 @@ bool TestFractionalCropAndRefusals(
   return ok;
 }
 
+bool TestLargeTile(LestangPdfRenderContext* context,
+                   LestangPdfDocument* document,
+                   const std::filesystem::path& output_dir) {
+  const lestang::pdf_render::CropRectPoints full{0.0, 0.0, 200.0, 100.0};
+  LestangPdfTileInfo info{};
+  std::vector<unsigned char> bytes;
+  std::string error;
+  const int code = Render(context, document, output_dir / "large-18mb.bgra",
+                          0, 15.0, 0, full, &info, &bytes, &error);
+  bool ok = Pin("the exact 15x scale renders an 18 MB tile", code == 0);
+  if (code != 0) {
+    std::printf("large tile error: %s\n", error.c_str());
+    return false;
+  }
+  ok = Pin("the large tile keeps its exact descriptor and every byte",
+           info.width == 3000 && info.height == 1500 &&
+               info.stride == 12000 && info.bytes == 18000000 &&
+               info.format == LESTANG_PDF_FORMAT_BGRA8888 &&
+               info.orientation == LESTANG_PDF_ORIENTATION_TOP_DOWN &&
+               bytes.size() == 18000000u) &&
+       ok;
+  const std::array<std::array<unsigned char, 4>, 4> colors = {{
+      {0, 0, 255, 255},
+      {0, 255, 0, 255},
+      {255, 0, 0, 255},
+      {0, 255, 255, 255},
+  }};
+  const int xs[4] = {750, 2250, 750, 2250};
+  const int ys[4] = {375, 375, 1125, 1125};
+  for (int quadrant = 0; quadrant < 4; ++quadrant) {
+    const auto actual = PixelAt(bytes, info, xs[quadrant], ys[quadrant]);
+    char name[128];
+    std::snprintf(name, sizeof(name),
+                  "large tile quadrant %d keeps its exact BGRA color",
+                  quadrant);
+    ok = Pin(name, actual == colors[quadrant]) && ok;
+  }
+  const std::uint64_t hash = HashBytes(bytes);
+  std::printf("HASH large width=%d height=%d bytes=%llu fnv1a=%016llx\n",
+              info.width, info.height,
+              static_cast<unsigned long long>(bytes.size()),
+              static_cast<unsigned long long>(hash));
+  return ok;
+}
+
 bool TestMemoryParity(LestangPdfRenderContext* context,
                       LestangPdfDocument* file_document,
                       const std::string& input,
@@ -403,9 +448,10 @@ int main(int argc, char** argv) {
   const bool rotations = TestRotations(context, document, output_dir);
   const bool fractional =
       TestFractionalCropAndRefusals(context, document, output_dir);
+  const bool large = TestLargeTile(context, document, output_dir);
   const bool memory =
       TestMemoryParity(context, document, input, output_dir);
-  const bool ok = rotations && fractional && memory;
+  const bool ok = rotations && fractional && large && memory;
   std::printf("%s pdf_render_pdfium_smoke\n", ok ? "OK" : "NOT OK");
   return ok ? 0 : 1;
 }
