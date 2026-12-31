@@ -132,7 +132,7 @@ class PdfSharedTileSection {
 
   static _SharedTileApi? _cachedApi;
 
-  static _SharedTileApi get _api {
+  static _SharedTileApi get _sharedApi {
     if (!Platform.isWindows) {
       throw UnsupportedError('shared PDF tiles require the Windows runner');
     }
@@ -151,11 +151,11 @@ class PdfSharedTileSection {
   static PdfSharedTileSection create(int pixelCapacity) {
     final error = calloc<Char>(2048);
     try {
-      final native = _api.create(pixelCapacity, error, 2048);
+      final native = _sharedApi.create(pixelCapacity, error, 2048);
       if (native == nullptr) {
         throw StateError(_message(error, 'the shared tile was refused'));
       }
-      return PdfSharedTileSection._(_api, native, pixelCapacity);
+      return PdfSharedTileSection._(_sharedApi, native, pixelCapacity);
     } finally {
       calloc.free(error);
     }
