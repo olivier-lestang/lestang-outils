@@ -57,9 +57,11 @@ password instead of starting the padding at `pad[i - length]`. It now hands the
 shared check a complete revision-encoded buffer, wipes that buffer on every
 exit and leaves the one-shot Apple fragment unchanged. The native open
 self-test pins a short R2 password, a full 32-byte password and the R6
-127-byte bound. The production probe also requires `keyLocked == false` on the
-open and docinfo crypt maps, so a valid password report cannot hide a missing
-crypt session.
+127-byte bound. The production probe also requires `keyLocked` to be a boolean
+on the open, docinfo and signed-encrypted crypt maps, so a valid password report
+cannot hide a missing memory-lock answer. The value is the best-effort result of
+VirtualLock or mlock: true means the OS locked the key pages, false means it
+refused, and neither answer invalidates an otherwise valid crypt session.
 
 Persistent encrypted signature reads refuse an encrypted file that contains an
 object stream, even when the raw walk discovers no signature. The current C++

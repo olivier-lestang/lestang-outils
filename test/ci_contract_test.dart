@@ -6323,9 +6323,9 @@ void main() {
       expect(probe, contains('PDF_RENDER_PROBE_TRUSTED_LEAF'));
       expect(probe, contains('trusted: <String>[trustedLeaf]'));
       expect(probe, contains("details['signedCrypt'] = signedCrypt"));
-      expect(probe, contains("encryptedCrypt?['keyLocked'] == false"));
-      expect(probe, contains("encryptedInfoCrypt['keyLocked'] == false"));
-      expect(probe, contains("signedCrypt?['keyLocked'] == false"));
+      expect(probe, contains("encryptedCrypt?['keyLocked'] is bool"));
+      expect(probe, contains("encryptedInfoCrypt['keyLocked'] is bool"));
+      expect(probe, contains("signedCrypt?['keyLocked'] is bool"));
       expect(probe, contains('runningFacade._shards.isEmpty'));
       expect(probe, contains("'close': closed"));
       expect(probe, contains("'dispose': disposed"));

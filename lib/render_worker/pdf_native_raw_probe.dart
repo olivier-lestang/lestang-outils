@@ -182,7 +182,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
         encrypted.pageCount == 1 &&
         encryptedCrypt?['scheme'] == 'rc4_40' &&
         encryptedCrypt?['userValid'] == true &&
-        encryptedCrypt?['keyLocked'] == false &&
+        encryptedCrypt?['keyLocked'] is bool &&
         encryptedCrypt?['signed'] == false;
     details['encryptedScheme'] = encryptedCrypt?['scheme'];
     details['encryptedCrypt'] = encryptedCrypt;
@@ -196,7 +196,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
         encryptedInfo['encrypted'] == true &&
         encryptedInfoCrypt is Map &&
         encryptedInfoCrypt['userValid'] == true &&
-        encryptedInfoCrypt['keyLocked'] == false;
+        encryptedInfoCrypt['keyLocked'] is bool;
     closeResults['encrypted'] = await owned.closeDoc(encryptedDocument);
 
     final signedEncrypted =
@@ -207,7 +207,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
     commands['signedEncrypted'] = signedEncrypted != null &&
         signedCrypt?['scheme'] == 'rc4_40' &&
         signedCrypt?['userValid'] == true &&
-        signedCrypt?['keyLocked'] == false &&
+        signedCrypt?['keyLocked'] is bool &&
         signedCrypt?['signed'] == true &&
         encryptedSignatures.length == 1 &&
         encryptedSignatures[0].valid &&
