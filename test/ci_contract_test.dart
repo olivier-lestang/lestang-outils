@@ -5741,6 +5741,9 @@ void main() {
 
     test('module sampling reads the spawned handle without changing confinement', () {
       expect(spawn, contains('void LogChildModules(HANDLE process, DWORD pid)'));
+      expect(
+          spawn,
+          contains('void LogChildModules(HANDLE process, DWORD pid);'));
       expect(spawn, contains('EnumProcessModules(process, modules'));
       expect(spawn, contains('GetModuleBaseNameW(process, modules[i]'));
       expect(spawn, contains('LogChildModules(pi.hProcess, pi.dwProcessId);'));

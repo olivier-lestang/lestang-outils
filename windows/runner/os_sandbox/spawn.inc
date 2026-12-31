@@ -8,6 +8,8 @@
 // be granted or when the job refuses the process, the spawn answers
 // 0 and the caller falls back to its in-process path. No
 // unconfined child ever runs.
+void LogChildModules(HANDLE process, DWORD pid);
+
 DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
             const std::string &workDir, bool net, uint32_t memoryMb) {
   /* lot 206vingtier: every leg of the refusal tells its call and
