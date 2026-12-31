@@ -5683,6 +5683,17 @@ void main() {
       expect(ci, isNot(contains('/latest/nuget.exe')));
     });
   });
+
+  group('Lot 645 CI publishes complete Windows build evidence', () {
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('the evidence branch receives the full build log', () {
+      expect(
+          ci,
+          contains(
+              r'Copy-Item windows-build.txt (Join-Path $d "ci-full-windows-build.txt")'));
+    });
+  });
 }
 
 
