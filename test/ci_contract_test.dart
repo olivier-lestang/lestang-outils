@@ -5479,8 +5479,10 @@ void main() {
       expect(probe, contains('LestangPdfWorker.exe'));
       expect(probe, contains('CheckConfinedChild(pid)'));
       expect(probe, contains('status.alive && status.in_job'));
-      expect(probe, contains('status.app_container || low_integrity'));
-      expect(probe, contains('status.integrity <= 0x1000'));
+      expect(
+          probe,
+          contains('status.has_integrity && status.integrity <= 0x1000'));
+      expect(probe, contains('status.app_container &&'));
       expect(
           probe,
           contains(
@@ -5828,7 +5830,10 @@ void main() {
     final cmake = File('windows/runner/CMakeLists.txt').readAsStringSync();
 
     test('only the derived worker SID receives exact object rights', () {
-      expect(desktop, contains('GetSidSubAuthorityCount(sid) != 8'));
+      expect(desktop, contains('*GetSidSubAuthorityCount(sid) != 8'));
+      expect(
+          desktop,
+          contains('auto* value = static_cast<ACCESS_ALLOWED_ACE*>(ace);'));
       expect(desktop, contains('*GetSidSubAuthority(sid, 0) != 2'));
       expect(desktop, contains('authority->Value[5] == 15'));
       expect(desktop, contains('READ_CONTROL | WINSTA_ACCESSGLOBALATOMS'));

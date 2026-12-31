@@ -3190,10 +3190,14 @@ void main() {
         expect(checkAt >= 0 && checkEnd > checkAt, isTrue);
         final queryAt = check.indexOf('QueryInformationJobObject');
         final waitAt = check.indexOf('WaitForSingleObject');
-        final closeAt = check.indexOf('CloseHandle(it->second.job)');
+        final closeAt = check.indexOf('CloseChildProc(it->second)');
         expect(queryAt >= 0, isTrue);
         expect(waitAt > queryAt, isTrue);
         expect(closeAt > waitAt, isTrue);
+        expect(
+            native,
+            contains(
+                'if (child.job != nullptr) CloseHandle(child.job);'));
         for (final pin in <String>[
           'JobObjectExtendedLimitInformation',
           'jobInfo.JobMemoryLimit',

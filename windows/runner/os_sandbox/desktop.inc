@@ -90,7 +90,7 @@ bool DesktopFailure(DWORD error, const std::string& stage, DWORD* out_error,
 
 bool DerivedAppContainerSid(PSID sid) {
   if (sid == nullptr || !IsValidSid(sid) ||
-      GetSidSubAuthorityCount(sid) != 8 ||
+      *GetSidSubAuthorityCount(sid) != 8 ||
       *GetSidSubAuthority(sid, 0) != 2) {
     return false;
   }
@@ -166,7 +166,7 @@ bool ReadAceSecurity(void* ace, AceSecurity* out) {
   switch (header->AceType) {
     case ACCESS_ALLOWED_ACE_TYPE:
     case ACCESS_DENIED_ACE_TYPE: {
-      const auto* value = static_cast<ACCESS_ALLOWED_ACE*>(ace);
+      auto* value = static_cast<ACCESS_ALLOWED_ACE*>(ace);
       out->mask = value->Mask;
       out->sid = reinterpret_cast<PSID>(&value->SidStart);
       return true;
