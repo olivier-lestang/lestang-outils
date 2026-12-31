@@ -47,6 +47,7 @@ add_executable(${BINARY_NAME} WIN32
   # lot 645: the existing application client resolves the portable renderer
   # on DynamicLibrary.process(). The dedicated C++ worker loads PDFium directly.
   "${CMAKE_SOURCE_DIR}/../native/common/pdf_render_c_api.cpp"
+  "pdf_shared_tile_bridge.cpp"
   "${CMAKE_SOURCE_DIR}/../native/pdf_worker/file_protocol_json.cpp"
   # lot 403: the native OCR core ( the det prep, the det post, the
   # band splitter, the rec prep, the argmax, the CTC decode ),

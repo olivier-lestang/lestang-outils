@@ -120,10 +120,21 @@ class PdfRawTile {
   final Uint8List pixels;
   final int width;
   final int height;
-  const PdfRawTile(this.pixels, this.width, this.height);
+
+  /// Null for an owned byte list, non-null for a shared-memory lease.
+  /// The lease implementation makes repeated dispose calls idempotent.
+  final void Function()? onDispose;
+
+  const PdfRawTile(this.pixels, this.width, this.height, {this.onDispose});
 
   /// Packed BGRA8888 carries four bytes per pixel and no row padding.
   int get stride => width * 4;
+
+  bool get hasLease => onDispose != null;
+
+  /// Release the producer lease after the engine has copied or decoded the
+  /// pixels. Owned byte lists keep their no-op disposal for portable callers.
+  void dispose() => onDispose?.call();
 }
 
 /// The search request ( lot 186 ): the worker answers the hits of

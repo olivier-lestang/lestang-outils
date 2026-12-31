@@ -876,6 +876,60 @@ void HandleCall(
     r[flutter::EncodableValue("pid")] = flutter::EncodableValue(static_cast<int>(pid));
     r[flutter::EncodableValue("appContainer")] = flutter::EncodableValue(true);
     result->Success(flutter::EncodableValue(r));
+  } else if (call.method_name() == "duplicateHandle") {
+    const auto *args = std::get_if<flutter::EncodableMap>(call.arguments());
+    std::int64_t pid = 0;
+    std::int64_t handle = 0;
+    if (args) {
+      for (const auto &kv : *args) {
+        const auto *k = std::get_if<std::string>(&kv.first);
+        if (!k) continue;
+        std::int64_t *target = nullptr;
+        if (*k == "pid") {
+          target = &pid;
+        } else if (*k == "handle") {
+          target = &handle;
+        }
+        if (target == nullptr) continue;
+        if (const auto *v = std::get_if<std::int32_t>(&kv.second)) {
+          *target = *v;
+        } else if (const auto *v64 = std::get_if<std::int64_t>(&kv.second)) {
+          *target = *v64;
+        } else {
+          *target = 0;
+        }
+      }
+    }
+    if (pid <= 0 || pid > static_cast<std::int64_t>(MAXDWORD) || handle <= 0) {
+      result->Error("invalid_arguments", "pid must fit DWORD and handle must be a positive int64");
+      return;
+    }
+    const auto child = g_children.find(static_cast<DWORD>(pid));
+    if (child == g_children.end() ||
+        WaitForSingleObject(child->second.proc, 0) != WAIT_TIMEOUT) {
+      result->Error("duplicate_failed", "the pid is not a live child of this runner");
+      return;
+    }
+    const HANDLE source = reinterpret_cast<HANDLE>(
+        static_cast<UINT_PTR>(static_cast<std::uint64_t>(handle)));
+    HANDLE duplicated = nullptr;
+    if (!DuplicateHandle(GetCurrentProcess(), source, child->second.proc,
+                         &duplicated, 0, FALSE, DUPLICATE_SAME_ACCESS)) {
+      result->Error("duplicate_failed",
+                    "DuplicateHandle refused (code " +
+                        std::to_string(GetLastError()) + ")");
+      return;
+    }
+    const UINT_PTR value = reinterpret_cast<UINT_PTR>(duplicated);
+    if (value == 0 || value > static_cast<UINT_PTR>(INT64_MAX)) {
+      CloseHandle(duplicated);
+      result->Error("duplicate_failed", "the child handle cannot cross the Dart int64 channel");
+      return;
+    }
+    flutter::EncodableMap r;
+    r[flutter::EncodableValue("handle")] =
+        flutter::EncodableValue(static_cast<std::int64_t>(value));
+    result->Success(flutter::EncodableValue(r));
   } else if (call.method_name() == "containerTemp") {
     /* lot 204: the profile folder of the container, the working
        directories of the workers must live inside it */

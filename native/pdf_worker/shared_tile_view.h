@@ -53,8 +53,8 @@ class SharedTileView {
       return Fail("invalid shared tile request", error);
     }
 
-    HANDLE mapping = reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(handle_value));
-    void* mapped = MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0,
+    mapping_ = reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(handle_value));
+    void* mapped = MapViewOfFile(mapping_, FILE_MAP_ALL_ACCESS, 0, 0,
                                  static_cast<SIZE_T>(view_bytes));
     if (mapped == nullptr) return Fail("the shared tile cannot be mapped", error);
     view_ = static_cast<unsigned char*>(mapped);
@@ -167,6 +167,12 @@ class SharedTileView {
 
   void Reset() {
     if (view_ != nullptr) UnmapViewOfFile(view_);
+    // The child owns both an inherited probe handle and a handle duplicated
+    // into a persistent production worker. Close it after every request.
+    if (mapping_ != nullptr && mapping_ != INVALID_HANDLE_VALUE) {
+      CloseHandle(mapping_);
+    }
+    mapping_ = nullptr;
     view_ = nullptr;
     view_bytes_ = 0;
     offset_ = 0;
@@ -175,6 +181,7 @@ class SharedTileView {
     request_ = 0;
   }
 
+  HANDLE mapping_ = nullptr;
   unsigned char* view_ = nullptr;
   std::size_t view_bytes_ = 0;
   std::size_t offset_ = 0;

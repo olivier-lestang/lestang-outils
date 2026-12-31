@@ -32,6 +32,8 @@ String? spawnFailure;
 /// child then carries the internetClient capability ( outbound
 /// connections alone ). Returns its pid, or null when the native
 /// side is absent ( other platforms ) or refused the confinement.
+String? duplicateHandleFailure;
+
 Future<int?> spawnInJob(
     String exe, List<String> args, String workDir,
     {bool netAccess = false, int? memoryMb}) async {
@@ -54,6 +56,32 @@ Future<int?> spawnInJob(
     /* lot 206vingtier: the refusal rides the story of the channel,
        the message carries the leg and the code of the native call */
     spawnFailure = '$e';
+    return null;
+  }
+}
+
+/// Duplicate one parent section handle into a child this runner spawned.
+/// The native side checks its own child table, so a pid outside that table is
+/// refused. The child owns the returned handle and closes it after mapping.
+Future<int?> duplicateSpawnedHandle(int pid, int handle) async {
+  duplicateHandleFailure = null;
+  if (pid <= 0 || handle <= 0) {
+    duplicateHandleFailure = 'the pid and handle must be positive';
+    return null;
+  }
+  try {
+    final r = await osSandboxChannel.invokeMethod<Map>('duplicateHandle', {
+      'pid': pid,
+      'handle': handle,
+    });
+    final duplicated = r?['handle'];
+    if (duplicated is! int || duplicated <= 0) {
+      duplicateHandleFailure = 'the channel answered no child handle';
+      return null;
+    }
+    return duplicated;
+  } catch (e) {
+    duplicateHandleFailure = '$e';
     return null;
   }
 }
