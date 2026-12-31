@@ -5798,6 +5798,8 @@ void main() {
       expect(spawn, contains('if (!native_pdf_worker) {'));
       expect(spawn, contains('L"LestangPdfWorker.exe"'));
       expect(spawn, contains('Spawn(exe, argv, workDir, net, memoryMb, 0)'));
+      expect(spawn, contains('if (native_pdf_worker) creationFlags |= DETACHED_PROCESS;'));
+      expect(spawn, contains('(native_pdf_worker ? "detached" : "inherited")'));
       expect(
           File('windows/runner/os_sandbox_native.h').readAsStringSync(),
           contains('std::uint32_t loader_debug_mode = 0'));

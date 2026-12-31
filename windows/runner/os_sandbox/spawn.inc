@@ -223,10 +223,14 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   si.StartupInfo.hStdInput = inputRead;
   si.StartupInfo.hStdOutput = pipeWrite;
   si.StartupInfo.hStdError = pipeWrite;
+  DWORD creationFlags = EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED;
+  /* The dedicated headless worker must not inherit or allocate the parent
+     console. This isolates console initialization from process entry while
+     the explicit standard pipes and every confinement wall stay unchanged. */
+  if (native_pdf_worker) creationFlags |= DETACHED_PROCESS;
   const BOOL ok = CreateProcessW(
-      exePath.c_str(), cmd.data(), nullptr, nullptr, TRUE,
-      EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED, nullptr,
-      dir.empty() ? nullptr : dir.c_str(), &si.StartupInfo, &pi);
+      exePath.c_str(), cmd.data(), nullptr, nullptr, TRUE, creationFlags,
+      nullptr, dir.empty() ? nullptr : dir.c_str(), &si.StartupInfo, &pi);
   /* Read the error before CloseHandle or a C++ guard can overwrite it. */
   const DWORD createError = ok ? ERROR_SUCCESS : GetLastError();
   /* The parent no longer needs any child end. Every other handle stays
@@ -237,7 +241,8 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   if (ok) {
     AppendDebugLog("stdio| pid=" + std::to_string(pi.dwProcessId) +
                    " input=pipe output=pipe error=pipe inherited=2 strict=" +
-                   (native_pdf_worker ? "default" : "legacy"));
+                   (native_pdf_worker ? "default" : "legacy") + " console=" +
+                   (native_pdf_worker ? "detached" : "inherited"));
   }
   ScopedHandle processGuard(pi.hProcess);
   ScopedHandle threadGuard(pi.hThread);
