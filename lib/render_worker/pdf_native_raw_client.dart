@@ -345,11 +345,9 @@ class _PdfNativeRawClient {
         refusalAnswered = true;
         renderDebugLog('native open refused ($refusal): '
             '${response['error']}');
-        if (target != null) {
-          try {
-            File(target).deleteSync();
-          } catch (_) {}
-        }
+        try {
+          File(target).deleteSync();
+        } catch (_) {}
         return _PdfNativeOpenResult(null, refusal);
       }
       if (response['ok'] != true) {
