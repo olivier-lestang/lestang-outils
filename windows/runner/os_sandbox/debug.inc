@@ -77,7 +77,7 @@ std::string ReadMappedName(HANDLE process, ULONG_PTR address,
                            DWORD* error) {
   wchar_t path[kDebugPathCapacity] = {};
   const DWORD length = GetMappedFileNameW(
-      process, reinterpret_cast<LPCVOID>(address), path, kDebugPathCapacity);
+      process, reinterpret_cast<LPVOID>(address), path, kDebugPathCapacity);
   if (length == 0) {
     *error = GetLastError();
     return std::string();
