@@ -4,6 +4,7 @@
 #include "pdf_jpeg_encoder.h"
 #include "../common/pdf_render_c_api.h"
 #include "../common/pdf_render_contract.h"
+#include "../common/pdf_render_core.h"
 #include "../common/pdf_render_platform.h"
 #include "../common/pdf_shared_tile.h"
 #if defined(_WIN32)
@@ -711,7 +712,7 @@ class PersistentWorker {
           static_cast<unsigned long long>(pixels.size()), &tile, native_error,
           kErrorCapacity);
       if (render_status != 0) {
-        std::fill(pixels.begin(), pixels.end(), 0);
+        std::fill(pixels.begin(), pixels.end(), static_cast<unsigned char>(0));
         return ErrorBody(native_error[0] == '\0' ? "render failed"
                                                  : native_error);
       }
@@ -728,7 +729,7 @@ class PersistentWorker {
           EncodeBgraMemoryToJpeg(pixels.data(), pixels.size(), output_utf8,
                                  tile.width, tile.height, tile.stride, invert,
                                  80, &encoded_bytes, &encode_error);
-      std::fill(pixels.begin(), pixels.end(), 0);
+      std::fill(pixels.begin(), pixels.end(), static_cast<unsigned char>(0));
       if (!encoded) {
         fs::remove(output, ignored);
         return ErrorBody(encode_error.empty()

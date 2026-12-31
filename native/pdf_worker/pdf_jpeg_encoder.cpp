@@ -12,6 +12,10 @@
 #include <vector>
 
 #define STB_IMAGE_WRITE_STATIC
+// The vendor header recommends static inline for this exact situation: only
+// the JPEG callback entry point is used, and the other internal entry points
+// must not become unused-function warnings under the worker's /W4 /WX build.
+#define STBIWDEF static inline
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "../image_convert/vendor/stb_image_write.h"
 
@@ -110,7 +114,7 @@ bool EncodeBgraMemoryToJpeg(const unsigned char* bgra,
       WriteJPEGChunk, &writer, width, height, 3, rgb.data(), quality);
   writer.stream.flush();
   writer.stream.close();
-  std::fill(rgb.begin(), rgb.end(), 0);
+  std::fill(rgb.begin(), rgb.end(), static_cast<unsigned char>(0));
   if (written == 0 || !writer.ok || writer.stream.fail() ||
       writer.bytes == 0 || writer.bytes > pdf_render::kMaxJpegEncodedBytes) {
     fs::remove(temporary, ignored);
