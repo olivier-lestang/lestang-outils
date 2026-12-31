@@ -5750,6 +5750,16 @@ void main() {
       expect(debug, contains('EXIT_PROCESS_DEBUG_EVENT'));
     });
 
+    test('the confined child receives valid inherited standard handles', () {
+      expect(spawn, contains('CreateFileW(L"NUL", GENERIC_READ,'));
+      expect(spawn, contains('ScopedHandle nullInputGuard(nullInput)'));
+      expect(spawn, contains('si.StartupInfo.hStdInput = nullInput;'));
+      expect(spawn, contains('si.StartupInfo.hStdOutput = pipeWrite;'));
+      expect(spawn, contains('si.StartupInfo.hStdError = pipeWrite;'));
+      expect(spawn, contains('stdio| pid='));
+      expect(spawn, isNot(contains('si.StartupInfo.hStdInput = nullptr;')));
+    });
+
     test('loader diagnostics are selectable and stay process local', () {
       expect(debug, contains('NtQueryInformationProcess'));
       expect(debug, contains('0xBC'));

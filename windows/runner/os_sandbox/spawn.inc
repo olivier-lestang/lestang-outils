@@ -167,9 +167,25 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   }
   ScopedHandle pipeReadGuard(pipeRead);
   ScopedHandle pipeWriteGuard(pipeWrite);
+  HANDLE nullInput = CreateFileW(L"NUL", GENERIC_READ,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                 &inheritable, OPEN_EXISTING,
+                                 FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (nullInput == INVALID_HANDLE_VALUE) {
+    g_spawnFailure = "the standard input NUL handle refused (code " +
+                     std::to_string(GetLastError()) + ")";
+    return 0;
+  }
+  ScopedHandle nullInputGuard(nullInput);
+  if (!SetHandleInformation(nullInput, HANDLE_FLAG_INHERIT,
+                            HANDLE_FLAG_INHERIT)) {
+    g_spawnFailure = "the standard input inheritance refused (code " +
+                     std::to_string(GetLastError()) + ")";
+    return 0;
+  }
   SetHandleInformation(pipeRead, HANDLE_FLAG_INHERIT, 0);
   si.StartupInfo.dwFlags |= STARTF_USESTDHANDLES;
-  si.StartupInfo.hStdInput = nullptr;
+  si.StartupInfo.hStdInput = nullInput;
   si.StartupInfo.hStdOutput = pipeWrite;
   si.StartupInfo.hStdError = pipeWrite;
   const BOOL ok = CreateProcessW(
@@ -181,6 +197,10 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
   /* The parent no longer needs its write end. Every other handle stays
      owned until the child table has taken it, including on exceptions. */
   pipeWriteGuard.reset();
+  if (ok) {
+    AppendDebugLog("stdio| pid=" + std::to_string(pi.dwProcessId) +
+                   " input=NUL output=pipe error=pipe");
+  }
   ScopedHandle processGuard(pi.hProcess);
   ScopedHandle threadGuard(pi.hThread);
   if (!ok) {
