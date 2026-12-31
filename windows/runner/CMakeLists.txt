@@ -124,7 +124,7 @@ target_include_directories(LestangPdfWorker PRIVATE
 target_compile_definitions(LestangPdfWorker PRIVATE
   "NOMINMAX" "_WIN32_WINNT=0x0A00" "WINVER=0x0A00")
 target_compile_options(LestangPdfWorker PRIVATE /W4 /WX /wd4100 /EHsc)
-include("${CMAKE_SOURCE_DIR}/../cmake/pdf_worker_runtime.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/pdf_worker_runtime.cmake")
 lestang_pdf_worker_find_crt(
   LESTANG_PDF_WORKER_CRT_DEBUG LESTANG_PDF_WORKER_CRT_RELEASE)
 add_dependencies(${BINARY_NAME} LestangPdfWorker)

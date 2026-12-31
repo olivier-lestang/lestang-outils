@@ -5859,7 +5859,7 @@ void main() {
       expect(runtime, contains('include(InstallRequiredSystemLibraries)'));
       expect(runtime, contains('CMAKE_INSTALL_DEBUG_LIBRARIES_ONLY TRUE'));
       expect(runtime, contains('CMAKE_INSTALL_UCRT_LIBRARIES TRUE'));
-      expect(runner, contains('../cmake/pdf_worker_runtime.cmake'));
+      expect(runner, contains(r'${CMAKE_SOURCE_DIR}/cmake/pdf_worker_runtime.cmake'));
       expect(standalone, contains('../cmake/pdf_worker_runtime.cmake'));
       expect(runner, contains(r'$<$<CONFIG:Debug>:'));
       expect(standalone, contains(r'$<$<NOT:$<CONFIG:Debug>>:'));
