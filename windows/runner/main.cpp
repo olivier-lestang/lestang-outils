@@ -175,11 +175,34 @@ void LogFlutterKernelMapping(const std::wstring& work_dir,
                    (finalLength > 0 && finalLength < MAX_PATH
                         ? Utf8FromUtf16(finalPath)
                         : "unavailable"));
+  std::wstring kernelPath;
+  if (finalLength > 0 && finalLength < MAX_PATH) {
+    kernelPath = std::wstring(finalPath, finalLength) + L"\\kernel_blob.bin";
+  } else {
+    /* AppContainer can refuse the DOS volume lookup while the NT name of the
+       same handle remains readable. Measure whether GLOBALROOT gives Flutter
+       a usable absolute path without relaxing the container or its ACLs. */
+    wchar_t ntPath[MAX_PATH] = {};
+    const DWORD ntLength = ::GetFinalPathNameByHandleW(
+        directory, ntPath, MAX_PATH, FILE_NAME_NORMALIZED | VOLUME_NAME_NT);
+    const DWORD ntError = ntLength == 0 ? ::GetLastError() : ERROR_SUCCESS;
+    WorkerCppLog(work_dir,
+                 "cpp flutter ntPath length=" +
+                     std::to_string(static_cast<unsigned long>(ntLength)) +
+                     " error=" +
+                     std::to_string(static_cast<unsigned long>(ntError)) +
+                     " path=" +
+                     (ntLength > 0 && ntLength < MAX_PATH
+                          ? Utf8FromUtf16(ntPath)
+                          : "unavailable"));
+    if (ntLength > 0 && ntLength < MAX_PATH) {
+      kernelPath = L"\\\\?\\GLOBALROOT" +
+                   std::wstring(ntPath, ntLength) + L"\\kernel_blob.bin";
+    }
+  }
   ::CloseHandle(directory);
-  if (finalLength == 0 || finalLength >= MAX_PATH) return;
+  if (kernelPath.empty()) return;
 
-  const std::wstring kernelPath =
-      std::wstring(finalPath, finalLength) + L"\\kernel_blob.bin";
   const DWORD attributes = ::GetFileAttributesW(kernelPath.c_str());
   const DWORD attributesError =
       attributes == INVALID_FILE_ATTRIBUTES ? ::GetLastError() : ERROR_SUCCESS;
