@@ -48,6 +48,19 @@ fingerprints; the production probe trusts the leaf certificate fingerprint,
 matching the existing signature verification semantics, and reports the crypt
 maps and verdict fields needed to diagnose a refusal without logging secrets.
 
+Run [53046884155](https://github.com/olivier-lestang/lestang-outils/actions/runs/53046884155)
+isolated the encrypted-open failure without logging a password, key or crypt
+entry: the parsed `/U`, `/O` and `/ID` lengths were 32, 32 and 16 bytes, the
+password length was 7 and the core returned 0, but both password verdicts were
+false. The persistent Windows adapter had kept `pad[i]` after copying a short
+password instead of starting the padding at `pad[i - length]`. It now hands the
+shared check a complete revision-encoded buffer, wipes that buffer on every
+exit and leaves the one-shot Apple fragment unchanged. The native open
+self-test pins a short R2 password, a full 32-byte password and the R6
+127-byte bound. The production probe also requires `keyLocked == false` on the
+open and docinfo crypt maps, so a valid password report cannot hide a missing
+crypt session.
+
 Persistent encrypted signature reads refuse an encrypted file that contains an
 object stream, even when the raw walk discovers no signature. The current C++
 route cannot decrypt the stream container and resolve the identity of every
