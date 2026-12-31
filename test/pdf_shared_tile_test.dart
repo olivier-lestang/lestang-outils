@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lestang_outils/render_worker/pdf_fnv1a.dart';
 import 'package:lestang_outils/render_worker/pdf_shared_tile_ffi.dart';
 import 'package:lestang_outils/render_worker/pdf_worker_protocol.dart';
 
@@ -39,34 +38,6 @@ void main() {
     test('keeps fractional scaling exact instead of lowering it', () {
       expect(nativeSharedCapacityFor([0, 0, 30.5, 20.5], 1.25), 38 * 26 * 4);
       expect(nativeSharedCapacityFor([0, 0, 1, 1], 0.01), isNull);
-    });
-  });
-
-  group('Lot 645 portable FNV-1a', () {
-    test('matches independent 64-bit reference vectors', () {
-      final cases = <(Uint8List, String)>[
-        (Uint8List(0), 'cbf29ce484222325'),
-        (Uint8List.fromList([0]), 'af63bd4c8601b7df'),
-        (Uint8List.fromList([1, 2, 3, 4]), 'be7a5e775165785d'),
-        (
-          Uint8List.fromList(List<int>.generate(256, (i) => i)),
-          '4242dc5249c33625',
-        ),
-        (
-          Uint8List.fromList(
-              List<int>.generate(10000, (i) => (i * 37) & 0xff)),
-          'd85aa860f2979a35',
-        ),
-      ];
-      for (final c in cases) {
-        expect(pdfFnv1a64Hex(c.$1), c.$2);
-      }
-    });
-
-    test('keeps both limbs exact across many bytes', () {
-      final bytes = Uint8List.fromList(
-          List<int>.generate(1000000, (i) => (i * 29 + 7) & 0xff));
-      expect(pdfFnv1a64Hex(bytes), '4464aa00be74a1e5');
     });
   });
 

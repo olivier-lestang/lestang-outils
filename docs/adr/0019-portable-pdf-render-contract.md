@@ -15,16 +15,21 @@ shared-section lease. The confined native probe has published passing evidence
 for the six goldens, the generation, state, capacity and metadata refusals, and
 the required AppContainer, private desktop, integrity and Job Object limits.
 Run [53007485572](https://github.com/olivier-lestang/lestang-outils/actions/runs/53007485572)
-on `1fc19e4` passed 16/16 jobs. Its published production report is `ok` and
-proves the same six hashes through the real Dart client, strict confinement,
-sidecar absence, lease release, both raw refusals, close and dispose. This is
-probe-scope validation, not a visual non-regression claim. The dedicated worker
+on `1fc19e4` passed 16/16 jobs. At that revision, its published production
+report was `ok` and proved the same six hashes through the real Dart client,
+strict confinement, sidecar absence, lease release, both raw refusals, close
+and dispose. This is probe-scope validation, not a visual non-regression claim. The dedicated worker
 currently migrates ping, open, raw render and close only. JPEG, search, outline,
 links, docinfo, text and signatures keep their existing explicit routes.
 
 The shared transport removes the raw sidecar, its file read and the intermediate
 Dart byte buffer. It is not zero-copy end to end:
 `ImmutableBuffer.fromUint8List` still copies the pixels into the Flutter engine.
+Pixel hashing stays in the native C++ probe. The production Dart probe checks
+the real route, exact descriptors, sidecar absence and lease release; it does
+not duplicate pixel hashes in Dart. The shared-tile contract requires 64-bit
+pointers and sizes. Fixed-width fields imposed by Windows, PDFium or the
+versioned byte header are API widths, not 32-bit compatibility targets.
 The equivalent Linux Dart probe and visual A/B captures remain pending.
 
 ## Context
@@ -71,7 +76,8 @@ work. Uniforming the routes by adding more Dart is explicitly rejected.
    Flutter or ICU. Disposing the context closes every remaining document before
    destroying the library. Memory opens above 4 GiB - 1 byte are refused
    identically on every OS because PDFium's public size is an `unsigned long`,
-   still 32 bit in the Windows x64 ABI.
+   whose API width is 32 bit even in the Windows x64 ABI. That field width is
+   not a supported 32-bit application target.
 7. Every desktop backend pins PDFium chromium/8244. The archive SHA-256 pins
    are:
    - macOS arm64: `507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7`;
@@ -114,20 +120,23 @@ real PDFium hash logs on their `ci-log` branches, and the common golden is
 enforced by the smoke.
 
 The confined native Windows probe requires alive, inJob, AppContainer, a
-private desktop, known integrity 4096 and a 2048 MiB Job limit. It compares
-all six full-buffer hashes, refuses a whole-page raw request and exercises
-shared generation, state, capacity and metadata corruption. The production
-Dart probe crosses the real parent, channel, confined worker, FFI and C++
-route. Every raw call owns one lease and bypasses `_rawFlights`; the parent
-owns the section, the child receives a single-use duplicated handle and
-`PdfRawTile.dispose` releases the parent lease. The native worker takes that
-handle before any early refusal, while Dart refuses an invalid page before
-allocating a section. The probe requires `ok`, `confined`, `sidecarFree`,
+private desktop, known integrity 4096 and a 2048 MiB Job limit. It owns every
+full-buffer FNV-1a comparison, including the 18 MB large-tile golden, refuses
+a whole-page raw request and exercises shared generation, state, capacity and
+metadata corruption. The production Dart probe crosses the real parent,
+channel, confined worker, FFI and C++ route without hashing pixels. Every raw
+call owns one lease and bypasses `_rawFlights`; the parent owns the section,
+the child receives a single-use duplicated handle and `PdfRawTile.dispose`
+releases the parent lease. The native worker takes that handle before any
+early refusal, while Dart refuses an invalid page before allocating a section.
+The production probe requires `ok`, `confined`, `sidecarFree`,
 `leasesReleased`, `wholePageRawRefused`, `invalidPageRefused`, `close`,
-`dispose`, six cases and all six expected hashes. Run `53007485572` satisfies
-those probe-scope requirements. No equivalent Linux headless probe is claimed.
-Production pixel comparisons and visual A/B captures remain required before
-any claim of visual non-regression.
+`dispose` and seven cases with exact dimensions, strides and byte counts. Run
+`53007485572` satisfied the earlier six-case requirements. The additional
+large-tile case and this split of hashing responsibilities require a fresh
+passing run before they are cited as evidence. No equivalent Linux headless
+probe is claimed. Production pixel comparisons and visual A/B captures remain
+required before any claim of visual non-regression.
 
 ## Windows dedicated-worker evidence
 
@@ -182,7 +191,8 @@ Run
 [52932999740](https://github.com/olivier-lestang/lestang-outils/actions/runs/52932999740)
 stopped before compiling this adapter because that self-hosted runner had no
 `nuget.exe`. The later native evidence above proves the dedicated worker route,
-not by itself this import-table fallback. The production report of run
-`53007485572` now proves all six hashes, both raw refusals, confinement,
-sidecar absence, lease release and ordered disposal at probe scope. It does not
-separately prove this import-table fallback or visual equality.
+not by itself this import-table fallback. At that revision, the production
+report of run `53007485572` proved all six hashes, both raw refusals,
+confinement, sidecar absence, lease release and ordered disposal at probe
+scope. It did not separately prove this import-table fallback or visual
+equality.

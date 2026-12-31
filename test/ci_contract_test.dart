@@ -6211,6 +6211,10 @@ void main() {
       final runnerMain = File('windows/runner/main.cpp').readAsStringSync();
       final probe = File('lib/render_worker/pdf_native_raw_probe.dart')
           .readAsStringSync();
+      final nativeProbe = File('windows/runner/pdf_worker_probe.cpp')
+          .readAsStringSync();
+      final sharedContract = File('native/common/pdf_shared_tile.h')
+          .readAsStringSync();
       final adr = File('docs/adr/0019-portable-pdf-render-contract.md')
           .readAsStringSync();
       expect('part of \'pdf_render_client.dart\';'.allMatches(probe).length, 1);
@@ -6233,13 +6237,23 @@ void main() {
       expect(probe, contains("'invalidPageRefused': invalidPageRefused"));
       expect(
           probe, contains("'oversizedTileRefused': oversizedTileRefused"));
-      expect(probe, contains('pdfFnv1a64Hex(tile.pixels)'));
+      expect(probe, isNot(contains('pdfFnv1a64Hex')));
+      expect(probe, isNot(contains('expectedHash')));
+      expect(probe, isNot(contains("'fnv1a'")));
       expect(probe, isNot(contains('BigInt')));
       expect(probe, contains("'large-18mb'"));
-      expect(probe, contains("'1b62eec7fd2f07c5'"));
+      expect(probe, contains('tile.stride == probe.width * 4'));
+      expect(nativeProbe, contains('std::uint64_t Fnv1a'));
+      expect(nativeProbe, contains('"large-18mb"'));
+      expect(nativeProbe, contains('"1b62eec7fd2f07c5"'));
+      expect(nativeProbe, contains('const long long pixel_count'));
+      expect(nativeProbe, isNot(contains('const long long pixels =')));
+      expect(sharedContract, contains('static_assert(sizeof(void*) == 8'));
+      expect(sharedContract, contains('sizeof(std::size_t) == 8'));
       expect(probe, contains("'close': closed"));
       expect(probe, contains("'dispose': disposed"));
       expect(adr, contains('ping, open, raw render and close'));
+      expect(adr, contains('Pixel hashing stays in the native C++ probe'));
       expect(adr, contains('not zero-copy end to end'));
     });
   });

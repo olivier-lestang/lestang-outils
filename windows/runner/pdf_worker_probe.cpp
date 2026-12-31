@@ -328,7 +328,7 @@ class SharedTile {
     }
     const long long stride = static_cast<long long>(header.width) * 4ll;
     const long long bytes = stride * header.height;
-    const long long pixels =
+    const long long pixel_count =
         static_cast<long long>(header.width) * header.height;
     if (header.state != tile::kStateReady) {
       *error = "the ready shared tile state is invalid";
@@ -341,7 +341,7 @@ class SharedTile {
     }
     if (header.width <= 0 || header.height <= 0 || header.stride != stride ||
         header.bytes != bytes || bytes <= 0 ||
-        pixels > lestang::pdf_render::kMaxTilePixels ||
+        pixel_count > lestang::pdf_render::kMaxTilePixels ||
         static_cast<unsigned long long>(bytes) > capacity_ ||
         static_cast<unsigned long long>(bytes) >
             lestang::pdf_render::kMaxTileTransportBytes ||

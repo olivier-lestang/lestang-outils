@@ -2,10 +2,11 @@ part of 'pdf_render_client.dart';
 
 // Boot-time production probe for the real Dart -> confined C++ raw route.
 // It deliberately uses the same client and lease consumer contract as the
-// viewer, rather than calling the native probe's private C++ helpers.
+// viewer. Pixel goldens stay in the native C++ probe; this probe owns the
+// production route, exact descriptors and lease cleanup.
 class _PdfProductionProbeCase {
   const _PdfProductionProbeCase(this.name, this.scale, this.rotation,
-      this.crop, this.width, this.height, this.expectedHash);
+      this.crop, this.width, this.height);
 
   final String name;
   final double scale;
@@ -13,25 +14,24 @@ class _PdfProductionProbeCase {
   final List<double> crop;
   final int width;
   final int height;
-  final String expectedHash;
 }
 
 const List<_PdfProductionProbeCase> _pdfProductionProbeCases =
     <_PdfProductionProbeCase>[
   _PdfProductionProbeCase('rotation-0', 1.0, 0,
-      <double>[0, 0, 200, 100], 200, 100, '7e351d79983043c5'),
+      <double>[0, 0, 200, 100], 200, 100),
   _PdfProductionProbeCase('rotation-1', 1.0, 1,
-      <double>[0, 0, 100, 200], 100, 200, '06c0b7a4a3ab09c5'),
+      <double>[0, 0, 100, 200], 100, 200),
   _PdfProductionProbeCase('rotation-2', 1.0, 2,
-      <double>[0, 0, 200, 100], 200, 100, '5f02340c7f572bc5'),
+      <double>[0, 0, 200, 100], 200, 100),
   _PdfProductionProbeCase('rotation-3', 1.0, 3,
-      <double>[0, 0, 100, 200], 100, 200, 'f5dd166d604db7c5'),
+      <double>[0, 0, 100, 200], 100, 200),
   _PdfProductionProbeCase('fractional', 1.25, 1,
-      <double>[10.25, 20.25, 30.5, 20.5], 38, 26, '4ee71b2c9a1b7b6d'),
+      <double>[10.25, 20.25, 30.5, 20.5], 38, 26),
   _PdfProductionProbeCase('scaled-file', 1.25, 0,
-      <double>[0, 0, 200, 100], 250, 125, '36c26e3e1426b76c'),
+      <double>[0, 0, 200, 100], 250, 125),
   _PdfProductionProbeCase('large-18mb', 15.0, 0,
-      <double>[0, 0, 200, 100], 3000, 1500, '1b62eec7fd2f07c5'),
+      <double>[0, 0, 200, 100], 3000, 1500),
 ];
 
 Future<int> runPdfNativeRawProductionProbe() async {
@@ -69,7 +69,6 @@ Future<int> runPdfNativeRawProductionProbe() async {
       final result = <String, dynamic>{
         'name': probe.name,
         'ok': false,
-        'expectedHash': probe.expectedHash,
       };
       cases.add(result);
       final tile = await owned.renderRaw(document, 1, probe.scale,
@@ -80,16 +79,15 @@ Future<int> runPdfNativeRawProductionProbe() async {
         continue;
       }
       try {
-        final hash = pdfFnv1a64Hex(tile.pixels);
         final caseOk = tile.hasLease &&
             tile.width == probe.width &&
             tile.height == probe.height &&
-            tile.pixels.length == probe.width * probe.height * 4 &&
-            hash == probe.expectedHash;
+            tile.stride == probe.width * 4 &&
+            tile.pixels.length == probe.width * probe.height * 4;
         result['width'] = tile.width;
         result['height'] = tile.height;
+        result['stride'] = tile.stride;
         result['bytes'] = tile.pixels.length;
-        result['fnv1a'] = hash;
         result['ok'] = caseOk;
         if (!caseOk) ok = false;
       } finally {

@@ -14,6 +14,12 @@
 
 namespace lestang::pdf_render::shared_tile {
 
+// Lot 645 targets 64-bit application platforms only. The explicit header
+// fields below remain fixed-width and independent of the compiler ABI.
+static_assert(sizeof(void*) == 8, "shared PDF tiles require 64-bit pointers");
+static_assert(sizeof(std::size_t) == 8,
+              "shared PDF tiles require 64-bit sizes");
+
 constexpr std::size_t kHeaderBytes = 128u;
 constexpr std::size_t kStateOffset = 16u;
 constexpr std::size_t kGenerationOffset = 20u;
