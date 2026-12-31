@@ -253,8 +253,18 @@ jobs:
           command -v clang++ >/dev/null 2>&1 || packages+=(clang)
           command -v g++ >/dev/null 2>&1 || packages+=(build-essential)
           if [ "${#packages[@]}" -gt 0 ]; then
-            sudo apt-get update
-            sudo apt-get install -y "${packages[@]}"
+            installed=false
+            for attempt in 1 2 3; do
+              if sudo apt-get update && sudo apt-get install -y "${packages[@]}"; then
+                installed=true
+                break
+              fi
+              echo "APT dependency attempt $attempt failed"
+              sleep $((attempt * 10))
+            done
+            if [ "$installed" != true ]; then
+              exit 1
+            fi
           fi
         timeout-minutes: 10
       - name: Build the Linux runner and package the production worker
