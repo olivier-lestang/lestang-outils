@@ -127,6 +127,124 @@ void LogProjectResource(const std::wstring& work_dir,
                    " path=" + Utf8FromUtf16(path.c_str()));
 }
 
+/* Reproduce the exact Flutter asset-bundle chain for the debug kernel.
+   CreateFileW alone cannot distinguish a bad final handle path from a
+   read, file-mapping or view-mapping refusal inside the AppContainer. */
+void LogFlutterKernelMapping(const std::wstring& work_dir,
+                             const std::filesystem::path& executable_dir) {
+  const std::filesystem::path assets =
+      executable_dir / L"data\\flutter_assets";
+  const HANDLE directory = ::CreateFileW(
+      assets.c_str(), GENERIC_READ,
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_BACKUP_SEMANTICS,
+      nullptr);
+  const DWORD directoryError =
+      directory == INVALID_HANDLE_VALUE ? ::GetLastError() : ERROR_SUCCESS;
+  WorkerCppLog(work_dir,
+               "cpp flutter directory openError=" +
+                   std::to_string(static_cast<unsigned long>(directoryError)) +
+                   " path=" + Utf8FromUtf16(assets.c_str()));
+  if (directory == INVALID_HANDLE_VALUE) return;
+
+  BY_HANDLE_FILE_INFORMATION information = {};
+  const BOOL informationOk =
+      ::GetFileInformationByHandle(directory, &information);
+  const DWORD informationError =
+      informationOk ? ERROR_SUCCESS : ::GetLastError();
+  WorkerCppLog(work_dir,
+               "cpp flutter directory infoOk=" +
+                   std::string(informationOk ? "true" : "false") +
+                   " error=" +
+                   std::to_string(static_cast<unsigned long>(informationError)) +
+                   " attributes=" +
+                   std::to_string(static_cast<unsigned long>(
+                       information.dwFileAttributes)));
+
+  wchar_t finalPath[MAX_PATH] = {};
+  const DWORD finalLength = ::GetFinalPathNameByHandleW(
+      directory, finalPath, MAX_PATH, FILE_NAME_NORMALIZED);
+  const DWORD finalError =
+      finalLength == 0 ? ::GetLastError() : ERROR_SUCCESS;
+  WorkerCppLog(work_dir,
+               "cpp flutter finalPath length=" +
+                   std::to_string(static_cast<unsigned long>(finalLength)) +
+                   " error=" +
+                   std::to_string(static_cast<unsigned long>(finalError)) +
+                   " path=" +
+                   (finalLength > 0 && finalLength < MAX_PATH
+                        ? Utf8FromUtf16(finalPath)
+                        : "unavailable"));
+  ::CloseHandle(directory);
+  if (finalLength == 0 || finalLength >= MAX_PATH) return;
+
+  const std::wstring kernelPath =
+      std::wstring(finalPath, finalLength) + L"\\kernel_blob.bin";
+  const DWORD attributes = ::GetFileAttributesW(kernelPath.c_str());
+  const DWORD attributesError =
+      attributes == INVALID_FILE_ATTRIBUTES ? ::GetLastError() : ERROR_SUCCESS;
+  WorkerCppLog(work_dir,
+               "cpp flutter kernel attributes=" +
+                   std::to_string(static_cast<unsigned long>(attributes)) +
+                   " error=" +
+                   std::to_string(static_cast<unsigned long>(attributesError)) +
+                   " path=" + Utf8FromUtf16(kernelPath.c_str()));
+
+  const HANDLE file = ::CreateFileW(
+      kernelPath.c_str(), GENERIC_READ,
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  const DWORD openError =
+      file == INVALID_HANDLE_VALUE ? ::GetLastError() : ERROR_SUCCESS;
+  WorkerCppLog(work_dir,
+               "cpp flutter kernel openError=" +
+                   std::to_string(static_cast<unsigned long>(openError)));
+  if (file == INVALID_HANDLE_VALUE) return;
+
+  unsigned char prefix[16] = {};
+  DWORD prefixBytes = 0;
+  const BOOL readOk =
+      ::ReadFile(file, prefix, sizeof(prefix), &prefixBytes, nullptr);
+  const DWORD readError = readOk ? ERROR_SUCCESS : ::GetLastError();
+  WorkerCppLog(work_dir,
+               "cpp flutter kernel readOk=" +
+                   std::string(readOk ? "true" : "false") + " bytes=" +
+                   std::to_string(static_cast<unsigned long>(prefixBytes)) +
+                   " error=" +
+                   std::to_string(static_cast<unsigned long>(readError)));
+
+  const DWORD fileSize = ::GetFileSize(file, nullptr);
+  const DWORD sizeError =
+      fileSize == INVALID_FILE_SIZE ? ::GetLastError() : ERROR_SUCCESS;
+  WorkerCppLog(work_dir,
+               "cpp flutter kernel size=" +
+                   std::to_string(static_cast<unsigned long>(fileSize)) +
+                   " error=" +
+                   std::to_string(static_cast<unsigned long>(sizeError)));
+
+  const HANDLE mapping = ::CreateFileMappingW(
+      file, nullptr, PAGE_READONLY, 0, 0, nullptr);
+  const DWORD mappingError =
+      mapping == nullptr ? ::GetLastError() : ERROR_SUCCESS;
+  WorkerCppLog(work_dir,
+               "cpp flutter kernel mappingError=" +
+                   std::to_string(static_cast<unsigned long>(mappingError)));
+  if (mapping != nullptr) {
+    const void* view = ::MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, fileSize);
+    const DWORD viewError = view == nullptr ? ::GetLastError() : ERROR_SUCCESS;
+    WorkerCppLog(work_dir,
+                 "cpp flutter kernel viewOk=" +
+                     std::string(view != nullptr ? "true" : "false") +
+                     " error=" +
+                     std::to_string(static_cast<unsigned long>(viewError)) +
+                     " bytes=" +
+                     std::to_string(static_cast<unsigned long>(fileSize)));
+    if (view != nullptr) ::UnmapViewOfFile(view);
+    ::CloseHandle(mapping);
+  }
+  ::CloseHandle(file);
+}
+
 void LogProjectResources(const std::wstring& work_dir) {
   wchar_t executable[MAX_PATH] = {};
   const DWORD length = ::GetModuleFileNameW(nullptr, executable, MAX_PATH);
@@ -151,6 +269,7 @@ void LogProjectResources(const std::wstring& work_dir) {
   LogProjectResource(work_dir, executableDir,
                      L"data\\flutter_assets\\kernel_blob.bin", "kernel");
   LogProjectResource(work_dir, executableDir, L"data\\icudtl.dat", "icu");
+  LogFlutterKernelMapping(work_dir, executableDir);
 }
 
 /* The headless engine of the render worker ( lot 206dixneufier ):
