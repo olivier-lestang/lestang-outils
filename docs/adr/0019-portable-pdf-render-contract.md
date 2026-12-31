@@ -23,9 +23,12 @@ tile. The production report is `ok` with seven exact descriptors, strict
 confinement, sidecar absence, lease release, raw refusals, close, dispose and
 cleanup. PE headers identify an x64 Windows CUI worker whose imports are
 limited to KERNEL32 and the CRT, with no Dart, Flutter or ICU dependency. This
-is probe-scope validation, not a visual non-regression claim. The dedicated
-worker currently migrates ping, open, raw render and close only. JPEG, search,
-outline, links, docinfo, text and signatures keep their existing explicit routes.
+is probe-scope validation, not a visual non-regression claim. Lot 645 migrated
+ping, open, raw render and close. Lot 646 adds native dispatch implementations
+for JPEG, search, outline, links, docinfo, text and signatures, reusing the open
+PDFium document and encoding JPEG directly from the C++ pixel vector. Production
+routing stays on its existing explicit routes until encrypted-document and
+signature parity, confined probes and visual comparisons pass.
 
 The shared transport removes the raw sidecar, its file read and the intermediate
 Dart byte buffer. It is not zero-copy end to end:

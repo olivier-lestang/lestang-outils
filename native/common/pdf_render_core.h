@@ -71,6 +71,7 @@ struct RenderRequest {
   int rotation_quarter_turns = 0;
   CropRectPoints crop{};
   bool annotations = false;
+  RenderBudget budget = RawRenderBudget();
 };
 
 struct RenderResult {
@@ -227,6 +228,9 @@ class PdfiumCore {
   }
 
   bool is_open() const { return initialized_ && library_ != nullptr; }
+  // The existing-document read adapter resolves its larger PDFium surface from
+  // this same owned handle. It never initializes or destroys the library.
+  void* library_handle() const { return library_; }
   const std::string& last_error() const { return last_error_; }
   const char* pinned_version() const { return kPortablePdfiumVersion; }
 
@@ -394,14 +398,14 @@ class PdfiumCore {
     result->page_size = PageSizePoints{width, height};
     result->display_size = DisplayPageSize(result->page_size,
                                            request.rotation_quarter_turns);
-    const RenderError crop_error = ComputePixelCrop(
-        result->display_size, request.scale, request.crop,
+    const RenderError crop_error = ComputePixelCropWithBudget(
+        result->display_size, request.scale, request.crop, request.budget,
         &result->pixel_crop);
     if (crop_error != RenderError::kNone) {
       return Fail(crop_error, "the requested crop is refused");
     }
-    const RenderError shape = MakeTileDescriptor(
-        result->pixel_crop.width, result->pixel_crop.height,
+    const RenderError shape = MakeTileDescriptorWithBudget(
+        result->pixel_crop.width, result->pixel_crop.height, request.budget,
         &result->descriptor);
     if (shape != RenderError::kNone) {
       return Fail(shape, "the requested tile exceeds the portable budget");
@@ -447,8 +451,8 @@ class PdfiumCore {
       return Fail(RenderError::kBitmapLayout,
                   "PDFium changed the packed BGRA buffer layout");
     }
-    const RenderError valid = ValidateTileBuffer(
-        result->descriptor, pixels, result->descriptor.bytes);
+    const RenderError valid = ValidateTileBufferWithBudget(
+        result->descriptor, pixels, result->descriptor.bytes, request.budget);
     if (valid != RenderError::kNone) {
       return Fail(valid, "the rendered tile violates the transport contract");
     }

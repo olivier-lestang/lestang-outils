@@ -1,7 +1,9 @@
 #include "persistent_pdf_worker.h"
 
 #include "file_protocol_json.h"
+#include "pdf_jpeg_encoder.h"
 #include "../common/pdf_render_c_api.h"
+#include "../common/pdf_render_contract.h"
 #include "../common/pdf_render_platform.h"
 #include "../common/pdf_shared_tile.h"
 #if defined(_WIN32)
@@ -38,6 +40,7 @@ constexpr int kChannelProtocolVersion = 2;
 constexpr std::size_t kTokenBytes = 32;
 constexpr std::size_t kMaxSecretBytes = 1024;
 constexpr std::size_t kMaxOpenResponseBytes = 4u * 1024u * 1024u;
+constexpr std::size_t kMaxReadResponseBytes = 64u * 1024u * 1024u;
 constexpr int kErrorCapacity = 2048;
 
 bool IsToken(const std::string& token) {
@@ -324,8 +327,7 @@ class PersistentWorker {
       } catch (...) {
         body = ErrorBody("unknown native request failure");
       }
-      if (body.size() > protocol::kMaxRequestBytes &&
-          body.size() > kMaxOpenResponseBytes) {
+      if (body.size() > kMaxReadResponseBytes) {
         body = ErrorBody("the native response exceeds its byte bound");
       }
       std::string response = body;
@@ -368,8 +370,13 @@ class PersistentWorker {
     }
     if (command->string == "open") return Open(root, id);
     if (command->string == "render") return Render(root, id);
+    if (command->string == "search" || command->string == "outline" ||
+        command->string == "links" || command->string == "docinfo" ||
+        command->string == "text" || command->string == "signatures") {
+      return Read(root);
+    }
     if (command->string == "close") return Close(root);
-    return ErrorBody("unknown cmd: this native milestone migrates ping, open, raw render and close only");
+    return ErrorBody("unknown cmd");
   }
 
   bool ReadSecret(Value* root, int id, std::string* secret,
@@ -426,35 +433,53 @@ class PersistentWorker {
     char native_error[kErrorCapacity] = {};
     LestangPdfDocument* opened = LestangPdfDocumentOpenFile(
         context_, path.c_str(), secret.c_str(), native_error, kErrorCapacity);
-    VolatileZero(&secret);
     if (opened == nullptr) {
+      VolatileZero(&secret);
       return ErrorBody(native_error[0] == '\0' ? "the document cannot be opened"
                                                : native_error);
     }
-    int pages = 0;
-    if (LestangPdfDocumentGetPageCount(opened, &pages, native_error,
-                                       kErrorCapacity) != 0 ||
-        pages < 0) {
+
+    // The pages read uses the same open handle and supplies the native crypt
+    // report with the supplied password. The secret is erased immediately
+    // after that call and never rides the answer or the log.
+    std::vector<char> json(kMaxOpenResponseBytes + 1u, '\0');
+    const int read_status = LestangPdfDocumentReadJson(
+        context_, opened, path.c_str(), "pages", 0, "", secret.c_str(), nullptr,
+        0, json.data(), static_cast<unsigned long long>(json.size()),
+        native_error, kErrorCapacity);
+    VolatileZero(&secret);
+    if (read_status != 0) {
       LestangPdfDocumentClose(opened, native_error, kErrorCapacity);
-      return ErrorBody("the document page count cannot be read");
+      return ErrorBody(native_error[0] == '\0'
+                           ? "the document pages cannot be read"
+                           : native_error);
     }
-    std::string sizes = "[";
-    for (int page = 0; page < pages; ++page) {
-      double width = 0.0;
-      double height = 0.0;
-      if (LestangPdfDocumentGetPageSize(opened, page, &width, &height,
-                                        native_error, kErrorCapacity) != 0) {
-        LestangPdfDocumentClose(opened, native_error, kErrorCapacity);
-        return ErrorBody("a document page size cannot be read");
-      }
-      if (page != 0) sizes += ',';
-      sizes += "[" + FormatDouble(width) + "," + FormatDouble(height) + "]";
-      if (sizes.size() > kMaxOpenResponseBytes) {
-        LestangPdfDocumentClose(opened, native_error, kErrorCapacity);
-        return ErrorBody("the open response exceeds its byte bound");
-      }
+    Value parsed;
+    std::string parse_error;
+    const std::string direct(json.data());
+    if (!protocol::ParseJson(direct, &parsed, &parse_error)) {
+      LestangPdfDocumentClose(opened, native_error, kErrorCapacity);
+      return ErrorBody("the native open answer is invalid JSON");
     }
-    sizes += ']';
+    const Value* ok_value = parsed.Find("ok");
+    const Value* pages_value = parsed.Find("pages");
+    const Value* sizes_value = parsed.Find("sizes");
+    if (ok_value == nullptr || ok_value->type != Value::Type::kBool ||
+        !ok_value->boolean || pages_value == nullptr ||
+        pages_value->type != Value::Type::kNumber || sizes_value == nullptr ||
+        sizes_value->type != Value::Type::kArray ||
+        parsed.Find("crypt") == nullptr) {
+      LestangPdfDocumentClose(opened, native_error, kErrorCapacity);
+      return ErrorBody("the native open answer is invalid");
+    }
+    const std::string prefix = "{\"ok\":true,";
+    if (direct.compare(0, prefix.size(), prefix) != 0 || direct.back() != '}') {
+      LestangPdfDocumentClose(opened, native_error, kErrorCapacity);
+      return ErrorBody("the native open envelope is invalid");
+    }
+    const std::string body =
+        direct.substr(prefix.size(), direct.size() - prefix.size() - 1);
+
     const auto previous = documents_.find(path);
     if (previous != documents_.end()) {
       if (LestangPdfDocumentClose(previous->second, native_error,
@@ -467,16 +492,80 @@ class PersistentWorker {
     }
     documents_[path] = opened;
     return "{\"ok\":true,\"doc\":{\"path\":" +
-           protocol::JsonString(path) + ",\"pages\":" +
-           std::to_string(pages) + ",\"sizes\":" + sizes +
-           ",\"crypt\":null}}";
+           protocol::JsonString(path) + "," + body + "}}";
+  }
+
+  std::string Read(Value* root) {
+    const Value* command = root->Find("cmd");
+    const Value* path_value = root->Find("path");
+    if (command == nullptr || command->type != Value::Type::kString ||
+        path_value == nullptr || path_value->type != Value::Type::kString ||
+        path_value->string.empty() || HasNul(path_value->string)) {
+      return ErrorBody("bad args");
+    }
+    const auto document = documents_.find(path_value->string);
+    if (document == documents_.end()) return ErrorBody("not open");
+    const std::string kind = command->string;
+    int page = 0;
+    if (kind == "text" &&
+        !protocol::IntegerValue(root->Find("page"), &page)) {
+      return ErrorBody("bad args");
+    }
+    std::string query;
+    if (kind == "search") {
+      const Value* query_value = root->Find("query");
+      if (query_value == nullptr ||
+          query_value->type != Value::Type::kString) {
+        return ErrorBody("bad args");
+      }
+      query = query_value->string;
+    }
+    std::vector<std::string> trusted;
+    if (kind == "signatures") {
+      const Value* list = root->Find("trusted");
+      if (list != nullptr) {
+        if (list->type != Value::Type::kArray || list->array.size() > 64) {
+          return ErrorBody("bad trusted fingerprints");
+        }
+        trusted.reserve(list->array.size());
+        for (const Value& entry : list->array) {
+          if (entry.type != Value::Type::kString) {
+            return ErrorBody("bad trusted fingerprints");
+          }
+          trusted.push_back(entry.string);
+        }
+      }
+    }
+    std::vector<const char*> trusted_pointers;
+    trusted_pointers.reserve(trusted.size());
+    for (const std::string& fingerprint : trusted) {
+      trusted_pointers.push_back(fingerprint.c_str());
+    }
+    std::vector<char> json(kMaxReadResponseBytes + 1u, '\0');
+    char native_error[kErrorCapacity] = {};
+    const int status = LestangPdfDocumentReadJson(
+        context_, document->second, path_value->string.c_str(), kind.c_str(),
+        page, query.c_str(), "", trusted_pointers.empty()
+                                 ? nullptr
+                                 : trusted_pointers.data(),
+        static_cast<int>(trusted_pointers.size()), json.data(),
+        static_cast<unsigned long long>(json.size()), native_error,
+        kErrorCapacity);
+    if (status != 0) {
+      return ErrorBody(native_error[0] == '\0' ? "the native read failed"
+                                               : native_error);
+    }
+    Value parsed;
+    std::string parse_error;
+    if (!protocol::ParseJson(json.data(), &parsed, &parse_error)) {
+      return ErrorBody("the native read returned invalid JSON");
+    }
+    return std::string(json.data());
   }
 
   std::string Render(Value* root, int id) {
     const Value* shared_value = root->Find("shm");
 #if defined(_WIN32)
-    // Own a duplicated production handle before any early refusal. The
-    // unique_ptr closes it on every return, including invalid pages and crops.
     std::unique_ptr<SharedTileView> shared;
     if (shared_value != nullptr) {
       shared = std::make_unique<SharedTileView>();
@@ -486,15 +575,24 @@ class PersistentWorker {
       }
     }
 #endif
-    const Value* invert = root->Find("invert");
-    if (invert != nullptr && invert->type == Value::Type::kBool &&
-        invert->boolean) {
+    const Value* raw = root->Find("raw");
+    if (raw != nullptr && raw->type != Value::Type::kBool) {
+      return ErrorBody("bad args");
+    }
+    const bool raw_render = raw != nullptr && raw->boolean;
+    bool invert = false;
+    const Value* invert_value = root->Find("invert");
+    if (invert_value != nullptr) {
+      if (invert_value->type != Value::Type::kBool) return ErrorBody("bad args");
+      invert = invert_value->boolean;
+    }
+    if (raw_render && invert) {
       return ErrorBody("portable raw render refuses invert");
     }
-    const Value* raw = root->Find("raw");
-    if (raw == nullptr || raw->type != Value::Type::kBool || !raw->boolean) {
-      return ErrorBody("the native persistent worker serves raw render only; JPEG is not migrated");
+    if (!raw_render && shared_value != nullptr) {
+      return ErrorBody("native JPEG render does not use a shared tile");
     }
+
     const Value* path_value = root->Find("path");
     const Value* scale_value = root->Find("scale");
     const Value* rotation_value = root->Find("rot");
@@ -502,25 +600,29 @@ class PersistentWorker {
     int rotation = 0;
     if (path_value == nullptr || path_value->type != Value::Type::kString ||
         path_value->string.empty() || HasNul(path_value->string) ||
-        scale_value == nullptr ||
-        scale_value->type != Value::Type::kNumber ||
+        scale_value == nullptr || scale_value->type != Value::Type::kNumber ||
+        !std::isfinite(scale_value->number) ||
         !protocol::IntegerValue(root->Find("page"), &page) ||
         !protocol::IntegerValue(rotation_value, &rotation)) {
       return ErrorBody("bad args");
     }
     const Value* crop = root->Find("crop");
-    if (crop == nullptr || crop->type != Value::Type::kArray ||
-        crop->array.size() != 4) {
-      return ErrorBody("portable raw render requires a crop");
-    }
     double points[4] = {};
-    for (std::size_t i = 0; i < 4; ++i) {
-      const Value& value = crop->array[i];
-      if (value.type != Value::Type::kNumber || !std::isfinite(value.number) ||
-          value.number < 0.0) {
+    bool has_crop = crop != nullptr;
+    if (has_crop) {
+      if (crop->type != Value::Type::kArray || crop->array.size() != 4) {
         return ErrorBody("bad crop");
       }
-      points[i] = value.number;
+      for (std::size_t i = 0; i < 4; ++i) {
+        const Value& value = crop->array[i];
+        if (value.type != Value::Type::kNumber ||
+            !std::isfinite(value.number) || value.number < 0.0) {
+          return ErrorBody("bad crop");
+        }
+        points[i] = value.number;
+      }
+    } else if (raw_render) {
+      return ErrorBody("portable raw render requires a crop");
     }
     bool annotations = true;
     const Value* annots = root->Find("annots");
@@ -532,14 +634,37 @@ class PersistentWorker {
     if (document == documents_.end()) return ErrorBody("not open");
     if (page < 1) return ErrorBody("page out of range");
 
-    fs::path output;
-    std::string output_utf8;
-    std::error_code ignored;
 #if !defined(_WIN32)
     if (shared_value != nullptr) {
       return ErrorBody("shared tiles require the Windows section transport");
     }
 #endif
+    pdf_render::PageSizePoints page_size{};
+    pdf_render::PageSizePoints display_size{};
+    if (!raw_render || !has_crop) {
+      double width = 0.0;
+      double height = 0.0;
+      char size_error[kErrorCapacity] = {};
+      if (LestangPdfDocumentGetPageSize(document->second, page - 1, &width,
+                                        &height, size_error,
+                                        kErrorCapacity) != 0) {
+        return ErrorBody(size_error[0] == '\0' ? "the page size cannot be read"
+                                               : size_error);
+      }
+      page_size = pdf_render::PageSizePoints{width, height};
+      display_size =
+          pdf_render::DisplayPageSize(page_size, rotation);
+      if (!has_crop) {
+        points[0] = 0.0;
+        points[1] = 0.0;
+        points[2] = display_size.width;
+        points[3] = display_size.height;
+      }
+    }
+
+    fs::path output;
+    std::string output_utf8;
+    std::error_code ignored;
     if (shared_value == nullptr) {
       const std::string payload_name = PayloadName(token_, id);
       output = out_dir_ / PathFromUtf8(payload_name);
@@ -552,16 +677,75 @@ class PersistentWorker {
     request.crop_y = points[1];
     request.crop_width = points[2];
     request.crop_height = points[3];
-#if defined(_WIN32)
-    if (shared == nullptr) request.output_path = output_utf8.c_str();
-#else
-    request.output_path = output_utf8.c_str();
-#endif
     request.page_index = page - 1;
     request.rotation_quarter_turns = rotation;
     request.annotations = annotations ? 1 : 0;
     LestangPdfTileInfo tile{};
     char native_error[kErrorCapacity] = {};
+
+    if (!raw_render) {
+      const pdf_render::RenderBudget budget = pdf_render::JpegRenderBudget();
+      pdf_render::PixelCrop pixel_crop{};
+      const pdf_render::RenderError crop_status =
+          pdf_render::ComputePixelCropWithBudget(
+              display_size, request.scale,
+              pdf_render::CropRectPoints{points[0], points[1], points[2],
+                                         points[3]},
+              budget, &pixel_crop);
+      pdf_render::TileDescriptor expected{};
+      const pdf_render::RenderError shape_status =
+          crop_status == pdf_render::RenderError::kNone
+              ? pdf_render::MakeTileDescriptorWithBudget(
+                    pixel_crop.width, pixel_crop.height, budget, &expected)
+              : crop_status;
+      if (shape_status != pdf_render::RenderError::kNone) {
+        return ErrorBody("the requested JPEG tile exceeds its exact budget");
+      }
+      std::vector<unsigned char> pixels(expected.bytes, 0);
+      const LestangPdfRenderBudgetC budget_c{
+          static_cast<unsigned long long>(budget.max_side_px),
+          static_cast<unsigned long long>(budget.max_pixels),
+          static_cast<unsigned long long>(budget.max_transport_bytes)};
+      const int render_status = LestangPdfRenderTileToBufferWithBudget(
+          context_, document->second, &request, &budget_c, pixels.data(),
+          static_cast<unsigned long long>(pixels.size()), &tile, native_error,
+          kErrorCapacity);
+      if (render_status != 0) {
+        std::fill(pixels.begin(), pixels.end(), 0);
+        return ErrorBody(native_error[0] == '\0' ? "render failed"
+                                                 : native_error);
+      }
+      const bool descriptor_ok =
+          tile.width == expected.width && tile.height == expected.height &&
+          tile.stride == expected.stride &&
+          static_cast<std::size_t>(tile.bytes) == expected.bytes &&
+          tile.format == LESTANG_PDF_FORMAT_BGRA8888 &&
+          tile.orientation == LESTANG_PDF_ORIENTATION_TOP_DOWN;
+      unsigned long long encoded_bytes = 0;
+      std::string encode_error;
+      const bool encoded =
+          descriptor_ok &&
+          EncodeBgraMemoryToJpeg(pixels.data(), pixels.size(), output_utf8,
+                                 tile.width, tile.height, tile.stride, invert,
+                                 80, &encoded_bytes, &encode_error);
+      std::fill(pixels.begin(), pixels.end(), 0);
+      if (!encoded) {
+        fs::remove(output, ignored);
+        return ErrorBody(encode_error.empty()
+                             ? "the native tile descriptor is invalid"
+                             : encode_error);
+      }
+      return "{\"ok\":true,\"bin\":\"jpeg\",\"w\":" +
+             std::to_string(tile.width) + ",\"h\":" +
+             std::to_string(tile.height) + ",\"bytes\":" +
+             std::to_string(encoded_bytes) + "}";
+    }
+
+#if defined(_WIN32)
+    if (shared == nullptr) request.output_path = output_utf8.c_str();
+#else
+    request.output_path = output_utf8.c_str();
+#endif
     int render_status = 0;
 #if defined(_WIN32)
     if (shared != nullptr) {
@@ -582,8 +766,7 @@ class PersistentWorker {
       if (shared_value == nullptr) fs::remove(output, ignored);
       return ErrorBody(native_error[0] == '\0' ? "render failed" : native_error);
     }
-    const long long expected_stride =
-        static_cast<long long>(tile.width) * 4ll;
+    const long long expected_stride = static_cast<long long>(tile.width) * 4ll;
     const long long expected_bytes = expected_stride * tile.height;
     if (tile.width <= 0 || tile.height <= 0 ||
         tile.stride != expected_stride || tile.bytes != expected_bytes ||
@@ -693,6 +876,7 @@ int RunPersistentPdfWorkerSelfTest() {
          &failures);
   Expect(protocol::JsonString("a\n\"b") == "\"a\\n\\\"b\"",
          "response escaping", &failures);
+  Expect(RunPdfJpegEncoderSelfTest() == 0, "native JPEG encoder", &failures);
   Expect(IsToken("0123456789abcdef0123456789abcdef"),
          "session token accepted", &failures);
   Expect(!IsToken("../0123456789abcdef0123456789abc"),
