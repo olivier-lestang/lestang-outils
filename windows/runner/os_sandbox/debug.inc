@@ -71,6 +71,65 @@ std::string ReadLoadDllName(HANDLE process,
                        info.fUnicode != 0);
 }
 
+constexpr DWORD kDebugPathCapacity = 4096;
+
+std::string ReadMappedName(HANDLE process, ULONG_PTR address,
+                           DWORD* error) {
+  wchar_t path[kDebugPathCapacity] = {};
+  const DWORD length = GetMappedFileNameW(
+      process, reinterpret_cast<LPCVOID>(address), path, kDebugPathCapacity);
+  if (length == 0) {
+    *error = GetLastError();
+    return std::string();
+  }
+  *error = ERROR_SUCCESS;
+  return ToUtf8(std::wstring(path, length));
+}
+
+void LogModuleSnapshot(HANDLE process, DWORD pid,
+                       ULONG_PTR exceptionAddress) {
+  HMODULE modules[512] = {};
+  DWORD bytes = 0;
+  if (!EnumProcessModules(process, modules, sizeof(modules), &bytes)) {
+    AppendDebugLog("snapshot| pid=" + std::to_string(pid) +
+                   " error=" + std::to_string(GetLastError()));
+    return;
+  }
+  const DWORD count = bytes / sizeof(modules[0]);
+  AppendDebugLog("snapshot| pid=" + std::to_string(pid) +
+                 " count=" + std::to_string(count));
+  for (DWORD i = 0; i < count; ++i) {
+    MODULEINFO info = {};
+    if (!GetModuleInformation(process, modules[i], &info, sizeof(info))) {
+      continue;
+    }
+    const ULONG_PTR base = reinterpret_cast<ULONG_PTR>(info.lpBaseOfDll);
+    wchar_t path[kDebugPathCapacity] = {};
+    const DWORD length =
+        GetModuleFileNameExW(process, modules[i], path, kDebugPathCapacity);
+    const std::string name =
+        length == 0 ? std::string() : ToUtf8(std::wstring(path, length));
+    const bool containsException =
+        exceptionAddress >= base &&
+        exceptionAddress < base + info.SizeOfImage;
+    const bool interesting =
+        containsException || name.find("bundle-") != std::string::npos ||
+        name.find("icu") != std::string::npos ||
+        name.find("ntdll") != std::string::npos ||
+        name.find("MSVCP") != std::string::npos ||
+        name.find("VCRUNTIME") != std::string::npos ||
+        name.find("ucrt") != std::string::npos;
+    if (!interesting) continue;
+    AppendDebugLog(std::string(containsException ? "exception-module| "
+                                                 : "module| ") +
+                   "pid=" + std::to_string(pid) + " base=" + DebugHex(base) +
+                   " offset=" +
+                   (containsException ? DebugHex(exceptionAddress - base)
+                                      : std::string("-")) +
+                   " name=" + name);
+  }
+}
+
 void DebuggerLoop(DWORD pid, HANDLE process,
                   std::promise<DebugAttachResult> result) {
   const BOOL attached = DebugActiveProcess(pid);
@@ -105,13 +164,18 @@ void DebuggerLoop(DWORD pid, HANDLE process,
       case EXCEPTION_DEBUG_EVENT: {
         const EXCEPTION_DEBUG_INFO& info = event.u.Exception;
         const DWORD code = info.ExceptionRecord.ExceptionCode;
+        const ULONG_PTR address = reinterpret_cast<ULONG_PTR>(
+            info.ExceptionRecord.ExceptionAddress);
+        DWORD mapError = ERROR_SUCCESS;
+        const std::string module = ReadMappedName(process, address, &mapError);
         AppendDebugLog(
             "exception| pid=" + std::to_string(eventPid) +
             " firstChance=" + std::to_string(info.dwFirstChance) +
-            " code=" + DebugHex(code) +
-            " address=" +
-            DebugHex(reinterpret_cast<ULONG_PTR>(
-                info.ExceptionRecord.ExceptionAddress)));
+            " code=" + DebugHex(code) + " address=" + DebugHex(address) +
+            " module=" + module + " mapError=" + std::to_string(mapError));
+        if (code == EXCEPTION_BREAKPOINT) {
+          LogModuleSnapshot(process, eventPid, address);
+        }
         if (code != EXCEPTION_BREAKPOINT || info.dwFirstChance == 0) {
           continueStatus = DBG_EXCEPTION_NOT_HANDLED;
         }
@@ -141,11 +205,15 @@ void DebuggerLoop(DWORD pid, HANDLE process,
         break;
       case LOAD_DLL_DEBUG_EVENT: {
         const LOAD_DLL_DEBUG_INFO& info = event.u.LoadDll;
-        const std::string name = ReadLoadDllName(process, info);
+        DWORD mapError = ERROR_SUCCESS;
+        std::string name = ReadMappedName(
+            process, reinterpret_cast<ULONG_PTR>(info.lpBaseOfDll), &mapError);
+        if (name.empty()) name = ReadLoadDllName(process, info);
         AppendDebugLog("load| pid=" + std::to_string(eventPid) +
                        " base=" +
                        DebugHex(reinterpret_cast<ULONG_PTR>(info.lpBaseOfDll)) +
-                       " name=" + name);
+                       " name=" + name +
+                       " mapError=" + std::to_string(mapError));
         if (info.hFile != nullptr) CloseHandle(info.hFile);
         break;
       }

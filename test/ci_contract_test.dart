@@ -5763,6 +5763,9 @@ void main() {
       expect(runner, contains('#include <future>'));
       expect(runner, contains('#include "os_sandbox/debug.inc"'));
       expect(debug, contains('DebugActiveProcess(pid)'));
+      expect(debug, contains('GetMappedFileNameW'));
+      expect(debug, contains('EnumProcessModules'));
+      expect(debug, contains('exception-module|'));
       expect(debug, contains('WaitForDebugEvent'));
       expect(debug, contains('ContinueDebugEvent'));
       expect(debug, contains('LOAD_DLL_DEBUG_EVENT'));
