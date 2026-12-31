@@ -11,7 +11,7 @@
 DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
             const std::string &workDir, bool net, uint32_t memoryMb,
             uint32_t loaderDebugMode,
-            const std::vector<HANDLE>& extraInheritedHandles) {
+            const std::vector<HANDLE>& extraInheritedHandles = {}) {
   /* lot 206vingtier: every leg of the refusal tells its call and
      its code, the run reads the exact broken leg of the spawn */
   g_spawnFailure.clear();
@@ -861,7 +861,7 @@ void HandleCall(
         }
       }
     }
-    const DWORD pid = Spawn(exe, argv, workDir, net, memoryMb, 0, {});
+    const DWORD pid = Spawn(exe, argv, workDir, net, memoryMb, 0);
     if (pid == 0) {
       /* lot 206vingtier: the refusal carries the leg and the code
          of the native call, the log of the run names the exact
