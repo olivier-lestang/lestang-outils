@@ -7,6 +7,7 @@
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _renderClientSource() => [
@@ -6149,6 +6150,8 @@ void main() {
           .readAsStringSync();
       final facade =
           File('lib/render_worker/pdf_render_facade.dart').readAsStringSync();
+      final reads = File('lib/render_worker/pdf_render_reads.dart')
+          .readAsStringSync();
       final viewer = File('lib/pdf_editor/ui/viewer/rendered_page.dart')
           .readAsStringSync();
       final bundle = File('lib/core/os_sandbox/src/sandbox_bundle.dart')
@@ -6189,6 +6192,36 @@ void main() {
       expect(windowsStartup, contains('_startNativeRaw(failClosed: true)'));
       expect(windowsStartup, isNot(contains('_PdfWorkerShard.start()')));
       expect(windowsStartup, isNot(contains('_tryStart(')));
+      final openStart = facade.indexOf('Future<WorkerDoc?> open');
+      final openWindows = facade.indexOf('if (Platform.isWindows) {', openStart);
+      final openFallback = facade.indexOf('final w = await _shards[_front].open',
+          openWindows);
+      final windowsOpen = facade.substring(openWindows, openFallback);
+      expect(windowsOpen, contains('await native.open'));
+      expect(windowsOpen, isNot(contains('_shards')));
+      final jpegStart = facade.indexOf('Future<Uint8List?> _renderJpegSlow');
+      final jpegWindows = facade.indexOf('if (Platform.isWindows) {', jpegStart);
+      final jpegMac = facade.indexOf('if (Platform.isMacOS) {', jpegWindows);
+      final windowsJpeg = facade.substring(jpegWindows, jpegMac);
+      expect(windowsJpeg, contains('return native.renderJpeg'));
+      expect(windowsJpeg, isNot(contains('s.renderJpeg')));
+      String windowsReadRoute(String methodStart) {
+        final method = reads.indexOf(methodStart);
+        final windows = reads.indexOf('if (Platform.isWindows) {', method);
+        final fallback = reads.indexOf('    return _shards[_front]', windows);
+        return reads.substring(windows, fallback);
+      }
+      for (final route in <String>[
+        windowsReadRoute('Future<List<SearchHit>> search'),
+        windowsReadRoute('Future<PageTextRaw?> text'),
+        windowsReadRoute('Future<List<PdfSignatureInfo>> signatures'),
+        windowsReadRoute('Future<List<OutlineNode>> outline'),
+        windowsReadRoute('Future<List<PageLink>> links'),
+        windowsReadRoute('Future<Map<String, dynamic>?> docInfoRaw'),
+      ]) {
+        expect(route, contains('native.'));
+        expect(route, isNot(contains('_shards')));
+      }
       final rawStart = facade.indexOf('Future<PdfRawTile?> renderRaw');
       final windowsStart = facade.indexOf('if (Platform.isWindows) {', rawStart);
       final windowsEnd = facade.indexOf('/* lot 231:', windowsStart);
@@ -6228,15 +6261,25 @@ void main() {
       expect('part of \'pdf_render_client.dart\';'.allMatches(probe).length, 1);
       expect(main, contains("'--portable-pdf-production-probe'"));
       expect(runnerMain, contains('arg == "--portable-pdf-production-probe"'));
-      expect(ci, contains('Prove the production Dart shared-tile route'));
+      expect(ci, contains('Prove the production Dart native command route'));
       expect(ci, contains('PDF_RENDER_PRODUCTION_PROBE_OUT'));
+      expect(ci, contains('native-commands-manifest.json'));
+      expect(ci, contains('[Convert]::FromBase64String'));
+      expect(ci, contains('Get-FileHash -Algorithm SHA256'));
+      expect(ci, contains('PDF_RENDER_PROBE_READ_DOC'));
+      expect(ci, contains('PDF_RENDER_PROBE_ENCRYPTED_DOC'));
+      expect(ci, contains('PDF_RENDER_PROBE_SIGNED_ENCRYPTED_DOC'));
+      expect(ci, contains('PDF_RENDER_PROBE_REPAIRED_DOC'));
+      expect(ci, contains('PDF_RENDER_PROBE_PASSWORD'));
+      expect(ci, contains('PDF_RENDER_PROBE_TRUSTED_ROOT'));
+      expect(ci, contains(r'$probeReport.commands.PSObject.Properties'));
       expect(ci, contains(r'$probeReport.wholePageRawRefused'));
       expect(ci, contains(r'$probeReport.invalidPageRefused'));
       expect(ci, contains(r'$probeReport.oversizedTileRefused'));
       expect(ci, contains(r'$probeReport.close'));
       expect(ci, contains(r'$probeReport.dispose'));
       expect(
-          ci.indexOf('Prove the production Dart shared-tile route'),
+          ci.indexOf('Prove the production Dart native command route'),
           greaterThan(
               ci.indexOf('Prove the confined C++ portable render route')));
       expect(probe, contains("'sidecarFree': sidecarFree"));
@@ -6260,9 +6303,37 @@ void main() {
       expect(sharedContract, contains('sizeof(std::size_t) == 8'));
       expect(probe, contains("'close': closed"));
       expect(probe, contains("'dispose': disposed"));
+      expect(probe, contains('closeResults.length == 5'));
+      for (final command in <String>[
+        'open',
+        'jpeg',
+        'text',
+        'search',
+        'outline',
+        'links',
+        'docinfo',
+        'signatures',
+        'encryptedOpen',
+        'encryptedRefusal',
+        'encryptedText',
+        'encryptedDocinfo',
+        'signedEncrypted',
+        'repairedPage',
+      ]) {
+        expect(probe, contains("'$command':"));
+      }
+      expect(probe, contains('await owned.renderJpeg'));
+      expect(probe, contains('await owned.text'));
+      expect(probe, contains('await owned.search'));
+      expect(probe, contains('await owned.outline'));
+      expect(probe, contains('await owned.links'));
+      expect(probe, contains('await owned.docInfoRaw'));
+      expect(probe, contains('await owned.signatures'));
       expect(adr, contains('Lot 645 migrated\nping, open, raw render and close'));
-      expect(adr, contains('Lot 646 adds native dispatch'));
-      expect(adr, contains('encrypted-document and\nsignature parity'));
+      expect(adr, contains('Lot 646 moves the Windows production open,'));
+      expect(adr, contains('Windows starts zero Flutter/pdfrx'));
+      expect(adr, contains('signatures inside encrypted object\nstreams'));
+      expect(adr, contains('Base64 sidecars'));
       expect(adr, contains('Pixel hashing stays in the native C++ probe'));
       expect(adr, contains('not zero-copy end to end'));
     });
@@ -6311,6 +6382,43 @@ void main() {
       expect(File('lib/render_worker/pdf_render_probe.dart').existsSync(),
           isFalse);
       expect(File('lib/render_worker/pdf_fnv1a.dart').existsSync(), isFalse);
+    });
+
+    test('deterministic fixtures cover plain, repaired and encrypted commands', () {
+      final generator = File('tools/ci/pdf_native_commands_fixture_gen.py')
+          .readAsStringSync();
+      final manifest = jsonDecode(
+          File('test/corpus/native-commands-manifest.json').readAsStringSync())
+          as Map<String, dynamic>;
+      final fixtures = manifest['fixtures'] as Map<String, dynamic>;
+      const expectedHashes = <String, String>{
+        'pdf-render-probe.pdf':
+            'bc82015e84311e5361ad869fc6ec71742eed6385747f6dbc488964c025def9b3',
+        'pdf-render-encrypted.pdf':
+            '0dc0af42383effc40ae24fdf80194728ca5a3615ae5e82532217a370f1563d7a',
+        'pdf-render-signed-encrypted.pdf':
+            'b05e17afdf360624b760c56d6a49c99fe94fedf4888566fe1f9f0db2c1923ea1',
+        'pdf-render-repaired.pdf':
+            'cc1d644ff328031265d620d416281b0178137ed8af825473d0f6532d0ba4bd2c',
+      };
+      expect(manifest['password'], 'user123');
+      expect(manifest['trustedRoot'],
+          'cb1d864470e772d965ff4035ec3b9089ae7fafc7d6eceedb40197c02708a7f16');
+      expect(manifest['signedEncryptedByteRange'], <int>[0, 1222, 2998, 641]);
+      expect(fixtures.length, 4);
+      for (final entry in fixtures.entries) {
+        final item = entry.value as Map<String, dynamic>;
+        final bytes = base64Decode(
+            File('test/corpus/${item['base64']}').readAsStringSync());
+        expect(bytes.length, item['bytes'], reason: entry.key);
+        expect(sha256.convert(bytes).toString(), item['sha256'],
+            reason: entry.key);
+        expect(item['sha256'], expectedHashes[entry.key], reason: entry.key);
+      }
+      expect(generator, contains('assert FILE_KEY.hex() == "05502ea2c2"'));
+      expect(generator, contains('sig.fixture_cms(digest)'));
+      expect(generator, contains('hashlib.sha256'));
+      expect(generator, contains('base64.b64encode'));
     });
 
     test('every native worker build owns the new translation units', () {

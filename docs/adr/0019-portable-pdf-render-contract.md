@@ -2,9 +2,10 @@
 
 ## Status
 
-Accepted for the lot 645 implementation. The portable contract smoke, the
-chromium/8244 package alignment, the shared C++ renderer, its thin library
-adapters, an explicit-document C ABI and the same real PDFium quadrant smoke on
+Accepted for the lot 645 implementation and extended for lot 646. The
+portable contract smoke, the chromium/8244 package alignment, the shared C++
+renderer, its thin library adapters, an explicit-document C ABI and the same
+real PDFium quadrant smoke on
 Linux, Windows and macOS are present. The macOS production raw crop dispatches
 to `PdfiumCore`; its former duplicate crop geometry and matrix code are
 removed. The whole-page BMP route remains unchanged for JPEG, vignette and OCR
@@ -24,11 +25,19 @@ confinement, sidecar absence, lease release, raw refusals, close, dispose and
 cleanup. PE headers identify an x64 Windows CUI worker whose imports are
 limited to KERNEL32 and the CRT, with no Dart, Flutter or ICU dependency. This
 is probe-scope validation, not a visual non-regression claim. Lot 645 migrated
-ping, open, raw render and close. Lot 646 adds native dispatch implementations
-for JPEG, search, outline, links, docinfo, text and signatures, reusing the open
-PDFium document and encoding JPEG directly from the C++ pixel vector. Production
-routing stays on its existing explicit routes until encrypted-document and
-signature parity, confined probes and visual comparisons pass.
+ping, open, raw render and close. Lot 646 moves the Windows production open,
+JPEG, raw render, text, search, outline, links, docinfo, signatures and close
+commands to the same persistent C++ worker. Windows starts zero Flutter/pdfrx
+shards and fails closed when the confined worker cannot start. Linux and macOS
+keep their existing routes. The production probe is wired for every command,
+with deterministic plain, repaired-page, RC4-40 encrypted and signed-encrypted
+fixtures. Its compilation and confined-run evidence must pass before this lot is
+called complete. No visual non-regression claim is made.
+
+Persistent encrypted signature reads refuse signatures inside encrypted object
+streams when the contained object identity cannot be resolved. This explicit
+limitation avoids a false empty list or a signature verified with a guessed
+object key. It is not full legacy parity for that shape.
 
 The shared transport removes the raw sidecar, its file read and the intermediate
 Dart byte buffer. It is not zero-copy end to end:
@@ -96,12 +105,15 @@ work. Uniforming the routes by adding more Dart is explicitly rejected.
    Windows sandbox remain thin adapters around this portable core.
 9. The OS adapters remain thin transport and sandbox boundaries. Every raw
    request requires a crop and an integer rotation; night inversion and
-   whole-page raw requests are refused explicitly. Windows raw production uses
-   the dedicated native worker and a shared tile, not a Dart-worker sidecar.
-   Existing routes that still use a sidecar validate its descriptor and exact
-   size before consuming it. No raw failure falls back to pdfrx, Lanczos,
-   resampling or a silent scale reduction. An invalid or uncertain open or
-   close answer kills the dedicated worker so no document or duplicated handle
+   whole-page raw requests are refused explicitly. Windows production opens,
+   JPEG renders, raw renders and structure reads use the dedicated native
+   worker. Raw tiles use a shared section, not a Dart-worker sidecar. JPEG is
+   the only sidecar payload on that route and its exact byte count is checked.
+   Existing routes on other platforms that still use a sidecar validate its
+   descriptor and exact size before consuming it. No raw failure falls back to
+   pdfrx, Lanczos, resampling or a silent scale reduction. An invalid or
+   uncertain open or close answer kills the dedicated worker so no document or
+   duplicated handle
    can remain in a persistent child.
 
 ## Consequences
@@ -119,13 +131,13 @@ golden assertions in the smoke itself.
 
 The macOS raw-crop production route uses the portable core and writes the
 same packed BGRA sidecar as before. Whole-page BMP output remains only for
-the established JPEG, vignette and OCR routes. Windows raw crops use the
-dedicated C++ worker and shared tiles. Linux raw crops retain their explicit
-C ABI sidecar route until a separate migration. Other JPEG, text and reading
-routes remain on their existing renderers. Runner builds alone prove
-compilation and symbol export, not visual equality. The CI jobs publish their
-real PDFium hash logs on their `ci-log` branches, and the common golden is
-enforced by the smoke.
+the established JPEG, vignette and OCR routes on that platform. Windows JPEG,
+raw crops and structure reads use the dedicated C++ worker, with shared tiles
+for raw pixels. Linux raw crops retain their explicit C ABI sidecar route until
+a separate migration, and the other Linux routes remain unchanged. Runner
+builds alone prove compilation and symbol export, not visual equality. The CI
+jobs publish their real PDFium hash logs on their `ci-log` branches, and the
+common golden is enforced by the smoke.
 
 The confined native Windows probe requires alive, inJob, AppContainer, a
 private desktop, known integrity 4096 and a 2048 MiB Job limit. It owns every
@@ -139,12 +151,18 @@ releases the parent lease. The native worker takes that handle before any
 early refusal, while Dart refuses an invalid page before allocating a section.
 The production probe requires `ok`, `confined`, `sidecarFree`,
 `leasesReleased`, `wholePageRawRefused`, `invalidPageRefused`, `close`,
-`dispose` and seven cases with exact dimensions, strides and byte counts. Run
-`53007485572` satisfied the earlier six-case requirements. Run `53015086473`
+`dispose` and seven cases with exact dimensions, strides and byte counts. Lot
+646 additionally requires open, JPEG, text, search, outline, links, docinfo and
+signatures on a plain signed fixture; a wrong-password refusal and successful
+text/docinfo reads on an encrypted fixture; a verified signed-encrypted
+fixture; and a repaired-page raw render. CI restores the binary fixtures from
+reviewable Base64 sidecars and checks every SHA-256 before starting the probe.
+Run `53007485572` satisfied the earlier six-case requirements. Run `53015086473`
 then satisfied the seven-case requirements with native-only pixel hashing and
-the additional large-tile case. No equivalent Linux headless probe is claimed.
-Production pixel comparisons and visual A/B captures remain required before
-any claim of visual non-regression.
+the additional large-tile case. Those older runs do not prove the lot 646
+commands. No equivalent Linux headless probe is claimed. Production pixel
+comparisons and visual A/B captures remain required before any claim of visual
+non-regression.
 
 ## Windows dedicated-worker evidence
 
