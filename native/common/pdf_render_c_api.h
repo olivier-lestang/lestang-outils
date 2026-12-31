@@ -1,5 +1,5 @@
-/* C ABI for the confined Dart worker. Pixel bytes go from PDFium to the
-   output file inside C++; Dart receives only the validated descriptor. */
+/* C ABI for confined PDF workers. Pixel bytes go from PDFium to the
+   output file inside C++; the caller receives only validated metadata. */
 #ifndef LESTANG_NATIVE_COMMON_PDF_RENDER_C_API_H
 #define LESTANG_NATIVE_COMMON_PDF_RENDER_C_API_H
 
@@ -63,6 +63,15 @@ LESTANG_PDF_RENDER_C_EXPORT LestangPdfDocument* LestangPdfDocumentOpenMemory(
 // invalid afterwards, including during context disposal.
 LESTANG_PDF_RENDER_C_EXPORT int LestangPdfDocumentClose(
     LestangPdfDocument* document, char* error, int error_capacity);
+
+// Page inspection uses the same explicit document handle as rendering. Page
+// indices are zero-based here; the file protocol converts its one-based page.
+LESTANG_PDF_RENDER_C_EXPORT int LestangPdfDocumentGetPageCount(
+    LestangPdfDocument* document, int* out_count, char* error,
+    int error_capacity);
+LESTANG_PDF_RENDER_C_EXPORT int LestangPdfDocumentGetPageSize(
+    LestangPdfDocument* document, int page_index, double* out_width,
+    double* out_height, char* error, int error_capacity);
 
 LESTANG_PDF_RENDER_C_EXPORT int LestangPdfRenderTile(
     LestangPdfRenderContext* context, LestangPdfDocument* document,

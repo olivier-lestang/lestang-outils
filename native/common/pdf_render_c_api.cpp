@@ -39,9 +39,26 @@ struct LestangPdfRenderContext {
     volatile unsigned char* data = bytes.data();
     for (std::size_t i = 0; i < bytes.size(); ++i) data[i] = 0;
   }
+
+  static void VolatileZero(std::string& text) {
+    volatile char* data = text.empty() ? nullptr : &text[0];
+    for (std::size_t i = 0; i < text.size(); ++i) data[i] = 0;
+  }
 };
 
 namespace {
+
+class ScopedSecret {
+ public:
+  explicit ScopedSecret(const char* password)
+      : value_(password == nullptr ? "" : password) {}
+  ~ScopedSecret() { LestangPdfRenderContext::VolatileZero(value_); }
+
+  const std::string& value() const { return value_; }
+
+ private:
+  std::string value_;
+};
 
 void CopyError(const std::string& message, char* error, int error_capacity) {
   if (error == nullptr || error_capacity <= 0) return;
@@ -149,9 +166,9 @@ LestangPdfDocument* LestangPdfDocumentOpenFile(
                          error, error_capacity);
     }
     document->context = context;
-    const std::string secret = password == nullptr ? "" : password;
+    ScopedSecret secret(password);
     const RenderError opened = context->core.OpenDocument(
-        input_path, secret, &document->handle);
+        input_path, secret.value(), &document->handle);
     if (opened != RenderError::kNone) {
       return OpenFailure(document, context->core.last_error(), error,
                          error_capacity);
@@ -189,9 +206,9 @@ LestangPdfDocument* LestangPdfDocumentOpenMemory(
     document->memory.resize(static_cast<std::size_t>(input_size));
     std::memcpy(document->memory.data(), input_bytes,
                 static_cast<std::size_t>(input_size));
-    const std::string secret = password == nullptr ? "" : password;
+    ScopedSecret secret(password);
     const RenderError opened = context->core.OpenDocumentMemory(
-        document->memory.data(), document->memory.size(), secret,
+        document->memory.data(), document->memory.size(), secret.value(),
         &document->handle);
     if (opened != RenderError::kNone) {
       return OpenFailure(document, context->core.last_error(), error,
@@ -230,6 +247,68 @@ int LestangPdfDocumentClose(LestangPdfDocument* document, char* error,
     return static_cast<int>(closed);
   }
   return 0;
+}
+
+int LestangPdfDocumentGetPageCount(LestangPdfDocument* document,
+                                   int* out_count, char* error,
+                                   int error_capacity) {
+  using lestang::pdf_render::RenderError;
+  try {
+    if (out_count != nullptr) *out_count = 0;
+    if (out_count == nullptr || document == nullptr ||
+        document->context == nullptr ||
+        !OwnsDocument(document->context, document)) {
+      CopyError("invalid portable page count request", error, error_capacity);
+      return static_cast<int>(RenderError::kInvalidArgument);
+    }
+    LestangPdfRenderContext* context = document->context;
+    const RenderError counted =
+        context->core.GetPageCount(document->handle, out_count);
+    if (counted != RenderError::kNone) {
+      CopyError(context->core.last_error(), error, error_capacity);
+    }
+    return static_cast<int>(counted);
+  } catch (const std::exception& exception) {
+    CopyError(exception.what(), error, error_capacity);
+    return static_cast<int>(RenderError::kDocumentLoad);
+  } catch (...) {
+    CopyError("unknown portable page count failure", error, error_capacity);
+    return static_cast<int>(RenderError::kDocumentLoad);
+  }
+}
+
+int LestangPdfDocumentGetPageSize(LestangPdfDocument* document,
+                                  int page_index, double* out_width,
+                                  double* out_height, char* error,
+                                  int error_capacity) {
+  using lestang::pdf_render::RenderError;
+  try {
+    if (out_width != nullptr) *out_width = 0.0;
+    if (out_height != nullptr) *out_height = 0.0;
+    if (out_width == nullptr || out_height == nullptr || document == nullptr ||
+        document->context == nullptr ||
+        !OwnsDocument(document->context, document)) {
+      CopyError("invalid portable page size request", error, error_capacity);
+      return static_cast<int>(RenderError::kInvalidArgument);
+    }
+    LestangPdfRenderContext* context = document->context;
+    lestang::pdf_render::PageSizePoints size{};
+    const RenderError measured = context->core.GetPageSize(
+        document->handle, page_index, &size);
+    if (measured != RenderError::kNone) {
+      CopyError(context->core.last_error(), error, error_capacity);
+      return static_cast<int>(measured);
+    }
+    *out_width = size.width;
+    *out_height = size.height;
+    return 0;
+  } catch (const std::exception& exception) {
+    CopyError(exception.what(), error, error_capacity);
+    return static_cast<int>(RenderError::kPageLoad);
+  } catch (...) {
+    CopyError("unknown portable page size failure", error, error_capacity);
+    return static_cast<int>(RenderError::kPageLoad);
+  }
 }
 
 int LestangPdfRenderTile(LestangPdfRenderContext* context,

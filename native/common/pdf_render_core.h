@@ -295,6 +295,56 @@ class PdfiumCore {
     return RenderError::kNone;
   }
 
+  RenderError GetPageCount(void* document, int* page_count) {
+    if (page_count == nullptr) {
+      return Fail(RenderError::kInvalidArgument, "null page count output");
+    }
+    *page_count = 0;
+    if (!is_open() || document == nullptr) {
+      return Fail(RenderError::kContextInvalid, "invalid document context");
+    }
+    const int count = api_.get_page_count(document);
+    if (count < 0) {
+      return Fail(RenderError::kDocumentLoad,
+                  "PDFium returned a negative page count");
+    }
+    *page_count = count;
+    return RenderError::kNone;
+  }
+
+  RenderError GetPageSize(void* document, int page_index,
+                          PageSizePoints* page_size) {
+    if (page_size == nullptr) {
+      return Fail(RenderError::kInvalidArgument, "null page size output");
+    }
+    *page_size = PageSizePoints{};
+    if (!is_open() || document == nullptr) {
+      return Fail(RenderError::kContextInvalid, "invalid document context");
+    }
+    int count = 0;
+    const RenderError counted = GetPageCount(document, &count);
+    if (counted != RenderError::kNone) return counted;
+    if (page_index < 0 || page_index >= count) {
+      return Fail(RenderError::kPageAbsent, "the requested page is absent");
+    }
+    void* page = api_.load_page(document, page_index);
+    if (page == nullptr) {
+      return Fail(RenderError::kPageLoad, "PDFium could not load the page");
+    }
+    struct PageGuard {
+      const PdfiumApi& api;
+      void* page;
+      ~PageGuard() { api.close_page(page); }
+    } page_guard{api_, page};
+    const float width = api_.get_page_width(page);
+    const float height = api_.get_page_height(page);
+    if (!FinitePositive(width) || !FinitePositive(height)) {
+      return Fail(RenderError::kPageLoad, "invalid PDFium page dimensions");
+    }
+    *page_size = PageSizePoints{width, height};
+    return RenderError::kNone;
+  }
+
   RenderError RenderTile(void* document, const RenderRequest& request,
                          RenderResult* result) {
     if (result == nullptr) {
