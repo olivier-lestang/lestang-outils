@@ -11,7 +11,6 @@
 #include <cstdlib>
 #include <limits>
 #include <map>
-#include <regex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -32,9 +31,68 @@ inline bool IsDartTrimWhitespace(unsigned char c) {
   return IsDartRegexWhitespace(c) || c == 0x85;
 }
 
-inline const std::string& DartRegexWhitespacePattern() {
-  static const std::string pattern = "[\\t\\n\\v\\f\\r \\xA0]";
-  return pattern;
+inline bool IsAsciiDigit(unsigned char c) {
+  return c >= '0' && c <= '9';
+}
+
+inline bool SkipDartRegexWhitespace(const std::string& text,
+                                    std::size_t* position) {
+  if (position == nullptr) return false;
+  const std::size_t start = *position;
+  while (*position < text.size() &&
+         IsDartRegexWhitespace(
+             static_cast<unsigned char>(text[*position]))) {
+    ++*position;
+  }
+  return *position != start;
+}
+
+inline bool ScanDigits(const std::string& text, std::size_t* position,
+                       std::size_t* begin) {
+  if (position == nullptr || begin == nullptr) return false;
+  *begin = *position;
+  while (*position < text.size() &&
+         IsAsciiDigit(static_cast<unsigned char>(text[*position]))) {
+    ++*position;
+  }
+  return *position != *begin;
+}
+
+struct UnsignedMatch {
+  std::size_t start = 0;
+  std::size_t digits_begin = 0;
+  std::size_t digits_end = 0;
+  std::size_t end = 0;
+};
+
+inline bool MatchUnsignedAt(const std::string& text, std::size_t start,
+                            const std::string& prefix,
+                            UnsignedMatch* match) {
+  if (match == nullptr || start > text.size() ||
+      prefix.size() > text.size() - start ||
+      text.compare(start, prefix.size(), prefix) != 0) {
+    return false;
+  }
+  std::size_t position = start + prefix.size();
+  std::size_t digits_begin = 0;
+  if (!SkipDartRegexWhitespace(text, &position) ||
+      !ScanDigits(text, &position, &digits_begin)) {
+    return false;
+  }
+  *match = UnsignedMatch{start, digits_begin, position, position};
+  return true;
+}
+
+inline bool FindUnsigned(const std::string& text, const std::string& prefix,
+                         std::size_t from, UnsignedMatch* match) {
+  if (match == nullptr) return false;
+  std::size_t position = from;
+  while (position <= text.size() &&
+         (position = text.find(prefix, position)) != std::string::npos) {
+    if (MatchUnsignedAt(text, position, prefix, match)) return true;
+    ++position;
+  }
+  return false;
 }
 
 inline bool Contains(const std::string& raw, const std::string& needle) {
@@ -145,18 +203,35 @@ inline bool ParseSize(const std::string& text, std::size_t* value) {
   return true;
 }
 
+inline bool ParseRange(const std::string& text, std::size_t begin,
+                       std::size_t end, std::size_t* value) {
+  if (begin > end || end > text.size()) return false;
+  return ParseSize(text.substr(begin, end - begin), value);
+}
+
+inline bool ParseMatchSize(const std::string& text,
+                           const UnsignedMatch& match, std::size_t* value) {
+  return ParseRange(text, match.digits_begin, match.digits_end, value);
+}
+
 inline bool DirectLength(const std::string& window, std::size_t* length) {
-  const std::string space = DartRegexWhitespacePattern();
-  const std::regex pattern("/Length" + space + "+([0-9]+)(" + space +
-                           "+[0-9]+" + space + "+R)?");
   bool found = false;
   std::size_t parsed = 0;
-  for (std::sregex_iterator it(window.begin(), window.end(), pattern), end;
-       it != end; ++it) {
-    const std::smatch& match = *it;
-    if (match[2].matched) return false;
-    if (!ParseSize(match[1].str(), &parsed)) return false;
+  std::size_t from = 0;
+  UnsignedMatch match;
+  while (FindUnsigned(window, "/Length", from, &match)) {
+    std::size_t position = match.end;
+    if (SkipDartRegexWhitespace(window, &position)) {
+      std::size_t indirect_begin = 0;
+      if (ScanDigits(window, &position, &indirect_begin) &&
+          SkipDartRegexWhitespace(window, &position) &&
+          position < window.size() && window[position] == 'R') {
+        return false;
+      }
+    }
+    if (!ParseMatchSize(window, match, &parsed)) return false;
     found = true;
+    from = match.end;
   }
   if (found && length != nullptr) *length = parsed;
   return found;
@@ -164,11 +239,9 @@ inline bool DirectLength(const std::string& window, std::size_t* length) {
 
 inline bool FirstUnsigned(const std::string& window, const std::string& name,
                           std::size_t* value) {
-  const std::regex pattern("/" + name + DartRegexWhitespacePattern() +
-                           "+([0-9]+)");
-  std::smatch match;
-  return std::regex_search(window, match, pattern) &&
-         ParseSize(match[1].str(), value);
+  UnsignedMatch match;
+  return FindUnsigned(window, "/" + name, 0, &match) &&
+         ParseMatchSize(window, match, value);
 }
 
 inline std::string TrimRight(std::string text) {
@@ -179,28 +252,61 @@ inline std::string TrimRight(std::string text) {
   return text;
 }
 
+struct NumberPairMatch {
+  std::size_t start = 0;
+  std::size_t first_begin = 0;
+  std::size_t first_end = 0;
+  std::size_t second_begin = 0;
+  std::size_t second_end = 0;
+  std::size_t end = 0;
+};
+
+inline bool FindNumberPair(const std::string& text, std::size_t from,
+                           NumberPairMatch* match) {
+  if (match == nullptr) return false;
+  std::size_t position = from;
+  while (position < text.size()) {
+    if (!IsAsciiDigit(static_cast<unsigned char>(text[position]))) {
+      ++position;
+      continue;
+    }
+    const std::size_t start = position;
+    std::size_t first_begin = 0;
+    if (!ScanDigits(text, &position, &first_begin)) return false;
+    const std::size_t first_end = position;
+    if (!SkipDartRegexWhitespace(text, &position)) {
+      position = start + 1;
+      continue;
+    }
+    std::size_t second_begin = 0;
+    if (!ScanDigits(text, &position, &second_begin)) {
+      position = start + 1;
+      continue;
+    }
+    *match = NumberPairMatch{start, first_begin, first_end, second_begin,
+                             position, position};
+    return true;
+  }
+  return false;
+}
+
 inline std::map<int, std::string> LiftBrokenBodies(const std::string& text,
                                                     std::size_t count,
                                                     std::size_t first) {
   std::vector<std::pair<int, std::size_t>> pairs;
-  const std::regex pair_pattern("([0-9]+)" +
-                                DartRegexWhitespacePattern() +
-                                "+([0-9]+)");
-  for (std::sregex_iterator it(text.begin(), text.end(), pair_pattern), end;
-       it != end; ++it) {
-    const std::smatch& match = *it;
-    if (pairs.size() >= count ||
-        static_cast<std::size_t>(match.position()) >= first) {
-      break;
-    }
+  std::size_t from = 0;
+  NumberPairMatch match;
+  while (FindNumberPair(text, from, &match)) {
+    if (pairs.size() >= count || match.start >= first) break;
     std::size_t number = 0;
     std::size_t offset = 0;
-    if (!ParseSize(match[1].str(), &number) ||
-        !ParseSize(match[2].str(), &offset) ||
+    if (!ParseRange(text, match.first_begin, match.first_end, &number) ||
+        !ParseRange(text, match.second_begin, match.second_end, &offset) ||
         number > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
       return {};
     }
     pairs.emplace_back(static_cast<int>(number), offset);
+    from = match.end;
   }
   std::map<int, std::string> lifted;
   if (pairs.size() != count) return lifted;
@@ -232,30 +338,45 @@ struct XrefTail {
 
 inline bool LastXref(const std::string& raw, XrefTail* tail) {
   if (tail == nullptr) return false;
-  const std::regex start_pattern("startxref" +
-                                 DartRegexWhitespacePattern() +
-                                 "+([0-9]+)");
   bool found = false;
   std::size_t offset = 0;
-  for (std::sregex_iterator it(raw.begin(), raw.end(), start_pattern), end;
-       it != end; ++it) {
-    if (!ParseSize((*it)[1].str(), &offset)) return false;
+  std::size_t from = 0;
+  UnsignedMatch match;
+  while (FindUnsigned(raw, "startxref", from, &match)) {
+    if (!ParseMatchSize(raw, match, &offset)) return false;
     found = true;
+    from = match.end;
   }
   if (!found || offset >= raw.size()) return false;
   const std::string window = raw.substr(offset);
-  std::smatch size_match;
-  std::smatch root_match;
-  const std::string space = DartRegexWhitespacePattern();
-  if (!std::regex_search(window, size_match,
-                         std::regex("/Size" + space + "+([0-9]+)")) ||
-      !ParseSize(size_match[1].str(), &tail->size) ||
-      !std::regex_search(window, root_match,
-                         std::regex("/Root" + space + "+([0-9]+" + space +
-                                    "+0" + space + "+R)"))) {
+  UnsignedMatch size_match;
+  std::size_t size = 0;
+  if (!FindUnsigned(window, "/Size", 0, &size_match) ||
+      !ParseMatchSize(window, size_match, &size)) {
     return false;
   }
-  tail->root = root_match[1].str();
+  bool root_found = false;
+  std::size_t root_end = 0;
+  UnsignedMatch root_match;
+  from = 0;
+  while (FindUnsigned(window, "/Root", from, &root_match)) {
+    std::size_t position = root_match.end;
+    if (SkipDartRegexWhitespace(window, &position) &&
+        position < window.size() && window[position] == '0') {
+      ++position;
+      if (SkipDartRegexWhitespace(window, &position) &&
+          position < window.size() && window[position] == 'R') {
+        root_end = position + 1;
+        root_found = true;
+        break;
+      }
+    }
+    from = root_match.end;
+  }
+  if (!root_found) return false;
+  tail->size = size;
+  tail->root = window.substr(root_match.digits_begin,
+                             root_end - root_match.digits_begin);
   tail->previous = offset;
   return true;
 }
@@ -420,6 +541,28 @@ inline int RunSelfTest() {
   expect(RepairPageTypeStrings(unknown_procset, &out) &&
              out == unknown_procset,
          "unrecognized ProcSet parity");
+  std::size_t parsed = 0;
+  expect(DirectLength("/Length 12", &parsed) && parsed == 12,
+         "direct stream length");
+  expect(DirectLength("/Length 12 /Length 7", &parsed) && parsed == 7,
+         "last direct stream length");
+  expect(DirectLength("/Length 12 0", &parsed) && parsed == 12,
+         "incomplete indirect length stays direct");
+  expect(!DirectLength("/Length 12 0 R", &parsed),
+         "indirect stream length refusal");
+  XrefTail parsed_tail;
+  std::string unicode_xref = "startxref\n0\n<< /Size 10 /Root";
+  unicode_xref.push_back(static_cast<char>(0xA0));
+  unicode_xref += "2";
+  unicode_xref.push_back(static_cast<char>(0xA0));
+  unicode_xref += "0\nR >>";
+  expect(LastXref(unicode_xref, &parsed_tail) && parsed_tail.size == 10 &&
+             parsed_tail.previous == 0 && parsed_tail.root.size() == 5 &&
+             parsed_tail.root[0] == '2' &&
+             static_cast<unsigned char>(parsed_tail.root[1]) == 0xA0 &&
+             parsed_tail.root[2] == '0' && parsed_tail.root[3] == '\n' &&
+             parsed_tail.root[4] == 'R',
+         "Dart whitespace in the xref trailer");
 
   static const unsigned char kBrokenCompressed[] = {
       0x78, 0x9c, 0xb3, 0x54, 0x30, 0x50, 0xb0, 0xb1, 0x51, 0xd0,

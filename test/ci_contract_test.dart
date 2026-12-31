@@ -6471,7 +6471,7 @@ void main() {
       for (final entry in fixtures.entries) {
         final item = entry.value as Map<String, dynamic>;
         final bytes = base64Decode(
-            File('test/corpus/${item['base64']}').readAsStringSync());
+            File('test/corpus/${item['base64']}').readAsStringSync().trim());
         expect(bytes.length, item['bytes'], reason: entry.key);
         expect(sha256.convert(bytes).toString(), item['sha256'],
             reason: entry.key);
@@ -6486,10 +6486,15 @@ void main() {
     test('page repair keeps the Dart whitespace and result parity', () {
       expect(repair, contains('IsDartRegexWhitespace'));
       expect(repair, contains('IsDartTrimWhitespace'));
-      expect(repair, contains('DartRegexWhitespacePattern'));
+      expect(repair, contains('SkipDartRegexWhitespace'));
+      expect(repair, contains('FindUnsigned'));
+      expect(repair, contains('FindNumberPair'));
+      expect(repair, isNot(contains('#include <regex>')));
       expect(repair, contains('plain_hit && CarriesBrokenType(bytes)'));
       expect(repair, contains('if (CarriesBrokenType(body))'));
       expect(repair, contains('"Dart RegExp whitespace"'));
+      expect(repair, contains('"indirect stream length refusal"'));
+      expect(repair, contains('"Dart whitespace in the xref trailer"'));
       expect(repair, contains('"Dart trim and object-header whitespace"'));
       expect(parityTest,
           contains('Dart RegExp whitespace repairs a ProcSet array'));
