@@ -270,7 +270,7 @@ std::string IsoOfEpoch(int64_t t) {
   const int64_t dd = doy - (153 * mp + 2) / 5 + 1;
   const int64_t mm = mp + (mp < 10 ? 3 : -9);
   const int64_t year = yy + (mm <= 2);
-  char buf[32];
+  char buf[64];
   std::snprintf(buf, sizeof buf, "%04lld-%02lld-%02lldT%02lld:%02lld:%02lld.000Z",
                 static_cast<long long>(year), static_cast<long long>(mm),
                 static_cast<long long>(dd), static_cast<long long>(rem / 3600),

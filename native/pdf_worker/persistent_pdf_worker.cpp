@@ -609,7 +609,7 @@ class PersistentWorker {
     }
     const Value* crop = root->Find("crop");
     double points[4] = {};
-    bool has_crop = crop != nullptr;
+    bool has_crop = crop != nullptr && crop->type != Value::Type::kNull;
     if (has_crop) {
       if (crop->type != Value::Type::kArray || crop->array.size() != 4) {
         return ErrorBody("bad crop");
