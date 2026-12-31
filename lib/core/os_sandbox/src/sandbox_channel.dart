@@ -62,7 +62,8 @@ Future<int?> spawnInJob(
 
 /// Duplicate one parent section handle into a child this runner spawned.
 /// The native side checks its own child table, so a pid outside that table is
-/// refused. The child owns the returned handle and closes it after mapping.
+/// refused. The child owns the returned handle and closes it after the request,
+/// including every refusal path.
 Future<int?> duplicateSpawnedHandle(int pid, int handle) async {
   duplicateHandleFailure = null;
   if (pid <= 0 || handle <= 0) {
@@ -173,11 +174,10 @@ Future<String?> readDirAcl(String path) async {
 /// inJob tells whether the process still belongs to the Job Object,
 /// integrity is its token integrity level ( 0x1000 = low ),
 /// appContainer tells whether its token carries the AppContainer of
-/// the lot 204 ( the flag is absent on the builds before the lot
-/// 204, a missing key never reads as a violation; since the lot 204
-/// the confined child keeps the medium integrity of its parent, the
-/// caller treats the container as the wall ). Null where the
-/// channel is absent.
+/// the lot 204. integrityKnown distinguishes a measured token level from
+/// an unavailable one; the dedicated PDF raw worker requires the measured
+/// low level 0x1000 and its exact Job memory limit. Null where the channel
+/// is absent.
 Future<Map<String, dynamic>?> checkSpawnedConfined(int pid) async {
   try {
     final r = await osSandboxChannel.invokeMethod<Map>('checkChild', {

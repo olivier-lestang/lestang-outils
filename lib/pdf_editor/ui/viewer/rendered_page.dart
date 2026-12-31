@@ -481,46 +481,52 @@ class _VisiblePageState extends State<VisiblePage> {
       _failCell(k, generation, 'error ${e.runtimeType}');
       return;
     }
-    if (!mounted || generation != _generation) return;
-    final cell = _cells[k];
-    if (cell == null || cell.image != null) return;
-    if (t == null) {
-      _failCell(k, generation, 'refused');
-      return;
-    }
-    /* A short, long or truncated bitmap is REFUSED, never fitted into
-       its seat: BoxFit.fill would hide the resampling this grid kills. */
-    if (t.width != tile.width ||
-        t.height != tile.height ||
-        t.pixels.length != tile.width * tile.height * 4) {
-      _failCell(k, generation,
-          'mismatch want=${tile.width}x${tile.height} '
-          'px=${t.width}x${t.height} bytes=${t.pixels.length}');
-      return;
-    }
-    late final ui.Image image;
+    final rawTile = t;
     try {
-      image = await _decode(t);
-    } catch (e) {
-      _failCell(k, generation, 'decode ${e.runtimeType}');
-      return;
+      if (!mounted || generation != _generation) return;
+      final cell = _cells[k];
+      if (cell == null || cell.image != null) return;
+      if (rawTile == null) {
+        _failCell(k, generation, 'refused');
+        return;
+      }
+      /* A short, long or truncated bitmap is REFUSED, never fitted into
+         its seat: BoxFit.fill would hide the resampling this grid kills. */
+      if (rawTile.width != tile.width ||
+          rawTile.height != tile.height ||
+          rawTile.pixels.length != tile.width * tile.height * 4) {
+        _failCell(k, generation,
+            'mismatch want=${tile.width}x${tile.height} '
+            'px=${rawTile.width}x${rawTile.height} '
+            'bytes=${rawTile.pixels.length}');
+        return;
+      }
+      late final ui.Image image;
+      try {
+        image = await _decode(rawTile);
+      } catch (e) {
+        _failCell(k, generation, 'decode ${e.runtimeType}');
+        return;
+      }
+      if (!mounted || generation != _generation) {
+        image.dispose();
+        return;
+      }
+      final live = _cells[k];
+      if (live == null || live.image != null) {
+        image.dispose();
+        return;
+      }
+      live.image = image;
+      live.bytes = rawTile.pixels.length;
+      live.failed = false;
+      pdfViewLog('visible done $_name page=${widget.page} '
+          'cell=${k.$1},${k.$2} bytes=${rawTile.pixels.length} '
+          'px=${rawTile.width}x${rawTile.height}');
+      setState(() {});
+    } finally {
+      rawTile?.dispose();
     }
-    if (!mounted || generation != _generation) {
-      image.dispose();
-      return;
-    }
-    final live = _cells[k];
-    if (live == null || live.image != null) {
-      image.dispose();
-      return;
-    }
-    live.image = image;
-    live.bytes = t.pixels.length;
-    live.failed = false;
-    pdfViewLog('visible done $_name page=${widget.page} '
-        'cell=${k.$1},${k.$2} bytes=${t.pixels.length} '
-        'px=${t.width}x${t.height}');
-    setState(() {});
   }
 
   /* lot 609: the BGRA buffer of the worker lifts into a dart:ui
@@ -528,16 +534,24 @@ class _VisiblePageState extends State<VisiblePage> {
      the pixels, the decode walks the gpu, the cell paints them
      one to one. */
   Future<ui.Image> _decode(PdfRawTile t) async {
-    final buffer = await ui.ImmutableBuffer.fromUint8List(t.pixels);
-    final descriptor = ui.ImageDescriptor.raw(buffer,
-        width: t.width, height: t.height, rowBytes: t.stride,
-        pixelFormat: ui.PixelFormat.bgra8888);
-    final codec = await descriptor.instantiateCodec();
-    final frame = await codec.getNextFrame();
-    codec.dispose();
-    descriptor.dispose();
-    buffer.dispose();
-    return frame.image;
+    ui.ImmutableBuffer? buffer;
+    ui.ImageDescriptor? descriptor;
+    ui.Codec? codec;
+    try {
+      // The engine copies this list into its own immutable buffer. The
+      // shared lease therefore stays alive until the decode has finished.
+      buffer = await ui.ImmutableBuffer.fromUint8List(t.pixels);
+      descriptor = ui.ImageDescriptor.raw(buffer,
+          width: t.width, height: t.height, rowBytes: t.stride,
+          pixelFormat: ui.PixelFormat.bgra8888);
+      codec = await descriptor.instantiateCodec();
+      final frame = await codec.getNextFrame();
+      return frame.image;
+    } finally {
+      codec?.dispose();
+      descriptor?.dispose();
+      buffer?.dispose();
+    }
   }
 
   @override

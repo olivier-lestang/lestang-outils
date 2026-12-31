@@ -112,6 +112,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 
 import 'pdf_pool_policy.dart';
+import 'pdf_shared_tile_ffi.dart';
 import 'pdf_tile_cache.dart';
 import 'pdf_worker_protocol.dart';
 import 'open_secret.dart' show writeOpenSecret;
@@ -124,6 +125,8 @@ import 'package:lestang_outils/core/worker_death.dart'
 
 // Split into parts below 1000 lines; all declarations share this private scope.
 part 'pdf_render_shard.dart';
+part 'pdf_native_raw_client.dart';
+part 'pdf_native_raw_probe.dart';
 part 'pdf_render_facade.dart';
 part 'pdf_render_reads.dart';
 part 'pdf_render_tile_queue.dart';
