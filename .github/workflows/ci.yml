@@ -288,6 +288,12 @@ jobs:
               rc=1
             else
               "$worker" --self-test >> linux-worker-build.txt 2>&1 || rc=$?
+              if [ "$rc" -eq 0 ]; then
+                bundle=$(dirname "$(dirname "$worker")")
+                bash tools/ci/test_pdf_render_core.sh Linux "$bundle" \
+                  > pdf-render-bundle.txt 2>&1 || rc=$?
+                cat pdf-render-bundle.txt
+              fi
             fi
           fi
           if [ "${{ runner.environment }}" = "self-hosted" ]; then
@@ -301,6 +307,28 @@ jobs:
           grep -E 'error:|Error|FAILED|failed|cannot|No such file|pkg-config|gtk|Package' linux-worker-build.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
           exit $rc
         timeout-minutes: 10
+      - name: Publish the Linux bundle render evidence
+        if: always() && matrix.shard == 0 && runner.os == 'Linux'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f pdf-render-bundle.txt ] && [ ! -f linux-worker-build.txt ]; then
+            exit 0
+          fi
+          d=$(mktemp -d)
+          cp pdf-render-bundle.txt "$d/pdf-render-bundle.txt" 2>/dev/null || true
+          tail -120 linux-worker-build.txt > "$d/ci-tail-linux-build.txt" 2>/dev/null || true
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add .
+          git commit -q -m "Linux bundle evidence of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-linux-build
+        timeout-minutes: 3
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
@@ -3636,6 +3664,19 @@ jobs:
           if errorlevel 1 exit /b 1
           type windows-build.txt
       - uses: ilammy/msvc-dev-cmd@v1
+      - name: Prove the bundled PDFium default render
+        shell: powershell
+        run: |
+          $exe = 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          if (-not (Test-Path $exe -PathType Leaf)) { throw 'the Debug Windows bundle has no LestangPdfEditor.exe' }
+          $bundle = (Resolve-Path (Split-Path -Parent $exe)).Path
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci\test_pdf_render_core.ps1 -BundleRoot $bundle > pdf-render-bundle.txt 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            type pdf-render-bundle.txt
+            exit 1
+          }
+          type pdf-render-bundle.txt
+        timeout-minutes: 5
       - name: Choose the Windows worker build path
         # lot 568: use CMake when available and the MSVC developer
         # environment directly otherwise; runner routing is unchanged.
@@ -3698,29 +3739,34 @@ jobs:
             exit /b 1
           )
           type windows-build.txt
-      - name: Publish the failure tail on the ci-log branch
+      - name: Publish the Windows build evidence on the ci-log branch
         # lot 538: the step speaks PowerShell like the ping of
         # the PC ( the git of the service answers the clone and
         # the push of the heartbeat ), the tail rides the
         # branch and the message carries the id of the run
-        if: failure()
+        if: always()
         continue-on-error: true
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if (-Not (Test-Path windows-build.txt)) { exit 0 }
+          if (-Not (Test-Path windows-build.txt) -and -Not (Test-Path pdf-render-bundle.txt)) { exit 0 }
           $d = Join-Path $env:RUNNER_TEMP "windows-build-tail"
           if (Test-Path $d) { Remove-Item -Recurse -Force $d }
           New-Item -ItemType Directory -Path $d | Out-Null
-          Get-Content windows-build.txt -Tail 160 |
-            Set-Content (Join-Path $d "ci-tail-windows-build.txt")
+          if (Test-Path windows-build.txt) {
+            Get-Content windows-build.txt -Tail 160 |
+              Set-Content (Join-Path $d "ci-tail-windows-build.txt")
+          }
+          if (Test-Path pdf-render-bundle.txt) {
+            Copy-Item pdf-render-bundle.txt (Join-Path $d "pdf-render-bundle.txt")
+          }
           Set-Location $d
           git init -q .
           git config user.email "ci@lestang.invalid"
           git config user.name "ci"
-          git add ci-tail-windows-build.txt
-          git commit -q -m "windows-build tail of run $env:GITHUB_RUN_ID"
+          git add .
+          git commit -q -m "windows-build evidence of run $env:GITHUB_RUN_ID"
           git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
 
 

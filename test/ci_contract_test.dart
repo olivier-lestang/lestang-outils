@@ -5423,6 +5423,27 @@ void main() {
       expect(coreSmoke, contains('a missing PDFium library'));
     });
 
+    test('the app bundle CI is wired to prove pinned PDFium discovery', () {
+      expect(pdfiumSmoke, contains('"--default"'));
+      expect(pdfiumSmoke, contains('DefaultPdfiumLibraryPath()'));
+      expect(pdfiumSmoke, contains('default_library ? nullptr : argv[1]'));
+      expect(linuxScript, contains('bundle_root="\${2:-}"'));
+      expect(linuxScript, contains('"\$bundle_root/lib/\$library"'));
+      expect(linuxScript, contains('"\$bundle_root/LestangPdfEditor"'));
+      expect(linuxScript, contains('"\$bundle_hash" == "\$pinned_hash"'));
+      expect(linuxScript,
+          contains('./pdf_render_pdfium_bundle_smoke --default'));
+      expect(windowsScript, contains(r"param([string]$BundleRoot = '')"));
+      expect(windowsScript, contains(r"$bundleHash -ne $pinnedHash"));
+      expect(windowsScript, contains('--default \$fixture'));
+      expect(ci, contains('test_pdf_render_core.sh Linux "\$bundle"'));
+      expect(ci, contains(r'-BundleRoot $bundle'));
+      expect(ci, contains(r'build\windows\x64\runner\Debug\LestangPdfEditor.exe'));
+      expect(ci, contains('ci-log-linux-build'));
+      expect(ci, contains('ci-log-windows-build'));
+      expect(ci, contains('pdf-render-bundle.txt'));
+    });
+
     test('all three pinned archives and the CI steps are present', () {
       expect(linuxScript, contains('pdfium-linux-x64.tgz'));
       expect(linuxScript, contains('pdfium-mac-arm64.tgz'));

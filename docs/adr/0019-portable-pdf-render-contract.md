@@ -9,9 +9,11 @@ Windows and macOS are present. The macOS production raw crop now dispatches
 to `PdfiumCore`; its former duplicate crop geometry and matrix code are
 removed. The whole-page BMP route remains unchanged for JPEG, vignette and
 OCR callers. Windows and Linux now wire their raw crops through the same C
-ABI and export it from their runners. CI must execute the builds and smoke
-before any parity claim. Runtime bundle probes and visual A/B captures remain
-pending.
+ABI and export it from their runners. The Linux and Windows build jobs are
+wired to compare the bundled PDFium bytes with the pinned archive and to run
+the quadrant smoke from the bundle with a null library path. Their published
+logs are wired to carry the evidence for default bundle discovery. End-to-end
+Dart worker probes and visual A/B captures remain pending.
 
 ## Context
 
@@ -90,10 +92,15 @@ The macOS raw-crop production route uses the portable core and writes the
 same packed BGRA sidecar as before. Whole-page BMP output remains only for
 the established JPEG, vignette and OCR routes. Windows and Linux raw crops
 now use the C ABI too; their other JPEG, text and reading routes remain on
-pdfrx until separate lots migrate them. The runner builds prove compilation
-and symbol export, not runtime bundle discovery or visual equality. The CI
-jobs publish their real PDFium hash logs on their `ci-log` branches, and the
-common golden is enforced by the smoke. Runtime bundle probes, production
-pixel comparisons and visual A/B captures remain required before any claim
-of visual non-regression.
+pdfrx until separate lots migrate them. The runner builds alone prove
+compilation and symbol export, not visual equality. The CI jobs publish their
+real PDFium hash logs on their `ci-log` branches, and the
+common golden is enforced by the smoke. The app build jobs also compile the
+smoke at the bundle root, require the bundled library hash to equal the pinned
+archive library hash, and pass `--default` so the C ABI resolves PDFium from
+that executable location. A green published run will prove packaging and
+native default discovery, not the Dart FFI route or visual equality. Until
+that log is read, this control is wired rather than validated. Production
+worker probes, pixel comparisons and visual A/B captures remain required
+before any claim of visual non-regression.
 

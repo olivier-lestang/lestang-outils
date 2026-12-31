@@ -1,5 +1,7 @@
 /* Real PDFium parity smoke for the portable C ABI and the quadrant fixture.
-   Usage: pdf_render_pdfium_smoke <library> <quadrant.pdf> <output-dir>
+   Usage: pdf_render_pdfium_smoke <library|--default> <quadrant.pdf> <output-dir>
+   --default passes a null library path to the C ABI and therefore proves the
+   default bundle lookup from the smoke executable's own location.
 
    The fixture has a 200 x 100 point MediaBox and four solid quadrants:
    red TL, green TR, blue BL, yellow BR in the native display frame. The same
@@ -8,6 +10,7 @@
    proves that an owned memory document renders exactly the file document. */
 #include "pdf_render_c_api.h"
 #include "pdf_render_core.h"
+#include "pdf_render_platform.h"
 
 #include <algorithm>
 #include <array>
@@ -352,15 +355,26 @@ bool TestMemoryParity(LestangPdfRenderContext* context,
 int main(int argc, char** argv) {
   if (argc != 4) {
     std::fprintf(stderr,
-                 "usage: pdf_render_pdfium_smoke <library> <quadrant.pdf> "
-                 "<output-dir>\n");
+                 "usage: pdf_render_pdfium_smoke <library|--default> "
+                 "<quadrant.pdf> <output-dir>\n");
     return 2;
   }
   std::printf("PDFIUM portable version: %s\n",
               LestangPdfRenderPortableVersion());
+  const bool default_library = std::strcmp(argv[1], "--default") == 0;
+  if (default_library) {
+    const std::string path =
+        lestang::pdf_render::DefaultPdfiumLibraryPath();
+    std::printf("PDFIUM bundle default: %s\n", path.c_str());
+    if (path.empty()) {
+      std::fprintf(stderr, "PDFium bundle default path is empty\n");
+      return 1;
+    }
+  }
   char error[512] = {0};
   LestangPdfRenderContext* context = LestangPdfRenderContextCreate(
-      argv[1], error, static_cast<int>(sizeof(error)));
+      default_library ? nullptr : argv[1], error,
+      static_cast<int>(sizeof(error)));
   if (context == nullptr) {
     std::fprintf(stderr, "PDFium open refused: %s\n", error);
     return 1;
