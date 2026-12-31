@@ -5776,12 +5776,17 @@ void main() {
       expect(debug, contains('EXIT_PROCESS_DEBUG_EVENT'));
     });
 
-    test('loader snaps are temporary and restore the image flag', () {
-      expect(ci, contains('FLG_SHOW_LDR_SNAPS'));
-      expect(ci, contains('GlobalFlag'));
-      expect(ci, contains(r'$oldFlag.GlobalFlag'));
-      expect(ci, contains('Remove-ItemProperty'));
-      expect(ci, contains('finally'));
+    test('loader snaps stay process local and precede the resume', () {
+      expect(debug, contains('NtQueryInformationProcess'));
+      expect(debug, contains('0xBC'));
+      expect(debug, contains('flags | 0x2'));
+      expect(debug, contains('WriteProcessMemory'));
+      expect(debug, contains('loader-snaps|'));
+      final snaps = spawn.indexOf('EnableLoaderSnaps(pi.hProcess, pi.dwProcessId);');
+      final resume = spawn.indexOf('ResumeThread(pi.hThread)');
+      expect(snaps, greaterThanOrEqualTo(0));
+      expect(resume, greaterThan(snaps));
+      expect(ci, isNot(contains('Image File Execution Options')));
     });
   });
 

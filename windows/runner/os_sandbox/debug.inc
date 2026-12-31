@@ -130,6 +130,67 @@ void LogModuleSnapshot(HANDLE process, DWORD pid,
   }
 }
 
+struct DebugProcessBasicInformation {
+  PVOID reserved1;
+  PVOID pebBaseAddress;
+  PVOID reserved2[2];
+  ULONG_PTR uniqueProcessId;
+  PVOID reserved3;
+};
+
+using DebugQueryInformationProcess =
+    LONG(WINAPI*)(HANDLE, ULONG, PVOID, ULONG, PULONG);
+
+void EnableLoaderSnaps(HANDLE process, DWORD pid) {
+  const HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+  const DebugQueryInformationProcess query =
+      ntdll == nullptr
+          ? nullptr
+          : reinterpret_cast<DebugQueryInformationProcess>(
+                GetProcAddress(ntdll, "NtQueryInformationProcess"));
+  if (query == nullptr) {
+    AppendDebugLog("loader-snaps| pid=" + std::to_string(pid) +
+                   " query-unavailable");
+    return;
+  }
+  DebugProcessBasicInformation info = {};
+  const LONG status = query(process, 0, &info, sizeof(info), nullptr);
+  if (status != 0 || info.pebBaseAddress == nullptr) {
+    AppendDebugLog("loader-snaps| pid=" + std::to_string(pid) +
+                   " query-status=" + DebugHex(static_cast<ULONG>(status)));
+    return;
+  }
+#if defined(_WIN64)
+  constexpr ULONG_PTR kNtGlobalFlagOffset = 0xBC;
+#else
+  constexpr ULONG_PTR kNtGlobalFlagOffset = 0x68;
+#endif
+  const ULONG_PTR address =
+      reinterpret_cast<ULONG_PTR>(info.pebBaseAddress) + kNtGlobalFlagOffset;
+  ULONG flags = 0;
+  SIZE_T bytes = 0;
+  if (!ReadProcessMemory(process, reinterpret_cast<LPCVOID>(address), &flags,
+                         sizeof(flags), &bytes) ||
+      bytes != sizeof(flags)) {
+    const DWORD error = GetLastError();
+    AppendDebugLog("loader-snaps| pid=" + std::to_string(pid) +
+                   " read-error=" + std::to_string(error));
+    return;
+  }
+  const ULONG updated = flags | 0x2;
+  bytes = 0;
+  if (!WriteProcessMemory(process, reinterpret_cast<LPVOID>(address), &updated,
+                          sizeof(updated), &bytes) ||
+      bytes != sizeof(updated)) {
+    const DWORD error = GetLastError();
+    AppendDebugLog("loader-snaps| pid=" + std::to_string(pid) +
+                   " write-error=" + std::to_string(error));
+    return;
+  }
+  AppendDebugLog("loader-snaps| pid=" + std::to_string(pid) +
+                 " old=" + DebugHex(flags) + " new=" + DebugHex(updated));
+}
+
 void DebuggerLoop(DWORD pid, HANDLE process,
                   std::promise<DebugAttachResult> result) {
   const BOOL attached = DebugActiveProcess(pid);

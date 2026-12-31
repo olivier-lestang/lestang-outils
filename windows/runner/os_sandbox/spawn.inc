@@ -224,6 +224,7 @@ DWORD Spawn(const std::string &exe, const std::vector<std::string> &args,
                      std::to_string(attach.error) + ")";
     return 0;
   }
+  EnableLoaderSnaps(pi.hProcess, pi.dwProcessId);
   if (ResumeThread(pi.hThread) == static_cast<DWORD>(-1)) {
     const DWORD resumeError = GetLastError();
     TerminateProcess(pi.hProcess, 1);
