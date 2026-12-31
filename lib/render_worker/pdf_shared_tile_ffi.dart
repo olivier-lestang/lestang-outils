@@ -191,6 +191,7 @@ class PdfSharedTileSection {
       'bytes': viewBytes.toString(),
       'generation': _generation,
       'request': _request,
+      'ownsHandle': true,
       'offset': pdfSharedTileHeaderBytes.toString(),
       'capacity': capacity.toString(),
     };

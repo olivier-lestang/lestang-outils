@@ -34,17 +34,29 @@ class SharedTileView {
     int generation = 0;
     int request = 0;
     if (root.type != protocol::Value::Type::kObject ||
-        !ReadU64(root, "handle", &handle_value) ||
-        !ReadU64(root, "bytes", &view_bytes) ||
+        !ReadU64(root, "handle", &handle_value) || handle_value == 0 ||
+        handle_value == static_cast<std::uint64_t>(
+                            reinterpret_cast<UINT_PTR>(INVALID_HANDLE_VALUE)) ||
+        handle_value > static_cast<std::uint64_t>(
+                           std::numeric_limits<UINT_PTR>::max())) {
+      return Fail("invalid shared tile handle", error);
+    }
+    // Own a duplicated handle before validating the remaining fields, so
+    // every production refusal closes it. The native probe explicitly keeps
+    // its process-inherited handle alive for the next request.
+    mapping_ = reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(handle_value));
+    owns_handle_ = true;
+    const protocol::Value* ownership = root.Find("ownsHandle");
+    if (ownership == nullptr ||
+        ownership->type != protocol::Value::Type::kBool) {
+      return Fail("invalid shared tile handle ownership", error);
+    }
+    owns_handle_ = ownership->boolean;
+    if (!ReadU64(root, "bytes", &view_bytes) ||
         !ReadU64(root, "offset", &offset) ||
         !ReadU64(root, "capacity", &capacity) ||
         !protocol::IntegerValue(root.Find("generation"), &generation) ||
         !protocol::IntegerValue(root.Find("request"), &request) ||
-        handle_value == 0 ||
-        handle_value == static_cast<std::uint64_t>(
-                            reinterpret_cast<UINT_PTR>(INVALID_HANDLE_VALUE)) ||
-        handle_value > static_cast<std::uint64_t>(
-                           std::numeric_limits<UINT_PTR>::max()) ||
         view_bytes < tile::kHeaderBytes ||
         view_bytes > 256ull * 1024ull * 1024ull + tile::kHeaderBytes ||
         offset != tile::kHeaderBytes || generation <= 0 || request <= 0 ||
@@ -53,7 +65,6 @@ class SharedTileView {
       return Fail("invalid shared tile request", error);
     }
 
-    mapping_ = reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(handle_value));
     void* mapped = MapViewOfFile(mapping_, FILE_MAP_ALL_ACCESS, 0, 0,
                                  static_cast<SIZE_T>(view_bytes));
     if (mapped == nullptr) return Fail("the shared tile cannot be mapped", error);
@@ -167,12 +178,14 @@ class SharedTileView {
 
   void Reset() {
     if (view_ != nullptr) UnmapViewOfFile(view_);
-    // The child owns both an inherited probe handle and a handle duplicated
-    // into a persistent production worker. Close it after every request.
-    if (mapping_ != nullptr && mapping_ != INVALID_HANDLE_VALUE) {
+    // Only a handle duplicated for one production request belongs to the
+    // child. The probe's inherited handle stays valid until process exit.
+    if (owns_handle_ && mapping_ != nullptr &&
+        mapping_ != INVALID_HANDLE_VALUE) {
       CloseHandle(mapping_);
     }
     mapping_ = nullptr;
+    owns_handle_ = false;
     view_ = nullptr;
     view_bytes_ = 0;
     offset_ = 0;
@@ -182,6 +195,7 @@ class SharedTileView {
   }
 
   HANDLE mapping_ = nullptr;
+  bool owns_handle_ = false;
   unsigned char* view_ = nullptr;
   std::size_t view_bytes_ = 0;
   std::size_t offset_ = 0;

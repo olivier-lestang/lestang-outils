@@ -302,6 +302,7 @@ class SharedTile {
            "\",\"bytes\":\"" + std::to_string(view_bytes_) +
            "\",\"generation\":" + std::to_string(generation_) +
            ",\"request\":" + std::to_string(request_) +
+           ",\"ownsHandle\":false" +
            ",\"offset\":\"" + std::to_string(tile::kHeaderBytes) +
            "\",\"capacity\":\"" + std::to_string(capacity_) + "\"}";
   }
