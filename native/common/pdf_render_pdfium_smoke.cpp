@@ -276,7 +276,8 @@ bool TestMemoryParity(LestangPdfRenderContext* context,
   } guard{opened};
   // Overwrite and release the caller's copy before rendering. Parity now
   // proves that the C ABI document owns its own bytes until close.
-  std::fill(source.begin(), source.end(), 0xA5);
+  std::fill(source.begin(), source.end(),
+            static_cast<unsigned char>(0xA5));
   source.clear();
   source.shrink_to_fit();
 

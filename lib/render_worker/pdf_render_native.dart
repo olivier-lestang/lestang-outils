@@ -162,7 +162,7 @@ class _PortablePdfRenderNative {
       _process.lookupFunction<_PortableRenderTileC, _PortableRenderTileD>(
           'LestangPdfRenderTile');
 
-  String _errorText(ffi.Pointer<Uint8> error) =>
+  String _errorText(ffi.Pointer<ffi.Uint8> error) =>
       error.cast<Utf8>().toDartString();
 
   ffi.Pointer<_PortableRenderContextNative> _ensureContext() {
@@ -172,10 +172,10 @@ class _PortablePdfRenderNative {
     if (previousError != null) {
       throw _PortableRenderException(previousError);
     }
-    final error = calloc<Uint8>(512);
+    final error = calloc<ffi.Uint8>(512);
     try {
-      final created = _createContext(nullptr, error.cast<Utf8>(), 512);
-      if (created == nullptr) {
+      final created = _createContext(ffi.nullptr, error.cast<Utf8>(), 512);
+      if (created == ffi.nullptr) {
         final message = _errorText(error);
         _contextError = message.isEmpty ? 'portable PDFium open refused' : message;
         throw _PortableRenderException(_contextError!);
@@ -193,13 +193,13 @@ class _PortablePdfRenderNative {
   }
 
   ffi.Pointer<Utf8> _nativePassword(Uint8List bytes) {
-    final output = calloc<Uint8>(bytes.length + 1);
+    final output = calloc<ffi.Uint8>(bytes.length + 1);
     output.asTypedList(bytes.length).setAll(0, bytes);
     return output.cast<Utf8>();
   }
 
   void _freeNativePassword(ffi.Pointer<Utf8> password, int length) {
-    _zeroPortableBytes(password.cast<Uint8>().asTypedList(length));
+    _zeroPortableBytes(password.cast<ffi.Uint8>().asTypedList(length));
     calloc.free(password);
   }
 
@@ -217,10 +217,10 @@ class _PortablePdfRenderNative {
       throw _PortableRenderException('portable render source is not open: $path');
     }
     final context = _ensureContext();
-    final error = calloc<Uint8>(512);
+    final error = calloc<ffi.Uint8>(512);
     final password = _nativePassword(source.passwordBytes);
     final passwordLength = source.passwordBytes.length;
-    ffi.Pointer<_PortableRenderDocumentNative> opened = nullptr;
+    ffi.Pointer<_PortableRenderDocumentNative> opened = ffi.nullptr;
     try {
       final bytes = source.bytes;
       if (bytes == null) {
@@ -231,7 +231,7 @@ class _PortablePdfRenderNative {
           calloc.free(nativePath);
         }
       } else {
-        final nativeBytes = calloc<Uint8>(bytes.length);
+        final nativeBytes = calloc<ffi.Uint8>(bytes.length);
         try {
           nativeBytes.asTypedList(bytes.length).setAll(0, bytes);
           opened = _openMemory(context, nativeBytes.cast<ffi.Void>(), bytes.length,
@@ -241,7 +241,7 @@ class _PortablePdfRenderNative {
           calloc.free(nativeBytes);
         }
       }
-      if (opened == nullptr) {
+      if (opened == ffi.nullptr) {
         final message = _errorText(error);
         throw _PortableRenderException(
             message.isEmpty ? 'portable document open refused: $path' : message);
@@ -271,7 +271,7 @@ class _PortablePdfRenderNative {
     final document = _document(path);
     final request = calloc<_PortableRenderRequestNative>();
     final info = calloc<_PortableTileInfoNative>();
-    final error = calloc<Uint8>(512);
+    final error = calloc<ffi.Uint8>(512);
     final nativeOutput = outputPath.toNativeUtf8(allocator: calloc);
     try {
       request.ref.scale = scale;
@@ -324,7 +324,7 @@ class _PortablePdfRenderNative {
     final document = _documents.remove(path);
     Object? failure;
     if (document != null) {
-      final error = calloc<Uint8>(512);
+      final error = calloc<ffi.Uint8>(512);
       try {
         final code = _closeDocument(document, error.cast<Utf8>(), 512);
         if (code != 0) {

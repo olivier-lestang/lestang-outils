@@ -5388,7 +5388,7 @@ void main() {
       expect(pdfiumSmoke, contains('TestMemoryParity'));
       expect(pdfiumSmoke, contains('file_bytes == memory_bytes'));
       expect(pdfiumSmoke,
-          contains('std::fill(source.begin(), source.end(), 0xA5)'));
+          contains('static_cast<unsigned char>(0xA5)'));
       expect(pdfiumSmoke, contains('HASH memory'));
       expect(pdfiumSmoke,
           contains('kMaxPortableDocumentBytes + 1ull'));
