@@ -198,6 +198,8 @@ ENCRYPT_DICTIONARY = (
 
 
 def build_pdf(objects, signed):
+    if 12 not in objects:
+        raise AssertionError("the trailer /Encrypt reference must resolve")
     header = b"%PDF-1.4\n%ASCII\n"
     body = bytearray(header)
     offsets = {}
@@ -292,9 +294,11 @@ def repaired_quadrants():
 
 def main():
     signed_encrypted, byte_range = build_signed_encrypted()
+    encrypted_objects = dict(ENCRYPTED_OBJECTS)
+    encrypted_objects[12] = ENCRYPT_DICTIONARY
     fixtures = {
         "pdf-render-probe.pdf": sig.fixture,
-        "pdf-render-encrypted.pdf": build_pdf(ENCRYPTED_OBJECTS, signed=False),
+        "pdf-render-encrypted.pdf": build_pdf(encrypted_objects, signed=False),
         "pdf-render-signed-encrypted.pdf": signed_encrypted,
         "pdf-render-repaired.pdf": repaired_quadrants(),
     }
@@ -304,6 +308,7 @@ def main():
         "version": 1,
         "password": PASSWORD.decode(),
         "trustedRoot": sig.out["fixtureRootFingerprint"],
+        "trustedLeaf": sig.out["fixtureLeafFingerprint"],
         "fixtures": {},
     }
     for name, data in fixtures.items():

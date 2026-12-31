@@ -104,8 +104,8 @@ Future<int> runPdfNativeRawProductionProbe() async {
     final repairedDocument =
         _pdfProductionProbeEnv('PDF_RENDER_PROBE_REPAIRED_DOC');
     final password = _pdfProductionProbeEnv('PDF_RENDER_PROBE_PASSWORD');
-    final trustedRoot =
-        _pdfProductionProbeEnv('PDF_RENDER_PROBE_TRUSTED_ROOT');
+    final trustedLeaf =
+        _pdfProductionProbeEnv('PDF_RENDER_PROBE_TRUSTED_LEAF');
 
     final runningFacade = await PdfRenderClient.start();
     facade = runningFacade;
@@ -154,12 +154,18 @@ Future<int> runPdfNativeRawProductionProbe() async {
         info['signature'] == true &&
         info['encrypted'] == false;
     final signatures = await owned.signatures(readDocument,
-        trusted: <String>[trustedRoot]);
+        trusted: <String>[trustedLeaf]);
     commands['signatures'] = signatures.length == 1 &&
         signatures[0].valid &&
         signatures[0].trusted;
     details['signatureReason'] =
         signatures.isEmpty ? 'missing' : signatures[0].reason;
+    details['signatureValid'] =
+        signatures.isEmpty ? null : signatures[0].valid;
+    details['signatureTrusted'] =
+        signatures.isEmpty ? null : signatures[0].trusted;
+    details['signatureFingerprint'] =
+        signatures.isEmpty ? null : signatures[0].certFingerprint;
     closeResults['plain'] = await owned.closeDoc(readDocument);
 
     String? refusal;
@@ -168,6 +174,8 @@ Future<int> runPdfNativeRawProductionProbe() async {
     commands['encryptedRefusal'] =
         wrong == null && refusal == 'password' && !owned.isDead;
     details['encryptedRefusal'] = refusal;
+    details['encryptedWrongOpened'] = wrong != null;
+    details['encryptedWrongCrypt'] = wrong?.crypt;
     final encrypted = await owned.open(encryptedDocument, password: password);
     final encryptedCrypt = encrypted?.crypt;
     commands['encryptedOpen'] = encrypted != null &&
@@ -176,6 +184,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
         encryptedCrypt?['userValid'] == true &&
         encryptedCrypt?['signed'] == false;
     details['encryptedScheme'] = encryptedCrypt?['scheme'];
+    details['encryptedCrypt'] = encryptedCrypt;
     final encryptedText = await owned.text(encryptedDocument, 1);
     commands['encryptedText'] = encryptedText != null &&
         encryptedText.text.contains('Lestang probe text') &&
@@ -192,7 +201,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
         await owned.open(signedEncryptedDocument, password: password);
     final signedCrypt = signedEncrypted?.crypt;
     final encryptedSignatures = await owned.signatures(signedEncryptedDocument,
-        trusted: <String>[trustedRoot]);
+        trusted: <String>[trustedLeaf]);
     commands['signedEncrypted'] = signedEncrypted != null &&
         signedCrypt?['scheme'] == 'rc4_40' &&
         signedCrypt?['userValid'] == true &&
@@ -203,6 +212,16 @@ Future<int> runPdfNativeRawProductionProbe() async {
     details['signedEncryptedReason'] = encryptedSignatures.isEmpty
         ? 'missing'
         : encryptedSignatures[0].reason;
+    details['signedCrypt'] = signedCrypt;
+    details['signedEncryptedValid'] = encryptedSignatures.isEmpty
+        ? null
+        : encryptedSignatures[0].valid;
+    details['signedEncryptedTrusted'] = encryptedSignatures.isEmpty
+        ? null
+        : encryptedSignatures[0].trusted;
+    details['signedEncryptedFingerprint'] = encryptedSignatures.isEmpty
+        ? null
+        : encryptedSignatures[0].certFingerprint;
     closeResults['signedEncrypted'] =
         await owned.closeDoc(signedEncryptedDocument);
 

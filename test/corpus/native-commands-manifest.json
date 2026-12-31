@@ -2,6 +2,7 @@
   "version": 1,
   "password": "user123",
   "trustedRoot": "cb1d864470e772d965ff4035ec3b9089ae7fafc7d6eceedb40197c02708a7f16",
+  "trustedLeaf": "1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad",
   "fixtures": {
     "pdf-render-probe.pdf": {
       "base64": "pdf-render-probe.pdf.base64",
@@ -10,8 +11,8 @@
     },
     "pdf-render-encrypted.pdf": {
       "base64": "pdf-render-encrypted.pdf.base64",
-      "sha256": "0dc0af42383effc40ae24fdf80194728ca5a3615ae5e82532217a370f1563d7a",
-      "bytes": 1536
+      "sha256": "a5301af1601baeefb96f9373aa42c6a18d48d27233498fc9ee9c2637ae36056e",
+      "bytes": 1735
     },
     "pdf-render-signed-encrypted.pdf": {
       "base64": "pdf-render-signed-encrypted.pdf.base64",
