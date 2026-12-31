@@ -56,10 +56,10 @@ bool NativeMapUint(const flutter::EncodableMap& values, const char* key,
   const auto it = values.find(flutter::EncodableValue(std::string(key)));
   if (it == values.end() || out == nullptr) return false;
   std::int64_t value = 0;
-  if (const auto* small = std::get_if<std::int32_t>(&it->second)) {
-    value = *small;
-  } else if (const auto* large = std::get_if<std::int64_t>(&it->second)) {
-    value = *large;
+  if (const auto* int32_value = std::get_if<std::int32_t>(&it->second)) {
+    value = *int32_value;
+  } else if (const auto* int64_value = std::get_if<std::int64_t>(&it->second)) {
+    value = *int64_value;
   } else {
     return false;
   }
