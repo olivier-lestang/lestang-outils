@@ -724,8 +724,7 @@ int ReadPdfStructureDocument(
     }
     return 5;
   }
-  json += "
-";
+  json += "\n";
   output.write(json.data(), static_cast<std::streamsize>(json.size()));
   output.flush();
   output.close();

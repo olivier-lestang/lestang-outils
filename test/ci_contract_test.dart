@@ -5286,6 +5286,8 @@ void main() {
     final platform = File('native/common/pdf_render_platform.h')
         .readAsStringSync();
     final cApi = File('native/common/pdf_render_c_api.cpp').readAsStringSync();
+    final cApiInternal = File('native/common/pdf_render_c_api_internal.h')
+        .readAsStringSync();
     final coreSmoke = File('native/common/pdf_render_core_smoke.cpp')
         .readAsStringSync();
     final pdfiumSmoke = File('native/common/pdf_render_pdfium_smoke.cpp')
@@ -5346,7 +5348,7 @@ void main() {
     });
 
     test('the C ABI owns explicit file and memory document lifetimes', () {
-      expect(cApi, contains('std::set<LestangPdfDocument*> documents'));
+      expect(cApiInternal, contains('std::set<LestangPdfDocument*> documents'));
       expect(cApi, contains('LestangPdfDocumentOpenFile'));
       expect(cApi, contains('LestangPdfDocumentOpenMemory'));
       expect(cApi, contains('context->documents.erase(found)'));
@@ -6273,7 +6275,7 @@ void main() {
       expect(reads, contains('ReadOpenDocumentJson'));
       expect(reads, contains('context->core.library_handle()'));
       expect(reads, contains('ReadPdfStructureDocument'));
-      expect(reads, contains('\"ok\":true,'));
+      expect(reads, contains(r'\"ok\":true,'));
       expect(shared, contains('const PdfiumApi& api, void* document'));
       expect(shared, isNot(contains('api.close_document(document)')));
       expect(shared, isNot(contains('api.destroy_library()')));
