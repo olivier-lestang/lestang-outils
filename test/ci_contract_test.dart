@@ -5854,8 +5854,9 @@ void main() {
     });
 
     test('the mini-bundle carries the matching CRT and publishes PE evidence', () {
-      expect(runner, contains(r'$<TARGET_RUNTIME_DLLS:LestangPdfWorker>'));
-      expect(standalone, contains(r'$<TARGET_RUNTIME_DLLS:LestangPdfWorker>'));
+      expect(runner, contains(r'$<TARGET_RUNTIME_DLLS:${BINARY_NAME}>'));
+      expect(
+          standalone, isNot(contains(r'$<TARGET_RUNTIME_DLLS:LestangPdfWorker>')));
       final probe =
           File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
       for (final library in <String>[

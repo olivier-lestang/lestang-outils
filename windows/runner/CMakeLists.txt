@@ -124,16 +124,12 @@ target_include_directories(LestangPdfWorker PRIVATE
 target_compile_definitions(LestangPdfWorker PRIVATE
   "NOMINMAX" "_WIN32_WINNT=0x0A00" "WINVER=0x0A00")
 target_compile_options(LestangPdfWorker PRIVATE /W4 /WX /wd4100 /EHsc)
-add_custom_command(TARGET LestangPdfWorker POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    $<TARGET_RUNTIME_DLLS:LestangPdfWorker> $<TARGET_FILE_DIR:LestangPdfWorker>
-  COMMAND_EXPAND_LISTS VERBATIM)
 add_dependencies(${BINARY_NAME} LestangPdfWorker)
 add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
     $<TARGET_FILE:LestangPdfWorker> $<TARGET_FILE_DIR:${BINARY_NAME}>
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    $<TARGET_RUNTIME_DLLS:LestangPdfWorker> $<TARGET_FILE_DIR:${BINARY_NAME}>
+    $<TARGET_RUNTIME_DLLS:${BINARY_NAME}> $<TARGET_FILE_DIR:${BINARY_NAME}>
   COMMAND_EXPAND_LISTS VERBATIM)
 
 # lot 527: the vendored libwebp answers the WebP encode and decode of
