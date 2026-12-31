@@ -3746,9 +3746,22 @@ jobs:
           $err = Join-Path $root 'pdf-render-worker-probe.err'
           $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
           Remove-Item -Force $report, $log, $err, $debugLog -ErrorAction SilentlyContinue
-          $process = Start-Process -FilePath $exe -WorkingDirectory $root `
-            -ArgumentList '--portable-pdf-render-probe' `
-            -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
+          # Temporary lot 645 diagnostic: FLG_SHOW_LDR_SNAPS (0x2).
+          $flagKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\LestangPdfEditor.exe'
+          $oldFlag = Get-ItemProperty -Path $flagKey -Name GlobalFlag -ErrorAction SilentlyContinue
+          New-Item -Path $flagKey -Force | Out-Null
+          New-ItemProperty -Path $flagKey -Name GlobalFlag -Value 2 -PropertyType DWord -Force | Out-Null
+          try {
+            $process = Start-Process -FilePath $exe -WorkingDirectory $root `
+              -ArgumentList '--portable-pdf-render-probe' `
+              -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
+          } finally {
+            if ($null -eq $oldFlag) {
+              Remove-ItemProperty -Path $flagKey -Name GlobalFlag -ErrorAction SilentlyContinue
+            } else {
+              Set-ItemProperty -Path $flagKey -Name GlobalFlag -Value $oldFlag.GlobalFlag
+            }
+          }
           $passed = $false
           if (Test-Path $report) {
             type $report

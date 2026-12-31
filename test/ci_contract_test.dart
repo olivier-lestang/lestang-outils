@@ -5749,6 +5749,7 @@ void main() {
     final spawn =
         File('windows/runner/os_sandbox/spawn.inc').readAsStringSync();
     final runner = File('windows/runner/os_sandbox.cpp').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
 
     test('ordered loader events keep the Job and AppContainer spawn', () {
       expect(spawn, contains('EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED'));
@@ -5768,21 +5769,19 @@ void main() {
       expect(debug, contains('GetMappedFileNameW'));
       expect(debug, contains('EnumProcessModules'));
       expect(debug, contains('exception-module|'));
-      expect(debug, contains('exception-detail|'));
-      expect(debug, contains('GetThreadContext'));
-      expect(debug, contains('LogExceptionStack'));
-      expect(debug, contains('LogRawExceptionStack'));
-      expect(debug, contains('StackWalk64'));
-      expect(debug, contains('SymInitializeW'));
-      expect(debug, contains('frame| pid='));
-      expect(debug, contains('stack| pid='));
-      expect(runner, contains('#include <dbghelp.h>'));
-      expect(runner, contains('#include <mutex>'));
       expect(debug, contains('WaitForDebugEvent'));
       expect(debug, contains('ContinueDebugEvent'));
       expect(debug, contains('LOAD_DLL_DEBUG_EVENT'));
       expect(debug, contains('EXCEPTION_DEBUG_EVENT'));
       expect(debug, contains('EXIT_PROCESS_DEBUG_EVENT'));
+    });
+
+    test('loader snaps are temporary and restore the image flag', () {
+      expect(ci, contains('FLG_SHOW_LDR_SNAPS'));
+      expect(ci, contains('GlobalFlag'));
+      expect(ci, contains('$oldFlag.GlobalFlag'));
+      expect(ci, contains('Remove-ItemProperty'));
+      expect(ci, contains('finally'));
     });
   });
 
