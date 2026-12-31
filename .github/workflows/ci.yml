@@ -3848,7 +3848,8 @@ jobs:
               Set-Content (Join-Path $d "ci-tail-windows-build.txt")
           }
           if (Test-Path pdf-render-bundle.txt) {
-            Copy-Item pdf-render-bundle.txt (Join-Path $d "pdf-render-bundle.txt")
+            Get-Content pdf-render-bundle.txt |
+              Set-Content (Join-Path $d "pdf-render-bundle.txt") -Encoding utf8
           }
           foreach ($name in @('pdf-render-worker-probe.json', 'pdf-render-worker-probe.log', 'pdf-render-worker-probe.err')) {
             if (Test-Path $name) { Copy-Item $name (Join-Path $d $name) }

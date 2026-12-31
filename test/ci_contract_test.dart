@@ -5705,6 +5705,29 @@ void main() {
               r'Copy-Item windows-build.txt (Join-Path $d "ci-full-windows-build.txt")'));
     });
   });
+
+  group('Lot 645 CI preserves the final worker diagnostics', () {
+    final shard =
+        File('lib/render_worker/pdf_render_shard.dart').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('death relays native logs before deleting the work directory', () {
+      final death = shard.indexOf('Future<void> _die() async {');
+      final relay = shard.indexOf('_relayWorkerLog();', death);
+      final deletion = shard.indexOf(
+          'Directory(workDir).deleteSync(recursive: true)', death);
+      expect(death, greaterThanOrEqualTo(0));
+      expect(relay, greaterThan(death));
+      expect(deletion, greaterThan(relay));
+    });
+
+    test('the bundle evidence is published as UTF-8', () {
+      expect(
+          ci,
+          contains(
+              r'Set-Content (Join-Path $d "pdf-render-bundle.txt") -Encoding utf8'));
+    });
+  });
 }
 
 

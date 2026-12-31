@@ -424,6 +424,9 @@ class _PdfWorkerShard {
   }
 
   Future<void> _die() async {
+    // Relay the final native milestones before the work directory is
+    // deleted.
+    _relayWorkerLog();
     /* lot 206ter: a dead client never wakes its poll again */
     _dead = true;
     _timer?.cancel();
