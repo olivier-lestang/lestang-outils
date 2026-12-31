@@ -240,6 +240,7 @@ jobs:
         # runner routing stays intact.
         if: matrix.shard == 0 && runner.os == 'Linux'
         run: |
+          exec > >(tee install-packages.txt) 2>&1
           packages=()
           dpkg -s libgtk-3-dev >/dev/null 2>&1 || packages+=(libgtk-3-dev)
           dpkg -s libx11-dev >/dev/null 2>&1 || packages+=(libx11-dev)
@@ -514,6 +515,8 @@ jobs:
             grep -n -A3 'Expected:\|Actual:\|Some tests failed\|All tests passed' test.txt 2>/dev/null | head -60 || true
             echo "===== test.txt ( tail )"
             tail -25 test.txt 2>/dev/null || true
+            echo "===== install-packages.txt ( tail )"
+            tail -120 install-packages.txt 2>/dev/null || true
             echo "===== linux-worker-build.txt ( tail )"
             tail -120 linux-worker-build.txt 2>/dev/null || true
           } > ci-tail.txt || true
