@@ -1,8 +1,16 @@
 part of 'pdf_render_client.dart';
 
-// Persistent dedicated C++ raw-render worker for Windows. Other PDF commands
-// stay on their existing explicit routes. Every raw tile owns one unnamed
-// section lease; no raw refusal falls back to pdfrx or to a sidecar.
+// Persistent dedicated C++ PDF worker for Windows. Open, JPEG, raw tiles and
+// every structure read use this process. Every raw tile owns one unnamed
+// section lease; no refusal falls back to pdfrx or to another PDF route.
+
+class _PdfNativeOpenResult {
+  const _PdfNativeOpenResult(this.doc, this.refusal);
+
+  final WorkerDoc? doc;
+  final String? refusal;
+}
+
 bool _pdfNativeRawConfined(Map<String, dynamic>? status) {
   if (status == null) return false;
   return status['alive'] == true &&
@@ -25,7 +33,8 @@ class _PdfNativeRawClient {
   final String token;
   final Map<int, Completer<Map<String, dynamic>>> _pending = {};
   final Map<String, String> _copies = {};
-  final Map<String, Future<bool>> _opens = {};
+  final Map<String, WorkerDoc> _docs = {};
+  final Map<String, Future<_PdfNativeOpenResult>> _opens = {};
   int _id = 0;
   int _copyId = 0;
   int _activeLeases = 0;
@@ -202,10 +211,22 @@ class _PdfNativeRawClient {
         if (response == null || response['token'] != token) continue;
         final id = response['id'];
         if (id is! int) continue;
-        // This dedicated route has no binary sidecar leg. In particular, a
-        // raw answer naming one is refused by renderRaw and the .bin file is
-        // left in place so the production probe can prove the refusal did not
-        // silently consume or hide an older transport.
+        // JPEG is the only sidecar payload on this route. Raw tiles name a
+        // shared section instead; any other binary marker stays unconsumed so
+        // the caller can refuse it without hiding an older transport.
+        if (response['bin'] == 'jpeg') {
+          final payload = File(
+              '$workDir/out/${payloadFileName(token, id)}');
+          try {
+            response['payload'] =
+                payload.existsSync() ? payload.readAsBytesSync() : null;
+          } catch (_) {
+            response['payload'] = null;
+          }
+          try {
+            payload.deleteSync();
+          } catch (_) {}
+        }
         final completer = _pending.remove(id);
         completer?.complete(response);
       } catch (_) {
@@ -267,23 +288,33 @@ class _PdfNativeRawClient {
     }
   }
 
-  Future<bool> open(String path, {String? password}) {
-    if (_dead || path.isEmpty) return Future.value(false);
-    final copied = _copies[path];
-    if (copied != null && File(copied).existsSync()) {
-      return Future.value(true);
+  Future<WorkerDoc?> open(String path,
+      {String? password, void Function(String reason)? onRefused}) async {
+    if (_dead || path.isEmpty) {
+      onRefused?.call(_dead ? 'dead' : 'broken');
+      return null;
     }
-    final flight = _opens[path];
-    if (flight != null) return flight;
-    final future = _openCopy(path, password);
-    _opens[path] = future;
-    unawaited(future.whenComplete(() {
-      if (identical(_opens[path], future)) _opens.remove(path);
-    }));
-    return future;
+    final existing = _docs[path];
+    final copied = _copies[path];
+    if (existing != null && copied != null && File(copied).existsSync()) {
+      return existing;
+    }
+    final pending = _opens[path];
+    final flight = pending ?? _openCopy(path, password);
+    if (pending == null) {
+      _opens[path] = flight;
+      unawaited(flight.whenComplete(() {
+        if (identical(_opens[path], flight)) _opens.remove(path);
+      }));
+    }
+    final result = await flight;
+    if (result.doc != null) return result.doc;
+    onRefused?.call(result.refusal ?? 'broken');
+    return null;
   }
 
-  Future<bool> _openCopy(String path, String? password) async {
+  Future<_PdfNativeOpenResult> _openCopy(
+      String path, String? password) async {
     String? target;
     var requestStarted = false;
     var refusalAnswered = false;
@@ -302,12 +333,21 @@ class _PdfNativeRawClient {
       },
           secret: password,
           timeout: requestTimeoutOf('open', fileBytes: openBytes));
-      if (response['ok'] == false) {
+      if (response['ok'] != true) {
         refusalAnswered = true;
-        throw StateError('the native open refused: ${response['error']}');
+        final reason = response['reason'];
+        final refusal = reason is String ? reason : 'broken';
+        renderDebugLog('native open refused ($refusal): '
+            '${response['error']}');
+        if (target != null) {
+          try {
+            File(target).deleteSync();
+          } catch (_) {}
+        }
+        return _PdfNativeOpenResult(null, refusal);
       }
       final rawDoc = response['doc'];
-      final doc = response['ok'] == true && rawDoc is Map<String, dynamic>
+      final doc = rawDoc is Map<String, dynamic>
           ? WorkerDoc.fromMap(rawDoc)
           : null;
       if (doc == null || doc.sizes.length != doc.pageCount) {
@@ -315,10 +355,12 @@ class _PdfNativeRawClient {
             '${response['error']}');
       }
       _copies[path] = target;
-      renderDebugLog('native raw open: ${doc.pageCount} pages');
-      return true;
+      _docs[path] = doc;
+      renderDebugLog('native open: ${doc.pageCount} pages');
+      return _PdfNativeOpenResult(doc, null);
     } catch (e) {
-      renderDebugLog('native raw open refused: $e');
+      renderDebugLog('native open failed: $e');
+      final refusal = requestStarted ? 'broken' : copyRefusalOf(e);
       if (requestStarted && !refusalAnswered && !_dead) {
         // An invalid or uncertain open answer can leave a live document in
         // the persistent child. A definitive refusal opened nothing and keeps
@@ -331,8 +373,114 @@ class _PdfNativeRawClient {
           File(target).deleteSync();
         } catch (_) {}
       }
-      return false;
+      return _PdfNativeOpenResult(null, _dead ? 'dead' : refusal);
     }
+  }
+
+  Future<Uint8List?> renderJpeg(String path, int page, double scale,
+      {int rotation = 0,
+      bool invert = false,
+      List<double>? crop,
+      bool annotations = true,
+      String? password,
+      int pri = 0}) async {
+    if (_dead || page < 1) return null;
+    if (await open(path, password: password) == null) return null;
+    final workerPath = _copies[path];
+    if (workerPath == null) return null;
+    try {
+      final response = await _send(renderCmd(workerPath, page, scale,
+          rot: rotation,
+          invert: invert,
+          crop: crop,
+          annots: annotations,
+          pri: pri));
+      final payload = response['payload'];
+      final bytes = response['bytes'];
+      if (response['ok'] != true ||
+          response['bin'] != 'jpeg' ||
+          payload is! Uint8List ||
+          payload.isEmpty ||
+          bytes is! int ||
+          bytes != payload.length) {
+        renderDebugLog('native jpeg refused: ${response['error']}');
+        return null;
+      }
+      return payload;
+    } catch (e) {
+      renderDebugLog('native jpeg transport failed: $e');
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> _read(
+      String path, Map<String, dynamic> request) async {
+    if (_dead) return null;
+    final workerPath = _copies[path];
+    if (workerPath == null) return null;
+    try {
+      final response = await _send({...request, 'path': workerPath});
+      if (response['ok'] != true) {
+        renderDebugLog('native ${request['cmd']} refused: '
+            '${response['error']}');
+        return null;
+      }
+      return response;
+    } catch (e) {
+      renderDebugLog('native ${request['cmd']} transport failed: $e');
+      return null;
+    }
+  }
+
+  Future<List<SearchHit>> search(String path, String query) async {
+    final response = await _read(path, searchCmd('', query));
+    final hits = response?['hits'];
+    if (hits is! List) return const [];
+    final out = <SearchHit>[];
+    for (final hit in hits) {
+      if (hit is Map<String, dynamic>) {
+        final parsed = SearchHit.fromMap(hit);
+        if (parsed != null) out.add(parsed);
+      }
+    }
+    return out;
+  }
+
+  Future<PageTextRaw?> text(String path, int page) async {
+    final response = await _read(path, textCmd('', page));
+    return response == null ? null : PageTextRaw.fromMap(response);
+  }
+
+  Future<List<PdfSignatureInfo>> signatures(String path,
+      {List<String> trusted = const []}) async {
+    final response =
+        await _read(path, signaturesCmd('', trusted));
+    final list = response?['signatures'];
+    if (list is! List) return const [];
+    final out = <PdfSignatureInfo>[];
+    for (final entry in list) {
+      if (entry is Map<String, dynamic>) {
+        final parsed = PdfSignatureInfo.fromMap(entry);
+        if (parsed != null) out.add(parsed);
+      }
+    }
+    return out;
+  }
+
+  Future<List<OutlineNode>> outline(String path) async {
+    final response = await _read(path, outlineCmd(''));
+    return outlineFromWorker(response?['outline']);
+  }
+
+  Future<List<PageLink>> links(String path) async {
+    final response = await _read(path, linksCmd(''));
+    return linksFromWorker(response?['links']);
+  }
+
+  Future<Map<String, dynamic>?> docInfoRaw(String path) async {
+    final response = await _read(path, docInfoCmd(''));
+    final info = response?['info'];
+    return info is Map<String, dynamic> ? info : null;
   }
 
   Future<PdfRawTile?> renderRaw(String path, int page, double scale,
@@ -343,7 +491,7 @@ class _PdfNativeRawClient {
       int pri = 0}) async {
     final capacity = nativeSharedCapacityFor(crop, scale);
     if (_dead || capacity == null || crop == null || page < 1) return null;
-    if (!await open(path, password: password)) return null;
+    if (await open(path, password: password) == null) return null;
     final workerPath = _copies[path];
     final pid = process.pid;
     if (workerPath == null || pid == null) return null;
@@ -442,6 +590,7 @@ class _PdfNativeRawClient {
       } catch (_) {}
     }
     _opens.remove(path);
+    _docs.remove(path);
     final workerPath = _copies.remove(path);
     if (workerPath == null) return true;
     var closed = false;
@@ -517,6 +666,7 @@ class _PdfNativeRawClient {
     }
     _pending.clear();
     _copies.clear();
+    _docs.clear();
     _opens.clear();
     _relayNativeLog();
     await process.kill();
