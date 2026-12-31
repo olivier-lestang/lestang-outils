@@ -3886,6 +3886,14 @@ jobs:
                   & $dumpbinPath /dependents $file.FullName 2>&1
                 }
                 $importText | Out-File (Join-Path $d 'windows-imports.txt') -Encoding utf8
+                $headerText = foreach ($name in @('icudt79.dll', 'icuuc79.dll', 'icuin79.dll', 'flutter_windows.dll')) {
+                  $file = Join-Path (Split-Path $exe) $name
+                  if (Test-Path $file) {
+                    "===== $name ====="
+                    & $dumpbinPath /headers $file 2>&1
+                  }
+                }
+                $headerText | Out-File (Join-Path $d 'windows-headers.txt') -Encoding utf8
               }
             }
           }

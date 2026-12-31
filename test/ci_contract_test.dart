@@ -5738,6 +5738,8 @@ void main() {
       expect(ci, contains('vswhere.exe'));
       expect(ci, contains('/dependents'));
       expect(ci, contains('windows-imports.txt'));
+      expect(ci, contains('windows-headers.txt'));
+      expect(ci, contains('/headers'));
     });
   });
 
@@ -5769,7 +5771,13 @@ void main() {
       expect(debug, contains('exception-detail|'));
       expect(debug, contains('GetThreadContext'));
       expect(debug, contains('LogExceptionStack'));
+      expect(debug, contains('LogRawExceptionStack'));
+      expect(debug, contains('StackWalk64'));
+      expect(debug, contains('SymInitializeW'));
+      expect(debug, contains('frame| pid='));
       expect(debug, contains('stack| pid='));
+      expect(runner, contains('#include <dbghelp.h>'));
+      expect(runner, contains('#include <mutex>'));
       expect(debug, contains('WaitForDebugEvent'));
       expect(debug, contains('ContinueDebugEvent'));
       expect(debug, contains('LOAD_DLL_DEBUG_EVENT'));

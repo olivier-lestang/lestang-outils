@@ -5,6 +5,7 @@
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 #include <windows.h>
+#include <dbghelp.h>
 #include <aclapi.h>
 #include <bcrypt.h>
 #include <sddl.h>
@@ -27,6 +28,7 @@
 #include <filesystem>
 #include <future>
 #include <map>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <utility>

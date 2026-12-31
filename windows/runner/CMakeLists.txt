@@ -336,6 +336,7 @@ target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 # lot 191/192: the hardened spawn, the DACL of the working folder,
 # the Authenticode check, the SHA-256 and the event log
 target_link_libraries(${BINARY_NAME} PRIVATE "wintrust.lib" "bcrypt.lib" "advapi32.lib" "crypt32.lib")
+target_link_libraries(${BINARY_NAME} PRIVATE "dbghelp.lib")
 # lot 204: the AppContainer profile ( userenv ) and the capability
 # derivation ( onecoreuap, the import library the sample of
 # Microsoft uses )
