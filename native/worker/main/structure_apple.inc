@@ -1,4 +1,5 @@
 // Apple one-shot wrapper around the shared existing-document read body.
+// The RAII session closes the library exactly once after the shared read.
 // Textually included inside the anonymous namespace and its Apple platform
 // conditional; not a standalone translation unit.
 #include "structure_read.inc"

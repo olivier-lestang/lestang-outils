@@ -3,7 +3,7 @@
 #include "../common/pdf_render_c_api_internal.h"
 #include "../common/pdf_render_platform.h"
 #include "../pdf_crypt/pdf_crypt_native.h"
-#include "../worker/job.h"
+#include "../worker/job_io.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -35,6 +35,7 @@ using lestang::worker::JobResult;
 #include "../worker/main/crypt_parser.inc"
 #include "../worker/main/signature.inc"
 #include "../worker/main/pdfium_read_api.inc"
+#include "../worker/main/search_protocol.inc"
 
 void WriteRenderEvent(const std::string& line) { (void)line; }
 

@@ -3,7 +3,7 @@
 // Textually included inside the anonymous namespace; not a standalone translation unit.
 // Keep the original statement order when editing this fragment.
 /* the bytes of a lowercase hex string, the vectors of the self-test */
-std::vector<uint8_t> BytesOfHex(const char *hex) {
+[[maybe_unused]] std::vector<uint8_t> BytesOfHex(const char *hex) {
   std::vector<uint8_t> out;
   const size_t n = std::strlen(hex);
   out.reserve(n / 2);

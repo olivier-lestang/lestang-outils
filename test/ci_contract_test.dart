@@ -29,28 +29,23 @@ String _pdfWorkerMainSource() {
 }
 
 String _workerMainSource() {
-  var source = File('native/worker/main.cpp').readAsStringSync();
-  const fragments = [
-    'core',
-    'docinfo',
-    'crypt_parser',
-    'signature',
-    'image_params',
-    'image_apple',
-    'render_apple',
-    'structure_apple',
-    'process_apple',
-    'entry_platform',
-    'self_test',
-    'dispatch',
-  ];
-  for (final fragment in fragments) {
-    source = source.replaceFirstMapped(
-      '#include "main/$fragment.inc"\n',
-      (_) => File('native/worker/main/$fragment.inc').readAsStringSync(),
+  String expandIncludes(String path, Set<String> stack) {
+    if (!stack.add(path)) {
+      throw StateError('cyclic native worker include: $path');
+    }
+    final source = File(path).readAsStringSync();
+    final expanded = source.replaceAllMapped(
+      RegExp(r'^#include "([^"]+\.inc)"[ \t]*$', multiLine: true),
+      (match) {
+        final base = path.substring(0, path.lastIndexOf('/'));
+        return expandIncludes('$base/${match.group(1)}', stack);
+      },
     );
+    stack.remove(path);
+    return expanded;
   }
-  return source;
+
+  return expandIncludes('native/worker/main.cpp', <String>{});
 }
 
 String _pdfCryptNativeSource() {

@@ -417,14 +417,14 @@ int ReadPdfStructureDocument(
           if (!first_rect) json += ",";
           first_rect = false;
           char rect_line[128];
-          const int written = std::snprintf(
+          const int hit_rect_written = std::snprintf(
               rect_line, sizeof(rect_line), "[%.2f,%.2f,%.2f,%.2f]", r.left,
               r.top, r.right, r.bottom);
-          if (written > 0) {
+          if (hit_rect_written > 0) {
             json.append(
                 rect_line,
-                static_cast<size_t>(written) < sizeof(rect_line) - 1
-                    ? static_cast<size_t>(written)
+                static_cast<size_t>(hit_rect_written) < sizeof(rect_line) - 1
+                    ? static_cast<size_t>(hit_rect_written)
                     : sizeof(rect_line) - 1);
           }
         }
@@ -680,14 +680,14 @@ int ReadPdfStructureDocument(
     for (const SearchRect& r : data.rects) {
       if (!rects_json.empty()) rects_json += ",";
       char rect_line[128];
-      const int written = std::snprintf(
+      const int text_rect_written = std::snprintf(
           rect_line, sizeof(rect_line), "[%.2f,%.2f,%.2f,%.2f]", r.left,
           r.top, r.right, r.bottom);
-      if (written > 0) {
+      if (text_rect_written > 0) {
         rects_json.append(
             rect_line,
-            static_cast<size_t>(written) < sizeof(rect_line) - 1
-                ? static_cast<size_t>(written)
+            static_cast<size_t>(text_rect_written) < sizeof(rect_line) - 1
+                ? static_cast<size_t>(text_rect_written)
                 : sizeof(rect_line) - 1);
       }
     }
@@ -715,8 +715,8 @@ int ReadPdfStructureDocument(
     }
     return 0;
   }
-  FILE* output = std::fopen(output_path.c_str(), "wb");
-  if (output == nullptr) {
+  std::ofstream output(output_path, std::ios::binary | std::ios::trunc);
+  if (!output.is_open()) {
     if (outcome != nullptr) {
       *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
                            "read_failed",
@@ -724,11 +724,12 @@ int ReadPdfStructureDocument(
     }
     return 5;
   }
-  json += "\n";
-  const bool write_ok =
-      std::fwrite(json.data(), 1, json.size(), output) == json.size();
-  std::fclose(output);
-  if (!write_ok) {
+  json += "
+";
+  output.write(json.data(), static_cast<std::streamsize>(json.size()));
+  output.flush();
+  output.close();
+  if (output.fail()) {
     if (outcome != nullptr) {
       *outcome = JobResult{lestang::worker::kExitJobCallbackFailed,
                            "read_failed",
