@@ -285,6 +285,8 @@ class _PdfNativeRawClient {
 
   Future<bool> _openCopy(String path, String? password) async {
     String? target;
+    var requestStarted = false;
+    var refusalAnswered = false;
     try {
       final dir = Directory('$workDir/files')..createSync(recursive: true);
       target = '${dir.path}/doc-${_copyId++}.pdf';
@@ -293,12 +295,17 @@ class _PdfNativeRawClient {
       try {
         openBytes = File(target).lengthSync();
       } catch (_) {}
+      requestStarted = true;
       final response = await _send({
         'cmd': 'open',
         'path': target,
       },
           secret: password,
           timeout: requestTimeoutOf('open', fileBytes: openBytes));
+      if (response['ok'] == false) {
+        refusalAnswered = true;
+        throw StateError('the native open refused: ${response['error']}');
+      }
       final rawDoc = response['doc'];
       final doc = response['ok'] == true && rawDoc is Map<String, dynamic>
           ? WorkerDoc.fromMap(rawDoc)
@@ -312,7 +319,10 @@ class _PdfNativeRawClient {
       return true;
     } catch (e) {
       renderDebugLog('native raw open refused: $e');
-      if (e is TimeoutException) {
+      if (requestStarted && !refusalAnswered && !_dead) {
+        // An invalid or uncertain open answer can leave a live document in
+        // the persistent child. A definitive refusal opened nothing and keeps
+        // the worker alive; every other post-request failure kills it.
         onDied?.call();
         await _die();
       }
