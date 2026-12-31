@@ -26,3 +26,24 @@ set_target_properties(LestangPdfEditorWorker PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/worker"
   RUNTIME_OUTPUT_DIRECTORY_PROFILE "${CMAKE_BINARY_DIR}/worker"
   RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/worker")
+
+# Lot 645: the persistent PDF protocol worker is a separate headless process.
+# It links no Flutter engine, no Dart VM and no ICU. PDFium is resolved only
+# from the explicit path or the pinned bundle beside this executable.
+add_executable(LestangPdfWorker
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../native/pdf_worker/worker_main.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../native/pdf_worker/persistent_pdf_worker.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../native/pdf_worker/file_protocol_json.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../native/common/pdf_render_c_api.cpp"
+)
+target_include_directories(LestangPdfWorker PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../native/common"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../native/pdf_worker")
+target_compile_definitions(LestangPdfWorker PRIVATE
+  "NOMINMAX" "_WIN32_WINNT=0x0A00" "WINVER=0x0A00")
+target_compile_options(LestangPdfWorker PRIVATE /W4 /WX /wd4100 /EHsc)
+set_target_properties(LestangPdfWorker PROPERTIES
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/worker"
+  RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/worker"
+  RUNTIME_OUTPUT_DIRECTORY_PROFILE "${CMAKE_BINARY_DIR}/worker"
+  RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/worker")

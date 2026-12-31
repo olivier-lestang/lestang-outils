@@ -106,6 +106,29 @@ add_executable(${BINARY_NAME} WIN32
   "runner.exe.manifest"
 )
 
+# Lot 645: the confined PDF worker is its own C++ executable. It deliberately
+# has no Flutter, Dart or ICU dependency. The app depends on this target only
+# to place the worker beside pdfium.dll in the bundle; the production Dart
+# client is not switched to this executable until the confined C++ probe passes.
+add_executable(LestangPdfWorker
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker/worker_main.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker/persistent_pdf_worker.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker/file_protocol_json.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/common/pdf_render_c_api.cpp"
+)
+target_include_directories(LestangPdfWorker PRIVATE
+  "${CMAKE_SOURCE_DIR}/../native/common"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker")
+target_compile_definitions(LestangPdfWorker PRIVATE
+  "NOMINMAX" "_WIN32_WINNT=0x0A00" "WINVER=0x0A00")
+target_compile_options(LestangPdfWorker PRIVATE /W4 /WX /wd4100 /EHsc)
+add_dependencies(${BINARY_NAME} LestangPdfWorker)
+add_custom_command(TARGET LestangPdfWorker POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:${BINARY_NAME}>
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    $<TARGET_FILE:LestangPdfWorker> $<TARGET_FILE_DIR:${BINARY_NAME}>
+  VERBATIM)
+
 # lot 527: the vendored libwebp answers the WebP encode and decode of
 #the image core. The third party C sources compile in their own
 #static library: the /W4 /WX of apply_standard_settings never ride

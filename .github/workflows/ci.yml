@@ -3792,12 +3792,17 @@ jobs:
             type windows-build.txt
             exit /b 1
           )
-          cmake --build worker-build --config Debug --target LestangPdfEditorWorker >> windows-build.txt 2>&1
+          cmake --build worker-build --config Debug --target LestangPdfEditorWorker LestangPdfWorker >> windows-build.txt 2>&1
           if errorlevel 1 (
             type windows-build.txt
             exit /b 1
           )
           worker-build\worker\LestangPdfEditorWorker.exe --self-test >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
+          worker-build\worker\LestangPdfWorker.exe --pdf-worker-self-test >> windows-build.txt 2>&1
           if errorlevel 1 (
             type windows-build.txt
             exit /b 1
@@ -3822,6 +3827,21 @@ jobs:
             exit /b 1
           )
           worker-build\worker\LestangPdfEditorWorker.exe --self-test >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
+          cl /nologo /std:c++17 /EHsc /W4 /WX /wd4100 /DNOMINMAX /D_WIN32_WINNT=0x0A00 /DWINVER=0x0A00 /I native\common /I native\pdf_worker ^
+            native\pdf_worker\worker_main.cpp ^
+            native\pdf_worker\persistent_pdf_worker.cpp ^
+            native\pdf_worker\file_protocol_json.cpp ^
+            native\common\pdf_render_c_api.cpp ^
+            /Fe:worker-build\worker\LestangPdfWorker.exe >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
+          worker-build\worker\LestangPdfWorker.exe --pdf-worker-self-test >> windows-build.txt 2>&1
           if errorlevel 1 (
             type windows-build.txt
             exit /b 1

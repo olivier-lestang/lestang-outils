@@ -5790,6 +5790,43 @@ void main() {
     });
   });
 
+  group('Lot 645 CI builds the dedicated C++ PDF worker', () {
+    final worker =
+        File('native/pdf_worker/persistent_pdf_worker.cpp').readAsStringSync();
+    final parser =
+        File('native/pdf_worker/file_protocol_json.cpp').readAsStringSync();
+    final standalone =
+        File('windows/worker/CMakeLists.txt').readAsStringSync();
+    final runner = File('windows/runner/CMakeLists.txt').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('the persistent worker owns the native document and pixel route', () {
+      expect(worker, contains('LestangPdfDocumentOpenFile'));
+      expect(worker, contains('LestangPdfDocumentGetPageSize'));
+      expect(worker, contains('LestangPdfRenderTile'));
+      expect(worker, contains('portable raw render requires a crop'));
+      expect(worker, contains('portable raw render refuses invert'));
+      expect(worker, isNot(contains('FlutterEngine')));
+      expect(worker, isNot(contains('pdfrx')));
+    });
+
+    test('the file protocol parser is strict and bounded', () {
+      expect(parser, contains('duplicate JSON object key'));
+      expect(parser, contains('JSON depth exceeds the bound'));
+      expect(parser, contains('JSON request is not valid UTF-8'));
+      expect(parser, contains('non-finite or invalid JSON number'));
+      expect(parser, contains('high surrogate without its low surrogate'));
+    });
+
+    test('both Windows builds compile and run the separate worker', () {
+      expect(standalone, contains('add_executable(LestangPdfWorker'));
+      expect(runner, contains('add_executable(LestangPdfWorker'));
+      expect(runner, contains('<TARGET_FILE:LestangPdfWorker>'));
+      expect(ci, contains('--target LestangPdfEditorWorker LestangPdfWorker'));
+      expect(ci, contains('LestangPdfWorker.exe --pdf-worker-self-test'));
+    });
+  });
+
 }
 
 
