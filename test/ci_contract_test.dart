@@ -5684,6 +5684,17 @@ void main() {
     });
   });
 
+  group('Lot 645 CI captures the direct INSTALL failure', () {
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('the failure path separates stdout and stderr', () {
+      expect(ci, contains('Capture the direct Windows INSTALL error'));
+      expect(ci, contains("'-DBUILD_TYPE=Debug', '-P', 'cmake_install.cmake'"));
+      expect(ci, contains(r'-RedirectStandardOutput $stdout'));
+      expect(ci, contains(r'-RedirectStandardError $stderr'));
+    });
+  });
+
   group('Lot 645 CI publishes complete Windows build evidence', () {
     final ci = File('.github/workflows/ci.yml').readAsStringSync();
 

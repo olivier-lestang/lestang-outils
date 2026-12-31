@@ -3684,6 +3684,29 @@ jobs:
           call flutter build windows --debug --no-pub >> windows-build.txt 2>&1
           if errorlevel 1 exit /b 1
           type windows-build.txt
+      - name: Capture the direct Windows INSTALL error
+        if: failure()
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $root = (Get-Location).Path
+          $log = Join-Path $root 'windows-build.txt'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products * -property installationPath
+          $cmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
+          $stdout = Join-Path $env:RUNNER_TEMP 'windows-install-stdout.txt'
+          $stderr = Join-Path $env:RUNNER_TEMP 'windows-install-stderr.txt'
+          Push-Location (Join-Path $root 'build\windows\x64')
+          try {
+            $process = Start-Process -FilePath $cmake -ArgumentList '-DBUILD_TYPE=Debug', '-P', 'cmake_install.cmake' -RedirectStandardOutput $stdout -RedirectStandardError $stderr -Wait -PassThru -NoNewWindow
+          } finally {
+            Pop-Location
+          }
+          '===== Direct INSTALL retry for diagnostics =====' | Add-Content $log
+          "direct install exit=$($process.ExitCode)" | Add-Content $log
+          Get-Content $stdout | Add-Content $log
+          Get-Content $stderr | Add-Content $log
+          Get-Content $log
       - uses: ilammy/msvc-dev-cmd@v1
       - name: Prove the bundled PDFium default render
         shell: powershell
