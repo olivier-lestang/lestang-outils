@@ -123,8 +123,7 @@ target_compile_definitions(LestangPdfWorker PRIVATE
   "NOMINMAX" "_WIN32_WINNT=0x0A00" "WINVER=0x0A00")
 target_compile_options(LestangPdfWorker PRIVATE /W4 /WX /wd4100 /EHsc)
 add_dependencies(${BINARY_NAME} LestangPdfWorker)
-add_custom_command(TARGET LestangPdfWorker POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:${BINARY_NAME}>
+add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different
     $<TARGET_FILE:LestangPdfWorker> $<TARGET_FILE_DIR:${BINARY_NAME}>
   VERBATIM)
