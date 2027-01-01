@@ -1,4 +1,4 @@
-/* C ABI owned by the Windows runner for one unnamed shared tile section.
+/* C ABI owned by the Windows runner for reusable unnamed shared tile slots.
    Dart receives a lease, never an unowned pixel pointer. */
 #ifndef RUNNER_PDF_SHARED_TILE_BRIDGE_H_
 #define RUNNER_PDF_SHARED_TILE_BRIDGE_H_
@@ -8,7 +8,24 @@
 #if defined(_WIN32)
 
 typedef struct LestangPdfSharedTile LestangPdfSharedTile;
+typedef struct LestangPdfSharedTilePool LestangPdfSharedTilePool;
 
+LESTANG_PDF_RENDER_C_EXPORT LestangPdfSharedTilePool*
+LestangPdfSharedTilePoolCreate(unsigned int max_slots,
+                               unsigned long long byte_budget, char* error,
+                               int error_capacity);
+LESTANG_PDF_RENDER_C_EXPORT void LestangPdfSharedTilePoolDispose(
+    LestangPdfSharedTilePool* pool);
+
+// Acquire returns status 0 with a lease, status 1 when every slot is busy,
+// and status 2 when the requested capacity is outside the pool budget.
+LESTANG_PDF_RENDER_C_EXPORT LestangPdfSharedTile*
+LestangPdfSharedTilePoolAcquire(LestangPdfSharedTilePool* pool,
+                                unsigned long long pixel_capacity,
+                                int* out_status, char* error,
+                                int error_capacity);
+
+// Standalone lease kept for the native contract tests and small clients.
 LESTANG_PDF_RENDER_C_EXPORT LestangPdfSharedTile*
 LestangPdfSharedTileCreate(unsigned long long pixel_capacity, char* error,
                            int error_capacity);
@@ -20,9 +37,10 @@ LESTANG_PDF_RENDER_C_EXPORT void* LestangPdfSharedTileView(
     LestangPdfSharedTile* tile);
 LESTANG_PDF_RENDER_C_EXPORT unsigned long long LestangPdfSharedTileViewBytes(
     LestangPdfSharedTile* tile);
+LESTANG_PDF_RENDER_C_EXPORT unsigned int LestangPdfSharedTileSlotId(
+    LestangPdfSharedTile* tile);
 
-// Reserve increments the generation and publishes a reserved header. The
-// section is new for each production request, so no stale slot is reused.
+// Reserve increments the slot generation and publishes a reserved header.
 LESTANG_PDF_RENDER_C_EXPORT int LestangPdfSharedTileReserve(
     LestangPdfSharedTile* tile, unsigned int request,
     unsigned long long capacity, unsigned int* out_generation, char* error,
