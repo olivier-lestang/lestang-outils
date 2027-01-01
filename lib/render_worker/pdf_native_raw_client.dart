@@ -547,6 +547,10 @@ class _PdfNativeWorker {
         return owned.requestFields(childHandle);
       });
       responseReceived = true;
+      if (_dead) {
+        await _die();
+        return null;
+      }
       if (response['ok'] != true || response['bin'] != 'shared') {
         renderDebugLog('native raw refused: ${response['error']}');
         return null;
@@ -583,10 +587,10 @@ class _PdfNativeWorker {
       return PdfRawTile(pixels, width, height, onDispose: release);
     } catch (e) {
       renderDebugLog('native raw transport failed: $e');
-      if (childHandle != 0 && !responseReceived && !_dead) {
-        // The request may still run in the child. Kill and respawn it so an
-        // uncertain duplicated handle can never leak in a persistent process.
-        onDied?.call();
+      if (childHandle != 0 && !responseReceived) {
+        // The request may still run in the child. Kill and wait for its confirmed
+        // exit before this slot can be acquired again.
+        if (!_dead) onDied?.call();
         await _die();
       }
       return null;
