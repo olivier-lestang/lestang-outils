@@ -1,0 +1,352 @@
+===== test.txt ( les suites en echec )
+3-00:00 +1: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker death the usual Windows codes keep their number and gain a name
+4-00:00 +2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/app_integrity_test.dart: IntegrityVerdict.evaluate a wrong hash is refused even when signed
+5-00:00 +3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/app_integrity_test.dart: IntegrityVerdict.evaluate a wrong hash is refused even when signed
+6-00:00 +4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker death readLogTail answers empty when the file is absent
+7-00:00 +5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker death readLogTail answers empty when the file is absent
+8-00:00 +6: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/app_integrity_test.dart: IntegrityVerdict.evaluate a dev build ( no pinned hash ) trusts itself
+9-00:00 +7: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker death readLogTail keeps the last lines and caps the length
+10-00:00 +8: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker death readLogTail keeps the last lines and caps the length
+11-00:00 +9: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker death readLogTail keeps the last lines and caps the length
+12-00:00 +10: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker death readLogTail keeps the last lines and caps the length
+13-00:00 +11: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker death readLogTail keeps the last lines and caps the length
+14-00:00 +12: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker death readLogTail keeps the last lines and caps the length
+15-00:00 +13: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker death the two clients decode the code and read the bundle log
+16-00:00 +14: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker timeouts the render requests keep the default seventy seconds
+17-00:00 +15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker timeouts the open rides the seventy seconds floor
+18-00:00 +16: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker timeouts a megabyte buys one second ( lot 464 )
+19-00:00 +17: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker timeouts five gigabytes stay under the cap
+20-00:00 +18: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/worker_test.dart: worker timeouts the cap wins on the huge documents
+21-lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+22-        final native = _api.poolAcquire(
+23-                                       ^
+24-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+25- - 'Pointer' is from 'dart:ffi'.
+26- - 'Void' is from 'dart:ffi'.
+27- - 'Int32' is from 'dart:ffi'.
+28- - 'Char' is from 'dart:ffi'.
+29- - 'NativeFunction' is from 'dart:ffi'.
+30- - 'Uint64' is from 'dart:ffi'.
+31-            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+32-                    ^
+33:00:04 +19 -1: loading /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_lots_test.dart [E]
+34-  Failed to load "/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_lots_test.dart":
+35-  Compilation failed for testPath=/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_lots_test.dart: lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+36-          final native = _api.poolAcquire(
+37-                                         ^
+38-  lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+39-   - 'Pointer' is from 'dart:ffi'.
+40-   - 'Void' is from 'dart:ffi'.
+41-   - 'Int32' is from 'dart:ffi'.
+42-   - 'Char' is from 'dart:ffi'.
+43-   - 'NativeFunction' is from 'dart:ffi'.
+44-   - 'Uint64' is from 'dart:ffi'.
+45-              library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+46-                      ^
+47-  .
+48-lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+49-        final native = _api.poolAcquire(
+50-                                       ^
+51-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+52- - 'Pointer' is from 'dart:ffi'.
+53- - 'Void' is from 'dart:ffi'.
+54- - 'Int32' is from 'dart:ffi'.
+55- - 'Char' is from 'dart:ffi'.
+56- - 'NativeFunction' is from 'dart:ffi'.
+57- - 'Uint64' is from 'dart:ffi'.
+58-            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+59-                    ^
+60:00:05 +19 -2: loading /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/misc_lots_test.dart [E]
+61-  Failed to load "/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/misc_lots_test.dart":
+62-  Compilation failed for testPath=/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/misc_lots_test.dart: lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+63-          final native = _api.poolAcquire(
+64-                                         ^
+65-  lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+66-   - 'Pointer' is from 'dart:ffi'.
+67-   - 'Void' is from 'dart:ffi'.
+68-   - 'Int32' is from 'dart:ffi'.
+69-   - 'Char' is from 'dart:ffi'.
+70-   - 'NativeFunction' is from 'dart:ffi'.
+71-   - 'Uint64' is from 'dart:ffi'.
+72-              library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+73-                      ^
+74-  .
+75-00:07 +19 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_reading_test.dart: foldForSearch case, accents and whitespace runs collapse
+76-00:07 +20 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the user password validates, a wrong one does not
+77-00:07 +21 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the user password validates, a wrong one does not
+78-00:07 +22 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the user password validates, a wrong one does not
+79-00:07 +23 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the user password validates, a wrong one does not
+80-00:07 +24 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the user password validates, a wrong one does not
+81-00:07 +25 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the user password validates, a wrong one does not
+82-00:07 +26 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the user password validates, a wrong one does not
+83-00:07 +27 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the user password validates, a wrong one does not
+84-00:07 +28 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt R2 ( 40-bit RC4 ) the user password validates, a wrong one does not
+--
+135-00:07 +79 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy clears the streams, rewrites /Length, blanks /Encrypt, appends a fresh xref
+136-00:07 +80 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy AES-GCM: the stream reads in the clear, /Length and xref follow
+137-00:07 +81 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy a fake stream inside a plain string changes nothing
+138-00:07 +82 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy an indirect /Length is resolved, the reference becomes a number
+139-00:07 +83 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy EncryptMetadata false: the metadata stream is copied verbatim
+140-00:07 +84 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S5: a double object header, the last one wins the xref
+141-00:07 +85 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S6: an empty stream (/Length 0) is copied verbatim, no veto
+142-00:07 +86 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S7: /Encrypt inside a decrypted stream content survives
+143-00:07 +87 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S8: a previous xref STREAM, the appended trailer carries /XRefStm
+144-00:07 +88 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S10: /CFM /None routes the streams plain, copied verbatim
+145-00:07 +89 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S11: a /Length that counts the EOL before endstream still decrypts
+146-00:07 +90 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S12: an object stream (/ObjStm) refuses the whole-file copy
+147-00:07 +91 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S16: a /Length of 1000..1016 keeps its width, a giant /Gen clamps
+148-00:07 +92 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S13: a /ID in literal strings survives in the appended trailer
+149-00:07 +93 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: pdf crypt stream whole-file decrypted copy S14: a certificate-locked signed file answers its flags
+150-00:07 +94 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_test.dart: the crypt refuses without the core no core: the panel refuses, never walks a second path
+151-00:08 +95 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_highlight_test.dart: one highlight per line, the rect reordered and the date
+152-00:08 +96 -2: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_highlight_test.dart: the sticky note anchored at the tapped point
+153-lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+154-        final native = _api.poolAcquire(
+155-                                       ^
+156-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+157- - 'Pointer' is from 'dart:ffi'.
+158- - 'Void' is from 'dart:ffi'.
+159- - 'Int32' is from 'dart:ffi'.
+160- - 'Char' is from 'dart:ffi'.
+161- - 'NativeFunction' is from 'dart:ffi'.
+162- - 'Uint64' is from 'dart:ffi'.
+163-            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+164-                    ^
+165:00:08 +97 -3: loading /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_shared_tile_test.dart [E]
+166-  Failed to load "/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_shared_tile_test.dart":
+167-  Compilation failed for testPath=/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_shared_tile_test.dart: lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+168-          final native = _api.poolAcquire(
+169-                                         ^
+170-  lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+171-   - 'Pointer' is from 'dart:ffi'.
+172-   - 'Void' is from 'dart:ffi'.
+173-   - 'Int32' is from 'dart:ffi'.
+174-   - 'Char' is from 'dart:ffi'.
+175-   - 'NativeFunction' is from 'dart:ffi'.
+176-   - 'Uint64' is from 'dart:ffi'.
+177-              library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+178-                      ^
+179-  .
+180-00:08 +97 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_lots_test.dart: Lot 426 the ratio of a page is the part of ITSELF the window shows
+181-00:08 +98 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_lots_test.dart: Lot 426 the page with the greatest ratio shown wins, the ties go left
+182-00:08 +99 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_lots_test.dart: Lot 426 the scroll of the stage tells the page it shows
+183-00:09 +100 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_lots_test.dart: Lot 426 the scroll of the stage tells the page it shows
+184-00:09 +101 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_lots_test.dart: Lot 426 the scroll of the stage tells the page it shows
+185-00:09 +102 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_lots_test.dart: Lot 426 the scroll of the stage tells the page it shows
+186-00:09 +103 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_lots_test.dart: Lot 426 the scroll of the stage tells the page it shows
+187-00:09 +104 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_lots_test.dart: Lot 426 the scroll of the stage tells the page it shows
+188-00:09 +105 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_lots_test.dart: Lot 426 the history keeps one wording per step, newest last
+189-00:09 +106 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_lots_test.dart: Lot 426 the store names the walk it lands
+--
+463-00:15 +380 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+464-00:15 +381 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+465-00:15 +382 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+466-00:15 +383 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+467-00:15 +384 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+468-00:15 +385 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+469-00:15 +386 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+470-00:15 +387 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+471-00:15 +388 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+472-00:15 +389 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+473-00:15 +390 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+474-00:15 +391 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+475-00:15 +392 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+476-00:15 +393 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+477-00:15 +394 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the origin follows layout changes and a new density
+478-00:15 +395 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: a one-physical-pixel border keeps the first tile seated
+479-00:15 +396 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: nested scroll boundaries cannot hide a fractional travel
+480-00:15 +397 -3: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pixel_snap_test.dart: the guards of the module a broken ratio answers the value untouched
+481-lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+482-        final native = _api.poolAcquire(
+483-                                       ^
+484-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+485- - 'Pointer' is from 'dart:ffi'.
+486- - 'Void' is from 'dart:ffi'.
+487- - 'Int32' is from 'dart:ffi'.
+488- - 'Char' is from 'dart:ffi'.
+489- - 'NativeFunction' is from 'dart:ffi'.
+490- - 'Uint64' is from 'dart:ffi'.
+491-            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+492-                    ^
+493:00:21 +398 -4: loading /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_server_toast_test.dart [E]
+494-  Failed to load "/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_server_toast_test.dart":
+495-  Compilation failed for testPath=/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_server_toast_test.dart: lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+496-          final native = _api.poolAcquire(
+497-                                         ^
+498-  lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+499-   - 'Pointer' is from 'dart:ffi'.
+500-   - 'Void' is from 'dart:ffi'.
+501-   - 'Int32' is from 'dart:ffi'.
+502-   - 'Char' is from 'dart:ffi'.
+503-   - 'NativeFunction' is from 'dart:ffi'.
+504-   - 'Uint64' is from 'dart:ffi'.
+505-              library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+506-                      ^
+507-  .
+508-00:23 +398 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/launch_modes_test.dart: the arguments select the modes
+509-00:23 +399 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/launch_modes_test.dart: the roles flip per platform ( lot 213 )
+510-00:23 +400 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/launch_modes_test.dart: the args of a detached editor window ( lot 197 )
+511-00:23 +401 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/launch_modes_test.dart: the args of the editor window opened from the tools ( lot 198 )
+512-00:23 +402 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/launch_modes_test.dart: the args of the tools window opened from the editor ( lot 213 )
+513-00:23 +403 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/launch_modes_test.dart: the editor and the tools have their own titles
+514-00:23 +404 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/launch_modes_test.dart: the shortcut paths and arguments
+515-00:23 +405 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/launch_modes_test.dart: the PowerShell script points the shortcut at the exe
+516-00:23 +406 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/launch_modes_test.dart: the PowerShell script wears the icon it is given ( lot 213 )
+517-00:23 +407 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/launch_modes_test.dart: the card argument names one card ( lot 281 )
+518-00:23 +408 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/launch_modes_test.dart: the hand over payload carries a card ( lot 281 )
+519-00:23 +409 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/editor_phase2_test.dart: lot 635 editor phase 2 a redacted OCR word leaves the selection entirely
+520-00:23 +410 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/editor_phase2_test.dart: lot 635 editor phase 2 the select overlay claims marks and handles but not blank page
+521-00:23 +411 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/editor_phase2_test.dart: lot 635 editor phase 2 invisible and locked marks do not claim the select overlay
+522-00:23 +412 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/editor_phase2_test.dart: lot 635 editor phase 2 the public JPEG probe names replacement dimensions
+523-00:23 +413 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/editor_phase2_test.dart: lot 635 editor phase 2 the page stack and the secure save road stay wired
+524-00:23 +414 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/editor_phase2_test.dart: lot 638 OCR selection hit test the select overlay lets the OCR layer receive the mouse drag
+525-00:24 +415 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/editor_phase2_test.dart: lot 638 OCR selection hit test invisible and locked marks do not block the OCR words
+526-lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+527-        final native = _api.poolAcquire(
+528-                                       ^
+529-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+530- - 'Pointer' is from 'dart:ffi'.
+531- - 'Void' is from 'dart:ffi'.
+532- - 'Int32' is from 'dart:ffi'.
+533- - 'Char' is from 'dart:ffi'.
+534- - 'NativeFunction' is from 'dart:ffi'.
+535- - 'Uint64' is from 'dart:ffi'.
+536-            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+537-                    ^
+538-00:26 +416 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/frame_time_test.dart: the window keeps its depth and answers its average
+539-00:26 +417 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/frame_time_test.dart: the verdict comes slow and stays
+540-00:26 +418 -4: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/frame_time_test.dart: the modes of the blur answer the store
+541:00:26 +418 -5: loading /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_skeleton_test.dart [E]
+542-  Failed to load "/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_skeleton_test.dart":
+543-  Compilation failed for testPath=/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_skeleton_test.dart: lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+544-          final native = _api.poolAcquire(
+545-                                         ^
+546-  lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+547-   - 'Pointer' is from 'dart:ffi'.
+548-   - 'Void' is from 'dart:ffi'.
+549-   - 'Int32' is from 'dart:ffi'.
+550-   - 'Char' is from 'dart:ffi'.
+551-   - 'NativeFunction' is from 'dart:ffi'.
+552-   - 'Uint64' is from 'dart:ffi'.
+553-              library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+554-                      ^
+555-  .
+556-00:26 +419 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/frame_time_test.dart: the glass card drops its filter when the blur retires
+557-00:26 +420 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/frame_time_test.dart: the settings pick the blur and read the frame time
+558-00:27 +421 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/shared_progress_dialog_test.dart: cancel is optional and a real rate walks the linear bar
+559-00:28 +422 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Chrome Bookmarks file walks its roots
+560-00:28 +423 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/editor_launcher_test.dart: the bundle root of a macOS executable walks three levels up
+561-00:28 +424 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+562-00:28 +425 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+563-00:28 +426 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+564-00:28 +427 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+565-00:28 +428 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+566-00:28 +429 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+567-00:28 +430 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+568-00:28 +431 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+569-00:28 +432 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+570-00:28 +433 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+571-00:28 +434 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+572-00:28 +435 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+573-00:28 +436 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+574-00:28 +437 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+575-00:28 +438 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+576-00:28 +439 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+577-00:28 +440 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+578-00:28 +441 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+579-00:28 +442 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a Firefox places reads its bookmarks
+580-00:28 +443 -5: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/browser_import_test.dart: a missing file reads empty
+581-lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+582-        final native = _api.poolAcquire(
+583-                                       ^
+584-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+585- - 'Pointer' is from 'dart:ffi'.
+586- - 'Void' is from 'dart:ffi'.
+587- - 'Int32' is from 'dart:ffi'.
+588- - 'Char' is from 'dart:ffi'.
+589- - 'NativeFunction' is from 'dart:ffi'.
+590- - 'Uint64' is from 'dart:ffi'.
+591-            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+592-                    ^
+593:00:32 +444 -6: loading /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_save_test.dart [E]
+594-  Failed to load "/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_save_test.dart":
+595-  Compilation failed for testPath=/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_save_test.dart: lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+596-          final native = _api.poolAcquire(
+597-                                         ^
+598-  lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+599-   - 'Pointer' is from 'dart:ffi'.
+600-   - 'Void' is from 'dart:ffi'.
+601-   - 'Int32' is from 'dart:ffi'.
+602-   - 'Char' is from 'dart:ffi'.
+603-   - 'NativeFunction' is from 'dart:ffi'.
+604-   - 'Uint64' is from 'dart:ffi'.
+605-              library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+606-                      ^
+607-  .
+608-lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+609-        final native = _api.poolAcquire(
+610-                                       ^
+611-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+612- - 'Pointer' is from 'dart:ffi'.
+613- - 'Void' is from 'dart:ffi'.
+614- - 'Int32' is from 'dart:ffi'.
+615- - 'Char' is from 'dart:ffi'.
+616- - 'NativeFunction' is from 'dart:ffi'.
+617- - 'Uint64' is from 'dart:ffi'.
+618-            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+619-                    ^
+620:00:33 +444 -7: loading /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/visible_page_test.dart [E]
+621-  Failed to load "/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/visible_page_test.dart":
+622-  Compilation failed for testPath=/Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/visible_page_test.dart: lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+623-          final native = _api.poolAcquire(
+624-                                         ^
+625-  lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+626-   - 'Pointer' is from 'dart:ffi'.
+627-   - 'Void' is from 'dart:ffi'.
+628-   - 'Int32' is from 'dart:ffi'.
+629-   - 'Char' is from 'dart:ffi'.
+630-   - 'NativeFunction' is from 'dart:ffi'.
+631-   - 'Uint64' is from 'dart:ffi'.
+632-              library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+633-                      ^
+634-  .
+635-lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+636-        final native = _api.poolAcquire(
+637-                                       ^
+638-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+639- - 'Pointer' is from 'dart:ffi'.
+640- - 'Void' is from 'dart:ffi'.
+641- - 'Int32' is from 'dart:ffi'.
+642- - 'Char' is from 'dart:ffi'.
+643- - 'NativeFunction' is from 'dart:ffi'.
+===== test.txt ( les lignes Expected / Actual )
+1939:01:10 +1530 -15: Some tests failed.
+1940-
+1941-Failing tests:
+1942-  /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/misc_lots_test.dart: loading /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/misc_lots_test.dart
+===== test.txt ( tail )
+01:09 +1513 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+01:09 +1514 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+01:09 +1515 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+01:09 +1516 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+01:09 +1517 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+01:09 +1518 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+01:09 +1519 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the pill of a born thread reads Statut, the reply composer answers
+01:09 +1520 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the chevron folds the thread, the wheel answers the panel
+01:09 +1521 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the Nouveau commentaire button answers the document
+01:09 +1522 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the tree stops at the third level, an answer lands beside
+01:09 +1523 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the Supprimer walks a message and the replies under it
+01:09 +1524 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads a reply stands ONCE under its message
+01:09 +1525 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the four buttons of a head ride one row
+01:09 +1526 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the wheel walks the message and its replies away
+01:10 +1527 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_comment_test.dart: pdf comment threads the empty stage speaks its message
+01:10 +1528 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/ocr_units_test.dart: page size label uses millimetres with two decimals
+01:10 +1529 -15: /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/ocr_units_test.dart: invalid page size label is empty
+01:10 +1530 -15: Some tests failed.
+
+Failing tests:
+  /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/misc_lots_test.dart: loading /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/misc_lots_test.dart
+  /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/os_sandbox_test.dart: loading /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/os_sandbox_test.dart
+  /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_lots_test.dart: loading /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_crypt_lots_test.dart
+  /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_doc_test.dart: loading /Users/olivierlestang/actions-runner-2/_work/lestang-outils/lestang-outils/test/pdf_doc_test.dart
+  ... and 11 more
