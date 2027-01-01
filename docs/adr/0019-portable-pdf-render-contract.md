@@ -301,3 +301,14 @@ release. CI requires that evidence in addition to the lot 646 production
 report. Linux and macOS routes are unchanged. No zero-copy end-to-end or visual
 non-regression claim is made without production pixel comparisons and A/B
 captures.
+
+Final lot 647 validation is run
+[53064911058](https://github.com/olivier-lestang/lestang-outils/actions/runs/53064911058)
+on `459dc501`, which passed all 16 jobs. Its
+[published Windows evidence](https://github.com/olivier-lestang/lestang-outils/commit/fc0a860193d37e20d85a8116b07db80d86ba7036)
+reports `ok: true` and `poolOk: true` for all 15 production commands and seven exact raw cases,
+with three confined workers, slot reuse at higher generations, concurrent workers on distinct slots,
+all leases released, and every worker disposed. The wrong-password refusal is `password`, and the
+signed-encrypted signature is valid and trusted with leaf
+`1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad`.
+`keyLocked` remains a boolean best-effort OS result. No visual non-regression claim is made.
