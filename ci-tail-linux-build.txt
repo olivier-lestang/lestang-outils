@@ -1,0 +1,12 @@
+=== Linux build toolchain ===
+ninja=/usr/bin/ninja
+clang=/usr/bin/clang
+clang++=/usr/bin/clang++
+pkg-config=/usr/bin/pkg-config
+cmake=/usr/bin/cmake
+g++=/usr/bin/g++
+3.24.52
+/usr/local/lib/x86_64-linux-gnu/pkgconfig:/usr/local/lib/pkgconfig:/usr/local/share/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/lib/pkgconfig:/usr/share/pkgconfig
+Building Linux application...                                   
+✓ Built build/linux/x64/debug/bundle/LestangPdfEditor
+{"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":true,"resource_limits":true,"role_handlers":true,"role_params":true,"read_params":true,"image_params":true,"docinfo_scan":true,"signature_scan":true,"image_scan":true,"network_handler":true,"ok":true}
