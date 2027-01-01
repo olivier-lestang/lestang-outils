@@ -61,11 +61,16 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
     // visible area: four display-point numbers ride the render params (
     // ADR 0017 ), the supervised job clips the raster to the window of
     // the stage, the strict parser of the worker accepts the decimals
-    // for the crop alone.
+    // for the crop and the exact scale.
     private func runProductionJob(_ dictionary: [String: Any], bookmark: Data,
                                   reply: @escaping (NSDictionary) -> Void) {
         let jobId = dictionary["jobId"] as? String ?? ""
         let roleName = dictionary["role"] as? String ?? "render"
+        let requestParams = dictionary["params"] as? [String: Any]
+        // Lot 645: every render crop now produces packed top-down BGRA.
+        // Whole-page renders keep the established BMP road for JPEG/OCR.
+        let expectsBgraCrop = roleName == "render" &&
+            requestParams?["crop"] != nil
         let limits = dictionary["limits"] as? [String: Any] ?? [:]
         func limit(_ key: String) -> Int? {
             (limits[key] as? NSNumber)?.intValue
@@ -261,10 +266,10 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 }
             } else {
                 for key in params.keys {
-                    if key != "page" && key != "dpi" && key != "annotations" &&
-                        key != "crop" {
+                    if key != "page" && key != "dpi" && key != "scale" &&
+                        key != "annotations" && key != "crop" {
                         reply(XPCRequest.error("invalid_job",
-                            "params accept only page, dpi, annotations and crop.") as NSDictionary)
+                            "params accept only page, dpi, scale, annotations and crop.") as NSDictionary)
                         return
                     }
                 }
@@ -282,6 +287,24 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                         parts.append("\"\(key)\":\(number.intValue)")
                     }
                 }
+                // A raw crop carries its exact physical scale. The old
+                // integer dpi road remains the fallback of whole pages.
+                if params["scale"] != nil && params["crop"] == nil {
+                    reply(XPCRequest.error("invalid_job",
+                        "scale requires a crop.") as NSDictionary)
+                    return
+                }
+                if let value = params["scale"] {
+                    guard let number = value as? NSNumber,
+                          CFGetTypeID(number) != CFBooleanGetTypeID(),
+                          number.doubleValue >= 0.01,
+                          number.doubleValue <= 100.0 else {
+                        reply(XPCRequest.error("invalid_job",
+                            "scale is outside the accepted range.") as NSDictionary)
+                        return
+                    }
+                    parts.append("\"scale\":\(number.doubleValue)")
+                }
                 if let value = params["annotations"] {
                     guard let number = value as? NSNumber,
                           CFGetTypeID(number) == CFBooleanGetTypeID() else {
@@ -295,7 +318,7 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 // params ( ADR 0017 ): four display-point numbers that clip
                 // the raster to the window of the stage, decimals ride the
                 // role params JSON in full, the strict parser of the
-                // worker accepts them for the crop alone.
+                // worker accepts them for the crop and the exact scale.
                 if let value = params["crop"] {
                     guard let crop = value as? [Any],
                           crop.count == 4 else {
@@ -447,14 +470,52 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                 // the measured output evidence rides the response before
                 // the per-job directory is deleted. Lot 597: a channel
                 // request that asks for the output receives the bitmap
-                // bytes themselves, capped at the same bound.
+                // bytes themselves, capped at the same bound. Lot 645: a
+                // raw crop must carry its portable BGRA sidecar and an
+                // exact payload; no mismatch reaches the channel.
+                var bgraMetadataOk = !expectsBgraCrop
                 if ok, let outputData = try? Data(contentsOf: outputURL) {
                     response["outputBytes"] = outputData.count
+                    if expectsBgraCrop {
+                        let sidecarURL = URL(
+                            fileURLWithPath: outputURL.path + ".json")
+                        var metadata: [String: Any]? = nil
+                        if let sidecarData = try? Data(contentsOf: sidecarURL) {
+                            metadata = (try? JSONSerialization.jsonObject(
+                                with: sidecarData)) as? [String: Any]
+                        }
+                        if let metadata = metadata,
+                           let format = metadata["format"] as? String,
+                           let orientation = metadata["orientation"] as? String,
+                           let width = metadata["width"] as? Int,
+                           let height = metadata["height"] as? Int,
+                           let stride = metadata["stride"] as? Int,
+                           let bytes = metadata["bytes"] as? Int,
+                           width >= 1, width <= 4096,
+                           height >= 1, height <= 4096,
+                           width * height <= 5000000 {
+                            let expectedStride = width * 4
+                            let expectedBytes = expectedStride * height
+                            bgraMetadataOk = format == "bgra8888" &&
+                                orientation == "top-down" &&
+                                stride == expectedStride &&
+                                bytes == expectedBytes &&
+                                expectedBytes <= 32 * 1024 * 1024 &&
+                                outputData.count == expectedBytes
+                            if bgraMetadataOk {
+                                response["outputPixelFormat"] = format
+                                response["outputOrientation"] = orientation
+                                response["outputStrideBytes"] = stride
+                                response["outputWidthPx"] = width
+                                response["outputHeightPx"] = height
+                            }
+                        }
+                        response["outputBitmapHeader"] = false
                     // Lot 606: a successful image job answers the bytes of
                     // the re-encoded picture. The JPEG SOI marker is the
                     // measured evidence of the format, the bitmap header
-                    // walk of the render role stays untouched.
-                    if roleName == "image" {
+                    // walk of the whole-page render role stays untouched.
+                    } else if roleName == "image" {
                         response["outputImageHeader"] =
                             outputData.count >= 3 &&
                             outputData[0] == 0xFF &&
@@ -474,9 +535,17 @@ final class XPCWorkerService: NSObject, XPCWorkerServiceProtocol {
                     } else {
                         response["outputBitmapHeader"] = false
                     }
-                    if includeOutput && outputData.count <= 64 * 1024 * 1024 {
+                    if includeOutput && bgraMetadataOk &&
+                        outputData.count <= 64 * 1024 * 1024 {
                         response["outputData"] = outputData
                     }
+                }
+                if ok && expectsBgraCrop && !bgraMetadataOk {
+                    ok = false
+                    response["errorCode"] = "invalid_bgra_metadata"
+                    response["message"] =
+                        "The raw crop does not match the packed BGRA contract."
+                    response.removeValue(forKey: "outputData")
                 }
                 response["ok"] = ok
                 try? FileManager.default.removeItem(at: jobDirectory)

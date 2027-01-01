@@ -1,4 +1,3 @@
-
 {
   "0": [
     "ci_contract_test.dart",
@@ -7,7 +6,8 @@
     "pdf_mark_annots_test.dart",
     "linux_worker_client_test.dart",
     "pdf_compress_test.dart",
-    "pdf_highlight_test.dart"
+    "pdf_highlight_test.dart",
+    "pdf_shared_tile_test.dart"
   ],
   "1": [
     "pdf_editor_test.dart",

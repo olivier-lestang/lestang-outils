@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (1 pins of 311-643).
+   the living comment walks here too (1 pins of 311-646).
    SPDX-License-Identifier: MIT. */
 import 'dart:io';
 import 'dart:typed_data' show Uint8List;
@@ -14,9 +14,9 @@ import 'package:lestang_outils/core/image_edge.dart';
 import 'package:lestang_outils/core/l10n.dart';
 import 'package:lestang_outils/core/os_sandbox/src/macos_worker_client.dart';
 import 'package:lestang_outils/render_worker/pdf_render_client.dart'
-    show nativeTileDpiOf, nativeTileRouteFits, nativeTileBitmapOk,
-        nativeReadStructureOf, nativeReadTextOf, nativeSearchOf,
-        nativeDocInfoOf, nativeSignaturesOf, bgraFromBmp24;
+    show nativeTileDpiOf, nativeTileScaleOk, nativeTileRouteFits,
+        nativeTileBitmapOk, nativeReadStructureOf, nativeReadTextOf, nativeSearchOf,
+        nativeDocInfoOf, nativeSignaturesOf, nativeBgraTileOk;
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
     show PageTextRaw, SearchHit;
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart'
@@ -795,8 +795,8 @@ void main() {
         expect(native, contains('_wcsnicmp'));
         expect(spawn, contains('CanonicalContainerPathUtf8(exe, &exePath)'));
         expect(spawn, contains('CanonicalContainerPathUtf8(workDir, &workPath)'));
-        expect(native.split('CanonicalContainerPathUtf8(path, &canonical)').length - 1, 2,
-            reason: 'hardenDir and dirAcl must share the same boundary');
+        expect(native.split('CanonicalContainerPathUtf8(path, &canonical)').length - 1, 4,
+            reason: 'hardenDir, dirAcl, the SDDL evidence and the native probe share the same boundary');
         expect(client, contains("createTemp('lestang-render-')"));
         expect(bundle, contains('Future<String?> containerBundleExe()'));
       });
@@ -1196,7 +1196,7 @@ void main() {
     });
 
     test('CI validates the XPC bundle on macOS', () {
-      expect(ci, contains('311-643'));
+      expect(ci, contains('311-646'));
       expect(ci, contains('tools/ci/test_macos_xpc.sh'));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -1221,6 +1221,21 @@ void main() {
       expect(map['dpi'], 200);
       expect(map.containsKey('workerPath'), isFalse);
       expect(map.containsKey('bookmark'), isFalse);
+    });
+
+    test('the exact scale rides only a raw crop', () {
+      const request = MacosWorkerRenderRequest(
+        path: '/tmp/document.pdf',
+        scale: 1.25,
+        crop: <double>[0, 0, 10, 10],
+      );
+      expect(request.toMap()['scale'], 1.25);
+      expect(request.toMap()['crop'], <double>[0, 0, 10, 10]);
+      expect(
+        () => MacosWorkerRenderRequest(
+            path: '/tmp/document.pdf', scale: 1.25),
+        throwsAssertionError,
+      );
     });
 
     test('a structured channel success decodes without a Dart fallback', () {
@@ -1276,6 +1291,16 @@ void main() {
       /* the accepted range of the service clamps the ask */
       expect(nativeTileDpiOf(0.05), 10);
       expect(nativeTileDpiOf(40.0), 1200);
+    });
+
+    test('the exact crop scale keeps its fractional bounds', () {
+      expect(nativeTileScaleOk(0.01), isTrue);
+      expect(nativeTileScaleOk(1.6833333333), isTrue);
+      expect(nativeTileScaleOk(100.0), isTrue);
+      expect(nativeTileScaleOk(0.001), isFalse);
+      expect(nativeTileScaleOk(100.1), isFalse);
+      expect(nativeTileScaleOk(double.nan), isFalse);
+      expect(nativeTileScaleOk(double.infinity), isFalse);
     });
 
     test('the native route serves the full upright page alone', () {
@@ -1963,58 +1988,57 @@ void main() {
     });
   });
 
-  /* lot 609: the truth table of the BGRA lift of the native channel
-     ( ADR 0017 ): the 24-bit bitmap of the channel is bottom-up and
-     padded to four bytes a row, the stage paints top-down BGRA, the
-     rows flip and the alpha rides at 255. Pure bytes, no platform
-     walks here. */
-  group('the bottom-up bitmap lifts into BGRA ( lot 609 )', () {
-    test('a two by two bitmap flips its rows and owns its alpha', () {
-      /* two pixels a row ask six bytes, the row pads to eight: the
-         read skips the two pad bytes of every row */
-      final bmp = Uint8List(54 + 2 * 8);
-      bmp[0] = 0x42;
-      bmp[1] = 0x4D;
-      void put(int row, int x, int b, int g, int r) {
-        final o = 54 + row * 8 + x * 3;
-        bmp[o] = b;
-        bmp[o + 1] = g;
-        bmp[o + 2] = r;
-      }
-
-      /* the FIRST stored row of the format is the BOTTOM of the
-         image: the flip walks here */
-      put(0, 0, 10, 20, 30);
-      put(0, 1, 40, 50, 60);
-      put(1, 0, 70, 80, 90);
-      put(1, 1, 100, 110, 120);
-      final out = bgraFromBmp24(bmp, 2, 2);
-      expect(out.length, 16);
-      expect(out, [
-        70, 80, 90, 255, //
-        100, 110, 120, 255, //
-        10, 20, 30, 255, //
-        40, 50, 60, 255, //
+  /* Lot 645: the native producer owns BGRA order, alpha and top-down
+     orientation. Dart validates the descriptor without transforming a
+     byte, and refuses truncated, padded or mislabeled payloads. */
+  group('the native BGRA contract refuses every mismatch ( lot 645 )', () {
+    test('an exact packed top-down payload is accepted unchanged', () {
+      final bytes = Uint8List.fromList([
+        10, 20, 30, 255, 40, 50, 60, 255,
+        70, 80, 90, 255, 100, 110, 120, 255,
+      ]);
+      expect(
+          nativeBgraTileOk(bytes, 2, 2, 8, 'bgra8888', 'top-down'),
+          isTrue);
+      expect(bytes, [
+        10, 20, 30, 255, 40, 50, 60, 255,
+        70, 80, 90, 255, 100, 110, 120, 255,
       ]);
     });
 
-    test('a padded row answers the exact pixels of its width', () {
-      /* three pixels a row ask nine bytes, the row pads to twelve */
-      final bmp = Uint8List(54 + 12);
-      bmp[0] = 0x42;
-      bmp[1] = 0x4D;
-      for (var x = 0; x < 3; x++) {
-        final o = 54 + x * 3;
-        bmp[o] = x;
-        bmp[o + 1] = 100;
-        bmp[o + 2] = 200;
-      }
-      final out = bgraFromBmp24(bmp, 3, 1);
-      expect(out, [
-        0, 100, 200, 255, //
-        1, 100, 200, 255, //
-        2, 100, 200, 255, //
-      ]);
+    test('truncated, trailing, padded and mislabeled payloads are refused', () {
+      final bytes = Uint8List(16);
+      expect(nativeBgraTileOk(Uint8List(15), 2, 2, 8,
+          'bgra8888', 'top-down'), isFalse);
+      expect(nativeBgraTileOk(Uint8List(17), 2, 2, 8,
+          'bgra8888', 'top-down'), isFalse);
+      expect(nativeBgraTileOk(bytes, 2, 2, 12, 'bgra8888', 'top-down'),
+          isFalse);
+      expect(nativeBgraTileOk(bytes, 2, 2, 8, 'rgba8888', 'top-down'),
+          isFalse);
+      expect(nativeBgraTileOk(bytes, 2, 2, 8, 'bgra8888', 'bottom-up'),
+          isFalse);
+      expect(nativeBgraTileOk(bytes, 0, 2, 0, 'bgra8888', 'top-down'),
+          isFalse);
+    });
+
+    test('the channel metadata decodes beside the payload', () {
+      final result = MacosWorkerRenderResult.fromMap(<dynamic, dynamic>{
+        'ok': true,
+        'outputWidthPx': 2,
+        'outputHeightPx': 2,
+        'outputStrideBytes': 8,
+        'outputPixelFormat': 'bgra8888',
+        'outputOrientation': 'top-down',
+        'bitmapBytes': Uint8List(16),
+      });
+      expect(result.widthPx, 2);
+      expect(result.heightPx, 2);
+      expect(result.strideBytes, 8);
+      expect(result.pixelFormat, 'bgra8888');
+      expect(result.orientation, 'top-down');
+      expect(result.bytes?.length, 16);
     });
   });
+
 }

@@ -40,6 +40,8 @@ import 'package:lestang_outils/core/window_spawn/window_spawn.dart'
     show WindowFadeIn, canSpawnDetachedProcess, ensureEditorLauncherBundle,
         spawnEditorWindow, spawnToolsWindow;
 import 'package:lestang_outils/render_worker/pdf_worker_main.dart';
+import 'package:lestang_outils/render_worker/pdf_render_client.dart'
+    show runPdfNativeRawProductionProbe;
 import 'package:lestang_outils/core/os_sandbox/image_worker_main.dart'
     show runImageWorker;
 import 'package:lestang_outils/core/os_sandbox/image_worker_protocol.dart'
@@ -188,6 +190,13 @@ Future<void> main(List<String> args) async {
   }
 
   WidgetsFlutterBinding.ensureInitialized();
+
+  /* Lot 645: exercise the real production raw client, its confined
+     native worker and its shared tiles without opening a window. */
+  if (Platform.isWindows &&
+      args.contains('--portable-pdf-production-probe')) {
+    exit(await runPdfNativeRawProductionProbe());
+  }
 
   /* lot 270: the favicon trace of the debug runs, the smoke of
      the lot 269 says which icons fail, the trace says where the

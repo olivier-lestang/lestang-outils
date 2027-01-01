@@ -70,3 +70,26 @@ The ask walks the physical resolution of the window that paints it: two
 windows, two dprs, two keys; the density of a tile is a property of its
 screen, the zoom of a tile a property of its document, and the budget of
 the bytes stays the only invalidation.
+
+## Lot 644 amendment: the raw tile grid owns integer physical pixels
+
+**CI validated; captures pending.** For the raw crops of the stage, this amendment
+supersedes the unsnapped-box limit above. Whole-page thumbnails, exports
+and OCR probes keep their existing roads and budgets.
+
+- `PhysicalTileGrid` rounds the nominal 1280 x 720 logical cell once at the
+  current DPR, caps it at 2560 x 1440 physical pixels and floors the page
+  extent. Right and bottom cells own their variable integer remainder.
+- Every crop origin and dimension derives from that same integer grid. The
+  worker keeps the virtual full-page dimensions fractional so the zoom scale
+  stays exact; any wall that would reduce the requested scale is refused.
+- `RawImage` uses `scale: dpr`, `BoxFit.none`, `Alignment.topLeft` and
+  `FilterQuality.none`. Any width, height or BGRA buffer-size mismatch is
+  refused instead of fitted or stretched. A generation invalidates late
+  answers after a zoom, DPR or page-size change.
+- Cache keys keep the exact round-trip double representations. The macOS
+  raw crop carries its exact bounded double scale and uses
+  `FPDF_RenderPageBitmapWithMatrix`; whole-page thumbnails keep integer DPI.
+- CI run 52850761435 validated the builds, native self-tests and Flutter
+  suites. The DPR / zoom capture matrix remains to be executed and recorded
+  before visual validation can be claimed.

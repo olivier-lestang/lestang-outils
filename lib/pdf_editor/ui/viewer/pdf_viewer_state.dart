@@ -5,19 +5,12 @@ part of 'pdf_viewer.dart';
 
 class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
 
-  /* lot 607: the seat of a page on the stage walks the physical
-     grid ( core/pixel_snap.dart ), the ZOOM never does ( ADR 0015 ):
-     the centre the aligner leaves is rounded to the nearest physical
-     pixel, the left edge of the page frame stops straddling two pixel
-     columns and the frame paints its four sides the same thickness.
-     The vertical axis stays in the hands of the scroll: in motion
-     the anti-aliasing of the engine owns the road ( the snap of a
-     moving origin would read as a shiver ), at rest the top padding
-     of the list is already whole. Flutter paints the Border of the
-     page frame INSIDE its rectangle by construction, so a snapped
-     origin never leaves a blurred frame on the white of the stage:
-     the worst case of a misalignment falls on the coloured content
-     of the page, never on the background. */
+  /* The horizontal centre gets a first build-time snap ( lot 607 ).
+     _pagePixelSeat measures the final origin after BOTH scroll
+     transforms at paint time, on the vertical axis too and during
+     every pan. The PDF points and the zoom scale never round ( ADR
+     0015 ); only this rigid physical placement can advance by one
+     whole pixel while the page moves. */
   Widget _hSeat(BuildContext context,
       {required double width, required Widget child}) {
     return LayoutBuilder(builder: (context, c) {
@@ -35,6 +28,20 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
      horizontal one serves the side travel of the single mode */
   final _vertical = ScrollController();
   final _horizontal = ScrollController();
+
+  /// The whole decorated page shares one rigid physical translation.
+  /// Both controllers are heard directly: nested RepaintBoundaries and
+  /// scroll views cannot hide a wheel, scrollbar, hand or middle-button
+  /// travel from this wrapper.
+  Widget _pagePixelSeat(Widget child) => PhysicalPixelSnap(
+      repaint: <Listenable>[_horizontal, _vertical], child: child);
+
+  /* Container uses the border dimensions as its default padding. One
+     PHYSICAL pixel of border therefore keeps the first tile one whole
+     pixel inside the already snapped outer page origin; a logical 1 px
+     border would reintroduce a fractional inset at DPR 1.25 or 1.5. */
+  Border _pageBorder(BuildContext context) => Border.all(
+      color: kPageFrame, width: hairlineOf(dprOf(context)));
 
   /* lot 356: the scale of the pointer pan zoom events counts
      from the START of the gesture, this holds the last one
@@ -796,19 +803,22 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
                            bare Centre of the lot 454 */
                         child: _hSeat(context,
                             width: box[0] * 1.2 * scale,
-                            child: GestureDetector(
-                            onTap: () => widget.onPage(page),
-                            child: Container(
-                              width: box[0] * 1.2 * scale,
-                              height: box[1] * 1.2 * scale,
-                              margin: const EdgeInsets.only(bottom: 16),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                border: Border.all(color: kPageFrame),
-                              ),
-                              child: ClipRect(child: widget.pageOf(page)),
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 16),
+                              child: _pagePixelSeat(GestureDetector(
+                                onTap: () => widget.onPage(page),
+                                child: Container(
+                                  width: box[0] * 1.2 * scale,
+                                  height: box[1] * 1.2 * scale,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    border: _pageBorder(context),
+                                  ),
+                                  child: ClipRect(
+                                      child: widget.pageOf(page)),
+                                ),
+                              )),
                             ),
-                          ),
                         ),
                       ),
                     );
@@ -887,27 +897,30 @@ class _PdfViewerState extends State<PdfViewer> with TickerProviderStateMixin {
                         children: [
                           for (final page in pages)
                             if (page <= widget.pageCount)
-                              GestureDetector(
-                                onTap: () => widget.onPage(page),
-                                child: () {
-                                  final box = _boxOf(page);
-                                  return Container(
-                                    width: box[0] * 1.2 * scale,
-                                    height: box[1] * 1.2 * scale,
-                                    /* lot 454: 8 on each edge, the
-                                       seat between two pages
-                                       still reads 16 and the
-                                       spread sits symmetric */
-                                    margin: const EdgeInsets
-                                        .symmetric(horizontal: 8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      border: Border.all(color: kPageFrame),
-                                    ),
-                                    child: ClipRect(
-                                        child: widget.pageOf(page)),
-                                  );
-                                }(),
+                              Padding(
+                                /* The margin stays OUTSIDE the snap
+                                   wrapper: its origin is the exact
+                                   top-left corner of the page border. */
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8),
+                                child: _pagePixelSeat(GestureDetector(
+                                  onTap: () => widget.onPage(page),
+                                  child: () {
+                                    final box = _boxOf(page);
+                                    return Container(
+                                      width:
+                                          box[0] * 1.2 * scale,
+                                      height:
+                                          box[1] * 1.2 * scale,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        border: _pageBorder(context),
+                                      ),
+                                      child: ClipRect(
+                                          child: widget.pageOf(page)),
+                                    );
+                                  }(),
+                                )),
                               ),
                         ],
                       ),

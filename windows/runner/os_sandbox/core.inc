@@ -12,10 +12,21 @@
    check or a kill never reaches anything else. One entry per
    child, its process handle and the handle of its private job. */
 struct ChildProc {
-  HANDLE proc;
-  HANDLE job;
+  HANDLE proc = nullptr;
+  HANDLE job = nullptr;
+  HDESK desktop = nullptr;
+  std::string desktop_name;
+  std::string desktop_sddl;
+  std::string station_sddl;
 };
 std::map<DWORD, ChildProc> g_children;
+
+void CloseChildProc(ChildProc& child) {
+  if (child.proc != nullptr) CloseHandle(child.proc);
+  if (child.job != nullptr) CloseHandle(child.job);
+  if (child.desktop != nullptr) CloseDesktop(child.desktop);
+  child = ChildProc{};
+}
 
 // The AppContainer profile of every confined child ( lot 204 ). The
 // profile is created once per user, its folder is the only place of

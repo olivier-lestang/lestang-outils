@@ -24,7 +24,7 @@ static NSString *const kXPCChannelName = @"macos_worker";
 static NSString *const kXPCChannelJobId = @"channel-render";
 static NSString *const kXPCChannelReadJobId = @"channel-read";
 static const NSInteger kXPCChannelMaxInputBytes = 268435456;
-static const NSInteger kXPCChannelMaxOutputBytes = 16777216;
+static const NSInteger kXPCChannelMaxOutputBytes = 33554432;
 static const NSTimeInterval kXPCChannelTimeout = 40.0;
 
 // The synchronous documents job call of the channel. The connection is
@@ -103,6 +103,7 @@ static BOOL XPCChannelCropIsValid(id crop) {
 static NSDictionary *XPCChannelRenderDocument(NSString *path,
                                               NSInteger page,
                                               NSInteger dpi,
+                                              double scale,
                                               BOOL annotations,
                                               NSArray * _Nullable crop,
                                               NSString * _Nullable password,
@@ -116,6 +117,16 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
     if (error != NULL) {
       *error = @"the render params are outside the accepted ranges";
     }
+    return nil;
+  }
+  // Zero keeps the integer dpi road. A raw crop carries its exact
+  // double scale instead; NaN and infinity fail the range test.
+  if (scale != 0.0 && !(scale >= 0.01 && scale <= 100.0)) {
+    if (error != NULL) *error = @"the exact scale is outside the accepted range";
+    return nil;
+  }
+  if (scale != 0.0 && crop == nil) {
+    if (error != NULL) *error = @"the exact scale requires a crop";
     return nil;
   }
   if (password != nil && password.length > 1024) {
@@ -160,6 +171,9 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
         @"dpi" : @(dpi),
         @"annotations" : @(annotations)
       }];
+  if (scale != 0.0) {
+    renderParams[@"scale"] = @(scale);
+  }
   if (crop != nil) {
     renderParams[@"crop"] = crop;
   }
@@ -192,7 +206,8 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
       : @NO;
   for (NSString *key in @[
     @"backend", @"errorCode", @"message", @"outputBytes", @"outputWidthPx",
-    @"outputHeightPx", @"outputBitmapHeader"
+    @"outputHeightPx", @"outputBitmapHeader", @"outputPixelFormat",
+    @"outputOrientation", @"outputStrideBytes"
   ]) {
     id value = [response objectForKey:key];
     if (value != nil) {
@@ -485,6 +500,7 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
           }
           NSInteger page = 1;
           NSInteger dpi = 150;
+          double scale = 0.0;
           BOOL annotations = NO;
           for (NSArray *spec in
                @[ @[ @"page", @1, @10000 ], @[ @"dpi", @10, @1200 ] ]) {
@@ -513,6 +529,25 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
               page = parsed;
             } else {
               dpi = parsed;
+            }
+          }
+          // A raw crop carries the exact physical scale as a double.
+          // Booleans are NSNumber too and never pass as a scale.
+          id scaleValue = args[@"scale"];
+          if (scaleValue != nil) {
+            if (![scaleValue isKindOfClass:[NSNumber class]] ||
+                CFGetTypeID((CFTypeRef)scaleValue) == CFBooleanGetTypeID()) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"scale must be a number"
+                                         details:nil]);
+              return;
+            }
+            scale = [(NSNumber *)scaleValue doubleValue];
+            if (!(scale >= 0.01 && scale <= 100.0)) {
+              result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                         message:@"scale is outside the accepted range"
+                                         details:nil]);
+              return;
             }
           }
           // Lot 598: the annotations flag of the tile ask, a strict boolean
@@ -562,11 +597,17 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
             }
             crop = (NSArray *)cropValue;
           }
+          if (scale != 0.0 && crop == nil) {
+            result([FlutterError errorWithCode:@"macos_worker_invalid_request"
+                                       message:@"scale requires a crop"
+                                       details:nil]);
+            return;
+          }
           dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
             NSString * _Nullable callError = nil;
             NSDictionary *answer =
-                XPCChannelRenderDocument(path, page, dpi, annotations, crop,
-                                         password, &callError);
+                XPCChannelRenderDocument(path, page, dpi, scale, annotations,
+                                         crop, password, &callError);
             dispatch_async(dispatch_get_main_queue(), ^{
               if (answer == nil) {
                 result([FlutterError
@@ -771,11 +812,12 @@ static FlutterMethodChannel *gXPCWorkerChannel = nil;
 + (nullable NSDictionary *)renderDocumentAtPath:(NSString *)path
                                           page:(NSInteger)page
                                            dpi:(NSInteger)dpi
+                                         scale:(double)scale
                                  annotations:(BOOL)annotations
                                           crop:(NSArray<NSNumber *> * _Nullable)crop
                                       password:(NSString * _Nullable)password
                                          error:(NSString * _Nullable * _Nullable)error {
-  return XPCChannelRenderDocument(path, page, dpi, annotations, crop,
+  return XPCChannelRenderDocument(path, page, dpi, scale, annotations, crop,
                                    password, error);
 }
 

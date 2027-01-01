@@ -69,7 +69,8 @@ String _nameOf(String path) => path.split(RegExp(r'[\\/]')).last;
 /// Lot 613: the WinML backend adds native runtime DLLs beside the exe.
 /// Their state joins the bundle key so a rebuild that only changes a DLL
 /// cannot leave a confined child on the previous onnxruntime or DirectML
-/// copy. Every top-level DLL is stat'ed, never read. A SHA-256 prefix keeps
+/// copy. Every top-level DLL and the dedicated PDF worker are stat'ed, never
+/// read. A SHA-256 prefix keeps
 /// the key bounded: concatenating every DLL name, size and timestamp can
 /// exceed the Windows path limit.
 String _nativeRuntimeKey(Directory exeDir) {
@@ -77,7 +78,9 @@ String _nativeRuntimeKey(Directory exeDir) {
     final dlls = exeDir
         .listSync(followLinks: false)
         .whereType<File>()
-        .where((f) => f.path.toLowerCase().endsWith('.dll'))
+        .where((f) =>
+            f.path.toLowerCase().endsWith('.dll') ||
+            _nameOf(f.path) == 'LestangPdfWorker.exe')
         .toList()
       ..sort((a, b) => a.path.compareTo(b.path));
     final parts = <String>[];
@@ -195,7 +198,7 @@ Future<String?> _prepare(String base, String exe, String key) async {
 /// copy of the bundle inside the profile of the container, null
 /// when the channel is absent or the copy failed ( the caller
 /// spawns no child at all, its in-process path answers ).
-Future<String?> containerBundleExe() async {
+Future<String?> _containerBundleAppExe() async {
   containerBundleFailure = null;
   final base = await containerWorkDir();
   if (base == null) {
@@ -230,4 +233,31 @@ Future<String?> containerBundleExe() async {
     _memoExe = res;
   }
   return res;
+}
+
+/// The application executable copied into the AppContainer profile.
+Future<String?> containerBundleExe() => _containerBundleAppExe();
+
+/// A dedicated native executable beside the copied application. The whole
+/// bundle key includes this worker, so a worker-only rebuild cannot leave a
+/// stale executable in the container profile.
+Future<String?> containerBundleSiblingExe(String name) async {
+  if (name.isEmpty || name == '.' || name == '..' ||
+      name.contains('/') || name.contains('\\')) {
+    containerBundleFailure = 'the bundle sibling name is invalid';
+    return null;
+  }
+  final app = await _containerBundleAppExe();
+  if (app == null) return null;
+  final sibling = '${File(app).parent.path}/$name';
+  try {
+    if (!File(sibling).existsSync()) {
+      containerBundleFailure = 'the bundle sibling is missing: $name';
+      return null;
+    }
+    return sibling;
+  } catch (e) {
+    containerBundleFailure = 'the bundle sibling cannot be read: $e';
+    return null;
+  }
 }

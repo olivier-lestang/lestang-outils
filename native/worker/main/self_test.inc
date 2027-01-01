@@ -309,9 +309,9 @@
     const bool params_password_refused =
         !ParseRenderJobParams("{\"password\":\"secret\"}", &accepted_params);
     // Lot 609: the crop of the visible area rides the same strict parser
-    // ( ADR 0017 ): four display-point numbers, the decimals the scalar
-    // keys still refuse ride the crop alone, a duplicate, a negative, an
-    // oversized number, a fifth number or a missing bracket is a refusal.
+    // ( ADR 0017 ): four display-point numbers, decimals ride this crop
+    // and the exact scale, a duplicate, a negative, an oversized number,
+    // a fifth number or a missing bracket is a refusal.
     const bool params_crop_ok =
         ParseRenderJobParams(
             "{\"page\":2,\"crop\":[10.5,20.25,300.0,144.75]}",
@@ -335,11 +335,39 @@
             "{\"crop\":[1,2,3,4],\"crop\":[5,6,7,8]}", &accepted_params) &&
         !ParseRenderJobParams("{\"crop\":[1,2,3.]}", &accepted_params) &&
         !ParseRenderJobParams("{\"crop\":\"1,2,3,4\"}", &accepted_params);
+    // The exact scale of a raw crop accepts a bounded decimal, never a
+    // duplicate, an exponent, a boolean or an out-of-range number.
+    const bool params_scale_ok =
+        ParseRenderJobParams("{\"scale\":1.6833333333,\"crop\":[0,0,10,10]}",
+                             &accepted_params) &&
+        accepted_params.has_scale &&
+        accepted_params.scale > 1.683333 &&
+        accepted_params.scale < 1.683334 &&
+        ParseRenderJobParams("{\"scale\":0.01,\"crop\":[0,0,10,10]}",
+                             &accepted_params) &&
+        accepted_params.scale == 0.01 &&
+        ParseRenderJobParams("{\"scale\":100.0,\"crop\":[0,0,10,10]}",
+                             &accepted_params) &&
+        accepted_params.scale == 100.0;
+    const bool params_scale_refused =
+        !ParseRenderJobParams("{\"scale\":0.001,\"crop\":[0,0,10,10]}",
+                              &accepted_params) &&
+        !ParseRenderJobParams("{\"scale\":100.1,\"crop\":[0,0,10,10]}",
+                              &accepted_params) &&
+        !ParseRenderJobParams("{\"scale\":1e2,\"crop\":[0,0,10,10]}",
+                              &accepted_params) &&
+        !ParseRenderJobParams("{\"scale\":true,\"crop\":[0,0,10,10]}",
+                              &accepted_params) &&
+        !ParseRenderJobParams("{\"scale\":1.5}", &accepted_params) &&
+        !ParseRenderJobParams("{\"scale\":1.5,\"scale\":2.5,"
+                              "\"crop\":[0,0,10,10]}",
+                              &accepted_params);
     const bool render_params_ok =
         params_defaults_ok && params_full_ok && params_order_ok &&
         params_refused && params_annot_true_ok && params_annot_false_ok &&
         params_annot_refused && params_password_refused && params_crop_ok &&
-        params_crop_plain_ok && params_crop_refused;
+        params_crop_plain_ok && params_crop_refused && params_scale_ok &&
+        params_scale_refused;
     // Lot 600: the strict read params parser answers its accepted and
     // refused shapes on every platform: one kind string alone, the
     // accepted kinds ( the text kind names its page since lot 601 ),
@@ -911,7 +939,22 @@
             RawSigWalk::kOk &&
         sig_route_dicts.size() == 1 &&
         sig_route_dicts[0].byte_range == sig_br &&
-        sig_route_dicts[0].cms == sig_cms;
+        sig_route_dicts[0].cms == sig_cms &&
+        sig_route_dicts[0].has_object_id &&
+        sig_route_dicts[0].object_number == 1 &&
+        sig_route_dicts[0].generation == 0;
+    RawSigDict sig_padded_dict;
+    sig_padded_dict.cms = sig_cms;
+    sig_padded_dict.cms.insert(sig_padded_dict.cms.end(), 8, 0);
+    const bool sig_padding_ok =
+        NormalizeDecryptedSignatureCms(&sig_padded_dict) &&
+        sig_padded_dict.cms == sig_cms;
+    RawSigDict sig_bad_padding_dict;
+    sig_bad_padding_dict.cms = sig_cms;
+    sig_bad_padding_dict.cms.push_back(0);
+    sig_bad_padding_dict.cms.push_back(1);
+    const bool sig_bad_padding_ok =
+        !NormalizeDecryptedSignatureCms(&sig_bad_padding_dict);
     const std::string sig_route_stream =
         "%PDF-1.4\n1 0 obj\n<< >>\nstream\n/ByteRange [0 37 42 30] "
         "/Contents <303030303030>\nendstream\nendobj\n";
@@ -920,6 +963,16 @@
         ReadRawSignatures(sig_route_stream, &sig_stream_dicts) ==
             RawSigWalk::kOk &&
         sig_stream_dicts.empty();
+    const std::string sig_route_objstm =
+        "%PDF-1.7\n3 0 obj\n<< /Type /ObjStm /N 1 /First 4 >>\nstream\n"
+        "11 0 4 << /Type /Sig /ByteRange [0 37 42 30] "
+        "/Contents <303030303030> >>\nendstream\nendobj\n";
+    std::vector<RawSigDict> sig_objstm_dicts;
+    const bool sig_route_objstm_ok =
+        ReadRawSignatures(sig_route_objstm, &sig_objstm_dicts) ==
+            RawSigWalk::kOk &&
+        sig_objstm_dicts.size() == 1 &&
+        !sig_objstm_dicts[0].has_object_id;
     const std::string sig_route_short =
         "%PDF-1.4\n1 0 obj\n<< /Type /Sig /ByteRange [0 37 42] /Contents "
         "<3030> >>\nendobj\n";
@@ -941,7 +994,8 @@
         sig_positive_ok && sig_untrusted_ok && sig_tampered_ok &&
         sig_broken_ok && sig_chain_ok && sig_expired_ok && sig_nocert_ok &&
         sig_badsig_ok && sig_badcms_ok && sig_lying_ok &&
-        sig_route_walk_ok && sig_route_stream_ok && sig_route_short_ok &&
+        sig_route_walk_ok && sig_padding_ok && sig_bad_padding_ok &&
+        sig_route_stream_ok && sig_route_objstm_ok && sig_route_short_ok &&
         sig_route_over_ok;
     const bool docinfo_scan_ok =
         docinfo_field_ok && docinfo_decode_ok && docinfo_nav_ok &&

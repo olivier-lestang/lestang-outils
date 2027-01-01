@@ -33,6 +33,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (nullable NSDictionary *)renderDocumentAtPath:(NSString *)path
                                           page:(NSInteger)page
                                            dpi:(NSInteger)dpi
+                                         scale:(double)scale
                                  annotations:(BOOL)annotations
                                           crop:(nullable NSArray<NSNumber *> *)crop
                                       password:(nullable NSString *)password

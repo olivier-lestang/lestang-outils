@@ -41,10 +41,14 @@
    Lot 615: the tripwire of the short answer. The wall of the
    worker reads the crop the ask names now ( never the page it
    lives in ): a bitmap that still lands smaller than its seat
-   says so in the design log, the measure of a future wall
-   stays honest, the seat paints what it owns and never
-   stretches a short raster in silence.
-    */
+   says so in the design log and never stretches in silence.
+   The physical-grid correction makes that tripwire exact: cell
+   origins and dimensions are integers, edge cells own their variable
+   remainder, RawImage paints at scale dpr with BoxFit.none, and any
+   dimension or buffer mismatch is refused instead of resampled. A
+   generation invalidates late answers after a zoom, dpr or page-size
+   change. */
+
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -72,63 +76,150 @@ import 'package:lestang_outils/render_worker/pdf_tile_cache.dart'
 String tileCacheKey(String path, int page, double zoom, double dpr) =>
     '$path|$page|${zoom.toStringAsFixed(3)}@${dpr.toStringAsFixed(2)}';
 
-/* lot 609: the cell of the visible grid, in LOGICAL pixels of the
-   page box. A cell owns 1280 x 720: about 3.7 mo of BGRA at dpr 2
-   and 2.8 mo at dpr 1, a whole window plus its margin stays a
-   handful of cells, the re-ask of the scroll lands while the
-   margin still covers the window. The grid is ABSOLUTE: a cell
-   never moves, the scroll asks only the cells that enter the
-   margin and keeps the ones it already holds. */
+/* The nominal cell is 1280 x 720 LOGICAL pixels. Its physical size
+   is rounded once, then every seat and crop derives from that integer
+   size. The cap keeps a cell below the 4096 px side and five million
+   pixel budget of the native macOS route, including at DPR 3. */
 const double kVisibleCellW = 1280.0;
 const double kVisibleCellH = 720.0;
+const int kVisibleCellMaxWPx = 2560;
+const int kVisibleCellMaxHPx = 1440;
 
-/// The cells that cover [visible] grown by one cell on every
-/// side, clamped to the cells the page box [page] owns ( lot 609,
-/// ADR 0017 ): the eviction walks this truth table, a cell outside
-/// the grown window never stays. Pure, the test suite walks it.
-Set<(int, int)> visibleCellsOf(Rect visible, Size page) {
-  if (page.width <= 0 || page.height <= 0) return const <(int, int)>{};
-  final pageRect = Rect.fromLTWH(0, 0, page.width, page.height);
-  if (!visible.overlaps(pageRect)) return const <(int, int)>{};
-  final v = visible.intersect(pageRect);
-  var c0 = ((v.left - kVisibleCellW) / kVisibleCellW).floor();
-  var c1 = ((v.right + kVisibleCellW) / kVisibleCellW).ceil() - 1;
-  var r0 = ((v.top - kVisibleCellH) / kVisibleCellH).floor();
-  var r1 = ((v.bottom + kVisibleCellH) / kVisibleCellH).ceil() - 1;
-  final maxCol = (page.width / kVisibleCellW).ceil() - 1;
-  final maxRow = (page.height / kVisibleCellH).ceil() - 1;
-  if (c0 < 0) c0 = 0;
-  if (r0 < 0) r0 = 0;
-  if (c1 > maxCol) c1 = maxCol;
-  if (r1 > maxRow) r1 = maxRow;
-  final out = <(int, int)>{};
-  for (var c = c0; c <= c1; c++) {
-    for (var r = r0; r <= r1; r++) {
-      out.add((c, r));
+/// One tile in the absolute PHYSICAL grid of a page. The right and
+/// bottom tiles own their variable remainder; no edge is rounded
+/// independently into a bitmap that would need resampling.
+class PhysicalTileRect {
+  const PhysicalTileRect(this.x, this.y, this.width, this.height);
+
+  final int x;
+  final int y;
+  final int width;
+  final int height;
+
+  Rect logicalRect(double dpr) => Rect.fromLTWH(x / dpr, y / dpr,
+      width / dpr, height / dpr);
+
+  /// Display points of the crop at [physicalScale] ( zoom x dpr ).
+  /// The full page dimensions stay fractional in the worker: only
+  /// this crop rectangle walks on the integer physical grid.
+  List<double>? cropPts(double physicalScale) {
+    if (width <= 0 || height <= 0 ||
+        physicalScale <= 0 || !physicalScale.isFinite) {
+      return null;
     }
+    return <double>[
+      x / physicalScale,
+      y / physicalScale,
+      width / physicalScale,
+      height / physicalScale,
+    ];
   }
-  return out;
 }
 
-/// The logical rect of one cell of the visible grid, clamped to the
-/// page box ( lot 609 ): the cell never paints outside its page,
-/// the crop of the last column and of the last row owns the edge
-/// alone. Pure, the test suite walks it.
-Rect cellRectOf(int col, int row, Size page) {
-  final r = Rect.fromLTWH(col * kVisibleCellW, row * kVisibleCellH,
-      kVisibleCellW, kVisibleCellH);
-  final pageRect = Rect.fromLTWH(0, 0, page.width, page.height);
-  if (!r.overlaps(pageRect)) return Rect.zero;
-  return r.intersect(pageRect);
+/// The absolute physical tile grid of one page at one density.
+class PhysicalTileGrid {
+  PhysicalTileGrid({required this.page, required double dpr})
+      : dpr = _validDpr(dpr),
+        tileWidthPx = _tilePx(kVisibleCellW, _validDpr(dpr),
+            kVisibleCellMaxWPx),
+        tileHeightPx = _tilePx(kVisibleCellH, _validDpr(dpr),
+            kVisibleCellMaxHPx),
+        pageWidthPx = _pagePx(page.width, _validDpr(dpr)),
+        pageHeightPx = _pagePx(page.height, _validDpr(dpr));
+
+  final Size page;
+  final double dpr;
+  final int tileWidthPx;
+  final int tileHeightPx;
+  final int pageWidthPx;
+  final int pageHeightPx;
+
+  static double _validDpr(double value) =>
+      value > 0 && value.isFinite ? value : 1.0;
+
+  static int _tilePx(double logical, double dpr, int cap) {
+    final px = (logical * dpr).round();
+    if (px < 1) return 1;
+    return px > cap ? cap : px;
+  }
+
+  static int _pagePx(double logical, double dpr) {
+    if (logical <= 0 || !logical.isFinite) return 0;
+    final px = (logical * dpr).floor();
+    return px < 0 ? 0 : px;
+  }
+
+  int get columnCount => pageWidthPx == 0
+      ? 0
+      : (pageWidthPx + tileWidthPx - 1) ~/ tileWidthPx;
+
+  int get rowCount => pageHeightPx == 0
+      ? 0
+      : (pageHeightPx + tileHeightPx - 1) ~/ tileHeightPx;
+
+  PhysicalTileRect? rectOf(int col, int row) {
+    if (col < 0 || row < 0 || col >= columnCount || row >= rowCount) {
+      return null;
+    }
+    final x = col * tileWidthPx;
+    final y = row * tileHeightPx;
+    final right = x + tileWidthPx;
+    final bottom = y + tileHeightPx;
+    return PhysicalTileRect(
+        x,
+        y,
+        right <= pageWidthPx ? tileWidthPx : pageWidthPx - x,
+        bottom <= pageHeightPx ? tileHeightPx : pageHeightPx - y);
+  }
+
+  /// Cells covering [visible] plus one cell of margin on every side.
+  Set<(int, int)> visibleCellsOf(Rect visible) {
+    if (columnCount == 0 || rowCount == 0 ||
+        page.width <= 0 || page.height <= 0 ||
+        !page.width.isFinite || !page.height.isFinite ||
+        !visible.isFinite) {
+      return const <(int, int)>{};
+    }
+    final pageRect = Rect.fromLTWH(0, 0, page.width, page.height);
+    if (!visible.overlaps(pageRect)) return const <(int, int)>{};
+    final v = visible.intersect(pageRect);
+    final left = (v.left * dpr).floor();
+    final top = (v.top * dpr).floor();
+    final right = (v.right * dpr).ceil();
+    final bottom = (v.bottom * dpr).ceil();
+    var c0 = ((left - tileWidthPx) / tileWidthPx).floor();
+    var c1 = ((right + tileWidthPx - 1) / tileWidthPx).floor();
+    var r0 = ((top - tileHeightPx) / tileHeightPx).floor();
+    var r1 = ((bottom + tileHeightPx - 1) / tileHeightPx).floor();
+    if (c0 < 0) c0 = 0;
+    if (r0 < 0) r0 = 0;
+    if (c1 >= columnCount) c1 = columnCount - 1;
+    if (r1 >= rowCount) r1 = rowCount - 1;
+    if (c1 < 0 || r1 < 0) return const <(int, int)>{};
+    final out = <(int, int)>{};
+    for (var c = c0; c <= c1; c++) {
+      for (var r = r0; r <= r1; r++) {
+        out.add((c, r));
+      }
+    }
+    return out;
+  }
 }
 
-/// The display-point crop of one logical rect of the page box (
-/// lot 609 ): the box owns pt x [scale] logical pixels, the worker
-/// maps the rect back into the display points of the page, the
-/// null of a degenerate rect never walks the ask. Pure, the test
-/// suite walks it.
+/// Compatibility helpers for pure callers; the stage keeps one grid
+/// instance for a reconcile so every cell uses the same density.
+Set<(int, int)> visibleCellsOf(Rect visible, Size page,
+        [double dpr = 1.0]) =>
+    PhysicalTileGrid(page: page, dpr: dpr).visibleCellsOf(visible);
+
+Rect cellRectOf(int col, int row, Size page, [double dpr = 1.0]) {
+  final grid = PhysicalTileGrid(page: page, dpr: dpr);
+  return grid.rectOf(col, row)?.logicalRect(grid.dpr) ?? Rect.zero;
+}
+
+/// The display-point crop of one logical rect of the page box.
 List<double>? cropPtsOf(Rect logical, double scale) {
-  if (logical.isEmpty || scale <= 0) return null;
+  if (logical.isEmpty || scale <= 0 || !scale.isFinite) return null;
   return <double>[
     logical.left / scale,
     logical.top / scale,
@@ -177,7 +268,7 @@ class VisiblePage extends StatefulWidget {
   final String path;
   final int page;
 
-  /// The logical scale of the page box ( 1.2 x zoom ): one PDF
+  /// The logical scale of the page box ( 96/72 x zoom ): one PDF
   /// point owns [scale] logical pixels, the ask multiplies it by
   /// the dpr of the window ( the lot 608 road, ADR 0016 ) and
   /// every cell paints its pixels one to one on the physical grid.
@@ -212,11 +303,12 @@ class _VisiblePageState extends State<VisiblePage> {
   /* lot 452 style: the design log carries the file name only */
   String get _name => widget.path.split(RegExp(r'[\\/]')).last;
 
-  /* lot 608: the dpr the standing asks walked. The dependency on
-     the MediaQuery of dprOf fires didChangeDependencies when the
-     window changes monitor, the cells leave and the reconcile asks
-     the grid at the new density at once. */
-  double? _askedDpr;
+  /* The density and generation of the standing physical grid. A
+     response from an older zoom, density or page size can never
+     populate a seat of the new grid. */
+  double? _dpr;
+  int _generation = 0;
+  bool _ready = false;
 
   /* the honest empty state: the spinner while no cell of the
      page landed yet, the broken icon when every ask of the window
@@ -243,45 +335,50 @@ class _VisiblePageState extends State<VisiblePage> {
        children run after ), the cells ask right after the
        first paint, at the density of the window. */
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _reconcile(notify: false);
+      if (!mounted) return;
+      _ready = true;
+      _reconcile(notify: false);
     });
   }
 
   @override
   void didUpdateWidget(covariant VisiblePage old) {
     super.didUpdateWidget(old);
-    if (!identical(old.visible, widget.visible)) {
+    final visibleChanged = !identical(old.visible, widget.visible);
+    if (visibleChanged) {
       old.visible.removeListener(_reconcile);
       widget.visible.addListener(_reconcile);
     }
-    if (old.path != widget.path ||
+    final geometryChanged = old.path != widget.path ||
         old.page != widget.page ||
-        old.scale != widget.scale) {
-      _dropAll();
-      _reconcile();
-    }
+        old.scale != widget.scale ||
+        old.pageSize[0] != widget.pageSize[0] ||
+        old.pageSize[1] != widget.pageSize[1];
+    if (geometryChanged) _dropAll();
+    if (geometryChanged || visibleChanged) _reconcile();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    /* lot 608: a change of the dpr of the window ( the move to a
-       monitor of another density ) resets the grid: the cells of
-       the old density never paint the new grid. */
-    if (_askedDpr != null && dprOf(context) != _askedDpr) {
-      _dropAll();
-      _reconcile();
-    }
+    final dpr = dprOf(context);
+    if (_dpr == dpr) return;
+    _dpr = dpr;
+    _dropAll();
+    /* The first ask still walks after the first frame ( lot 614 ). */
+    if (_ready) _reconcile();
   }
 
   @override
   void dispose() {
+    _ready = false;
     widget.visible.removeListener(_reconcile);
     _dropAll();
     super.dispose();
   }
 
   void _dropAll() {
+    _generation++;
     for (final c in _cells.values) {
       c.image?.dispose();
     }
@@ -295,10 +392,12 @@ class _VisiblePageState extends State<VisiblePage> {
      missing cells start their flight at the priority of the
      stage. */
   void _reconcile({bool notify = true}) {
-    final box = _box;
+    final dpr = _dpr;
+    if (!_ready || dpr == null) return;
+    final grid = PhysicalTileGrid(page: _box, dpr: dpr);
     final rect = widget.visible.value?[widget.page];
     final needed =
-        rect == null ? const <(int, int)>{} : visibleCellsOf(rect, box);
+        rect == null ? const <(int, int)>{} : grid.visibleCellsOf(rect);
     var changed = false;
     /* the eviction: a cell outside the needed set leaves, its
        image dies with it */
@@ -330,9 +429,10 @@ class _VisiblePageState extends State<VisiblePage> {
        start their flight, the cells inside the visible rect ride
        at the priority of the stage, the margin one step behind */
     for (final k in needed) {
-      final r = cellRectOf(k.$1, k.$2, box);
-      if (r.isEmpty) continue;
-      final onStage = rect != null && r.overlaps(rect);
+      final tile = grid.rectOf(k.$1, k.$2);
+      if (tile == null) continue;
+      final onStage =
+          rect != null && tile.logicalRect(dpr).overlaps(rect);
       final existing = _cells[k];
       if (existing != null) {
         existing.onStage = onStage;
@@ -340,82 +440,92 @@ class _VisiblePageState extends State<VisiblePage> {
       }
       _cells[k] = _VisibleCell(onStage: onStage);
       changed = true;
-      unawaited(_askCell(k, r, onStage));
+      unawaited(_askCell(k, grid, tile, onStage));
     }
     if (changed && notify && mounted) {
       setState(() {});
     }
   }
 
-  Future<void> _askCell((int, int) k, Rect r, bool onStage) async {
-    /* Lot 614: the density reads an inherited widget: the read
-       never dies in silence again ( the lot 609 road lost whole
-       tiles to a throw nobody logged ), a failed read keeps its
-       seat marked, the broken icon tells the window and the
-       design log says it. */
-    final double dpr;
-    try {
-      dpr = dprOf(context);
-    } catch (e) {
-      final seat = _cells[k];
-      if (seat != null) seat.failed = true;
-      pdfViewLog('visible error $_name page=${widget.page} '
-          'cell=${k.$1},${k.$2} error=$e');
-      if (mounted) setState(() {});
+  void _failCell((int, int) k, int generation, String detail) {
+    if (!mounted || generation != _generation) return;
+    final cell = _cells[k];
+    if (cell == null || cell.image != null) return;
+    cell.failed = true;
+    pdfViewLog('visible $detail $_name page=${widget.page} '
+        'cell=${k.$1},${k.$2}');
+    setState(() {});
+  }
+
+  Future<void> _askCell((int, int) k, PhysicalTileGrid grid,
+      PhysicalTileRect tile, bool onStage) async {
+    final generation = _generation;
+    final dpr = grid.dpr;
+    final phys = widget.scale * dpr;
+    final crop = tile.cropPts(phys);
+    if (crop == null) {
+      _failCell(k, generation, 'degenerate');
       return;
     }
-    _askedDpr = dpr;
-    final phys = widget.scale * dpr;
-    final crop = cropPtsOf(r, widget.scale);
-    if (crop == null) return;
-    /* lot 452 style: the ask line walks the design log with the
-       seat, the zoom, the physical ask, the dpr and the crop, the
-       measure of the lot reads the raw road at once */
     pdfViewLog('visible ask $_name page=${widget.page} '
         'cell=${k.$1},${k.$2} zoom=${widget.scale} '
         'phys=${phys.toStringAsFixed(3)} dpr=${dpr.toStringAsFixed(2)} '
-        'crop=${crop.map((v) => v.toStringAsFixed(1)).join(',')}');
-    final t = await widget.client.renderRaw(widget.path, widget.page,
-        phys, crop: crop, annotations: false,
-        pri: onStage ? widget.pri : widget.pri + 1);
-    if (!mounted) return;
-    final cell = _cells[k];
-    if (cell == null || cell.image != null) return;
-    if (t == null) {
-      cell.failed = true;
-      pdfViewLog('visible refused $_name page=${widget.page} '
-          'cell=${k.$1},${k.$2}');
-      if (mounted) setState(() {});
+        'px=${tile.x},${tile.y},${tile.width},${tile.height} '
+        'crop=${crop.map((v) => v.toStringAsFixed(3)).join(',')}');
+    final PdfRawTile? t;
+    try {
+      t = await widget.client.renderRaw(widget.path, widget.page, phys,
+          crop: crop, annotations: false,
+          pri: onStage ? widget.pri : widget.pri + 1);
+    } catch (e) {
+      _failCell(k, generation, 'error ${e.runtimeType}');
       return;
     }
-    /* Lot 615: the tripwire of the honest seat: the ask walks the
-       physical scale of the window, a bitmap that lands smaller
-       than its seat says so in the design log ( a wall that
-       came back, a clamp nobody announced ), the seat paints
-       the raster it owns. */
-    final wantW = (r.width * dpr).round();
-    final wantH = (r.height * dpr).round();
-    if (t.width < wantW - 2 || t.height < wantH - 2) {
-      pdfViewLog('visible short $_name page=${widget.page} '
-          'cell=${k.$1},${k.$2} want=${wantW}x$wantH '
+    final rawTile = t;
+    try {
+      if (!mounted || generation != _generation) return;
+      final cell = _cells[k];
+      if (cell == null || cell.image != null) return;
+      if (t == null) {
+        _failCell(k, generation, 'refused');
+        return;
+      }
+      /* A short, long or truncated bitmap is REFUSED, never fitted into
+         its seat: BoxFit.fill would hide the resampling this grid kills. */
+      if (t.width != tile.width ||
+          t.height != tile.height ||
+          t.pixels.length != tile.width * tile.height * 4) {
+        _failCell(k, generation,
+            'mismatch want=${tile.width}x${tile.height} '
+            'px=${t.width}x${t.height} bytes=${t.pixels.length}');
+        return;
+      }
+      late final ui.Image image;
+      try {
+        image = await _decode(t);
+      } catch (e) {
+        _failCell(k, generation, 'decode ${e.runtimeType}');
+        return;
+      }
+      if (!mounted || generation != _generation) {
+        image.dispose();
+        return;
+      }
+      final live = _cells[k];
+      if (live == null || live.image != null) {
+        image.dispose();
+        return;
+      }
+      live.image = image;
+      live.bytes = t.pixels.length;
+      live.failed = false;
+      pdfViewLog('visible done $_name page=${widget.page} '
+          'cell=${k.$1},${k.$2} bytes=${t.pixels.length} '
           'px=${t.width}x${t.height}');
+      setState(() {});
+    } finally {
+      rawTile?.dispose();
     }
-    final image = await _decode(t);
-    if (!mounted) {
-      image.dispose();
-      return;
-    }
-    final live = _cells[k];
-    if (live == null || live.image != null) {
-      image.dispose();
-      return;
-    }
-    live.image = image;
-    live.bytes = t.pixels.length;
-    pdfViewLog('visible done $_name page=${widget.page} '
-        'cell=${k.$1},${k.$2} bytes=${t.pixels.length} '
-        'px=${t.width}x${t.height}');
-    if (mounted) setState(() {});
   }
 
   /* lot 609: the BGRA buffer of the worker lifts into a dart:ui
@@ -423,21 +533,31 @@ class _VisiblePageState extends State<VisiblePage> {
      the pixels, the decode walks the gpu, the cell paints them
      one to one. */
   Future<ui.Image> _decode(PdfRawTile t) async {
-    final buffer = await ui.ImmutableBuffer.fromUint8List(t.pixels);
-    final descriptor = ui.ImageDescriptor.raw(buffer,
-        width: t.width, height: t.height,
-        pixelFormat: ui.PixelFormat.bgra8888);
-    final codec = await descriptor.instantiateCodec();
-    final frame = await codec.getNextFrame();
-    codec.dispose();
-    descriptor.dispose();
-    buffer.dispose();
-    return frame.image;
+    ui.ImmutableBuffer? buffer;
+    ui.ImageDescriptor? descriptor;
+    ui.Codec? codec;
+    try {
+      // The engine copies this list into its own immutable buffer. The
+      // shared lease therefore stays alive until the decode has finished.
+      buffer = await ui.ImmutableBuffer.fromUint8List(t.pixels);
+      descriptor = ui.ImageDescriptor.raw(buffer,
+          width: t.width, height: t.height, rowBytes: t.stride,
+          pixelFormat: ui.PixelFormat.bgra8888);
+      codec = await descriptor.instantiateCodec();
+      final frame = await codec.getNextFrame();
+      return frame.image;
+    } finally {
+      codec?.dispose();
+      descriptor?.dispose();
+      buffer?.dispose();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final box = _box;
+    final grid = PhysicalTileGrid(
+        page: box, dpr: _dpr ?? dprOf(context));
     final tiles = <Widget>[];
     var failed = 0;
     var landed = 0;
@@ -447,17 +567,25 @@ class _VisiblePageState extends State<VisiblePage> {
         if (e.value.failed) failed++;
         continue;
       }
+      final tile = grid.rectOf(e.key.$1, e.key.$2);
+      if (tile == null ||
+          image.width != tile.width || image.height != tile.height) {
+        continue;
+      }
       landed++;
-      final r = cellRectOf(e.key.$1, e.key.$2, box);
+      final r = tile.logicalRect(grid.dpr);
       tiles.add(Positioned(
         left: r.left,
         top: r.top,
         width: r.width,
         height: r.height,
-        /* lot 451 road: the bitmap fills its box, the tight
-           constraints of the seat stretch the pixels of the crop
-           one to one on the physical grid */
-        child: RawImage(image: image),
+        child: RawImage(
+          image: image,
+          scale: grid.dpr,
+          fit: BoxFit.none,
+          alignment: Alignment.topLeft,
+          filterQuality: FilterQuality.none,
+        ),
       ));
     }
     return Stack(children: [

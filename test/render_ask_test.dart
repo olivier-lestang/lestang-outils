@@ -22,7 +22,8 @@ import 'package:lestang_outils/pdf_editor/ui/viewer/pixel_grid_debug.dart'
     show pixelGridBands;
 import 'package:lestang_outils/pdf_editor/ui/viewer/rendered_page.dart'
     show tileCacheKey, visibleCellsOf, cellRectOf, cropPtsOf,
-        kVisibleCellW, kVisibleCellH;
+        kVisibleCellW, kVisibleCellH, kVisibleCellMaxWPx,
+        kVisibleCellMaxHPx, PhysicalTileGrid;
 import 'package:lestang_outils/render_worker/pdf_worker_main.dart'
     show cropWallOf;
 
@@ -158,6 +159,78 @@ void main() {
     test('a degenerate rect never walks the ask', () {
       expect(cropPtsOf(Rect.zero, 1.2), isNull);
       expect(cropPtsOf(const Rect.fromLTWH(0, 0, 10, 10), 0.0), isNull);
+    });
+  });
+
+  group('the physical tile grid keeps every edge on an integer pixel', () {
+    test('an odd page owns variable right and bottom remainders', () {
+      final grid = PhysicalTileGrid(
+          page: const Size(1501, 937.5), dpr: 1.25);
+      expect(grid.tileWidthPx, 1600);
+      expect(grid.tileHeightPx, 900);
+      expect(grid.pageWidthPx, 1876);
+      expect(grid.pageHeightPx, 1171);
+      final right = grid.rectOf(1, 0)!;
+      expect((right.x, right.width), (1600, 276));
+      final bottom = grid.rectOf(0, 1)!;
+      expect((bottom.y, bottom.height), (900, 271));
+      expect(grid.rectOf(2, 0), isNull);
+      expect(grid.rectOf(0, 2), isNull);
+    });
+
+    test('portrait and landscape tiles round-trip at every density', () {
+      for (final dpr in [1.0, 1.25, 1.5, 2.0, 3.0]) {
+        for (final page in [
+          const Size(1501.25, 937.75),
+          const Size(937.75, 1501.25),
+        ]) {
+          final grid = PhysicalTileGrid(page: page, dpr: dpr);
+          expect(grid.tileWidthPx, lessThanOrEqualTo(kVisibleCellMaxWPx));
+          expect(grid.tileHeightPx, lessThanOrEqualTo(kVisibleCellMaxHPx));
+          expect(grid.tileWidthPx * grid.tileHeightPx,
+              lessThanOrEqualTo(5000000));
+          for (var col = 0; col < grid.columnCount; col++) {
+            for (var row = 0; row < grid.rowCount; row++) {
+              final tile = grid.rectOf(col, row)!;
+              final logical = tile.logicalRect(dpr);
+              expect(logical.left * dpr, closeTo(tile.x, 1e-6));
+              expect(logical.top * dpr, closeTo(tile.y, 1e-6));
+              expect(logical.width * dpr, closeTo(tile.width, 1e-6));
+              expect(logical.height * dpr, closeTo(tile.height, 1e-6));
+              expect(tile.x + tile.width,
+                  lessThanOrEqualTo(grid.pageWidthPx));
+              expect(tile.y + tile.height,
+                  lessThanOrEqualTo(grid.pageHeightPx));
+              final physicalScale = (96.0 / 72.0) * dpr;
+              final crop = tile.cropPts(physicalScale)!;
+              expect(crop[0] * physicalScale, closeTo(tile.x, 1e-6));
+              expect(crop[1] * physicalScale, closeTo(tile.y, 1e-6));
+              expect(crop[2] * physicalScale, closeTo(tile.width, 1e-6));
+              expect(crop[3] * physicalScale, closeTo(tile.height, 1e-6));
+            }
+          }
+        }
+      }
+    });
+
+    test('DPR 3 stays below the native five megapixel budget', () {
+      final grid = PhysicalTileGrid(
+          page: const Size(4000, 3000), dpr: 3.0);
+      expect(grid.tileWidthPx, 2560);
+      expect(grid.tileHeightPx, 1440);
+      expect(grid.tileWidthPx * grid.tileHeightPx, 3686400);
+    });
+
+    test('a fractional scroll still selects valid physical cells', () {
+      final grid = PhysicalTileGrid(
+          page: const Size(4000, 3000), dpr: 1.25);
+      const visible = Rect.fromLTWH(1270.2, 799.7, 100.1, 100.2);
+      final cells = grid.visibleCellsOf(visible);
+      expect(cells, containsAll({(0, 0), (1, 1)}));
+      expect(cells, visibleCellsOf(visible, grid.page, 1.25));
+      for (final cell in cells) {
+        expect(grid.rectOf(cell.$1, cell.$2), isNotNull);
+      }
     });
   });
 

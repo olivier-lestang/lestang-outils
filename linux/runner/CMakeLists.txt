@@ -20,6 +20,9 @@ add_executable(${BINARY_NAME}
   # too high ( ../../native ), the linux runner never built, the
   # windows twin always carried the right ../native
   "${CMAKE_SOURCE_DIR}/../native/pdf_crypt/pdf_crypt_native.cpp"
+  # lot 645: the confined Dart worker resolves the portable PDF renderer
+  # on DynamicLibrary.process(). PDFium geometry and BGRA pixels stay in C++.
+  "${CMAKE_SOURCE_DIR}/../native/common/pdf_render_c_api.cpp"
   # lot 403: the native OCR core, same walk as the crypt
   "${CMAKE_SOURCE_DIR}/../native/pdf_ocr/pdf_ocr_native.cpp"
   # lot 497: the capacity-checked wrappers share the checked arithmetic
@@ -58,6 +61,8 @@ add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
+# lot 645: dlopen/dlsym for the bundled PDFium, no system-library fallback.
+target_link_libraries(${BINARY_NAME} PRIVATE ${CMAKE_DL_LIBS})
 
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
@@ -91,3 +96,4 @@ target_link_libraries(LestangPdfEditorWorker PRIVATE Threads::Threads)
 # erased by the Flutter install step, which recreates the bundle directory.
 add_dependencies(${BINARY_NAME} LestangPdfEditorWorker)
 install(TARGETS LestangPdfEditorWorker RUNTIME DESTINATION "lib")
+

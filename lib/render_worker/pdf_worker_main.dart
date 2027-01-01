@@ -74,9 +74,11 @@
     */
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi' as ffi;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
@@ -122,6 +124,7 @@ import 'pdf_worker_protocol.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 
+part 'pdf_render_native.dart';
 part 'pdf_worker_handle.dart';
 
 /* Lot 353: the refusal of an open answers its reason. The
@@ -348,35 +351,46 @@ Future<PdfImage?> _renderCrop(PdfPage p, List<double> pts, double scale,
     bool swap,
     {PdfAnnotationRenderingMode annotationRenderingMode =
         PdfAnnotationRenderingMode.annotationAndForms}) async {
+  if (pts.length != 4 ||
+      pts.any((v) => !v.isFinite) ||
+      pts[2] <= 0 || pts[3] <= 0 ||
+      scale <= 0 || !scale.isFinite) {
+    return null;
+  }
   final dispW = swap ? p.height : p.width;
   final dispH = swap ? p.width : p.height;
-  /* Lot 615: the wall walks the CROP the ask names, never the
-     page it lives in: the buffer the raster really owns is the
-     crop alone ( ADR 0017 ). */
   final vs = cropWallOf(scale, pts[2], pts[3]);
-  if (vs <= 0) return null;
-  final fw = (dispW * vs).round();
-  final fh = (dispH * vs).round();
-  if (fw < 1 || fh < 1) return null;
+  /* A wall that lowers the scale is an honest REFUSAL here. Rendering
+     smaller and letting the seat stretch the answer would reintroduce
+     the exact resampling the physical grid exists to prevent. */
+  if (vs <= 0 || vs != scale) return null;
+  /* pdfrx accepts doubles here. Keeping the exact virtual full page
+     preserves the scale; rounding both dimensions independently would
+     change it and shift every tile of the page. */
+  final fw = dispW * vs;
+  final fh = dispH * vs;
+  if (!fw.isFinite || !fh.isFinite || fw < 1 || fh < 1) return null;
+  final fullW = fw.floor();
+  final fullH = fh.floor();
   var x = (pts[0] * vs).round();
   var y = (pts[1] * vs).round();
   var w = (pts[2] * vs).round();
   var h = (pts[3] * vs).round();
   if (x < 0) x = 0;
-  if (x > fw - 1) x = fw - 1;
+  if (x > fullW - 1) x = fullW - 1;
   if (y < 0) y = 0;
-  if (y > fh - 1) y = fh - 1;
-  if (w < 1) w = 1;
-  if (w > fw - x) w = fw - x;
-  if (h < 1) h = 1;
-  if (h > fh - y) h = fh - y;
+  if (y > fullH - 1) y = fullH - 1;
+  if (w < 1 || h < 1) return null;
+  if (w > fullW - x) w = fullW - x;
+  if (h > fullH - y) h = fullH - y;
+  if (w < 1 || h < 1) return null;
   return p.render(
       x: x,
       y: y,
       width: w,
       height: h,
-      fullWidth: fw.toDouble(),
-      fullHeight: fh.toDouble(),
+      fullWidth: fw,
+      fullHeight: fh,
       annotationRenderingMode: annotationRenderingMode);
 }
 
@@ -388,6 +402,7 @@ class _PdfWorkerContext {
     required this.wlog,
     required this.docs,
     required this.encState,
+    required this.portableRender,
     required this.inDir,
     required this.outDir,
   });
@@ -396,6 +411,7 @@ class _PdfWorkerContext {
   final void Function(String) wlog;
   final Map<String, PdfDocument> docs;
   final Map<String, WorkerEncState> encState;
+  final _PortablePdfRenderNative portableRender;
   final Directory inDir;
   final Directory outDir;
 }
@@ -502,6 +518,11 @@ Future<void> runPdfWorker(List<String> args) async {
       wlog: wlog,
       docs: docs,
       encState: encState,
+      /* Lot 645: the portable PDFium context is lazy and process-lived.
+         pdfrx stays active until this confined worker dies, so no nested
+         FPDF_DestroyLibrary runs during a session. Documents still close
+         explicitly on replacement and on the close command. */
+      portableRender: _PortablePdfRenderNative(),
       inDir: inDir,
       outDir: outDir);
 
@@ -671,3 +692,4 @@ Future<void> runPdfWorker(List<String> args) async {
   /* the worker lives until the parent kills it */
   await Completer<void>().future;
 }
+

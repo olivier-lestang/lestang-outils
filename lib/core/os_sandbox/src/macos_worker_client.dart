@@ -31,14 +31,22 @@ class MacosWorkerRenderRequest {
     required this.path,
     this.page = 1,
     this.dpi = 150,
+    this.scale,
     this.annotations = false,
     this.crop,
     this.password,
-  });
+  }) : assert(scale == null || crop != null,
+            'an exact scale belongs to a raw crop');
 
   final String path;
   final int page;
   final int dpi;
+
+  /// Exact physical scale of a raw crop ( zoom x dpr ). Null keeps the
+  /// integer dpi road of the whole-page thumbnails. The native crop uses
+  /// this double in its PDFium matrix instead of rounding the scale to a
+  /// whole dpi, which would resample every tile at a fractional zoom.
+  final double? scale;
 
   /// Lot 598: true asks the page with the baked annotations of the file
   /// ( the thumbnails of the rail ), false keeps the bare page ( the
@@ -63,6 +71,7 @@ class MacosWorkerRenderRequest {
       'dpi': dpi,
       'annotations': annotations,
     };
+    if (scale != null && crop != null) map['scale'] = scale;
     if (crop != null) map['crop'] = crop;
     if (password != null) map['password'] = password;
     return map;
@@ -76,6 +85,9 @@ class MacosWorkerRenderResult {
     this.message = '',
     this.widthPx = 0,
     this.heightPx = 0,
+    this.strideBytes = 0,
+    this.pixelFormat = '',
+    this.orientation = '',
     this.bytes,
     this.raw = const <String, dynamic>{},
   });
@@ -85,6 +97,9 @@ class MacosWorkerRenderResult {
   final String message;
   final int widthPx;
   final int heightPx;
+  final int strideBytes;
+  final String pixelFormat;
+  final String orientation;
   final List<int>? bytes;
 
   /// The raw answer of the channel, for diagnostics only. Hostile data
@@ -97,6 +112,9 @@ class MacosWorkerRenderResult {
     final dynamic message = map['message'];
     final dynamic widthPx = map['outputWidthPx'];
     final dynamic heightPx = map['outputHeightPx'];
+    final dynamic strideBytes = map['outputStrideBytes'];
+    final dynamic pixelFormat = map['outputPixelFormat'];
+    final dynamic orientation = map['outputOrientation'];
     final dynamic bytes = map['bitmapBytes'];
     return MacosWorkerRenderResult(
       ok: ok is bool && ok,
@@ -104,6 +122,9 @@ class MacosWorkerRenderResult {
       message: message is String ? message : '',
       widthPx: widthPx is num ? widthPx.toInt() : 0,
       heightPx: heightPx is num ? heightPx.toInt() : 0,
+      strideBytes: strideBytes is num ? strideBytes.toInt() : 0,
+      pixelFormat: pixelFormat is String ? pixelFormat : '',
+      orientation: orientation is String ? orientation : '',
       bytes: bytes is List<int> ? bytes : null,
       raw: Map<String, dynamic>.from(map),
     );

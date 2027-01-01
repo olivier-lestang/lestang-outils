@@ -10,9 +10,10 @@
    scale of the window, the window that moves must ask the cells
    it newly covers, a refused ask must keep its seat honest and
    a page without a window must stay quiet. No worker, no
-   channel: the client records the crops and answers a 2 x 2
-   BGRA tile.
+   channel: the client records the crops and answers a BGRA tile
+   of the exact requested size, or a controlled wrong/late answer.
    SPDX-License-Identifier: MIT. */
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -29,13 +30,16 @@ import 'package:lestang_outils/shared/mock_spinner.dart' show MockSpinner;
 /// The recording client of the suite: the render pool owns a
 /// private constructor, the class exposes its roads ( the open,
 /// the two renders, the process of the diagnostics ), the fake
-/// records the raw asks and answers a 2 x 2 tile, the rest
+/// records the raw asks and answers the exact crop size, the rest
 /// throws: no worker and no channel walk here, the geometry
 /// alone answers.
 class _RecordingClient implements PdfRenderClient {
   final crops = <List<double>>[];
   final scales = <double>[];
+  final pending = <Completer<PdfRawTile?>>[];
   bool refuse = false;
+  bool wrongSize = false;
+  bool defer = false;
 
   @override
   void Function(String message)? onViolation;
@@ -74,7 +78,21 @@ class _RecordingClient implements PdfRenderClient {
     crops.add(List<double>.of(crop ?? const <double>[]));
     scales.add(scale);
     if (refuse) return null;
-    return PdfRawTile(Uint8List.fromList(List.filled(16, 0)), 2, 2);
+    if (defer) {
+      final completer = Completer<PdfRawTile?>();
+      pending.add(completer);
+      return completer.future;
+    }
+    if (wrongSize) {
+      return PdfRawTile(Uint8List.fromList(List.filled(16, 0)), 2, 2);
+    }
+    if (crop != null && crop.length == 4) {
+      final w = (crop[2] * scale).round();
+      final h = (crop[3] * scale).round();
+      if (w < 1 || h < 1) return null;
+      return PdfRawTile(Uint8List(w * h * 4), w, h);
+    }
+    return null;
   }
 }
 
@@ -146,6 +164,10 @@ void main() {
        of the empty page left */
     await _waitForCells(tester, find.byType(RawImage), 2);
     expect(find.byType(RawImage), findsNWidgets(2));
+    final images =
+        tester.widgetList<RawImage>(find.byType(RawImage)).toList();
+    expect(images.every((i) => i.scale == 2.0 && i.fit == BoxFit.none),
+        isTrue);
     expect(find.byType(MockSpinner), findsNothing);
     /* the window never moved: no reconcile asked anything twice */
     expect(client.crops.length, 2);
@@ -211,6 +233,97 @@ void main() {
     expect(find.byType(RawImage), findsNothing);
     expect(find.byType(MockSpinner), findsNothing);
     expect(find.byIcon(Icons.broken_image), findsOneWidget);
+  });
+
+  testWidgets('a fractional edge tile keeps integer pixels without fitting',
+      (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    final client = _RecordingClient();
+    final visible = ValueNotifier<Map<int, Rect>?>(
+        const {1: Rect.fromLTWH(0, 0, 1200, 800)});
+    await tester.pumpWidget(MaterialApp(
+      home: Center(
+        child: VisiblePage(
+          client: client,
+          path: 'docs/landscape.pdf',
+          page: 1,
+          scale: 96.0 / 72.0,
+          pageSize: const [841.888977, 595.275024],
+          visible: visible,
+        ),
+      ),
+    ));
+    await _waitForCells(tester, find.byType(RawImage), 2);
+    final images =
+        tester.widgetList<RawImage>(find.byType(RawImage)).toList();
+    expect(images, hasLength(2));
+    /* The physical page extent floors to 1122 x 793. The last row owns
+       the variable 73 px remainder, never a rounded bitmap stretched
+       into the fractional logical edge. */
+    final edge = images.singleWhere((i) => i.image!.height == 73);
+    expect(edge.image!.width, 1122);
+    expect(edge.fit, BoxFit.none);
+    expect(edge.scale, 1.0);
+    expect(edge.alignment, Alignment.topLeft);
+    expect(edge.filterQuality, FilterQuality.none);
+    expect(images.every((i) => i.fit == BoxFit.none), isTrue);
+  });
+
+  testWidgets('a bitmap of the wrong size is refused, never fitted',
+      (tester) async {
+    final client = _RecordingClient()..wrongSize = true;
+    final visible = ValueNotifier<Map<int, Rect>?>(
+        const {1: Rect.fromLTWH(0, 0, 50, 50)});
+    await tester.pumpWidget(MaterialApp(
+      home: Center(
+        child: VisiblePage(
+          client: client,
+          path: 'docs/a.pdf',
+          page: 1,
+          scale: 1.0,
+          pageSize: const [100, 100],
+          visible: visible,
+        ),
+      ),
+    ));
+    await _pumpFrames(tester, 4);
+    expect(client.crops.length, 1);
+    expect(find.byType(RawImage), findsNothing);
+    expect(find.byIcon(Icons.broken_image), findsOneWidget);
+  });
+
+  testWidgets('a late answer cannot populate the grid of a new zoom',
+      (tester) async {
+    final client = _RecordingClient()..defer = true;
+    final visible = ValueNotifier<Map<int, Rect>?>(
+        const {1: Rect.fromLTWH(0, 0, 50, 50)});
+    Widget page(double scale) => MaterialApp(
+          home: Center(
+            child: VisiblePage(
+              client: client,
+              path: 'docs/a.pdf',
+              page: 1,
+              scale: scale,
+              pageSize: const [100, 100],
+              visible: visible,
+            ),
+          ),
+        );
+    await tester.pumpWidget(page(1.0));
+    expect(client.pending.length, 1);
+    await tester.pumpWidget(page(2.0));
+    expect(client.pending.length, 2);
+    client.pending[0].complete(
+        PdfRawTile(Uint8List(100 * 100 * 4), 100, 100));
+    await _pumpFrames(tester, 2);
+    expect(find.byType(RawImage), findsNothing,
+        reason: 'the old zoom cannot paint in the new grid');
+    client.pending[1].complete(
+        PdfRawTile(Uint8List(200 * 200 * 4), 200, 200));
+    await _waitForCells(tester, find.byType(RawImage), 1);
+    final image = tester.widget<RawImage>(find.byType(RawImage));
+    expect(image.image!.width, 200);
+    expect(image.image!.height, 200);
   });
 
   testWidgets('a page without a window stays quiet and honest',

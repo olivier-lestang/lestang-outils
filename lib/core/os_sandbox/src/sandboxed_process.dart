@@ -30,11 +30,12 @@ class SandboxedProcess {
      in-process path */
   static Future<SandboxedProcess> start(
       SandboxProfile profile, String exe, List<String> args,
-      {int? memoryMb}) async {
+      {int? memoryMb, String? windowsBundleSibling}) async {
     final memory = validateSandboxMemoryMb(memoryMb);
-    if (memory != null && !profile.needsNativeSpawn) {
+    if ((memory != null || windowsBundleSibling != null) &&
+        !profile.needsNativeSpawn) {
       throw StateError(
-          'memoryMb requires the native Windows Job Object sandbox');
+          'native Windows options require the Job Object sandbox');
     }
     if (profile.needsNativeSpawn) {
       /* lot 206quinquier: the confined child reads its bundle as a
@@ -43,7 +44,9 @@ class SandboxedProcess {
          spawned from it could not read its own image; without a
          copy there is no child at all ( fail closed, the caller
          keeps its in-process path ) */
-      final bundled = await containerBundleExe();
+      final bundled = windowsBundleSibling == null
+          ? await containerBundleExe()
+          : await containerBundleSiblingExe(windowsBundleSibling);
       if (bundled == null) {
         /* lot 206quinzecier: the refusal of the bundle carries its
            reason, the catch of the caller logs the exact leg that

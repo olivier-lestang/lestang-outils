@@ -18,6 +18,11 @@ extension PdfRenderClientReads on PdfRenderClient {
     if (Platform.isMacOS) {
       return _searchNative(path, query);
     }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) return Future.value(const <SearchHit>[]);
+      return native.search(path, query);
+    }
     return _shards[_front].search(path, query);
   }
   /// The text of one page with its character rects ( lot 235 ),
@@ -28,6 +33,11 @@ extension PdfRenderClientReads on PdfRenderClient {
        yet. */
     if (Platform.isMacOS) {
       return _readTextNative(path, page);
+    }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) return Future<PageTextRaw?>.value(null);
+      return native.text(path, page);
     }
     return _shards[_front].text(path, page);
   }
@@ -42,6 +52,13 @@ extension PdfRenderClientReads on PdfRenderClient {
     if (Platform.isMacOS) {
       return _signaturesNative(path, trusted: trusted);
     }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) {
+        return Future.value(const <PdfSignatureInfo>[]);
+      }
+      return native.signatures(path, trusted: trusted);
+    }
     return _shards[_front].signatures(path, trusted: trusted);
   }
 
@@ -52,6 +69,11 @@ extension PdfRenderClientReads on PdfRenderClient {
     if (Platform.isMacOS) {
       return _readNative(path, 'outline', outlineFromWorker);
     }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) return Future.value(const <OutlineNode>[]);
+      return native.outline(path);
+    }
     return _shards[_front].outline(path);
   }
 
@@ -61,6 +83,11 @@ extension PdfRenderClientReads on PdfRenderClient {
        the same supervised read job names its own kind. */
     if (Platform.isMacOS) {
       return _readNative(path, 'links', linksFromWorker);
+    }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) return Future.value(const <PageLink>[]);
+      return native.links(path);
     }
     return _shards[_front].links(path);
   }
@@ -73,6 +100,13 @@ extension PdfRenderClientReads on PdfRenderClient {
        serve yet. */
     if (Platform.isMacOS) {
       return _docInfoNative(path);
+    }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) {
+        return Future<Map<String, dynamic>?>.value(null);
+      }
+      return native.docInfoRaw(path);
     }
     return _shards[_front].docInfoRaw(path);
   }
@@ -92,7 +126,11 @@ extension PdfRenderClientReads on PdfRenderClient {
     /* lot 231: the tiles of the document leave with the handle,
        the bytes of the cache stay with the living documents */
     _tiles?.removeWhere((k) => k.startsWith('$path|'));
-    await Future.wait([for (final s in _shards) s.closeDoc(path)]);
+    final native = _nativeRaw;
+    await Future.wait([
+      for (final s in _shards) s.closeDoc(path),
+      if (native != null) native.closeDoc(path).then((_) {}),
+    ]);
   }
 
   Future<void> dispose() async {
@@ -111,6 +149,12 @@ extension PdfRenderClientReads on PdfRenderClient {
     /* lot 463: the asks that never ran answer null, a tile of the
        closed pool never waits on a future nobody completes */
     _tileQueue.cancelAll();
+    final native = _nativeRaw;
+    if (native != null) {
+      _detachNativeRaw(native);
+      await native.dispose();
+    }
+    _nativeRawDead = false;
     await Future.wait([for (final s in _shards) s.dispose()]);
     AppWorkers.processes -= _shards.length;
     if (AppWorkers.processes < 0) AppWorkers.processes = 0;
@@ -138,8 +182,7 @@ extension PdfRenderClientReads on PdfRenderClient {
       }
       return;
     }
-    _respawnWalk ??= Timer.periodic(
-        const Duration(seconds: 1), (_) => _respawnPass());
+    _ensureRespawnWalk();
   }
 
   /* lot 230: the walk of the respawns, one tick per second while
@@ -184,7 +227,13 @@ extension PdfRenderClientReads on PdfRenderClient {
         }
       }
     }
-    if (_deadShards.isEmpty) {
+    if (_nativeRawDead && !_nativeRawGaveUp && _nativeRaw == null) {
+      final policy = _nativeRawPolicy ??= RespawnPolicy();
+      if (policy.waitBeforeNextSpawn(DateTime.now()) <= Duration.zero) {
+        await _startNativeRaw();
+      }
+    }
+    if (_deadShards.isEmpty && !_nativeRawDead) {
       _respawnWalk?.cancel();
       _respawnWalk = null;
     }

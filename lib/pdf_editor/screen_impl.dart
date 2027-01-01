@@ -541,12 +541,11 @@ class _PdfEditorScreenStateImpl extends _PdfEditorScreenView {
        bitmap behind stays cached */
     return RepaintBoundary(
         child: Stack(children: [
-      /* lot 451: the bitmap fills the page box ( tight constraints,
-         BoxFit.fill stretches it ): a non-positioned child of the
-         stack kept the intrinsic size of the bitmap, and a bitmap
-         smaller than the box ( a clamp of the worker, a light dpi
-         scale ) left the white of the page bare at the bottom and
-         the right of the content */
+      /* lot 451: a non-positioned child kept the intrinsic size of
+         the bitmap and left the page box bare. Lot 644: VisiblePage
+         owns RawImage(scale: dpr, fit: BoxFit.none) and refuses any
+         dimension mismatch, so this tight box never stretches a short
+         raster; only the fractional right and bottom remainder clips. */
       Positioned.fill(child: rendered),
       /* lot 401 + lot 635: the OCR words ride BELOW the marks.
          The select overlay claims only real marks and handles,
