@@ -33,15 +33,16 @@ class PdfRenderClient {
 
   final List<_PdfWorkerShard> _shards;
 
-  // Lot 645: Windows raw crops have one dedicated persistent C++ worker.
-  // JPEG and every read keep their existing routes. The native worker is
-  // supervised independently because each raw call owns a section lease.
+  // Lot 646: Windows has dedicated persistent C++ workers for open, JPEG,
+  // raw tiles and every read. Lot 647 reuses bounded native slots across them.
   _PdfNativeRawClient? _nativeRaw;
   bool _nativeRawRegistered = false;
   bool _nativeRawDead = false;
   bool _nativeRawStarting = false;
   bool _nativeRawGaveUp = false;
   RespawnPolicy? _nativeRawPolicy;
+  int _nativeWorkerCount = 2;
+  int _nativeTileBudgetBytes = 64 * 1024 * 1024;
 
   /// The shard of the page on stage and of the reads: index 0,
   /// the first spawned and the only one the spawn fails closed on.
@@ -84,7 +85,9 @@ class PdfRenderClient {
      order with the lanes of a small pool, a queue of zero lanes would
      answer no ask at all. */
   late final _TileQueue _tileQueue =
-      _TileQueue(_shards.isEmpty ? 2 : _shards.length);
+      _TileQueue(_shards.isEmpty
+          ? (_nativeRaw?.workerCount ?? 2)
+          : _shards.length);
 
   /* lot 231: the single flight of the tiles: the scroll asks the
      same page many times inside its debounce, the first flight
@@ -176,7 +179,7 @@ class PdfRenderClient {
     _nativeRaw = null;
     if (_nativeRawRegistered) {
       _nativeRawRegistered = false;
-      AppWorkers.processes -= 1;
+      AppWorkers.processes -= native.workerCount;
       if (AppWorkers.processes < 0) AppWorkers.processes = 0;
     }
     return true;
@@ -210,30 +213,39 @@ class PdfRenderClient {
     onViolation?.call(message);
   }
 
-  Future<void> _startNativeRaw() async {
+  Future<bool> _startNativeRaw({bool failClosed = false}) async {
+    if (_nativeRaw != null) return true;
     if (!Platform.isWindows || _disposed || _nativeRawGaveUp ||
-        _nativeRaw != null || _nativeRawStarting) {
-      return;
+        _nativeRawStarting) {
+      return false;
     }
     _nativeRawStarting = true;
     try {
-      final native = await _PdfNativeRawClient.start();
+      final native = await _PdfNativeRawClient.start(
+          workerCount: _nativeWorkerCount,
+          tileBudgetBytes: _nativeTileBudgetBytes);
       if (_disposed) {
         await native.dispose();
-        return;
+        return false;
       }
       _nativeRaw = native;
       _nativeRawRegistered = true;
       _nativeRawDead = false;
-      AppWorkers.processes += 1;
+      AppWorkers.processes += native.workerCount;
       native.onDied = () => _nativeRawDied(native);
       native.onViolation = (message) =>
           _nativeRawViolated(native, message);
-      renderDebugLog('native raw: persistent C++ worker pid='
+      renderDebugLog('native pdf: persistent C++ worker pid='
           '${native.process.pid} registered');
+      return true;
     } catch (e) {
-      renderDebugLog('native raw: start refused: $e');
+      renderDebugLog('native pdf: start refused: $e');
+      if (failClosed) {
+        _nativeRawGaveUp = true;
+        rethrow;
+      }
       _nativeRawFailed();
+      return false;
     } finally {
       _nativeRawStarting = false;
     }
@@ -252,8 +264,8 @@ class PdfRenderClient {
        the start spawns no shard, copies no sandbox document and
        starts no sandbox-exec: the budgets, the tile cache, the
        memory watch and the idle walk stay, the folders of the runs
-       that died keep their sweep. Windows and Linux keep their
-       confined pool below. */
+       that died keep their sweep. Windows uses its persistent C++
+       worker below; Linux keeps its confined pool. */
     if (Platform.isMacOS) {
       final ram = await machineRamMb();
       final tier = machineTierOf(ram, Platform.numberOfProcessors);
@@ -295,6 +307,53 @@ class PdfRenderClient {
           poolSize: 0, tileBudgetBytes: budgets.tileBudgetBytes);
       return client;
     }
+    if (Platform.isWindows) {
+      // Lot 646: Windows owns no Flutter/pdfrx shard. The confined C++
+      // process answers open, JPEG, raw and every read. Its startup is fail
+      // closed: no old shard is spawned before or behind a native refusal.
+      final ram = await machineRamMb();
+      final tier = machineTierOf(ram, Platform.numberOfProcessors);
+      final batt = await batteryInfo();
+      final onBattery = batt != null
+          ? !batt.charging
+          : await powerSource() == PowerSource.battery;
+      var budgets = budgetsFor(tier, ram,
+          poolSizeFor(Platform.numberOfProcessors));
+      if (onBattery && budgets.prefetch) {
+        budgets = budgets.copyWith(prefetch: false);
+      }
+      final client = PdfRenderClient._(const []);
+      client._budgets = budgets;
+      client._tiles = TileLru(budgetBytes: budgets.tileBudgetBytes);
+      client._nativeSweepBase =
+          await containerWorkDir() ?? Directory.systemTemp.path;
+      client._nativeWorkerCount = budgets.poolSize;
+      client._nativeTileBudgetBytes = budgets.tileBudgetBytes;
+      await client._startNativeRaw(failClosed: true);
+      final native = client._nativeRaw;
+      if (native == null) {
+        throw StateError('the native PDF worker did not start');
+      }
+      unawaited(sweepDeadSandboxDirs(
+        basePath: client._nativeSweepBase!,
+        keep: <String>{...native.workDirs},
+        log: renderDebugLog,
+      ));
+      client._lastSweep = DateTime.now();
+      renderDebugLog('pool start: Windows owns zero shards, '
+          '${native.workerCount} persistent native PDF workers');
+      renderDebugLog('machine profile: tier=$tier '
+          'ram=${ram ?? 'null'}MB batt=${batt?.level} '
+          'battery=$onBattery pool=${native.workerCount} '
+          'tile=${budgets.tileBudgetBytes} '
+          'prefetch=${budgets.prefetch}');
+      client._startMemoryWatch();
+      client._startIdleWalk();
+      renderStats.update(
+          poolSize: native.workerCount,
+          tileBudgetBytes: budgets.tileBudgetBytes);
+      return client;
+    }
     final front = await _PdfWorkerShard.start();
     /* lot 242, lot 610: the profile of the machine decides the pool,
        the cache and the prefetch, a laptop on battery skips the
@@ -328,9 +387,6 @@ class PdfRenderClient {
     for (var i = 0; i < shards.length; i++) {
       client._wire(shards[i], i);
     }
-    if (Platform.isWindows) {
-      await client._startNativeRaw();
-    }
     /* lot 416: the folders of the runs that died are swept once, at the
        start of the pool, in the background: a killed run left its folder
        and the CLEAR copies of the documents of that run inside it ( the
@@ -343,7 +399,7 @@ class PdfRenderClient {
       basePath: Directory(shards.first.workDir).parent.path,
       keep: {
         for (final s in shards) s.workDir,
-        if (client._nativeRaw != null) client._nativeRaw!.workDir,
+        if (client._nativeRaw != null) ...client._nativeRaw!.workDirs,
       },
       log: renderDebugLog,
     ));
@@ -430,7 +486,7 @@ class PdfRenderClient {
       basePath: sweepBasePath,
       keep: {
         for (final s in _shards) s.workDir,
-        if (_nativeRaw != null) _nativeRaw!.workDir,
+        if (_nativeRaw != null) ..._nativeRaw!.workDirs,
       },
       log: renderDebugLog,
     ));
@@ -446,7 +502,11 @@ class PdfRenderClient {
     for (final s in _shards) {
       total += await dirSizeBytes(s.workDir);
     }
-    if (native != null) total += await dirSizeBytes(native.workDir);
+    if (native != null) {
+      for (final dir in native.workDirs) {
+        total += await dirSizeBytes(dir);
+      }
+    }
     renderStats.update(sandboxBytes: total);
     if (total <= kSandboxWarnBytes) return;
     var freed = 0;
@@ -457,10 +517,12 @@ class PdfRenderClient {
           '${s.workDir}/in', const Duration(minutes: 10));
     }
     if (native != null) {
-      freed += await pruneStaleFiles(
-          '${native.workDir}/out', const Duration(minutes: 10));
-      freed += await pruneStaleFiles(
-          '${native.workDir}/in', const Duration(minutes: 10));
+      for (final dir in native.workDirs) {
+        freed += await pruneStaleFiles(
+            '$dir/out', const Duration(minutes: 10));
+        freed += await pruneStaleFiles(
+            '$dir/in', const Duration(minutes: 10));
+      }
     }
     final after = total - freed;
     securityLog('sandbox folders ${memoryLabel(total)} -> '
@@ -502,6 +564,11 @@ class PdfRenderClient {
   /// macOS owns no shard any more, the retired pool answers the
   /// honest refusal of the getter, never a crash of an empty list.
   SandboxedProcess get process {
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native != null) return native.process;
+      throw StateError('the Windows native PDF worker is not running');
+    }
     if (_shards.isEmpty) {
       throw StateError('the macOS client owns no worker process');
     }
@@ -541,6 +608,22 @@ class PdfRenderClient {
         _passwords[path] = password;
       }
       return nativeDoc;
+    }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) {
+        onRefused?.call('dead');
+        return null;
+      }
+      final w = await native.open(path,
+          password: password, onRefused: onRefused);
+      if (w == null) return null;
+      _openPaths.add(path);
+      _pageCounts[path] = w.pageCount;
+      if (password != null && password.isNotEmpty) {
+        _passwords[path] = password;
+      }
+      return w;
     }
     final w = await _shards[_front].open(path,
         password: password, onRefused: onRefused);
@@ -690,6 +773,20 @@ class PdfRenderClient {
          channel does not serve yet ( lot 600 walks the outline and
          the links to the native door, lot 601 walks the page text,
          lot 602 walks the search ). */
+      if (Platform.isWindows) {
+        final native = _nativeRaw;
+        if (native == null) {
+          renderDebugLog('native jpeg refused: no supervised C++ worker');
+          return null;
+        }
+        return native.renderJpeg(path, page, scale,
+            rotation: rotation,
+            invert: invert,
+            crop: crop,
+            annotations: annotations,
+            password: _passwords[path],
+            pri: pri);
+      }
       if (Platform.isMacOS) {
         if (!nativeTileRouteFits(
             rotation: rotation, invert: invert, crop: crop)) {

@@ -18,6 +18,11 @@ extension PdfRenderClientReads on PdfRenderClient {
     if (Platform.isMacOS) {
       return _searchNative(path, query);
     }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) return Future.value(const <SearchHit>[]);
+      return native.search(path, query);
+    }
     return _shards[_front].search(path, query);
   }
   /// The text of one page with its character rects ( lot 235 ),
@@ -28,6 +33,11 @@ extension PdfRenderClientReads on PdfRenderClient {
        yet. */
     if (Platform.isMacOS) {
       return _readTextNative(path, page);
+    }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) return Future<PageTextRaw?>.value(null);
+      return native.text(path, page);
     }
     return _shards[_front].text(path, page);
   }
@@ -42,6 +52,13 @@ extension PdfRenderClientReads on PdfRenderClient {
     if (Platform.isMacOS) {
       return _signaturesNative(path, trusted: trusted);
     }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) {
+        return Future.value(const <PdfSignatureInfo>[]);
+      }
+      return native.signatures(path, trusted: trusted);
+    }
     return _shards[_front].signatures(path, trusted: trusted);
   }
 
@@ -52,6 +69,11 @@ extension PdfRenderClientReads on PdfRenderClient {
     if (Platform.isMacOS) {
       return _readNative(path, 'outline', outlineFromWorker);
     }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) return Future.value(const <OutlineNode>[]);
+      return native.outline(path);
+    }
     return _shards[_front].outline(path);
   }
 
@@ -61,6 +83,11 @@ extension PdfRenderClientReads on PdfRenderClient {
        the same supervised read job names its own kind. */
     if (Platform.isMacOS) {
       return _readNative(path, 'links', linksFromWorker);
+    }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) return Future.value(const <PageLink>[]);
+      return native.links(path);
     }
     return _shards[_front].links(path);
   }
@@ -73,6 +100,13 @@ extension PdfRenderClientReads on PdfRenderClient {
        serve yet. */
     if (Platform.isMacOS) {
       return _docInfoNative(path);
+    }
+    if (Platform.isWindows) {
+      final native = _nativeRaw;
+      if (native == null) {
+        return Future<Map<String, dynamic>?>.value(null);
+      }
+      return native.docInfoRaw(path);
     }
     return _shards[_front].docInfoRaw(path);
   }

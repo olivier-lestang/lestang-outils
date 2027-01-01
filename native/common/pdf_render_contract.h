@@ -22,6 +22,24 @@ constexpr std::size_t kMaxTileTransportBytes = 32u * 1024u * 1024u;
 constexpr double kMinExactScale = 0.01;
 constexpr double kMaxExactScale = 100.0;
 constexpr int kPdfiumBitmapBgra = 4;
+constexpr int kMaxJpegSidePx = 16384;
+constexpr std::int64_t kMaxJpegPixels = 64000000;
+constexpr std::size_t kMaxJpegPixelBytes = 256000000u;
+constexpr std::size_t kMaxJpegEncodedBytes = 64000000u;
+
+struct RenderBudget {
+  int max_side_px;
+  std::int64_t max_pixels;
+  std::size_t max_transport_bytes;
+};
+
+constexpr RenderBudget RawRenderBudget() {
+  return RenderBudget{kMaxTileSidePx, kMaxTilePixels, kMaxTileTransportBytes};
+}
+
+constexpr RenderBudget JpegRenderBudget() {
+  return RenderBudget{kMaxJpegSidePx, kMaxJpegPixels, kMaxJpegPixelBytes};
+}
 
 // Every desktop backend pins chromium/8244. The macOS archive is
 // content-pinned in tools/ci/test_macos_xpc.sh. Windows and Linux receive
@@ -96,24 +114,28 @@ inline bool FinitePositive(double value) {
   return std::isfinite(value) && value > 0.0;
 }
 
-inline RenderError MakeTileDescriptor(int width, int height,
-                                      TileDescriptor* out) {
+inline RenderError MakeTileDescriptorWithBudget(
+    int width, int height, const RenderBudget& budget, TileDescriptor* out) {
   if (out == nullptr || width < 1 || height < 1) {
     return RenderError::kInvalidArgument;
   }
-  if (width > kMaxTileSidePx || height > kMaxTileSidePx) {
+  if (budget.max_side_px < 1 || budget.max_side_px > kMaxJpegSidePx ||
+      budget.max_pixels < 1 || budget.max_pixels > kMaxJpegPixels ||
+      budget.max_transport_bytes == 0 ||
+      budget.max_transport_bytes > kMaxJpegPixelBytes ||
+      width > budget.max_side_px || height > budget.max_side_px) {
     return RenderError::kTileBudget;
   }
   const std::int64_t pixels =
       static_cast<std::int64_t>(width) * static_cast<std::int64_t>(height);
-  if (pixels > kMaxTilePixels) return RenderError::kTileBudget;
+  if (pixels > budget.max_pixels) return RenderError::kTileBudget;
   const std::int64_t stride =
       static_cast<std::int64_t>(width) * kBytesPerPixel;
   const std::int64_t bytes = stride * static_cast<std::int64_t>(height);
   if (stride > std::numeric_limits<int>::max() || bytes < 0) {
     return RenderError::kInvalidArgument;
   }
-  if (static_cast<std::uint64_t>(bytes) > kMaxTileTransportBytes) {
+  if (static_cast<std::uint64_t>(bytes) > budget.max_transport_bytes) {
     return RenderError::kTransportBudget;
   }
   *out = TileDescriptor{width, height, static_cast<int>(stride),
@@ -121,17 +143,22 @@ inline RenderError MakeTileDescriptor(int width, int height,
   return RenderError::kNone;
 }
 
+inline RenderError MakeTileDescriptor(int width, int height,
+                                      TileDescriptor* out) {
+  return MakeTileDescriptorWithBudget(width, height, RawRenderBudget(), out);
+}
+
 inline RenderError ValidateTransportBytes(std::size_t bytes) {
   return bytes <= kMaxTileTransportBytes ? RenderError::kNone
                                          : RenderError::kTransportBudget;
 }
 
-inline RenderError ValidateTileBuffer(const TileDescriptor& descriptor,
-                                      const void* buffer,
-                                      std::size_t buffer_bytes) {
+inline RenderError ValidateTileBufferWithBudget(
+    const TileDescriptor& descriptor, const void* buffer,
+    std::size_t buffer_bytes, const RenderBudget& budget) {
   TileDescriptor expected{};
-  const RenderError shape =
-      MakeTileDescriptor(descriptor.width, descriptor.height, &expected);
+  const RenderError shape = MakeTileDescriptorWithBudget(
+      descriptor.width, descriptor.height, budget, &expected);
   if (shape != RenderError::kNone) return shape;
   if (descriptor.stride != expected.stride) {
     return RenderError::kStrideMismatch;
@@ -140,7 +167,16 @@ inline RenderError ValidateTileBuffer(const TileDescriptor& descriptor,
     return RenderError::kBufferSizeMismatch;
   }
   if (buffer == nullptr) return RenderError::kInvalidArgument;
-  return ValidateTransportBytes(buffer_bytes);
+  return buffer_bytes <= budget.max_transport_bytes
+             ? RenderError::kNone
+             : RenderError::kTransportBudget;
+}
+
+inline RenderError ValidateTileBuffer(const TileDescriptor& descriptor,
+                                      const void* buffer,
+                                      std::size_t buffer_bytes) {
+  return ValidateTileBufferWithBudget(descriptor, buffer, buffer_bytes,
+                                      RawRenderBudget());
 }
 
 inline bool PdfiumVersionsAlign(const char* actual, const char* expected) {
@@ -156,10 +192,9 @@ inline int RoundToInt(double value) {
 // the virtual page stays fractional, its allocation extent uses floor,
 // and the crop origin and size round onto that same physical grid.
 // No branch lowers the requested scale to make a tile fit.
-inline RenderError ComputePixelCrop(const PageSizePoints& page,
-                                    double scale,
-                                    const CropRectPoints& crop,
-                                    PixelCrop* out) {
+inline RenderError ComputePixelCropWithBudget(
+    const PageSizePoints& page, double scale, const CropRectPoints& crop,
+    const RenderBudget& budget, PixelCrop* out) {
   if (out == nullptr || !FinitePositive(page.width) ||
       !FinitePositive(page.height) || !std::isfinite(crop.x) ||
       !std::isfinite(crop.y) || !FinitePositive(crop.width) ||
@@ -222,11 +257,18 @@ inline RenderError ComputePixelCrop(const PageSizePoints& page,
   if (crop_width < 1 || crop_height < 1) return RenderError::kCropAbsent;
 
   TileDescriptor descriptor{};
-  const RenderError budget = MakeTileDescriptor(crop_width, crop_height,
-                                                 &descriptor);
-  if (budget != RenderError::kNone) return budget;
+  const RenderError shape = MakeTileDescriptorWithBudget(
+      crop_width, crop_height, budget, &descriptor);
+  if (shape != RenderError::kNone) return shape;
   *out = PixelCrop{start_x, start_y, crop_width, crop_height};
   return RenderError::kNone;
+}
+
+inline RenderError ComputePixelCrop(const PageSizePoints& page,
+                                    double scale,
+                                    const CropRectPoints& crop,
+                                    PixelCrop* out) {
+  return ComputePixelCropWithBudget(page, scale, crop, RawRenderBudget(), out);
 }
 
 inline RenderMatrix MakeCropMatrix(double scale, const PixelCrop& crop) {

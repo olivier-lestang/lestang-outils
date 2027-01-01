@@ -149,6 +149,58 @@ void main() {
       expect(bytes.length + objAt, int.parse(xrefM.group(1)!));
     });
 
+    test('Dart RegExp whitespace repairs a ProcSet array', () {
+      const text = '1 0 obj\n'
+          '<< /Type (Page) /ProcSet\u00a0[(PDF)] >>\n'
+          'endobj\n';
+      final bytes = Uint8List.fromList(latin1.encode(text));
+      final out = repairPageTypeStrings(bytes);
+      expect(out, isNotNull);
+      expect(latin1.decode(out!),
+          contains('/ProcSet\u00a0[/PDF ]'));
+      expect(out.length, bytes.length);
+    });
+
+    test('an unrecognized ProcSet string keeps the Dart result shape', () {
+      const text = '1 0 obj\n'
+          '<< /Type /Page /ProcSet [ (Unknown) ] >>\n'
+          'endobj\n';
+      final bytes = Uint8List.fromList(latin1.encode(text));
+      final out = repairPageTypeStrings(bytes);
+      expect(out, isNotNull);
+      expect(out, orderedEquals(bytes));
+    });
+
+    test('object headers and trimRight keep Dart Unicode semantics', () {
+      final inflated = latin1.encode(
+          '9\u00a00 << /ProcSet [ (Unknown) ] >>\u0085\u00a0');
+      final comp = ZLibEncoder().convert(inflated);
+      const header = '%PDF-1.7\n';
+      final obj3 = '3 0 obj\n'
+          '<< /Type /ObjStm /Length ${comp.length} /N 1 /First 4 '
+          '/Filter /FlateDecode >>\nstream\n';
+      final before = header.length + obj3.length + comp.length + 18;
+      final file = '$header'
+          '$obj3'
+          '${latin1.decode(comp)}'
+          '\nendstream\nendobj\n'
+          'xref\n3 1\n${header.length.toString().padLeft(10, '0')} '
+          '00000 n \n'
+          'trailer\n<< /Size 10 /Root 2 0 R >>\n'
+          'startxref\n$before\n%%EOF';
+      final bytes = Uint8List.fromList(latin1.encode(file));
+      final out = repairPageTypeStrings(bytes);
+      expect(out, isNotNull);
+      final tail = latin1.decode(out!).substring(bytes.length);
+      expect(
+          tail,
+          contains(
+              '9 0 obj\n<< /ProcSet [ (Unknown) ] >>\nendobj\n'));
+      expect(tail, isNot(contains('\u0085')));
+      expect(tail, isNot(contains('\u00a0')));
+      expect(tail, contains('xref\n9 1\n'));
+    });
+
     test('a healthy object stream answers null', () {
       final inflated = latin1
           .encode('9 0 << /Parent 6 0 R /Type /Page >>');

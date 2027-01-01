@@ -1,4 +1,4 @@
-#include "pdf_render_c_api.h"
+#include "pdf_render_c_api_internal.h"
 
 #include "pdf_render_core.h"
 #include "pdf_render_platform.h"
@@ -11,40 +11,8 @@
 #include <fstream>
 #include <limits>
 #include <new>
-#include <set>
 #include <string>
 #include <vector>
-
-struct LestangPdfDocument {
-  LestangPdfRenderContext* context = nullptr;
-  void* handle = nullptr;
-  std::vector<unsigned char> memory;
-};
-
-struct LestangPdfRenderContext {
-  lestang::pdf_render::PdfiumCore core;
-  std::set<LestangPdfDocument*> documents;
-
-  ~LestangPdfRenderContext() {
-    for (LestangPdfDocument* document : documents) {
-      core.CloseDocument(document->handle);
-      VolatileZero(document->memory);
-      delete document;
-    }
-    documents.clear();
-    core.Close();
-  }
-
-  static void VolatileZero(std::vector<unsigned char>& bytes) {
-    volatile unsigned char* data = bytes.data();
-    for (std::size_t i = 0; i < bytes.size(); ++i) data[i] = 0;
-  }
-
-  static void VolatileZero(std::string& text) {
-    volatile char* data = text.empty() ? nullptr : &text[0];
-    for (std::size_t i = 0; i < text.size(); ++i) data[i] = 0;
-  }
-};
 
 namespace {
 
@@ -110,6 +78,7 @@ LestangPdfDocument* OpenFailure(LestangPdfDocument* document,
     if (document->context != nullptr && document->handle != nullptr) {
       document->context->core.CloseDocument(document->handle);
     }
+    LestangPdfRenderContext::ReleaseDocumentExtras(document);
     LestangPdfRenderContext::VolatileZero(document->memory);
     delete document;
   }
@@ -240,6 +209,7 @@ int LestangPdfDocumentClose(LestangPdfDocument* document, char* error,
   }
   context->documents.erase(found);
   const RenderError closed = context->core.CloseDocument(document->handle);
+  LestangPdfRenderContext::ReleaseDocumentExtras(document);
   LestangPdfRenderContext::VolatileZero(document->memory);
   delete document;
   if (closed != RenderError::kNone) {
@@ -316,6 +286,7 @@ namespace {
 int RenderTileInternal(LestangPdfRenderContext* context,
                        LestangPdfDocument* document,
                        const LestangPdfRenderRequestC* request,
+                       const LestangPdfRenderBudgetC* budget,
                        void* output_buffer,
                        unsigned long long output_capacity,
                        LestangPdfTileInfo* out_info, char* error,
@@ -344,6 +315,26 @@ int RenderTileInternal(LestangPdfRenderContext* context,
         request->crop_x, request->crop_y, request->crop_width,
         request->crop_height};
     portable.annotations = request->annotations != 0;
+    if (budget != nullptr) {
+      if (budget->max_side_px == 0 || budget->max_pixels == 0 ||
+          budget->max_transport_bytes == 0 ||
+          budget->max_side_px >
+              static_cast<unsigned long long>(
+                  lestang::pdf_render::kMaxJpegSidePx) ||
+          budget->max_pixels >
+              static_cast<unsigned long long>(
+                  lestang::pdf_render::kMaxJpegPixels) ||
+          budget->max_transport_bytes >
+              static_cast<unsigned long long>(
+                  lestang::pdf_render::kMaxJpegPixelBytes)) {
+        CopyError("invalid portable render budget", error, error_capacity);
+        return static_cast<int>(RenderError::kTileBudget);
+      }
+      portable.budget = lestang::pdf_render::RenderBudget{
+          static_cast<int>(budget->max_side_px),
+          static_cast<std::int64_t>(budget->max_pixels),
+          static_cast<std::size_t>(budget->max_transport_bytes)};
+    }
     const std::size_t capacity =
         output_capacity >=
                 static_cast<unsigned long long>(
@@ -387,8 +378,8 @@ int LestangPdfRenderTile(LestangPdfRenderContext* context,
                          const LestangPdfRenderRequestC* request,
                          LestangPdfTileInfo* out_info, char* error,
                          int error_capacity) {
-  return RenderTileInternal(context, document, request, nullptr, 0, out_info,
-                            error, error_capacity);
+  return RenderTileInternal(context, document, request, nullptr, nullptr, 0,
+                            out_info, error, error_capacity);
 }
 
 int LestangPdfRenderTileToBuffer(
@@ -396,7 +387,17 @@ int LestangPdfRenderTileToBuffer(
     const LestangPdfRenderRequestC* request, void* output_buffer,
     unsigned long long output_capacity, LestangPdfTileInfo* out_info,
     char* error, int error_capacity) {
-  return RenderTileInternal(context, document, request, output_buffer,
+  return RenderTileInternal(context, document, request, nullptr, output_buffer,
+                            output_capacity, out_info, error, error_capacity);
+}
+
+int LestangPdfRenderTileToBufferWithBudget(
+    LestangPdfRenderContext* context, LestangPdfDocument* document,
+    const LestangPdfRenderRequestC* request,
+    const LestangPdfRenderBudgetC* budget, void* output_buffer,
+    unsigned long long output_capacity, LestangPdfTileInfo* out_info,
+    char* error, int error_capacity) {
+  return RenderTileInternal(context, document, request, budget, output_buffer,
                             output_capacity, out_info, error, error_capacity);
 }
 

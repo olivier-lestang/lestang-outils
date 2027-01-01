@@ -25,6 +25,12 @@ typedef struct LestangPdfTileInfo {
   int orientation;
 } LestangPdfTileInfo;
 
+typedef struct LestangPdfRenderBudgetC {
+  unsigned long long max_side_px;
+  unsigned long long max_pixels;
+  unsigned long long max_transport_bytes;
+} LestangPdfRenderBudgetC;
+
 typedef struct LestangPdfRenderRequestC {
   double scale;
   double crop_x;            // Display points in the rotated frame.
@@ -74,6 +80,17 @@ LESTANG_PDF_RENDER_C_EXPORT int LestangPdfDocumentGetPageSize(
     LestangPdfDocument* document, int page_index, double* out_width,
     double* out_height, char* error, int error_capacity);
 
+// Reads through the already open document and its existing PDFium library.
+// The output is one direct worker response object, including ok=true. The
+// trusted fingerprints are optional for signatures and ignored by other kinds.
+// No read closes the document or destroys the shared library.
+LESTANG_PDF_RENDER_C_EXPORT int LestangPdfDocumentReadJson(
+    LestangPdfRenderContext* context, LestangPdfDocument* document,
+    const char* input_path, const char* kind, int page, const char* query,
+    const char* password, const char* const* trusted, int trusted_count,
+    char* output_json,
+    unsigned long long output_capacity, char* error, int error_capacity);
+
 LESTANG_PDF_RENDER_C_EXPORT int LestangPdfRenderTile(
     LestangPdfRenderContext* context, LestangPdfDocument* document,
     const LestangPdfRenderRequestC* request, LestangPdfTileInfo* out_info,
@@ -85,6 +102,16 @@ LESTANG_PDF_RENDER_C_EXPORT int LestangPdfRenderTile(
 LESTANG_PDF_RENDER_C_EXPORT int LestangPdfRenderTileToBuffer(
     LestangPdfRenderContext* context, LestangPdfDocument* document,
     const LestangPdfRenderRequestC* request, void* output_buffer,
+    unsigned long long output_capacity, LestangPdfTileInfo* out_info,
+    char* error, int error_capacity);
+
+// Bounded in-memory route used by the native JPEG encoder. A null budget keeps
+// the raw defaults. A custom budget must be complete and may only lower the
+// hard JPEG ceilings; it can never raise them or reduce the requested scale.
+LESTANG_PDF_RENDER_C_EXPORT int LestangPdfRenderTileToBufferWithBudget(
+    LestangPdfRenderContext* context, LestangPdfDocument* document,
+    const LestangPdfRenderRequestC* request,
+    const LestangPdfRenderBudgetC* budget, void* output_buffer,
     unsigned long long output_capacity, LestangPdfTileInfo* out_info,
     char* error, int error_capacity);
 LESTANG_PDF_RENDER_C_EXPORT const char* LestangPdfRenderPortableVersion();

@@ -2,9 +2,10 @@
 
 ## Status
 
-Accepted for the lot 645 implementation. The portable contract smoke, the
-chromium/8244 package alignment, the shared C++ renderer, its thin library
-adapters, an explicit-document C ABI and the same real PDFium quadrant smoke on
+Accepted for the lot 645 implementation and extended for lot 646. The
+portable contract smoke, the chromium/8244 package alignment, the shared C++
+renderer, its thin library adapters, an explicit-document C ABI and the same
+real PDFium quadrant smoke on
 Linux, Windows and macOS are present. The macOS production raw crop dispatches
 to `PdfiumCore`; its former duplicate crop geometry and matrix code are
 removed. The whole-page BMP route remains unchanged for JPEG, vignette and OCR
@@ -23,9 +24,64 @@ tile. The production report is `ok` with seven exact descriptors, strict
 confinement, sidecar absence, lease release, raw refusals, close, dispose and
 cleanup. PE headers identify an x64 Windows CUI worker whose imports are
 limited to KERNEL32 and the CRT, with no Dart, Flutter or ICU dependency. This
-is probe-scope validation, not a visual non-regression claim. The dedicated
-worker currently migrates ping, open, raw render and close only. JPEG, search,
-outline, links, docinfo, text and signatures keep their existing explicit routes.
+is probe-scope validation, not a visual non-regression claim. Lot 645 migrated
+ping, open, raw render and close. Lot 646 moves the Windows production open,
+JPEG, raw render, text, search, outline, links, docinfo, signatures and close
+commands to the same persistent C++ worker. Windows starts zero Flutter/pdfrx
+shards and fails closed when the confined worker cannot start. Linux and macOS
+keep their existing routes. The production probe is wired for every command,
+with deterministic plain, repaired-page, RC4-40 encrypted and signed-encrypted
+fixtures. Its compilation and confined-run evidence must pass before this lot is
+called complete. No visual non-regression claim is made. The native open ports
+the same-length loose repair and the object-stream incremental update. Dart and
+C++ tests pin the latin1 RegExp and `trimRight` whitespace cases and the
+unrecognized `/ProcSet` result shape. Probe cleanup remains best effort after a
+native disposal error so the facade disposal is still attempted. The portable
+C ABI receives the crypt-session closer from the persistent worker, so the
+macOS and Linux core smokes keep no crypt-library link dependency. Page repair
+uses bounded latin1 scanners instead of `std::regex`, preserving the Dart
+whitespace behavior without the GCC 15 standard-library warning. Fixture tests
+trim text whitespace around Base64 sidecars before strict decoding. The
+encrypted fixture generator requires the trailer's `/Encrypt 12 0 R` reference
+to resolve to object 12. The manifest publishes distinct root and leaf
+fingerprints; the production probe trusts the leaf certificate fingerprint,
+matching the existing signature verification semantics, and reports the crypt
+maps and verdict fields needed to diagnose a refusal without logging secrets.
+
+Final lot 646 validation is run
+[53058283920](https://github.com/olivier-lestang/lestang-outils/actions/runs/53058283920)
+on `ae61de1`, which passed all 16 jobs. Its
+[published Windows evidence](https://github.com/olivier-lestang/lestang-outils/commit/ea0985aef5cc4fed43358653297d7d2ac2db4f0d)
+reports `ok: true` for all 15 production commands and seven exact raw cases,
+with strict confinement, sidecar absence, lease release, close and dispose.
+The wrong-password refusal is `password`, and the signed-encrypted signature
+is valid and trusted with leaf
+`1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad`.
+`keyLocked` is a boolean best-effort OS result. The native probe also passes
+its generation, state, capacity and metadata refusals and the 18 MB hash
+`1b62eec7fd2f07c5`. No visual non-regression claim is made.
+
+Run [53046884155](https://github.com/olivier-lestang/lestang-outils/actions/runs/53046884155)
+isolated the encrypted-open failure without logging a password, key or crypt
+entry: the parsed `/U`, `/O` and `/ID` lengths were 32, 32 and 16 bytes, the
+password length was 7 and the core returned 0, but both password verdicts were
+false. The persistent Windows adapter had kept `pad[i]` after copying a short
+password instead of starting the padding at `pad[i - length]`. It now hands the
+shared check a complete revision-encoded buffer, wipes that buffer on every
+exit and leaves the one-shot Apple fragment unchanged. The native open
+self-test pins a short R2 password, a full 32-byte password and the R6
+127-byte bound. The production probe also requires `keyLocked` to be a boolean
+on the open, docinfo and signed-encrypted crypt maps, so a valid password report
+cannot hide a missing memory-lock answer. The value is the best-effort result of
+VirtualLock or mlock: true means the OS locked the key pages, false means it
+refused, and neither answer invalidates an otherwise valid crypt session.
+
+Persistent encrypted signature reads refuse an encrypted file that contains an
+object stream, even when the raw walk discovers no signature. The current C++
+route cannot decrypt the stream container and resolve the identity of every
+contained object before it claims an empty list. This broader fail-closed
+limitation also avoids a signature verified with a guessed object key. It is
+not full legacy parity for that shape.
 
 The shared transport removes the raw sidecar, its file read and the intermediate
 Dart byte buffer. It is not zero-copy end to end:
@@ -93,12 +149,15 @@ work. Uniforming the routes by adding more Dart is explicitly rejected.
    Windows sandbox remain thin adapters around this portable core.
 9. The OS adapters remain thin transport and sandbox boundaries. Every raw
    request requires a crop and an integer rotation; night inversion and
-   whole-page raw requests are refused explicitly. Windows raw production uses
-   the dedicated native worker and a shared tile, not a Dart-worker sidecar.
-   Existing routes that still use a sidecar validate its descriptor and exact
-   size before consuming it. No raw failure falls back to pdfrx, Lanczos,
-   resampling or a silent scale reduction. An invalid or uncertain open or
-   close answer kills the dedicated worker so no document or duplicated handle
+   whole-page raw requests are refused explicitly. Windows production opens,
+   JPEG renders, raw renders and structure reads use the dedicated native
+   worker. Raw tiles use a shared section, not a Dart-worker sidecar. JPEG is
+   the only sidecar payload on that route and its exact byte count is checked.
+   Existing routes on other platforms that still use a sidecar validate its
+   descriptor and exact size before consuming it. No raw failure falls back to
+   pdfrx, Lanczos, resampling or a silent scale reduction. An invalid or
+   uncertain open or close answer kills the dedicated worker so no document or
+   duplicated handle
    can remain in a persistent child.
 
 ## Consequences
@@ -116,13 +175,13 @@ golden assertions in the smoke itself.
 
 The macOS raw-crop production route uses the portable core and writes the
 same packed BGRA sidecar as before. Whole-page BMP output remains only for
-the established JPEG, vignette and OCR routes. Windows raw crops use the
-dedicated C++ worker and shared tiles. Linux raw crops retain their explicit
-C ABI sidecar route until a separate migration. Other JPEG, text and reading
-routes remain on their existing renderers. Runner builds alone prove
-compilation and symbol export, not visual equality. The CI jobs publish their
-real PDFium hash logs on their `ci-log` branches, and the common golden is
-enforced by the smoke.
+the established JPEG, vignette and OCR routes on that platform. Windows JPEG,
+raw crops and structure reads use the dedicated C++ worker, with shared tiles
+for raw pixels. Linux raw crops retain their explicit C ABI sidecar route until
+a separate migration, and the other Linux routes remain unchanged. Runner
+builds alone prove compilation and symbol export, not visual equality. The CI
+jobs publish their real PDFium hash logs on their `ci-log` branches, and the
+common golden is enforced by the smoke.
 
 The confined native Windows probe requires alive, inJob, AppContainer, a
 private desktop, known integrity 4096 and a 2048 MiB Job limit. It owns every
@@ -136,12 +195,18 @@ releases the parent lease. The native worker takes that handle before any
 early refusal, while Dart refuses an invalid page before allocating a section.
 The production probe requires `ok`, `confined`, `sidecarFree`,
 `leasesReleased`, `wholePageRawRefused`, `invalidPageRefused`, `close`,
-`dispose` and seven cases with exact dimensions, strides and byte counts. Run
-`53007485572` satisfied the earlier six-case requirements. Run `53015086473`
+`dispose` and seven cases with exact dimensions, strides and byte counts. Lot
+646 additionally requires open, JPEG, text, search, outline, links, docinfo and
+signatures on a plain signed fixture; a wrong-password refusal and successful
+text/docinfo reads on an encrypted fixture; a verified signed-encrypted
+fixture; and a repaired-page raw render. CI restores the binary fixtures from
+reviewable Base64 sidecars and checks every SHA-256 before starting the probe.
+Run `53007485572` satisfied the earlier six-case requirements. Run `53015086473`
 then satisfied the seven-case requirements with native-only pixel hashing and
-the additional large-tile case. No equivalent Linux headless probe is claimed.
-Production pixel comparisons and visual A/B captures remain required before
-any claim of visual non-regression.
+the additional large-tile case. Those older runs do not prove the lot 646
+commands. No equivalent Linux headless probe is claimed. Production pixel
+comparisons and visual A/B captures remain required before any claim of visual
+non-regression.
 
 ## Windows dedicated-worker evidence
 
@@ -212,3 +277,38 @@ report of run `53007485572` proved all six hashes, both raw refusals,
 confinement, sidecar absence, lease release and ordered disposal at probe
 scope. It did not separately prove this import-table fallback or visual
 equality.
+
+## Lot 647 reusable native tile pool
+
+Lot 647 keeps the confined C++ worker and its Windows sandbox unchanged. A
+small Dart factory starts the machine-profile number of workers, keeps opens
+and reads on the front worker, and routes JPEG and raw tiles to the least
+pending worker. A dead worker disposes the native pool as one generation so
+the existing supervised respawn policy cannot mix old and new processes.
+
+The Windows runner owns a bounded set of lazily allocated shared-tile slots.
+A free slot is reused by best fit, its allocation can grow inside the tile
+cache byte budget, and every reservation increments its generation. A busy
+pool yields asynchronously in Dart instead of blocking the UI or lowering the
+requested scale. Releasing a tile returns its slot only after a definitive
+worker response or after the worker has exited. Pool disposal prevents new
+leases while outstanding views remain owned by their existing leases.
+
+The production probe keeps its 15 command entries and adds separate evidence
+for slot reuse with a higher generation, two concurrent workers using distinct
+slots, confinement and disposal of every worker, sidecar absence and lease
+release. CI requires that evidence in addition to the lot 646 production
+report. Linux and macOS routes are unchanged. No zero-copy end-to-end or visual
+non-regression claim is made without production pixel comparisons and A/B
+captures.
+
+Final lot 647 validation is run
+[53064911058](https://github.com/olivier-lestang/lestang-outils/actions/runs/53064911058)
+on `459dc501`, which passed all 16 jobs. Its
+[published Windows evidence](https://github.com/olivier-lestang/lestang-outils/commit/fc0a860193d37e20d85a8116b07db80d86ba7036)
+reports `ok: true` and `poolOk: true` for all 15 production commands and seven exact raw cases,
+with three confined workers, slot reuse at higher generations, concurrent workers on distinct slots,
+all leases released, and every worker disposed. The wrong-password refusal is `password`, and the
+signed-encrypted signature is valid and trusted with leaf
+`1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad`.
+`keyLocked` remains a boolean best-effort OS result. No visual non-regression claim is made.
