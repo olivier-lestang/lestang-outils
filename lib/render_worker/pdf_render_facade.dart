@@ -33,9 +33,8 @@ class PdfRenderClient {
 
   final List<_PdfWorkerShard> _shards;
 
-  // Lot 646: Windows has one dedicated persistent C++ worker for open, JPEG,
-  // raw tiles and every read. It is supervised independently because each raw
-  // call owns a section lease. Lot 647 will add reusable slots and workers.
+  // Lot 646: Windows has dedicated persistent C++ workers for open, JPEG,
+  // raw tiles and every read. Lot 647 reuses bounded native slots across them.
   _PdfNativeRawClient? _nativeRaw;
   bool _nativeRawRegistered = false;
   bool _nativeRawDead = false;

@@ -122,8 +122,6 @@ Future<int> runPdfNativeRawProductionProbe() async {
     }
     final owned = native;
     client = owned;
-    final pid = owned.process.pid;
-    if (pid == null) throw StateError('the production worker has no pid');
 
     final plain = await owned.open(readDocument);
     commands['open'] = plain != null &&

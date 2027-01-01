@@ -147,7 +147,7 @@ class _SharedTileApi {
   final _PoolAcquireDart poolAcquire;
   final _SlotIdDart slotId;
 }
-/// One owned section lease. dispose is idempotent and invalidates every view
+/// One pooled or standalone section lease. dispose is idempotent and invalidates every view
 /// previously returned by [pixelsFor], so consumers must finish first.
 class PdfSharedTileSection {
   PdfSharedTileSection._(this._api, this._native, this.capacity)
@@ -275,7 +275,6 @@ class PdfSharedTileSection {
     return text.isEmpty ? fallback : text;
   }
 }
-
 
 /// A bounded set of reusable native tile slots. Acquire never blocks the UI
 /// isolate: a busy pool yields and polls asynchronously until a lease is
