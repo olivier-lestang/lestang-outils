@@ -290,14 +290,14 @@ LestangPdfSharedTile* LestangPdfSharedTileCreate(
       1, pixel_capacity + tile::kHeaderBytes, error, error_capacity);
   if (pool == nullptr) return nullptr;
   int status = 0;
-  LestangPdfSharedTile* tile = LestangPdfSharedTilePoolAcquire(
+  LestangPdfSharedTile* leased = LestangPdfSharedTilePoolAcquire(
       pool, pixel_capacity, &status, error, error_capacity);
-  if (tile == nullptr) {
+  if (leased == nullptr) {
     LestangPdfSharedTilePoolDispose(pool);
     return nullptr;
   }
-  tile->owned_pool = pool;
-  return tile;
+  leased->owned_pool = pool;
+  return leased;
 }
 
 void LestangPdfSharedTileDispose(LestangPdfSharedTile* tile) {
