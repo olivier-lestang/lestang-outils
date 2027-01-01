@@ -94,6 +94,17 @@ typedef _ReadReadyDart = int Function(Pointer<Void>, int, int,
 typedef _ReleaseNative = Void Function(Pointer<Void>);
 typedef _ReleaseDart = void Function(Pointer<Void>);
 
+typedef _PoolCreateNative = Pointer<Void> Function(Uint32, Uint64,
+    Pointer<Char>, Int32);
+typedef _PoolCreateDart = Pointer<Void> Function(
+    int, int, Pointer<Char>, int);
+typedef _PoolAcquireNative = Pointer<Void> Function(Pointer<Void>, Uint64,
+    Pointer<Int32>, Pointer<Char>, Int32);
+typedef _PoolAcquireDart = Pointer<Void> Function(int, int,
+    Pointer<Int32>, Pointer<Char>, int);
+typedef _SlotIdNative = Uint32 Function(Pointer<Void>);
+typedef _SlotIdDart = int Function(Pointer<Void>);
+
 class _SharedTileApi {
   _SharedTileApi(DynamicLibrary library)
       : create = library.lookupFunction<_CreateNative, _CreateDart>(
@@ -111,7 +122,17 @@ class _SharedTileApi {
         readReady = library.lookupFunction<_ReadReadyNative, _ReadReadyDart>(
             'LestangPdfSharedTileReadReady'),
         release = library.lookupFunction<_ReleaseNative, _ReleaseDart>(
-            'LestangPdfSharedTileRelease');
+            'LestangPdfSharedTileRelease'),
+        poolCreate = library.lookupFunction<_PoolCreateNative, _PoolCreateDart>(
+            'LestangPdfSharedTilePoolCreate'),
+        poolDispose =
+            library.lookupFunction<_DisposeNative, _DisposeDart>(
+                'LestangPdfSharedTilePoolDispose'),
+        poolAcquire =
+            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+                'LestangPdfSharedTilePoolAcquire'),
+        slotId = library.lookupFunction<_SlotIdNative, _SlotIdDart>(
+            'LestangPdfSharedTileSlotId');
 
   final _CreateDart create;
   final _DisposeDart dispose;
@@ -121,8 +142,11 @@ class _SharedTileApi {
   final _ReserveDart reserve;
   final _ReadReadyDart readReady;
   final _ReleaseDart release;
+  final _PoolCreateDart poolCreate;
+  final _DisposeDart poolDispose;
+  final _PoolAcquireDart poolAcquire;
+  final _SlotIdDart slotId;
 }
-
 /// One owned section lease. dispose is idempotent and invalidates every view
 /// previously returned by [pixelsFor], so consumers must finish first.
 class PdfSharedTileSection {
@@ -147,6 +171,9 @@ class PdfSharedTileSection {
   int _generation = 0;
   int _request = 0;
   bool _disposed = false;
+
+  int get generation => _generation;
+  int get slotId => _api.slotId(_native);
 
   static PdfSharedTileSection create(int pixelCapacity) {
     final error = calloc<Char>(2048);
@@ -246,5 +273,76 @@ class PdfSharedTileSection {
   static String _message(Pointer<Char> error, String fallback) {
     final text = error.cast<Utf8>().toDartString();
     return text.isEmpty ? fallback : text;
+  }
+}
+
+
+/// A bounded set of reusable native tile slots. Acquire never blocks the UI
+/// isolate: a busy pool yields and polls asynchronously until a lease is
+/// released. Disposal prevents new leases but outstanding views stay valid
+/// until their own section lease is disposed.
+class PdfSharedTilePool {
+  PdfSharedTilePool._(this._api, this._native, this.maxSlots, this.byteBudget);
+
+  final _SharedTileApi _api;
+  final Pointer<Void> _native;
+  final int maxSlots;
+  final int byteBudget;
+  bool _disposed = false;
+
+  static PdfSharedTilePool create(
+      {required int maxSlots, required int byteBudget}) {
+    if (maxSlots <= 0 || byteBudget <= pdfSharedTileHeaderBytes) {
+      throw ArgumentError.value(byteBudget, 'byteBudget');
+    }
+    final api = PdfSharedTileSection._sharedApi;
+    final error = calloc<Char>(2048);
+    try {
+      final native = api.poolCreate(maxSlots, byteBudget, error, 2048);
+      if (native == nullptr) {
+        throw StateError(
+            PdfSharedTileSection._message(error, 'the tile pool was refused'));
+      }
+      return PdfSharedTilePool._(api, native, maxSlots, byteBudget);
+    } finally {
+      calloc.free(error);
+    }
+  }
+
+  Future<PdfSharedTileSection> acquire(int pixelCapacity) async {
+    if (_disposed) throw StateError('the shared tile pool is disposed');
+    final status = calloc<Int32>();
+    final error = calloc<Char>(2048);
+    try {
+      while (true) {
+        if (_disposed) throw StateError('the shared tile pool is disposed');
+        status.value = 0;
+        final native = _api.poolAcquire(
+            _native, pixelCapacity, status, error, 2048);
+        if (native != nullptr) {
+          return PdfSharedTileSection._(_api, native, pixelCapacity);
+        }
+        if (status.value != 1) {
+          throw StateError(PdfSharedTileSection._message(
+              error, 'the shared tile pool refused the capacity'));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    } finally {
+      calloc.free(status);
+      calloc.free(error);
+    }
+  }
+
+  Map<String, dynamic> probeSnapshot() => <String, dynamic>{
+        'maxSlots': maxSlots,
+        'byteBudget': byteBudget,
+        'disposed': _disposed,
+      };
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _api.poolDispose(_native);
   }
 }
