@@ -277,3 +277,27 @@ report of run `53007485572` proved all six hashes, both raw refusals,
 confinement, sidecar absence, lease release and ordered disposal at probe
 scope. It did not separately prove this import-table fallback or visual
 equality.
+
+## Lot 647 reusable native tile pool
+
+Lot 647 keeps the confined C++ worker and its Windows sandbox unchanged. A
+small Dart factory starts the machine-profile number of workers, keeps opens
+and reads on the front worker, and routes JPEG and raw tiles to the least
+pending worker. A dead worker disposes the native pool as one generation so
+the existing supervised respawn policy cannot mix old and new processes.
+
+The Windows runner owns a bounded set of lazily allocated shared-tile slots.
+A free slot is reused by best fit, its allocation can grow inside the tile
+cache byte budget, and every reservation increments its generation. A busy
+pool yields asynchronously in Dart instead of blocking the UI or lowering the
+requested scale. Releasing a tile returns its slot only after a definitive
+worker response or after the worker has exited. Pool disposal prevents new
+leases while outstanding views remain owned by their existing leases.
+
+The production probe keeps its 15 command entries and adds separate evidence
+for slot reuse with a higher generation, two concurrent workers using distinct
+slots, confinement and disposal of every worker, sidecar absence and lease
+release. CI requires that evidence in addition to the lot 646 production
+report. Linux and macOS routes are unchanged. No zero-copy end-to-end or visual
+non-regression claim is made without production pixel comparisons and A/B
+captures.
