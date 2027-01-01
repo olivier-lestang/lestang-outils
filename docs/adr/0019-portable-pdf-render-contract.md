@@ -277,3 +277,38 @@ report of run `53007485572` proved all six hashes, both raw refusals,
 confinement, sidecar absence, lease release and ordered disposal at probe
 scope. It did not separately prove this import-table fallback or visual
 equality.
+
+## Lot 647 reusable native tile pool
+
+Lot 647 keeps the confined C++ worker and its Windows sandbox unchanged. A
+small Dart factory starts the machine-profile number of workers, keeps opens
+and reads on the front worker, and routes JPEG and raw tiles to the least
+pending worker. A dead worker disposes the native pool as one generation so
+the existing supervised respawn policy cannot mix old and new processes.
+
+The Windows runner owns a bounded set of lazily allocated shared-tile slots.
+A free slot is reused by best fit, its allocation can grow inside the tile
+cache byte budget, and every reservation increments its generation. A busy
+pool yields asynchronously in Dart instead of blocking the UI or lowering the
+requested scale. Releasing a tile returns its slot only after a definitive
+worker response or after the worker has exited. Pool disposal prevents new
+leases while outstanding views remain owned by their existing leases.
+
+The production probe keeps its 15 command entries and adds separate evidence
+for slot reuse with a higher generation, two concurrent workers using distinct
+slots, confinement and disposal of every worker, sidecar absence and lease
+release. CI requires that evidence in addition to the lot 646 production
+report. Linux and macOS routes are unchanged. No zero-copy end-to-end or visual
+non-regression claim is made without production pixel comparisons and A/B
+captures.
+
+Final lot 647 validation is run
+[53064911058](https://github.com/olivier-lestang/lestang-outils/actions/runs/53064911058)
+on `459dc501`, which passed all 16 jobs. Its
+[published Windows evidence](https://github.com/olivier-lestang/lestang-outils/commit/fc0a860193d37e20d85a8116b07db80d86ba7036)
+reports `ok: true` and `poolOk: true` for all 15 production commands and seven exact raw cases,
+with three confined workers, slot reuse at higher generations, concurrent workers on distinct slots,
+all leases released, and every worker disposed. The wrong-password refusal is `password`, and the
+signed-encrypted signature is valid and trusted with leaf
+`1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad`.
+`keyLocked` remains a boolean best-effort OS result. No visual non-regression claim is made.

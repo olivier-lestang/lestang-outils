@@ -79,7 +79,10 @@ Future<int> runPdfNativeRawProductionProbe() async {
   Map<String, dynamic>? snapshot;
   Map<String, dynamic>? confinement;
   Map<String, dynamic>? disposal;
-  int? workerPid;
+  Map<String, dynamic>? poolEvidence;
+  final workerConfinement = <Map<String, dynamic>>[];
+  final workerDisposal = <Map<String, dynamic>>[];
+  var poolOk = false;
   var ok = true;
   var confined = false;
   var sidecarFree = false;
@@ -119,9 +122,6 @@ Future<int> runPdfNativeRawProductionProbe() async {
     }
     final owned = native;
     client = owned;
-    final pid = owned.process.pid;
-    if (pid == null) throw StateError('the production worker has no pid');
-    workerPid = pid;
 
     final plain = await owned.open(readDocument);
     commands['open'] = plain != null &&
@@ -281,6 +281,61 @@ Future<int> runPdfNativeRawProductionProbe() async {
       }
     }
 
+    final sequentialEvents = owned.leaseEvents;
+    final generations = <int, int>{};
+    var slotReuse = false;
+    var generationIncrease = false;
+    for (final event in sequentialEvents) {
+      final slot = event['slot'];
+      final generation = event['generation'];
+      if (slot is! int || generation is! int) continue;
+      final previous = generations[slot];
+      if (previous != null && generation > previous) {
+        slotReuse = true;
+        generationIncrease = true;
+      }
+      generations[slot] = generation;
+    }
+
+    final eventStart = owned.leaseEvents.length;
+    final concurrent = await Future.wait<PdfRawTile?>(<Future<PdfRawTile?>>[
+      owned.renderRaw(rawDocument, 1, 1.0,
+          rotation: 0, crop: <double>[0, 0, 200, 100], annotations: true),
+      owned.renderRaw(rawDocument, 1, 1.0,
+          rotation: 0, crop: <double>[0, 0, 200, 100], annotations: true),
+    ]);
+    final concurrentTiles = concurrent.whereType<PdfRawTile>().toList();
+    final concurrentEvents = owned.leaseEvents.skip(eventStart).toList();
+    final concurrentPids = <int>{};
+    final concurrentSlots = <int>{};
+    for (final event in concurrentEvents) {
+      final eventPid = event['pid'];
+      final eventSlot = event['slot'];
+      if (eventPid is int) concurrentPids.add(eventPid);
+      if (eventSlot is int) concurrentSlots.add(eventSlot);
+    }
+    final concurrentWorkers = concurrentTiles.length == 2 &&
+        concurrentPids.length == 2;
+    final distinctConcurrentSlots = concurrentTiles.length == 2 &&
+        concurrentSlots.length == 2;
+    for (final tile in concurrentTiles) {
+      tile.dispose();
+    }
+    poolOk = owned.workerCount >= 2 &&
+        slotReuse &&
+        generationIncrease &&
+        concurrentWorkers &&
+        distinctConcurrentSlots;
+    poolEvidence = <String, dynamic>{
+      'workerCount': owned.workerCount,
+      'slotReuse': slotReuse,
+      'generationIncrease': generationIncrease,
+      'concurrentWorkers': concurrentWorkers,
+      'concurrentSlots': distinctConcurrentSlots,
+      'leaseEvents': owned.leaseEvents,
+    };
+    if (!poolOk) ok = false;
+
     // 4000 x 2000 exceeds the five-million-pixel budget while staying below
     // the side and transport ceilings. The exact scale must be refused.
     final oversized = await owned.renderRaw(rawDocument, 1, 20.0,
@@ -302,16 +357,40 @@ Future<int> runPdfNativeRawProductionProbe() async {
     if (!wholePageRawRefused) ok = false;
     closeResults['raw'] = await owned.closeDoc(rawDocument);
 
-    final status = await checkSpawnedConfined(pid);
-    confinement = status;
-    confined = _pdfNativeRawConfined(status);
+    final currentSnapshot = owned.probeSnapshot();
+    snapshot = currentSnapshot;
+    final workers = currentSnapshot['workers'];
+    final workerCount = currentSnapshot['workerCount'];
+    confined = workerCount is int &&
+        workerCount >= 2 &&
+        workers is List &&
+        workers.length == workerCount;
+    final statuses = <Map<String, dynamic>>[];
+    if (workers is List) {
+      for (final entry in workers) {
+        if (entry is! Map) {
+          confined = false;
+          continue;
+        }
+        final workerPid = entry['pid'];
+        final status = workerPid is int
+            ? await checkSpawnedConfined(workerPid)
+            : null;
+        if (status != null) statuses.add(status);
+        if (!_pdfNativeRawConfined(status)) confined = false;
+      }
+    }
+    confinement = statuses.isEmpty ? null : statuses.first;
+    workerConfinement.addAll(statuses);
     if (!confined) ok = false;
     closed = closeResults.length == 5 &&
         closeResults.values.every((result) => result);
-    final currentSnapshot = owned.probeSnapshot();
-    snapshot = currentSnapshot;
-    final outFiles = currentSnapshot['outFiles'];
-    sidecarFree = outFiles is List && outFiles.isEmpty;
+    sidecarFree = workers is List &&
+        workers.every((dynamic entry) {
+      if (entry is! Map) return false;
+      final outFiles = entry['outFiles'];
+      return outFiles is List && outFiles.isEmpty;
+    });
     leasesReleased = leasesReleased && owned.activeLeaseCount == 0;
     if (!sidecarFree || !leasesReleased || !closed) ok = false;
   } catch (e) {
@@ -327,12 +406,25 @@ Future<int> runPdfNativeRawProductionProbe() async {
         failure ??= 'native dispose: $e';
       }
       try {
-        final pid = workerPid;
-        final status = pid == null ? null : await checkSpawnedConfined(pid);
-        disposal = status;
+        final workers = ownedClient.probeSnapshot()['workers'];
+        final statuses = <Map<String, dynamic>>[];
+        if (workers is List) {
+          for (final entry in workers) {
+            if (entry is! Map) continue;
+            final workerPid = entry['pid'];
+            if (workerPid is! int) continue;
+            final status = await checkSpawnedConfined(workerPid);
+            if (status != null) statuses.add(status);
+          }
+        }
+        disposal = statuses.isEmpty ? null : statuses.first;
+        workerDisposal.addAll(statuses);
         disposed = ownedClient.isDead &&
-            status != null &&
-            status['alive'] == false;
+            workers is List &&
+            workers.length == ownedClient.workerCount &&
+            statuses.length == workers.length &&
+            statuses.every((Map<String, dynamic> status) =>
+                status['alive'] == false);
       } catch (e) {
         ok = false;
         failure ??= 'native disposal status: $e';
@@ -361,6 +453,7 @@ Future<int> runPdfNativeRawProductionProbe() async {
         invalidPageRefused &&
         oversizedTileRefused &&
         closed &&
+        poolOk &&
         cases.length == _pdfProductionProbeCases.length &&
         cases.every((c) => c['ok'] == true),
     'route': 'Dart production client to confined LestangPdfWorker.exe',
@@ -376,6 +469,10 @@ Future<int> runPdfNativeRawProductionProbe() async {
     'dispose': disposed,
     'disposal': disposal,
     'snapshot': snapshot,
+    'pool': poolEvidence,
+    'poolOk': poolOk,
+    'workerConfinement': workerConfinement,
+    'workerDisposal': workerDisposal,
     'commands': commands,
     'details': details,
     'cases': cases,

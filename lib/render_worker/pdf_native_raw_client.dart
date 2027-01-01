@@ -22,8 +22,8 @@ bool _pdfNativeRawConfined(Map<String, dynamic>? status) {
       status['jobMemoryLimitMb'] == 2048;
 }
 
-class _PdfNativeRawClient {
-  _PdfNativeRawClient._(this.process, this.workDir, this.token) {
+class _PdfNativeWorker {
+  _PdfNativeWorker._(this.process, this.workDir, this.token) {
     Directory('$workDir/in').createSync(recursive: true);
     Directory('$workDir/out').createSync(recursive: true);
   }
@@ -52,6 +52,7 @@ class _PdfNativeRawClient {
 
   int get activeLeaseCount => _activeLeases;
   bool get isDead => _dead;
+  int get pendingCount => _pending.length;
 
   Map<String, dynamic> probeSnapshot() {
     List<String> outFiles = const [];
@@ -72,7 +73,7 @@ class _PdfNativeRawClient {
     };
   }
 
-  static Future<_PdfNativeRawClient> start() async {
+  static Future<_PdfNativeWorker> start() async {
     if (!Platform.isWindows) {
       throw UnsupportedError('the dedicated raw worker is Windows only');
     }
@@ -83,7 +84,7 @@ class _PdfNativeRawClient {
     }
     final workDir = await Directory(container).createTemp('lestang-render-');
     SandboxedProcess? spawned;
-    _PdfNativeRawClient? client;
+    _PdfNativeWorker? client;
     try {
       markSandboxAlive(workDir.path);
       final hardened = await hardenSandboxDir(workDir.path);
@@ -120,7 +121,7 @@ class _PdfNativeRawClient {
         }
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
-      final created = _PdfNativeRawClient._(proc, workDir.path, token);
+      final created = _PdfNativeWorker._(proc, workDir.path, token);
       client = created;
       created._startWatch();
       created._watchdog = Timer.periodic(
@@ -495,7 +496,9 @@ class _PdfNativeRawClient {
       required List<double>? crop,
       bool annotations = true,
       String? password,
-      int pri = 0}) async {
+      int pri = 0,
+      PdfSharedTilePool? pool,
+      void Function(PdfSharedTileSection section)? onLease}) async {
     final capacity = nativeSharedCapacityFor(crop, scale);
     if (_dead || capacity == null || crop == null || page < 1) return null;
     if (await open(path, password: password) == null) return null;
@@ -519,7 +522,9 @@ class _PdfNativeRawClient {
     }
 
     try {
-      final owned = PdfSharedTileSection.create(capacity);
+      final owned = pool == null
+          ? PdfSharedTileSection.create(capacity)
+          : await pool.acquire(capacity);
       section = owned;
       _activeLeases++;
       final duplicated = await duplicateSpawnedHandle(pid, owned.handle);
@@ -538,9 +543,14 @@ class _PdfNativeRawClient {
               pri: pri),
           sharedForId: (id) {
         owned.reserve(id);
+        onLease?.call(owned);
         return owned.requestFields(childHandle);
       });
       responseReceived = true;
+      if (_dead) {
+        await _die();
+        return null;
+      }
       if (response['ok'] != true || response['bin'] != 'shared') {
         renderDebugLog('native raw refused: ${response['error']}');
         return null;
@@ -577,10 +587,10 @@ class _PdfNativeRawClient {
       return PdfRawTile(pixels, width, height, onDispose: release);
     } catch (e) {
       renderDebugLog('native raw transport failed: $e');
-      if (childHandle != 0 && !responseReceived && !_dead) {
-        // The request may still run in the child. Kill and respawn it so an
-        // uncertain duplicated handle can never leak in a persistent process.
-        onDied?.call();
+      if (childHandle != 0 && !responseReceived) {
+        // The request may still run in the child. Kill and wait for its confirmed
+        // exit before this slot can be acquired again.
+        if (!_dead) onDied?.call();
         await _die();
       }
       return null;
@@ -659,8 +669,11 @@ class _PdfNativeRawClient {
     }
   }
 
-  Future<void> _die() async {
-    if (_dead) return;
+  Future<void>? _deathFlight;
+
+  Future<void> _die() => _deathFlight ??= _dieInner();
+
+  Future<void> _dieInner() async {
     _dead = true;
     _timer?.cancel();
     _watchdog?.cancel();
@@ -694,4 +707,225 @@ class _PdfNativeRawClient {
   }
 
   Future<void> dispose() => _die();
+}
+
+// Lot 647: a small factory over the confined workers above. The worker class
+// keeps its process, sandbox and protocol code unchanged. This facade only
+// routes tiles to the least pending worker and keeps the front worker for
+// opens and reads. A dead worker disposes the whole native pool; the existing
+// facade respawn policy then starts a clean generation of workers.
+class _PdfNativeRawClient {
+  _PdfNativeRawClient._(this._workers, this._pool);
+
+  final List<_PdfNativeWorker> _workers;
+  final PdfSharedTilePool _pool;
+  final Map<_PdfNativeWorker, int> _routing = <_PdfNativeWorker, int>{};
+  final Map<String, String> _passwords = <String, String>{};
+  final List<Map<String, dynamic>> _leaseEvents =
+      <Map<String, dynamic>>[];
+  bool _dead = false;
+  Future<void>? _deathFlight;
+
+  void Function(String message)? onViolation;
+  void Function()? onDied;
+
+  _PdfNativeWorker get _front => _workers.first;
+  SandboxedProcess get process => _front.process;
+  String get workDir => _front.workDir;
+  int get workerCount => _workers.length;
+  List<String> get workDirs => <String>[
+        for (final worker in _workers) worker.workDir
+      ];
+  int get activeLeaseCount => _workers.fold<int>(
+      0, (int sum, _PdfNativeWorker worker) => sum + worker.activeLeaseCount);
+  bool get isDead => _dead || _workers.any((_PdfNativeWorker w) => w.isDead);
+  List<Map<String, dynamic>> get leaseEvents =>
+      List<Map<String, dynamic>>.unmodifiable(_leaseEvents);
+
+  static Future<_PdfNativeRawClient> start(
+      {int workerCount = 2,
+      int tileBudgetBytes = 64 * 1024 * 1024}) async {
+    if (!Platform.isWindows) {
+      throw UnsupportedError('the dedicated raw worker is Windows only');
+    }
+    final count = workerCount < 1 ? 1 : workerCount > 3 ? 3 : workerCount;
+    final workers = <_PdfNativeWorker>[];
+    PdfSharedTilePool? pool;
+    try {
+      for (var i = 0; i < count; i++) {
+        workers.add(await _PdfNativeWorker.start());
+      }
+      pool = PdfSharedTilePool.create(
+          maxSlots: count * 2, byteBudget: tileBudgetBytes);
+      final client = _PdfNativeRawClient._(workers, pool);
+      client._wire();
+      return client;
+    } catch (_) {
+      for (final worker in workers) {
+        try {
+          await worker.dispose();
+        } catch (_) {}
+      }
+      pool?.dispose();
+      rethrow;
+    }
+  }
+
+  void _wire() {
+    for (final worker in _workers) {
+      worker.onDied = () => _workerDied();
+      worker.onViolation = (String message) => _workerViolated(message);
+    }
+  }
+
+  void _workerDied() {
+    if (_dead) return;
+    _dead = true;
+    unawaited(_deathFlight ??= _disposeInner());
+    onDied?.call();
+  }
+
+  void _workerViolated(String message) {
+    if (_dead) return;
+    _dead = true;
+    unawaited(_deathFlight ??= _disposeInner());
+    onViolation?.call(message);
+  }
+
+  void _recordLease(_PdfNativeWorker worker,
+      PdfSharedTileSection section) {
+    _leaseEvents.add(<String, dynamic>{
+      'pid': worker.process.pid,
+      'slot': section.slotId,
+      'generation': section.generation,
+    });
+    if (_leaseEvents.length > 64) _leaseEvents.removeAt(0);
+  }
+
+  Future<T?> _route<T>(
+      Future<T?> Function(_PdfNativeWorker worker) call) async {
+    if (isDead) return null;
+    final candidates = _workers.where((_PdfNativeWorker w) => !w.isDead).toList()
+      ..sort((_PdfNativeWorker a, _PdfNativeWorker b) {
+        final pa = a.pendingCount + (_routing[a] ?? 0);
+        final pb = b.pendingCount + (_routing[b] ?? 0);
+        if (pa != pb) return pa.compareTo(pb);
+        return _workers.indexOf(a).compareTo(_workers.indexOf(b));
+      });
+    for (final worker in candidates) {
+      if (_dead) return null;
+      _routing[worker] = (_routing[worker] ?? 0) + 1;
+      try {
+        final result = await call(worker);
+        if (result != null) return result;
+      } catch (e) {
+        renderDebugLog('native raw route failed: $e');
+      } finally {
+        final count = _routing[worker] ?? 1;
+        if (count <= 1) {
+          _routing.remove(worker);
+        } else {
+          _routing[worker] = count - 1;
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<WorkerDoc?> open(String path,
+      {String? password, void Function(String reason)? onRefused}) async {
+    if (isDead || path.isEmpty) {
+      onRefused?.call(isDead ? 'dead' : 'broken');
+      return null;
+    }
+    if (password != null && password.isNotEmpty) {
+      _passwords[path] = password;
+    }
+    return _front.open(path,
+        password: password ?? _passwords[path], onRefused: onRefused);
+  }
+
+  Future<Uint8List?> renderJpeg(String path, int page, double scale,
+      {int rotation = 0,
+      bool invert = false,
+      List<double>? crop,
+      bool annotations = true,
+      String? password,
+      int pri = 0}) {
+    return _route<Uint8List>((_PdfNativeWorker worker) =>
+        worker.renderJpeg(path, page, scale,
+            rotation: rotation,
+            invert: invert,
+            crop: crop,
+            annotations: annotations,
+            password: password ?? _passwords[path],
+            pri: pri));
+  }
+
+  Future<PdfRawTile?> renderRaw(String path, int page, double scale,
+      {int rotation = 0,
+      required List<double>? crop,
+      bool annotations = true,
+      String? password,
+      int pri = 0}) {
+    return _route<PdfRawTile>((_PdfNativeWorker worker) =>
+        worker.renderRaw(path, page, scale,
+            rotation: rotation,
+            crop: crop,
+            annotations: annotations,
+            password: password ?? _passwords[path],
+            pri: pri,
+            pool: _pool,
+            onLease: (PdfSharedTileSection section) =>
+                _recordLease(worker, section)));
+  }
+
+  Future<List<SearchHit>> search(String path, String query) =>
+      _front.search(path, query);
+  Future<PageTextRaw?> text(String path, int page) => _front.text(path, page);
+  Future<List<PdfSignatureInfo>> signatures(String path,
+          {List<String> trusted = const []}) =>
+      _front.signatures(path, trusted: trusted);
+  Future<List<OutlineNode>> outline(String path) => _front.outline(path);
+  Future<List<PageLink>> links(String path) => _front.links(path);
+  Future<Map<String, dynamic>?> docInfoRaw(String path) =>
+      _front.docInfoRaw(path);
+
+  Future<bool> closeDoc(String path) async {
+    _passwords.remove(path);
+    final results = await Future.wait<bool>(
+        <Future<bool>>[for (final worker in _workers) worker.closeDoc(path)]);
+    return results.every((bool result) => result);
+  }
+
+  void setIdleSleep(bool value) {
+    if (_dead) return;
+    for (final worker in _workers) {
+      worker.setIdleSleep(value);
+    }
+  }
+
+  Map<String, dynamic> probeSnapshot() {
+    final front = _front.probeSnapshot();
+    return <String, dynamic>{
+      ...front,
+      'dead': isDead,
+      'activeLeases': activeLeaseCount,
+      'workerCount': workerCount,
+      'workers': <Map<String, dynamic>>[
+        for (final worker in _workers) worker.probeSnapshot()
+      ],
+      'leaseEvents': leaseEvents,
+      'pool': _pool.probeSnapshot(),
+    };
+  }
+
+  Future<void> _disposeInner() async {
+    _dead = true;
+    await Future.wait<void>(
+        <Future<void>>[for (final worker in _workers) worker.dispose()]);
+    _pool.dispose();
+  }
+
+  Future<void> dispose() => _deathFlight ??= _disposeInner();
 }

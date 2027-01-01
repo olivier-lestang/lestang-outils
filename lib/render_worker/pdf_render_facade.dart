@@ -33,15 +33,16 @@ class PdfRenderClient {
 
   final List<_PdfWorkerShard> _shards;
 
-  // Lot 646: Windows has one dedicated persistent C++ worker for open, JPEG,
-  // raw tiles and every read. It is supervised independently because each raw
-  // call owns a section lease. Lot 647 will add reusable slots and workers.
+  // Lot 646: Windows has dedicated persistent C++ workers for open, JPEG,
+  // raw tiles and every read. Lot 647 reuses bounded native slots across them.
   _PdfNativeRawClient? _nativeRaw;
   bool _nativeRawRegistered = false;
   bool _nativeRawDead = false;
   bool _nativeRawStarting = false;
   bool _nativeRawGaveUp = false;
   RespawnPolicy? _nativeRawPolicy;
+  int _nativeWorkerCount = 2;
+  int _nativeTileBudgetBytes = 64 * 1024 * 1024;
 
   /// The shard of the page on stage and of the reads: index 0,
   /// the first spawned and the only one the spawn fails closed on.
@@ -84,7 +85,9 @@ class PdfRenderClient {
      order with the lanes of a small pool, a queue of zero lanes would
      answer no ask at all. */
   late final _TileQueue _tileQueue =
-      _TileQueue(_shards.isEmpty ? 2 : _shards.length);
+      _TileQueue(_shards.isEmpty
+          ? (_nativeRaw?.workerCount ?? 2)
+          : _shards.length);
 
   /* lot 231: the single flight of the tiles: the scroll asks the
      same page many times inside its debounce, the first flight
@@ -176,7 +179,7 @@ class PdfRenderClient {
     _nativeRaw = null;
     if (_nativeRawRegistered) {
       _nativeRawRegistered = false;
-      AppWorkers.processes -= 1;
+      AppWorkers.processes -= native.workerCount;
       if (AppWorkers.processes < 0) AppWorkers.processes = 0;
     }
     return true;
@@ -218,7 +221,9 @@ class PdfRenderClient {
     }
     _nativeRawStarting = true;
     try {
-      final native = await _PdfNativeRawClient.start();
+      final native = await _PdfNativeRawClient.start(
+          workerCount: _nativeWorkerCount,
+          tileBudgetBytes: _nativeTileBudgetBytes);
       if (_disposed) {
         await native.dispose();
         return false;
@@ -226,7 +231,7 @@ class PdfRenderClient {
       _nativeRaw = native;
       _nativeRawRegistered = true;
       _nativeRawDead = false;
-      AppWorkers.processes += 1;
+      AppWorkers.processes += native.workerCount;
       native.onDied = () => _nativeRawDied(native);
       native.onViolation = (message) =>
           _nativeRawViolated(native, message);
@@ -322,6 +327,8 @@ class PdfRenderClient {
       client._tiles = TileLru(budgetBytes: budgets.tileBudgetBytes);
       client._nativeSweepBase =
           await containerWorkDir() ?? Directory.systemTemp.path;
+      client._nativeWorkerCount = budgets.poolSize;
+      client._nativeTileBudgetBytes = budgets.tileBudgetBytes;
       await client._startNativeRaw(failClosed: true);
       final native = client._nativeRaw;
       if (native == null) {
@@ -329,20 +336,22 @@ class PdfRenderClient {
       }
       unawaited(sweepDeadSandboxDirs(
         basePath: client._nativeSweepBase!,
-        keep: {native.workDir},
+        keep: <String>{...native.workDirs},
         log: renderDebugLog,
       ));
       client._lastSweep = DateTime.now();
-      renderDebugLog('pool start: Windows owns zero shards, one '
-          'persistent native PDF worker');
+      renderDebugLog('pool start: Windows owns zero shards, '
+          '${native.workerCount} persistent native PDF workers');
       renderDebugLog('machine profile: tier=$tier '
           'ram=${ram ?? 'null'}MB batt=${batt?.level} '
-          'battery=$onBattery pool=1 tile=${budgets.tileBudgetBytes} '
+          'battery=$onBattery pool=${native.workerCount} '
+          'tile=${budgets.tileBudgetBytes} '
           'prefetch=${budgets.prefetch}');
       client._startMemoryWatch();
       client._startIdleWalk();
       renderStats.update(
-          poolSize: 1, tileBudgetBytes: budgets.tileBudgetBytes);
+          poolSize: native.workerCount,
+          tileBudgetBytes: budgets.tileBudgetBytes);
       return client;
     }
     final front = await _PdfWorkerShard.start();
@@ -390,7 +399,7 @@ class PdfRenderClient {
       basePath: Directory(shards.first.workDir).parent.path,
       keep: {
         for (final s in shards) s.workDir,
-        if (client._nativeRaw != null) client._nativeRaw!.workDir,
+        if (client._nativeRaw != null) ...client._nativeRaw!.workDirs,
       },
       log: renderDebugLog,
     ));
@@ -477,7 +486,7 @@ class PdfRenderClient {
       basePath: sweepBasePath,
       keep: {
         for (final s in _shards) s.workDir,
-        if (_nativeRaw != null) _nativeRaw!.workDir,
+        if (_nativeRaw != null) ..._nativeRaw!.workDirs,
       },
       log: renderDebugLog,
     ));
@@ -493,7 +502,11 @@ class PdfRenderClient {
     for (final s in _shards) {
       total += await dirSizeBytes(s.workDir);
     }
-    if (native != null) total += await dirSizeBytes(native.workDir);
+    if (native != null) {
+      for (final dir in native.workDirs) {
+        total += await dirSizeBytes(dir);
+      }
+    }
     renderStats.update(sandboxBytes: total);
     if (total <= kSandboxWarnBytes) return;
     var freed = 0;
@@ -504,10 +517,12 @@ class PdfRenderClient {
           '${s.workDir}/in', const Duration(minutes: 10));
     }
     if (native != null) {
-      freed += await pruneStaleFiles(
-          '${native.workDir}/out', const Duration(minutes: 10));
-      freed += await pruneStaleFiles(
-          '${native.workDir}/in', const Duration(minutes: 10));
+      for (final dir in native.workDirs) {
+        freed += await pruneStaleFiles(
+            '$dir/out', const Duration(minutes: 10));
+        freed += await pruneStaleFiles(
+            '$dir/in', const Duration(minutes: 10));
+      }
     }
     final after = total - freed;
     securityLog('sandbox folders ${memoryLabel(total)} -> '
