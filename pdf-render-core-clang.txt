@@ -1,0 +1,94 @@
+PDFium archive: https://github.com/bblanchon/pdfium-binaries/releases/download/chromium%2F8244/pdfium-mac-arm64.tgz
+Pinned SHA-256: 507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7
+Computed SHA-256: 507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7
+OK quarter turns normalize in both directions
+OK odd turns swap the display axes
+OK rotation zero keeps the exact crop matrix
+OK rotation one maps clockwise display coordinates
+OK rotation one maps quadrant centers clockwise
+OK rotation two maps opposite display coordinates
+OK rotation three maps counter-clockwise coordinates
+OK rotation three maps quadrant centers counter-clockwise
+OK normalization also applies to the matrix
+OK every render error has a stable name
+OK the C tile descriptor has six packed 32-bit fields
+OK the 64-bit C request layout matches the Dart ABI
+OK the C ABI reports the pinned portable version
+OK a null C context is an honest refusal
+OK file and memory opens refuse a null context explicitly
+OK a missing PDFium library never falls back silently
+OK pdf_render_core_smoke
+PDFIUM portable version: chromium/8244
+OK rotation 0 renders packed BGRA: 
+OK rotation 0 descriptor and byte count
+PIXEL rotation=0 quadrant=0 bgra=0,0,255,255 expected=0,0,255,255
+OK rotation 0 quadrant 0 and BGRA order
+PIXEL rotation=0 quadrant=1 bgra=0,255,0,255 expected=0,255,0,255
+OK rotation 0 quadrant 1 and BGRA order
+PIXEL rotation=0 quadrant=2 bgra=255,0,0,255 expected=255,0,0,255
+OK rotation 0 quadrant 2 and BGRA order
+PIXEL rotation=0 quadrant=3 bgra=0,255,255,255 expected=0,255,255,255
+OK rotation 0 quadrant 3 and BGRA order
+HASH rotation=0 width=200 height=100 fnv1a=7e351d79983043c5
+OK rotation 0 matches the cross-OS golden hash
+OK rotation 1 renders packed BGRA: 
+OK rotation 1 descriptor and byte count
+PIXEL rotation=1 quadrant=0 bgra=255,0,0,255 expected=255,0,0,255
+OK rotation 1 quadrant 0 and BGRA order
+PIXEL rotation=1 quadrant=1 bgra=0,0,255,255 expected=0,0,255,255
+OK rotation 1 quadrant 1 and BGRA order
+PIXEL rotation=1 quadrant=2 bgra=0,255,255,255 expected=0,255,255,255
+OK rotation 1 quadrant 2 and BGRA order
+PIXEL rotation=1 quadrant=3 bgra=0,255,0,255 expected=0,255,0,255
+OK rotation 1 quadrant 3 and BGRA order
+HASH rotation=1 width=100 height=200 fnv1a=06c0b7a4a3ab09c5
+OK rotation 1 matches the cross-OS golden hash
+OK rotation 2 renders packed BGRA: 
+OK rotation 2 descriptor and byte count
+PIXEL rotation=2 quadrant=0 bgra=0,255,255,255 expected=0,255,255,255
+OK rotation 2 quadrant 0 and BGRA order
+PIXEL rotation=2 quadrant=1 bgra=255,0,0,255 expected=255,0,0,255
+OK rotation 2 quadrant 1 and BGRA order
+PIXEL rotation=2 quadrant=2 bgra=0,255,0,255 expected=0,255,0,255
+OK rotation 2 quadrant 2 and BGRA order
+PIXEL rotation=2 quadrant=3 bgra=0,0,255,255 expected=0,0,255,255
+OK rotation 2 quadrant 3 and BGRA order
+HASH rotation=2 width=200 height=100 fnv1a=5f02340c7f572bc5
+OK rotation 2 matches the cross-OS golden hash
+OK rotation 3 renders packed BGRA: 
+OK rotation 3 descriptor and byte count
+PIXEL rotation=3 quadrant=0 bgra=0,255,0,255 expected=0,255,0,255
+OK rotation 3 quadrant 0 and BGRA order
+PIXEL rotation=3 quadrant=1 bgra=0,255,255,255 expected=0,255,255,255
+OK rotation 3 quadrant 1 and BGRA order
+PIXEL rotation=3 quadrant=2 bgra=0,0,255,255 expected=0,0,255,255
+OK rotation 3 quadrant 2 and BGRA order
+PIXEL rotation=3 quadrant=3 bgra=255,0,0,255 expected=255,0,0,255
+OK rotation 3 quadrant 3 and BGRA order
+HASH rotation=3 width=100 height=200 fnv1a=f5dd166d604db7c5
+OK rotation 3 matches the cross-OS golden hash
+OK fractional double scale and rotated crop render
+HASH fractional width=38 height=26 fnv1a=4ee71b2c9a1b7b6d
+OK the fractional crop matches the cross-OS golden hash
+OK zero scale is refused without reduction
+OK a subpixel crop is refused without resampling
+OK an oversized tile is refused without lowering scale
+OK an absent page is refused
+OK an output failure is refused after the exact render
+OK the exact 15x scale renders an 18 MB tile
+OK the large tile keeps its exact descriptor and every byte
+OK large tile quadrant 0 keeps its exact BGRA color
+OK large tile quadrant 1 keeps its exact BGRA color
+OK large tile quadrant 2 keeps its exact BGRA color
+OK large tile quadrant 3 keeps its exact BGRA color
+HASH large width=3000 height=1500 bytes=18000000 fnv1a=1b62eec7fd2f07c5
+OK the large tile matches the cross-OS golden hash
+OK the memory parity fixture can be read
+OK the same PDF opens from an owned memory buffer
+OK file and memory renders return the same descriptor and every BGRA byte
+HASH memory width=250 height=125 fnv1a=36c26e3e1426b76c
+OK the memory render matches the cross-OS golden hash
+OK an explicit memory document close succeeds
+OK an invalid memory document is refused without a fallback
+OK the portable memory ceiling is refused before reading the buffer
+OK pdf_render_pdfium_smoke
