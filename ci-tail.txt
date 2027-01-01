@@ -1,0 +1,363 @@
+===== analyze.txt ( tail )
+===== pub.txt ( tail )
+Resolving dependencies...
+Because no versions of printing match 6.0.0 and no versions of printing match >6.0.0 <7.0.0, printing ^6.0.0 is forbidden.
+So, because lestang_outils depends on printing ^6.0.0, version solving failed.
+Failed to update packages.
+Retrying online to refresh the Pub cache.
+Resolving dependencies...
+Downloading packages...
+  archive 4.7.1 (4.8.3 available)
+  bidi 2.0.13 (3.0.1 available)
+  cnativeapi 0.6.3 (0.6.4 available)
+  cross_file 0.3.5+5 (0.4.1 available)
+  cupertino_ui 1.1.7 (1.1.8 available)
+  file_selector_android 0.5.2+11 (0.5.2+13 available)
+  http_parser 4.1.2 (4.1.3 available)
+  image 4.13.1 (4.15.1 available)
+  jni 1.2.1 (1.3.0 available)
+  jni_flutter 1.1.0 (1.1.1 available)
+  jni_util 1.0.0 (1.0.1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  native_toolchain_c 0.19.6 (0.19.7 available)
+  nativeapi 0.6.3 (0.6.4 available)
+  nativeapi_flutter 0.6.3 (0.6.4 available)
+  path_provider_android 2.3.1 (2.3.2 available)
+  path_provider_foundation 2.6.0 (2.6.1 available)
+  path_provider_linux 2.2.2 (2.2.3 available)
+  path_provider_windows 2.3.0 (2.3.1 available)
+  pdf_widget_wrapper 1.0.4 (1.0.5 available)
+  pdfrx 3.9.0 (3.9.2 available)
+  qr 3.0.3 (4.0.1 available)
+  synchronized 3.6.1+1 (3.6.1+3 available)
+  test_api 0.7.14 (0.7.16 available)
+  url_launcher_android 6.3.35 (6.3.36 available)
+  url_launcher_windows 3.1.6 (3.1.7 available)
+  uuid 4.6.0 (4.7.0 available)
+  xml 7.2.0 (7.4.0 available)
+Got dependencies!
+28 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+===== test.txt ( les suites en echec )
+1-No Visual Studio installation found with the requested Microsoft.VisualStudio.Component.VC.Tools.x86.x64 component.
+2-
+3-00:00 +0: loading /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart
+4-lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+5-        final native = _api.poolAcquire(
+6-                                       ^
+7-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+8- - 'Pointer' is from 'dart:ffi'.
+9- - 'Void' is from 'dart:ffi'.
+10- - 'Int32' is from 'dart:ffi'.
+11- - 'Char' is from 'dart:ffi'.
+12- - 'NativeFunction' is from 'dart:ffi'.
+13- - 'Uint64' is from 'dart:ffi'.
+14-            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+15-                    ^
+16:00:00 +0 -1: loading /home/runner/work/lestang-outils/lestang-outils/test/pdf_skeleton_test.dart [E]
+17-  Failed to load "/home/runner/work/lestang-outils/lestang-outils/test/pdf_skeleton_test.dart":
+18-  Compilation failed for testPath=/home/runner/work/lestang-outils/lestang-outils/test/pdf_skeleton_test.dart: lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+19-          final native = _api.poolAcquire(
+20-                                         ^
+21-  lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+22-   - 'Pointer' is from 'dart:ffi'.
+23-   - 'Void' is from 'dart:ffi'.
+24-   - 'Int32' is from 'dart:ffi'.
+25-   - 'Char' is from 'dart:ffi'.
+26-   - 'NativeFunction' is from 'dart:ffi'.
+27-   - 'Uint64' is from 'dart:ffi'.
+28-              library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+29-                      ^
+30-  .
+31:00:00 +0 -2: loading /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart [E]
+32-  Error: The Dart compiler exited unexpectedly.
+33-  package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+34-  package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+35-  dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+36-  dart:async/future_impl.dart 990:13               Future._propagateToListeners
+37-  dart:async/future_impl.dart 874:9                Future._propagateToListeners
+38-  dart:async/future_impl.dart 732:5                Future._completeWithValue
+39-  dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+40-  dart:async/zone.dart 474:14                      Zone.runGuarded
+41-  dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+42-  dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+43-  dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+44-  dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+45-  dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+46-  
+47-00:00 +0 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor backstage the eight entries sit in the first column
+48-00:00 +1 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor backstage the recent opens from the details column
+49-00:00 +2 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor backstage the trailing button walks a stale recent out
+50-00:00 +3 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor backstage the blank PDF carries a truthful xref
+51-00:00 +4 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor close confirm the unsaved truth reads the flag and the marks
+52-00:00 +5 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor close confirm the confirm names the doc and closes on the button
+53-00:01 +6 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor close confirm the cancel keeps the tab open
+54-00:01 +7 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor draft the hash of the draft name walks the same walk every run
+55-00:01 +8 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor draft the draft name of a document stays stable and apart
+--
+112-00:01 +62 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor marks marks store: ctrl selection toggles, copies and pastes as a batch
+113-00:01 +63 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor marks marks store: the ctrl cut of N objects is one undo op
+114-00:01 +64 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor marks marks store: one drag moves the whole ctrl selection as one op
+115-00:01 +65 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor marks marks store: a plain selection drops the ctrl set
+116-00:01 +66 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor marks the save owns every seat, a save on a save never doubles
+117-00:01 +67 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor marks remapPagesOfPlan carries the marks to every occurrence
+118-00:01 +68 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor marks cloneMark copies every field, the points own a fresh list
+119-00:01 +69 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor marks the store styles a range of the words in one undo op
+120-00:01 +70 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor number field Escape cancels the typed number of the field
+121-00:01 +71 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor number field Enter applies the typed number of the field
+122-00:01 +72 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor number field the blur applies and clamps the typed number
+123-00:01 +73 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor number field the zoom field opens its preset panel and the pick walks
+124-00:01 +74 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor number field the zoom field cancels its typed number on Escape
+125-00:01 +75 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor number field the rail resizes behind its handle
+126-00:01 +76 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor number field the rail waits for the release to re-flow the panel
+127-00:02 +77 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr assets every pinned OCR file answers with its pins ( lot 337 )
+128-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+129- - 'Pointer' is from 'dart:ffi'.
+130- - 'Void' is from 'dart:ffi'.
+131- - 'Int32' is from 'dart:ffi'.
+132- - 'Char' is from 'dart:ffi'.
+133- - 'NativeFunction' is from 'dart:ffi'.
+134- - 'Uint64' is from 'dart:ffi'.
+135-            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+136-                    ^
+137-00:03 +78 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr assets every OCR dictionary parses to its pinned count ( lot 337 )
+138-00:03 +79 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr layer the bare layer answers the mouse drag
+139-00:03 +80 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr layer the drag on a word selects it through the chain
+140-00:03 +81 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr layer the blank of the page answers the marks
+141-00:03 +82 -2: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr layer a word under a mark answers the mark
+142:00:03 +82 -3: loading /home/runner/work/lestang-outils/lestang-outils/test/render_ask_test.dart [E]
+143-  Failed to load "/home/runner/work/lestang-outils/lestang-outils/test/render_ask_test.dart":
+144-  Compilation failed for testPath=/home/runner/work/lestang-outils/lestang-outils/test/render_ask_test.dart: lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+145-          final native = _api.poolAcquire(
+146-                                         ^
+147-  lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+148-   - 'Pointer' is from 'dart:ffi'.
+149-   - 'Void' is from 'dart:ffi'.
+150-   - 'Int32' is from 'dart:ffi'.
+151-   - 'Char' is from 'dart:ffi'.
+152-   - 'NativeFunction' is from 'dart:ffi'.
+153-   - 'Uint64' is from 'dart:ffi'.
+154-              library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+155-                      ^
+156-  .
+157-00:03 +83 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr layer the double tap picks its word
+158-00:03 +84 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr layer the keyboard selects everything
+159:00:03 +84 -3: loading /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart [E]
+160-  Error: The Dart compiler exited unexpectedly.
+161-  package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+162-  package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+163-  dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+164-  dart:async/future_impl.dart 990:13               Future._propagateToListeners
+165-  dart:async/future_impl.dart 874:9                Future._propagateToListeners
+166-  dart:async/future_impl.dart 732:5                Future._completeWithValue
+167-  dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+168-  dart:async/zone.dart 474:14                      Zone.runGuarded
+169-  dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+170-  dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+171-  dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+172-  dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+173-  dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+174-  
+175-00:03 +85 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr machine the meminfo parser reads the total of the machine
+176-00:03 +86 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr machine the ceiling answers the cores
+177-00:03 +87 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr machine the ceiling answers the ram
+178-00:03 +88 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr machine a machine without a probe walks the cores alone
+179-00:03 +89 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr machine the probe of the machine answers or stays honest
+180-00:03 +90 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr pool the workers spawn only under a real backlog
+181-00:03 +91 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr pool a bigger ceiling carries more workers, the queue waits
+182-00:03 +92 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr pool the calm kills the extras, the first stays warm
+183-00:03 +93 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor ocr pool a pressed machine keeps its workers, the queue waits
+--
+237-00:04 +147 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor review states toMap and fromMap keep the review state on the voyage
+238-00:04 +148 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor runs the runs walk to the rich contents and back, stable
+239-00:04 +149 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor runs the parser reads the wild bodies, the broken answer null
+240-00:04 +150 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor runs the run map round trips through PdfMarkRun
+241-00:04 +151 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor runs the mark to annotation bridge carries the runs
+242-00:04 +152 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor runs the annotation to mark bridge reads the runs and the size
+243-00:04 +153 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor runs the appearance paints every line of the plain words
+244-00:04 +154 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor runs the underline and the strike of a run paint their rules
+245-00:04 +155 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor runs the store keeps the runs through the walks
+246-00:04 +156 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor runs the merge keeps the styles around the edit
+247-00:04 +157 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor runs the style delta splits the range at the boundaries
+248-00:04 +158 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor runs the tri-state reads the uniform style of the range
+249-00:04 +159 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor session marks markToMap rides the rotation and the runs, the roundtrip keeps them
+250-00:04 +160 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor session marks the old session maps without rot and runs read the defaults
+251-00:04 +161 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor shell empty stage: the mockup window with the empty viewer
+252-00:04 +162 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor shell a document opens: tab, badge, page nav, thumbnails
+253-00:05 +163 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor shell a thumbnail tap selects the page of the tile
+254-lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+255-        final native = _api.poolAcquire(
+256-                                       ^
+257-00:05 +164 -3: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor shell the rail hides and the backstage covers the window
+258-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+259- - 'Pointer' is from 'dart:ffi'.
+260- - 'Void' is from 'dart:ffi'.
+261- - 'Int32' is from 'dart:ffi'.
+262- - 'Char' is from 'dart:ffi'.
+263- - 'NativeFunction' is from 'dart:ffi'.
+264- - 'Uint64' is from 'dart:ffi'.
+265-            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+266-                    ^
+267:00:05 +164 -4: loading /home/runner/work/lestang-outils/lestang-outils/test/visible_page_test.dart [E]
+268-  Failed to load "/home/runner/work/lestang-outils/lestang-outils/test/visible_page_test.dart":
+269-  Compilation failed for testPath=/home/runner/work/lestang-outils/lestang-outils/test/visible_page_test.dart: lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+270-          final native = _api.poolAcquire(
+271-                                         ^
+272-  lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+273-   - 'Pointer' is from 'dart:ffi'.
+274-   - 'Void' is from 'dart:ffi'.
+275-   - 'Int32' is from 'dart:ffi'.
+276-   - 'Char' is from 'dart:ffi'.
+277-   - 'NativeFunction' is from 'dart:ffi'.
+278-   - 'Uint64' is from 'dart:ffi'.
+279-              library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+280-                      ^
+281-  .
+282:00:05 +164 -4: loading /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart [E]
+283-  Error: The Dart compiler exited unexpectedly.
+284-  package:flutter_tools/src/base/common.dart 36:3  throwToolExit
+285-  package:flutter_tools/src/compile.dart 1029:11   DefaultResidentCompiler._compile.<fn>
+286-  dart:async/future_impl.dart 961:45               Future._propagateToListeners.handleValueCallback
+287-  dart:async/future_impl.dart 990:13               Future._propagateToListeners
+288-  dart:async/future_impl.dart 874:9                Future._propagateToListeners
+289-  dart:async/future_impl.dart 732:5                Future._completeWithValue
+290-  dart:async/future_impl.dart 816:7                Future._asyncCompleteWithValue.<fn>
+291-  dart:async/zone.dart 474:14                      Zone.runGuarded
+292-  dart:async/zone.dart 604:18                      Zone.bindCallbackGuarded.<fn>
+293-  dart:async/schedule_microtask.dart 40:35         _microtaskLoop
+294-  dart:async/schedule_microtask.dart 49:5          _startMicrotaskLoop
+295-  dart:isolate-patch/isolate_patch.dart 127:13     _runPendingImmediateCallback
+296-  dart:isolate-patch/isolate_patch.dart 193:5      _RawReceivePort._handleMessage
+297-  
+298-00:05 +165 -4: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor shell a zoom walk never rebuilds the ribbon
+299-00:05 +166 -4: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor shell the stage wears no band, the title bar keeps the strip tone
+300-00:05 +167 -4: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor side buttons the side buttons of the mouse ride the undo ( lot 333 )
+301-00:05 +168 -4: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor signature status the ByteRange covers the whole file only when it spans it
+302-00:05 +169 -4: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor signature status the status: none, valid, partial
+303-00:05 +170 -4: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor signature status only a signed or certified file asks an incremental save
+304-00:05 +171 -4: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor signature status the raw seats of the signed file answer
+305-00:05 +172 -4: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor signature status the incremental save appends: the original bytes never move, /Prev walks the chain
+306-00:05 +173 -4: /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: pdf editor signature status the second /ID regenerates at every save, the first keeps the identity of the original
+307-lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+308-        final native = _api.poolAcquire(
+309-                                       ^
+310-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+311- - 'Pointer' is from 'dart:ffi'.
+312- - 'Void' is from 'dart:ffi'.
+313- - 'Int32' is from 'dart:ffi'.
+314- - 'Char' is from 'dart:ffi'.
+315- - 'NativeFunction' is from 'dart:ffi'.
+316- - 'Uint64' is from 'dart:ffi'.
+317-            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+318-                    ^
+319:00:13 +174 -5: loading /home/runner/work/lestang-outils/lestang-outils/test/pdf_open_test.dart [E]
+320-  Failed to load "/home/runner/work/lestang-outils/lestang-outils/test/pdf_open_test.dart":
+321-  Compilation failed for testPath=/home/runner/work/lestang-outils/lestang-outils/test/pdf_open_test.dart: lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+322-          final native = _api.poolAcquire(
+323-                                         ^
+324-  lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+325-   - 'Pointer' is from 'dart:ffi'.
+326-   - 'Void' is from 'dart:ffi'.
+327-   - 'Int32' is from 'dart:ffi'.
+328-   - 'Char' is from 'dart:ffi'.
+329-   - 'NativeFunction' is from 'dart:ffi'.
+330-   - 'Uint64' is from 'dart:ffi'.
+331-              library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+332-                      ^
+333-  .
+334-00:14 +174 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: the subtype names round trip
+335-00:14 +175 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: the sticky note of the fixture reads back
+336-00:14 +176 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: a highlight lands as an object with its appearance
+337-00:14 +177 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: stamping twice chains the cross references
+338-00:14 +178 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: the removal rewrites the array without the seat
+339-00:14 +179 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: the empty update answers the file untouched
+340-00:14 +180 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: a stranger page answers with an error
+341-00:14 +181 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: the object body keeps the names and the literals apart
+342-00:14 +182 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: the literal strings escape and travel as UTF-8
+343-00:14 +183 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: the appearance stream carries its length and its bbox
+344-00:14 +184 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: the free text appearance paints its words and no zone
+345-00:14 +185 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: the free text paints the glyphs of the embedded fonts
+346-00:14 +186 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: the map round trips
+347-00:14 +187 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: the private layer name and flags ride the annotation object
+348-00:14 +188 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_annots_test.dart: the Annots array keeps the drawing order
+349-00:14 +189 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_pdfa_test.dart: jpegSize the SOF answers the pixels of the raster
+350-00:14 +190 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_pdfa_test.dart: jpegSize a restart marker walks before the SOF
+351-00:14 +191 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_pdfa_test.dart: jpegSize everything but a SOF answers null
+352-00:14 +192 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_pdfa_test.dart: buildIccSRgbProfile the header declares its size, its signature, its tags
+353-00:14 +193 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_pdfa_test.dart: buildIccSRgbProfile the tags pack inside the profile without a hole
+354-00:14 +194 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_pdfa_test.dart: buildIccSRgbProfile the description names the sRGB colour space
+355-00:14 +195 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_pdfa_test.dart: buildPdfaArchive the xref walks every object back
+356-00:14 +196 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_pdfa_test.dart: buildPdfaArchive the archive declares its colour and its identity
+357-00:14 +197 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_pdfa_test.dart: buildPdfaArchive the decimals of the media boxes stay honest
+358-00:14 +198 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_pdfa_test.dart: buildPdfaArchive a raster the reader refuses never walks in
+359-00:14 +199 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_pdfa_test.dart: buildPdfaArchive the XMP packet travels as UTF-8 ( ISO 16684-1 )
+360-00:14 +200 -5: /home/runner/work/lestang-outils/lestang-outils/test/pdf_pdfa_test.dart: buildPdfaArchive the same pages answer the same bytes
+361-lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+362-        final native = _api.poolAcquire(
+363-                                       ^
+364-lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+365- - 'Pointer' is from 'dart:ffi'.
+366- - 'Void' is from 'dart:ffi'.
+367- - 'Int32' is from 'dart:ffi'.
+368- - 'Char' is from 'dart:ffi'.
+369- - 'NativeFunction' is from 'dart:ffi'.
+370- - 'Uint64' is from 'dart:ffi'.
+371-            library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+372-                    ^
+373:00:14 +201 -6: loading /home/runner/work/lestang-outils/lestang-outils/test/text_encoding_cjk_test.dart [E]
+374-  Failed to load "/home/runner/work/lestang-outils/lestang-outils/test/text_encoding_cjk_test.dart":
+375-  Compilation failed for testPath=/home/runner/work/lestang-outils/lestang-outils/test/text_encoding_cjk_test.dart: lib/render_worker/pdf_shared_tile_ffi.dart:319:40: Error: Too few positional arguments: 6 required, 5 given.
+376-          final native = _api.poolAcquire(
+377-                                         ^
+378-  lib/render_worker/pdf_shared_tile_ffi.dart:132:21: Error: Expected type 'Pointer<Void> Function(Pointer<Void>, int, int, Pointer<Int32>, Pointer<Char>, int)' to be 'Pointer<Void> Function(Pointer<Void>, int, Pointer<Int32>, Pointer<Char>, int)', which is the Dart type corresponding to 'NativeFunction<Pointer<Void> Function(Pointer<Void>, Uint64, Pointer<Int32>, Pointer<Char>, Int32)>'.
+379-   - 'Pointer' is from 'dart:ffi'.
+380-   - 'Void' is from 'dart:ffi'.
+381-   - 'Int32' is from 'dart:ffi'.
+382-   - 'Char' is from 'dart:ffi'.
+383-   - 'NativeFunction' is from 'dart:ffi'.
+384-   - 'Uint64' is from 'dart:ffi'.
+385-              library.lookupFunction<_PoolAcquireNative, _PoolAcquireDart>(
+386-                      ^
+387-  .
+388-00:15 +201 -6: /home/runner/work/lestang-outils/lestang-outils/test/pdf_realign_test.dart: pdf realign undo one snapshot restores several pages and keeps the others
+389-00:15 +202 -6: /home/runner/work/lestang-outils/lestang-outils/test/pdf_realign_test.dart: pdf realign undo different snapshots become different sources in one plan
+390-00:15 +203 -6: /home/runner/work/lestang-outils/lestang-outils/test/pdf_realign_test.dart: pdf realign undo move and delete keep identities with their pages
+391-00:15 +204 -6: /home/runner/work/lestang-outils/lestang-outils/test/pdf_realign_test.dart: pdf realign undo duplicates get fresh identities and independent backups
+392-00:15 +205 -6: /home/runner/work/lestang-outils/lestang-outils/test/pdf_realign_test.dart: pdf realign undo insertions and rotation never inherit a stale backup
+393-00:15 +206 -6: /home/runner/work/lestang-outils/lestang-outils/test/pdf_realign_test.dart: pdf realign undo history carries the exact realign state and OCR layer
+394-00:15 +207 -6: /home/runner/work/lestang-outils/lestang-outils/test/pdf_realign_test.dart: pdf realign undo OCR quadrilaterals are copied and invalid selections are refused
+395-00:15 +208 -6: /home/runner/work/lestang-outils/lestang-outils/test/pdf_realign_test.dart: pdf realign undo widget right click restores the selected realigned pages
+396-00:15 +209 -6: /home/runner/work/lestang-outils/lestang-outils/test/pdf_realign_test.dart: pdf realign undo widget a page without a snapshot has no undo command
+397-00:16 +210 -6: /home/runner/work/lestang-outils/lestang-outils/test/page_type_repair_test.dart: repairPageTypeStrings a file without the marker answers null
+===== test.txt ( les lignes Expected / Actual )
+441:00:20 +253 -6: Some tests failed.
+442-
+443-Failing tests:
+444-  /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: loading /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart
+===== test.txt ( tail )
+00:19 +237 -6: /home/runner/work/lestang-outils/lestang-outils/test/frame_time_test.dart: the glass card drops its filter when the blur retires
+00:19 +238 -6: /home/runner/work/lestang-outils/lestang-outils/test/frame_time_test.dart: the glass card drops its filter when the blur retires
+00:19 +239 -6: /home/runner/work/lestang-outils/lestang-outils/test/frame_time_test.dart: the glass card drops its filter when the blur retires
+00:19 +240 -6: /home/runner/work/lestang-outils/lestang-outils/test/frame_time_test.dart: the glass card drops its filter when the blur retires
+00:19 +241 -6: /home/runner/work/lestang-outils/lestang-outils/test/frame_time_test.dart: the glass card drops its filter when the blur retires
+00:19 +242 -6: /home/runner/work/lestang-outils/lestang-outils/test/frame_time_test.dart: the glass card drops its filter when the blur retires
+00:19 +243 -6: loading /home/runner/work/lestang-outils/lestang-outils/test/l10n_keys_test.dart
+00:19 +243 -6: /home/runner/work/lestang-outils/lestang-outils/test/frame_time_test.dart: the settings pick the blur and read the frame time
+00:19 +244 -6: /home/runner/work/lestang-outils/lestang-outils/test/frame_time_test.dart: the settings pick the blur and read the frame time
+00:19 +245 -6: /home/runner/work/lestang-outils/lestang-outils/test/frame_time_test.dart: the settings pick the blur and read the frame time
+00:19 +246 -6: /home/runner/work/lestang-outils/lestang-outils/test/frame_time_test.dart: the settings pick the blur and read the frame time
+00:20 +247 -6: /home/runner/work/lestang-outils/lestang-outils/test/pdf_write_lock_test.dart: the lock takes the seat and the readers never wait
+00:20 +248 -6: /home/runner/work/lestang-outils/lestang-outils/test/pdf_write_lock_test.dart: the release answers the next ask and walks twice
+00:20 +249 -6: /home/runner/work/lestang-outils/lestang-outils/test/pdf_write_lock_test.dart: a gone path answers null
+00:20 +250 -6: /home/runner/work/lestang-outils/lestang-outils/test/category_registry_test.dart: the installable categories are the heavy or network ones
+00:20 +251 -6: /home/runner/work/lestang-outils/lestang-outils/test/category_registry_test.dart: the visible order keeps the installed ones and drops the rest
+00:20 +252 -6: /home/runner/work/lestang-outils/lestang-outils/test/category_registry_test.dart: the category of a card
+00:20 +253 -6: Some tests failed.
+
+Failing tests:
+  /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart: loading /home/runner/work/lestang-outils/lestang-outils/test/pdf_editor_test.dart
+  /home/runner/work/lestang-outils/lestang-outils/test/pdf_open_test.dart: loading /home/runner/work/lestang-outils/lestang-outils/test/pdf_open_test.dart
+  /home/runner/work/lestang-outils/lestang-outils/test/pdf_skeleton_test.dart: loading /home/runner/work/lestang-outils/lestang-outils/test/pdf_skeleton_test.dart
+  /home/runner/work/lestang-outils/lestang-outils/test/render_ask_test.dart: loading /home/runner/work/lestang-outils/lestang-outils/test/render_ask_test.dart
+  ... and 2 more
+===== linux-worker-build.txt ( tail )
