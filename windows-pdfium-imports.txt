@@ -1,0 +1,221 @@
+﻿===== pdfium.dll full imports =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\pdfium.dll
+
+File Type: DLL
+
+  Section contains the following imports:
+
+    KERNEL32.dll
+             180752840 Import Address Table
+             1807522D0 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                           0 AcquireSRWLockExclusive
+                          A0 CloseHandle
+                          B6 CompareStringW
+                          E1 CreateFileA
+                          E6 CreateFileMappingW
+                          E9 CreateFileW
+                          F9 CreateMutexW
+                         132 DeleteCriticalSection
+                         139 DeleteFileW
+                         156 EncodePointer
+                         15A EnterCriticalSection
+                         17E EnumSystemLocalesW
+                         189 ExitProcess
+                         1A0 FindClose
+                         1A5 FindFirstFileExA
+                         1A6 FindFirstFileExW
+                         1B5 FindNextFileA
+                         1B7 FindNextFileW
+                         1C5 FlsAlloc
+                         1C6 FlsFree
+                         1C7 FlsGetValue
+                         1C9 FlsSetValue
+                         1CB FlushFileBuffers
+                         1D6 FreeEnvironmentStringsW
+                         1D7 FreeLibrary
+                         1DE GetACP
+                         1ED GetCPInfo
+                         202 GetCommandLineA
+                         203 GetCommandLineW
+                         228 GetConsoleMode
+                         22C GetConsoleOutputCP
+                         244 GetCurrentProcess
+                         245 GetCurrentProcessId
+                         249 GetCurrentThreadId
+                         24F GetDateFormatW
+                         265 GetEnvironmentStringsW
+                         27A GetFileSize
+                         27B GetFileSizeEx
+                         27D GetFileType
+                         290 GetLastError
+                         294 GetLocaleInfoW
+                         298 GetLogicalProcessorInformation
+                         2A4 GetModuleFileNameW
+                         2A7 GetModuleHandleExW
+                         2A8 GetModuleHandleW
+                         2C9 GetOEMCP
+                         2E0 GetProcAddress
+                         2E7 GetProcessHeap
+                         304 GetStartupInfoW
+                         306 GetStdHandle
+                         30B GetStringTypeW
+                         313 GetSystemDirectoryA
+                         317 GetSystemInfo
+                         31B GetSystemTime
+                         31D GetSystemTimeAsFileTime
+                         344 GetTimeFormatW
+                         346 GetTimeZoneInformation
+                         34C GetUserDefaultLCID
+                         35F GetWindowsDirectoryA
+                         37F HeapAlloc
+                         383 HeapFree
+                         385 HeapQueryInformation
+                         386 HeapReAlloc
+                         388 HeapSize
+                         393 InitOnceExecuteOnce
+                         398 InitializeCriticalSection
+                         399 InitializeCriticalSectionAndSpinCount
+                         39A InitializeCriticalSectionEx
+                         39D InitializeSListHead
+                         3A1 InterlockedFlushSList
+                         3B3 IsDebuggerPresent
+                         3BB IsProcessorFeaturePresent
+                         3C1 IsValidCodePage
+                         3C3 IsValidLocale
+                         3E7 LCMapStringW
+                         3F3 LeaveCriticalSection
+                         3F7 LoadLibraryA
+                         3F9 LoadLibraryExW
+                         415 MapViewOfFile
+                         426 MultiByteToWideChar
+                         484 QueryPerformanceCounter
+                         49B RaiseException
+                         4A9 ReadConsoleW
+                         4AC ReadFile
+                         4E9 ReleaseMutex
+                         4ED ReleaseSRWLockExclusive
+                         50C RtlCaptureContext
+                         514 RtlLookupFunctionEntry
+                         516 RtlPcToFileHeader
+                         519 RtlUnwind
+                         51A RtlUnwindEx
+                         51B RtlVirtualUnwind
+                         559 SetEndOfFile
+                         55D SetEnvironmentVariableW
+                         56C SetFilePointerEx
+                         57B SetLastError
+                         596 SetStdHandle
+                         5BB SetUnhandledExceptionFilter
+                         5CB Sleep
+                         5CD SleepConditionVariableSRW
+                         5DB TerminateProcess
+                         5ED TlsAlloc
+                         5EE TlsFree
+                         5EF TlsGetValue
+                         5F1 TlsSetValue
+                         5FE UnhandledExceptionFilter
+                         601 UnmapViewOfFile
+                         617 VirtualAlloc
+                         61D VirtualProtect
+                         628 WaitForSingleObject
+                         630 WakeAllConditionVariable
+                         64F WideCharToMultiByte
+                         662 WriteConsoleW
+                         663 WriteFile
+
+    ADVAPI32.dll
+             180752BD8 Import Address Table
+             180752668 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                          C2 CryptAcquireContextW
+                          D2 CryptGenRandom
+                          DC CryptReleaseContext
+                         258 RegCloseKey
+                         288 RegOpenKeyExA
+                         295 RegQueryValueExA
+
+    GDI32.dll
+             180752C10 Import Address Table
+             1807526A0 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                          12 BeginPath
+                          13 BitBlt
+                          1E CloseFigure
+                          29 CreateBitmap
+                          30 CreateCompatibleBitmap
+                          31 CreateCompatibleDC
+                          3F CreateFontA
+                          40 CreateFontIndirectA
+                          4F CreatePen
+                          53 CreateRectRgn
+                          5A CreateSolidBrush
+                         195 DeleteDC
+                         198 DeleteObject
+                         1A6 EndPath
+                         1D7 EnumFontFamiliesExA
+                         1E5 ExtCreatePen
+                         1E7 ExtEscape
+                         1F4 FillPath
+                         204 GdiComment
+                         285 GetCharWidthW
+                         288 GetClipBox
+                         289 GetClipRgn
+                         294 GetDIBits
+                         295 GetDeviceCaps
+                         2A3 GetFontData
+                         2C6 GetObjectType
+                         2C7 GetObjectW
+                         2C9 GetOutlineTextMetricsW
+                         2D6 GetRegionData
+                         2EE GetTextFaceA
+                         2F2 GetTextMetricsW
+                         2FE IntersectClipRect
+                         304 LineTo
+                         318 MoveToEx
+                         32D PolyBezierTo
+                         347 RestoreDC
+                         34E SaveDC
+                         37C SelectClipPath
+                         37F SelectObject
+                         391 SetDIBitsToDevice
+                         3A0 SetMiterLimit
+                         3A6 SetPolyFillMode
+                         3AA SetStretchBltMode
+                         3BC StretchDIBits
+                         3BD StrokeAndFillPath
+                         3BE StrokePath
+                         3CB WidenPath
+
+    USER32.dll
+             180752D90 Import Address Table
+             180752820 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                         117 FillRect
+                         14B GetDC
+                         311 ReleaseDC
+
+  Summary
+
+        A000 .data
+        1000 .fptable
+       1A000 .pdata
+      254000 .rdata
+        4000 .reloc
+        1000 .rsrc
+      50C000 .text
+        1000 .tls
+        1000 _RDATA
+        1000 malloc_h

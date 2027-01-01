@@ -1,0 +1,7 @@
+2027-01-01T10:39:01.656 sandbox: the native PDF worker keeps strict handles
+2027-01-01T10:39:01.684 stdio| pid=38440 input=pipe output=pipe error=pipe inherited=2 strict=default console=detached
+2027-01-01T10:39:01.685 loader-mode|38440|0
+2027-01-01T10:39:01.685 sandbox: the child wears strict handles: on
+2027-01-01T10:39:01.685 sandbox: child mitigation systemCalls=0 imageLoad=0
+2027-01-01T10:39:01.697 pipe| native pdf worker startup smoke: ready
+2027-01-01T10:39:01.818 pipe| native pdf worker startup smoke: released

@@ -1,0 +1,692 @@
+﻿===== LestangPdfEditor.exe =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\LestangPdfEditor.exe
+
+File Type: EXECUTABLE IMAGE
+
+  Image has the following dependencies:
+
+    icuuc79.dll
+    icuin79.dll
+    dwmapi.dll
+    USER32.dll
+    WINTRUST.dll
+    bcrypt.dll
+    ADVAPI32.dll
+    USERENV.dll
+    KERNEL32.dll
+    SHELL32.dll
+    ole32.dll
+    api-ms-win-security-base-l1-2-2.dll
+    file_selector_windows_plugin.dll
+    flutter_secure_storage_windows_plugin.dll
+    flutter_tts_plugin.dll
+    local_notifier_plugin.dll
+    printing_plugin.dll
+    url_launcher_windows_plugin.dll
+    share_plus_plugin.dll
+    flutter_windows.dll
+    MSVCP140D.dll
+    VCRUNTIME140D.dll
+    VCRUNTIME140_1D.dll
+    ucrtbased.dll
+
+  Summary
+
+        1000 .00cfg
+      27E000 .data
+        8000 .idata
+       B8000 .pdata
+      97B000 .rdata
+       33000 .reloc
+        9000 .rsrc
+     1439000 .text
+        1000 .tls
+===== cnativeapi.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\cnativeapi.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    USER32.dll
+    SHELL32.dll
+    ole32.dll
+    COMCTL32.dll
+    dwmapi.dll
+    gdiplus.dll
+    CRYPT32.dll
+    ADVAPI32.dll
+    VERSION.dll
+    GDI32.dll
+    KERNEL32.dll
+
+  Summary
+
+       17000 .data
+        1000 .fptable
+       12000 .pdata
+       59000 .rdata
+        3000 .reloc
+      12F000 .text
+===== file_selector_windows_plugin.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\file_selector_windows_plugin.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    flutter_windows.dll
+    KERNEL32.dll
+    USER32.dll
+    SHELL32.dll
+    ole32.dll
+    MSVCP140D.dll
+    VCRUNTIME140D.dll
+    VCRUNTIME140_1D.dll
+    ucrtbased.dll
+    OLEAUT32.dll
+
+  Summary
+
+        1000 .00cfg
+        2000 .data
+        3000 .idata
+       15000 .pdata
+       32000 .rdata
+        2000 .reloc
+        1000 .rsrc
+      13C000 .text
+        1000 .tls
+===== flutter_secure_storage_windows_plugin.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\flutter_secure_storage_windows_plugin.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    flutter_windows.dll
+    KERNEL32.dll
+    USER32.dll
+    SHELL32.dll
+    ADVAPI32.dll
+    MSVCP140D.dll
+    VERSION.dll
+    bcrypt.dll
+    VCRUNTIME140D.dll
+    VCRUNTIME140_1D.dll
+    ucrtbased.dll
+
+  Summary
+
+        1000 .00cfg
+        5000 .data
+        5000 .idata
+       14000 .pdata
+       2F000 .rdata
+        2000 .reloc
+        1000 .rsrc
+      138000 .text
+        1000 .tls
+===== flutter_tts_plugin.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\flutter_tts_plugin.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    flutter_windows.dll
+    MSVCP140D.dll
+    VCRUNTIME140D.dll
+    VCRUNTIME140_1D.dll
+    ucrtbased.dll
+    KERNEL32.dll
+    ole32.dll
+    OLEAUT32.dll
+
+  Summary
+
+        1000 .00cfg
+        6000 .data
+        3000 .idata
+       16000 .pdata
+       32000 .rdata
+        2000 .reloc
+        1000 .rsrc
+      145000 .text
+        1000 .tls
+===== flutter_windows.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\flutter_windows.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    ADVAPI32.dll
+    IPHLPAPI.DLL
+    ole32.dll
+    OLEAUT32.dll
+    PSAPI.DLL
+    SHLWAPI.dll
+    RPCRT4.dll
+    WINMM.dll
+    WS2_32.dll
+    IMM32.dll
+    USER32.dll
+    OPENGL32.dll
+    bcrypt.dll
+    api-ms-win-core-path-l1-1-0.dll
+    ntdll.dll
+    GDI32.dll
+    KERNEL32.dll
+    CRYPT32.dll
+    UIAutomationCore.DLL
+    OLEACC.dll
+    PROPSYS.dll
+    dxgi.dll
+    api-ms-win-core-synch-l1-2-0.dll
+
+  Image has the following delay load dependencies:
+
+    dwmapi.dll
+    dbghelp.dll
+
+  Summary
+
+       78000 .data
+       88000 .pdata
+     18C5000 .rdata
+       28000 .reloc
+     12A4000 .text
+        1000 _RDATA
+        1000 malloc_h
+===== icudt79.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\icudt79.dll
+
+File Type: DLL
+
+  Summary
+
+     2001000 .rdata
+        1000 .rsrc
+===== icuin79.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\icuin79.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    icuuc79.dll
+    KERNEL32.dll
+    MSVCP140.dll
+    VCRUNTIME140_1.dll
+    VCRUNTIME140.dll
+    api-ms-win-crt-convert-l1-1-0.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+    api-ms-win-crt-math-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+
+  Summary
+
+        9000 .data
+       1E000 .pdata
+       DF000 .rdata
+        4000 .reloc
+        1000 .rsrc
+      2AA000 .text
+===== icuuc79.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\icuuc79.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    icudt79.dll
+    KERNEL32.dll
+    ADVAPI32.dll
+    MSVCP140.dll
+    VCRUNTIME140_1.dll
+    VCRUNTIME140.dll
+    api-ms-win-crt-runtime-l1-1-0.dll
+    api-ms-win-crt-time-l1-1-0.dll
+    api-ms-win-crt-math-l1-1-0.dll
+    api-ms-win-crt-convert-l1-1-0.dll
+    api-ms-win-crt-stdio-l1-1-0.dll
+    api-ms-win-crt-environment-l1-1-0.dll
+    api-ms-win-crt-heap-l1-1-0.dll
+    api-ms-win-crt-utility-l1-1-0.dll
+    api-ms-win-crt-string-l1-1-0.dll
+
+  Summary
+
+        4000 .data
+       14000 .pdata
+       BC000 .rdata
+        3000 .reloc
+        1000 .rsrc
+      1EC000 .text
+===== local_notifier_plugin.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\local_notifier_plugin.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    flutter_windows.dll
+    KERNEL32.dll
+    ole32.dll
+    MSVCP140D.dll
+    VCRUNTIME140D.dll
+    VCRUNTIME140_1D.dll
+    ucrtbased.dll
+
+  Summary
+
+        1000 .00cfg
+       14000 .data
+        3000 .idata
+       16000 .pdata
+      103000 .rdata
+        5000 .reloc
+        1000 .rsrc
+      14B000 .text
+        1000 .tls
+        1000 minATL
+===== msvcp140d.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\msvcp140d.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    VCRUNTIME140D.dll
+    VCRUNTIME140_1D.dll
+    ucrtbased.dll
+    KERNEL32.dll
+
+  Summary
+
+        4000 .data
+        B000 .pdata
+       3A000 .rdata
+        1000 .reloc
+        1000 .rsrc
+       8E000 .text
+===== pdfium.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\pdfium.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    KERNEL32.dll
+    ADVAPI32.dll
+    GDI32.dll
+    USER32.dll
+
+  Summary
+
+        A000 .data
+        1000 .fptable
+       1A000 .pdata
+      254000 .rdata
+        4000 .reloc
+        1000 .rsrc
+      50C000 .text
+        1000 .tls
+        1000 _RDATA
+        1000 malloc_h
+===== pdfium_printing.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\pdfium_printing.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    KERNEL32.dll
+    ADVAPI32.dll
+    GDI32.dll
+    USER32.dll
+
+  Summary
+
+        1000 .00cfg
+        F000 .data
+        3000 .gxfg
+       16000 .pdata
+      1EB000 .rdata
+        4000 .reloc
+        1000 .retplne
+        1000 .rsrc
+      27C000 .text
+        1000 .tls
+        1000 .voltbl
+        1000 _RDATA
+        1000 malloc_h
+===== pdfrx_pdfium_gate.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\pdfrx_pdfium_gate.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    KERNEL32.dll
+
+  Summary
+
+        2000 .data
+        1000 .fptable
+        2000 .pdata
+        A000 .rdata
+        1000 .reloc
+        E000 .text
+===== printing_plugin.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\printing_plugin.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    flutter_windows.dll
+    KERNEL32.dll
+    USER32.dll
+    GDI32.dll
+    WINSPOOL.DRV
+    SHELL32.dll
+    COMDLG32.dll
+    MSVCP140D.dll
+    VCRUNTIME140D.dll
+    VCRUNTIME140_1D.dll
+    ucrtbased.dll
+
+  Image has the following delay load dependencies:
+
+    pdfium.dll
+
+  Summary
+
+        1000 .00cfg
+        3000 .data
+        1000 .didat
+        4000 .idata
+       17000 .pdata
+       31000 .rdata
+        2000 .reloc
+        1000 .rsrc
+      150000 .text
+        1000 .tls
+===== share_plus_plugin.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\share_plus_plugin.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    flutter_windows.dll
+    KERNEL32.dll
+    USER32.dll
+    ole32.dll
+    MSVCP140D.dll
+    api-ms-win-core-winrt-l1-1-0.dll
+    api-ms-win-core-winrt-string-l1-1-0.dll
+    api-ms-win-core-winrt-error-l1-1-0.dll
+    VCRUNTIME140_1D.dll
+    VCRUNTIME140D.dll
+    ucrtbased.dll
+
+  Summary
+
+        1000 .00cfg
+       13000 .data
+        3000 .idata
+       13000 .pdata
+       E8000 .rdata
+        5000 .reloc
+        1000 .rsrc
+      129000 .text
+        1000 .tls
+===== sqlite3.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\sqlite3.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    KERNEL32.dll
+
+  Summary
+
+        8000 .data
+        1000 .fptable
+       10000 .pdata
+       39000 .rdata
+        2000 .reloc
+      15A000 .text
+===== ucrtbased.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\ucrtbased.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    api-ms-win-core-errorhandling-l1-1-0.dll
+    api-ms-win-core-heap-l1-1-0.dll
+    api-ms-win-core-sysinfo-l1-1-0.dll
+    api-ms-win-core-processthreads-l1-1-0.dll
+    api-ms-win-core-libraryloader-l1-1-0.dll
+    api-ms-win-core-sysinfo-l1-2-0.dll
+    api-ms-win-core-kernel32-legacy-l1-1-1.dll
+    api-ms-win-core-synch-l1-1-0.dll
+    api-ms-win-core-debug-l1-1-0.dll
+    api-ms-win-core-processenvironment-l1-1-0.dll
+    api-ms-win-core-file-l1-1-0.dll
+    api-ms-win-core-file-l1-2-0.dll
+    api-ms-win-core-fibers-l1-1-0.dll
+    api-ms-win-core-fibers-l1-1-1.dll
+    api-ms-win-core-memory-l1-1-0.dll
+    api-ms-win-core-datetime-l1-1-0.dll
+    api-ms-win-core-string-l1-1-0.dll
+    api-ms-win-core-localization-l1-2-0.dll
+    api-ms-win-core-console-l1-1-0.dll
+    api-ms-win-core-rtlsupport-l1-1-0.dll
+    api-ms-win-core-processthreads-l1-1-1.dll
+    api-ms-win-core-handle-l1-1-0.dll
+    api-ms-win-core-namedpipe-l1-1-0.dll
+    api-ms-win-core-timezone-l1-1-0.dll
+    api-ms-win-core-file-l2-1-0.dll
+    api-ms-win-core-synch-l1-2-0.dll
+    api-ms-win-core-profile-l1-1-0.dll
+    api-ms-win-core-util-l1-1-0.dll
+    api-ms-win-core-interlocked-l1-1-0.dll
+
+  Summary
+
+        3000 .data
+        1000 .fptable
+       13000 .pdata
+       66000 .rdata
+        1000 .reloc
+        1000 .rsrc
+      183000 .text
+        1000 fothk
+===== url_launcher_windows_plugin.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\url_launcher_windows_plugin.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    SHLWAPI.dll
+    flutter_windows.dll
+    KERNEL32.dll
+    SHELL32.dll
+    ADVAPI32.dll
+    MSVCP140D.dll
+    VCRUNTIME140_1D.dll
+    VCRUNTIME140D.dll
+    ucrtbased.dll
+
+  Summary
+
+        1000 .00cfg
+        2000 .data
+        3000 .idata
+       12000 .pdata
+       23000 .rdata
+        2000 .reloc
+        1000 .rsrc
+      11B000 .text
+        1000 .tls
+===== vcruntime140d.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\vcruntime140d.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    ucrtbased.dll
+    KERNEL32.dll
+
+  Summary
+
+        1000 .data
+        2000 .pdata
+        5000 .rdata
+        1000 .reloc
+        1000 .rsrc
+       24000 .text
+        1000 _RDATA
+        1000 fothk
+===== vcruntime140_1d.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\vcruntime140_1d.dll
+
+File Type: DLL
+
+  Image has the following dependencies:
+
+    ucrtbased.dll
+    VCRUNTIME140D.dll
+    KERNEL32.dll
+
+  Summary
+
+        1000 .data
+        1000 .pdata
+        3000 .rdata
+        1000 .reloc
+        1000 .rsrc
+        7000 .text
+===== LestangPdfWorker.exe =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\LestangPdfWorker.exe
+
+File Type: EXECUTABLE IMAGE
+
+  Image has the following dependencies:
+
+    KERNEL32.dll
+    MSVCP140D.dll
+    VCRUNTIME140D.dll
+    VCRUNTIME140_1D.dll
+    ucrtbased.dll
+
+  Summary
+
+        1000 .00cfg
+        3000 .data
+        4000 .idata
+       19000 .pdata
+       53000 .rdata
+        3000 .reloc
+        1000 .rsrc
+      1C2000 .text
+        1000 .tls

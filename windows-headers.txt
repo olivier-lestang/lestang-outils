@@ -1,0 +1,1853 @@
+﻿===== icudt79.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\icudt79.dll
+
+PE signature found
+
+File Type: DLL
+
+FILE HEADER VALUES
+            8664 machine (x64)
+               2 number of sections
+        6ADA2535 time date stamp Thu Oct 22 17:01:09 2026
+               0 file pointer to symbol table
+               0 number of symbols
+              F0 size of optional header
+            2022 characteristics
+                   Executable
+                   Application can handle large (>2GB) addresses
+                   DLL
+
+OPTIONAL HEADER VALUES
+             20B magic # (PE32+)
+           14.51 linker version
+               0 size of code
+         2001600 size of initialized data
+               0 size of uninitialized data
+               0 entry point
+            1000 base of code
+       180000000 image base (0000000180000000 to 0000000182002FFF)
+            1000 section alignment
+             200 file alignment
+            6.00 operating system version
+            0.00 image version
+            6.00 subsystem version
+               0 Win32 version
+         2003000 size of image
+             400 size of headers
+         2002F32 checksum
+               2 subsystem (Windows GUI)
+             160 DLL characteristics
+                   High Entropy Virtual Addresses
+                   Dynamic base
+                   NX compatible
+          100000 size of stack reserve
+            1000 size of stack commit
+          100000 size of heap reserve
+            1000 size of heap commit
+               0 loader flags
+              10 number of directories
+         2001EB0 [      4C] RVA [size] of Export Directory
+               0 [       0] RVA [size] of Import Directory
+         2002000 [     480] RVA [size] of Resource Directory
+               0 [       0] RVA [size] of Exception Directory
+               0 [       0] RVA [size] of Certificates Directory
+               0 [       0] RVA [size] of Base Relocation Directory
+         2001E90 [      1C] RVA [size] of Debug Directory
+               0 [       0] RVA [size] of Architecture Directory
+               0 [       0] RVA [size] of Global Pointer Directory
+               0 [       0] RVA [size] of Thread Storage Directory
+               0 [       0] RVA [size] of Load Configuration Directory
+               0 [       0] RVA [size] of Bound Import Directory
+               0 [       0] RVA [size] of Import Address Table Directory
+               0 [       0] RVA [size] of Delay Import Directory
+               0 [       0] RVA [size] of COM Descriptor Directory
+               0 [       0] RVA [size] of Reserved Directory
+
+
+SECTION HEADER #1
+  .rdata name
+ 2000F90 virtual size
+    1000 virtual address (0000000180001000 to 0000000182001F8F)
+ 2001000 size of raw data
+     400 file pointer to raw data (00000400 to 020013FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+  Debug Directories
+
+        Time Type        Size      RVA  Pointer
+    -------- ------- -------- -------- --------
+    6ADA2535 coffgrp       7C 02001F14  2001314
+
+SECTION HEADER #2
+   .rsrc name
+     480 virtual size
+ 2002000 virtual address (0000000182002000 to 000000018200247F)
+     600 size of raw data
+ 2001400 file pointer to raw data (02001400 to 020019FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+  Summary
+
+     2001000 .rdata
+        1000 .rsrc
+===== icuuc79.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\icuuc79.dll
+
+PE signature found
+
+File Type: DLL
+
+FILE HEADER VALUES
+            8664 machine (x64)
+               6 number of sections
+        6ADA23FE time date stamp Thu Oct 22 16:55:58 2026
+               0 file pointer to symbol table
+               0 number of symbols
+              F0 size of optional header
+            2022 characteristics
+                   Executable
+                   Application can handle large (>2GB) addresses
+                   DLL
+
+OPTIONAL HEADER VALUES
+             20B magic # (PE32+)
+           14.51 linker version
+          1EB600 size of code
+           D5E00 size of initialized data
+               0 size of uninitialized data
+          1E7950 entry point (00000001801E7950)
+            1000 base of code
+       180000000 image base (0000000180000000 to 00000001802C4FFF)
+            1000 section alignment
+             200 file alignment
+            6.00 operating system version
+            0.00 image version
+            6.00 subsystem version
+               0 Win32 version
+          2C5000 size of image
+             400 size of headers
+               0 checksum
+               2 subsystem (Windows GUI)
+             160 DLL characteristics
+                   High Entropy Virtual Addresses
+                   Dynamic base
+                   NX compatible
+          100000 size of stack reserve
+            1000 size of stack commit
+          100000 size of heap reserve
+            1000 size of heap commit
+               0 loader flags
+              10 number of directories
+          27EFA0 [   28A90] RVA [size] of Export Directory
+          2A7A30 [     140] RVA [size] of Import Directory
+          2C1000 [     648] RVA [size] of Resource Directory
+          2AD000 [   13AE8] RVA [size] of Exception Directory
+               0 [       0] RVA [size] of Certificates Directory
+          2C2000 [    2CCC] RVA [size] of Base Relocation Directory
+          25ED10 [      54] RVA [size] of Debug Directory
+               0 [       0] RVA [size] of Architecture Directory
+               0 [       0] RVA [size] of Global Pointer Directory
+               0 [       0] RVA [size] of Thread Storage Directory
+          25EBD0 [     140] RVA [size] of Load Configuration Directory
+               0 [       0] RVA [size] of Bound Import Directory
+          1ED000 [     3A0] RVA [size] of Import Address Table Directory
+               0 [       0] RVA [size] of Delay Import Directory
+               0 [       0] RVA [size] of COM Descriptor Directory
+               0 [       0] RVA [size] of Reserved Directory
+
+
+SECTION HEADER #1
+   .text name
+  1EB438 virtual size
+    1000 virtual address (0000000180001000 to 00000001801EC437)
+  1EB600 size of raw data
+     400 file pointer to raw data (00000400 to 001EB9FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #2
+  .rdata name
+   BB70A virtual size
+  1ED000 virtual address (00000001801ED000 to 00000001802A8709)
+   BB800 size of raw data
+  1EBA00 file pointer to raw data (001EBA00 to 002A71FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+  Debug Directories
+
+        Time Type        Size      RVA  Pointer
+    -------- ------- -------- -------- --------
+    6ADA23FE cv            3B 00263A0C   26240C    Format: RSDS, {32C3F11D-2E0B-4ECE-A574-B31CD8F8BB95}, 1, D:\a\icu\icu\icu4c\lib64\icuuc.pdb
+    6ADA23FE feat          14 00263A48   262448    Counts: Pre-VC++ 11.00=0, C/C++=237, /GS=237, /sdl=0, guardN=35
+    6ADA23FE coffgrp      2D8 00263A5C   26245C    4C544347 (LTCG)
+
+SECTION HEADER #3
+   .data name
+    33D8 virtual size
+  2A9000 virtual address (00000001802A9000 to 00000001802AC3D7)
+    1E00 size of raw data
+  2A7200 file pointer to raw data (002A7200 to 002A8FFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #4
+  .pdata name
+   13AE8 virtual size
+  2AD000 virtual address (00000001802AD000 to 00000001802C0AE7)
+   13C00 size of raw data
+  2A9000 file pointer to raw data (002A9000 to 002BCBFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #5
+   .rsrc name
+     648 virtual size
+  2C1000 virtual address (00000001802C1000 to 00000001802C1647)
+     800 size of raw data
+  2BCC00 file pointer to raw data (002BCC00 to 002BD3FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #6
+  .reloc name
+    2CCC virtual size
+  2C2000 virtual address (00000001802C2000 to 00000001802C4CCB)
+    2E00 size of raw data
+  2BD400 file pointer to raw data (002BD400 to 002C01FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+42000040 flags
+         Initialized Data
+         Discardable
+         Read Only
+
+  Summary
+
+        4000 .data
+       14000 .pdata
+       BC000 .rdata
+        3000 .reloc
+        1000 .rsrc
+      1EC000 .text
+===== icuin79.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\icuin79.dll
+
+PE signature found
+
+File Type: DLL
+
+FILE HEADER VALUES
+            8664 machine (x64)
+               6 number of sections
+        6ADA244D time date stamp Thu Oct 22 16:57:17 2026
+               0 file pointer to symbol table
+               0 number of symbols
+              F0 size of optional header
+            2022 characteristics
+                   Executable
+                   Application can handle large (>2GB) addresses
+                   DLL
+
+OPTIONAL HEADER VALUES
+             20B magic # (PE32+)
+           14.51 linker version
+          2A9C00 size of code
+          107C00 size of initialized data
+               0 size of uninitialized data
+          299AB0 entry point (0000000180299AB0)
+            1000 base of code
+       180000000 image base (0000000180000000 to 00000001803B5FFF)
+            1000 section alignment
+             200 file alignment
+            6.00 operating system version
+            0.00 image version
+            6.00 subsystem version
+               0 Win32 version
+          3B6000 size of image
+             400 size of headers
+               0 checksum
+               2 subsystem (Windows GUI)
+             160 DLL characteristics
+                   High Entropy Virtual Addresses
+                   Dynamic base
+                   NX compatible
+          100000 size of stack reserve
+            1000 size of stack commit
+          100000 size of heap reserve
+            1000 size of heap commit
+               0 loader flags
+              10 number of directories
+          314460 [   68028] RVA [size] of Export Directory
+          37C488 [     104] RVA [size] of Import Directory
+          3B1000 [     640] RVA [size] of Resource Directory
+          393000 [   1D07C] RVA [size] of Exception Directory
+               0 [       0] RVA [size] of Certificates Directory
+          3B2000 [    32C8] RVA [size] of Base Relocation Directory
+          2CDD20 [      54] RVA [size] of Debug Directory
+               0 [       0] RVA [size] of Architecture Directory
+               0 [       0] RVA [size] of Global Pointer Directory
+          2CDE80 [      28] RVA [size] of Thread Storage Directory
+          2CDBE0 [     140] RVA [size] of Load Configuration Directory
+               0 [       0] RVA [size] of Bound Import Directory
+          2AB000 [    2008] RVA [size] of Import Address Table Directory
+               0 [       0] RVA [size] of Delay Import Directory
+               0 [       0] RVA [size] of COM Descriptor Directory
+               0 [       0] RVA [size] of Reserved Directory
+
+
+SECTION HEADER #1
+   .text name
+  2A9AC8 virtual size
+    1000 virtual address (0000000180001000 to 00000001802AAAC7)
+  2A9C00 size of raw data
+     400 file pointer to raw data (00000400 to 002A9FFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #2
+  .rdata name
+   DE642 virtual size
+  2AB000 virtual address (00000001802AB000 to 0000000180389641)
+   DE800 size of raw data
+  2AA000 file pointer to raw data (002AA000 to 003887FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+  Debug Directories
+
+        Time Type        Size      RVA  Pointer
+    -------- ------- -------- -------- --------
+    6ADA244D cv            3B 002DEB9C   2DDB9C    Format: RSDS, {17895056-A644-491B-9845-4DE19AC11083}, 1, D:\a\icu\icu\icu4c\lib64\icuin.pdb
+    6ADA244D feat          14 002DEBD8   2DDBD8    Counts: Pre-VC++ 11.00=0, C/C++=293, /GS=293, /sdl=0, guardN=39
+    6ADA244D coffgrp      35C 002DEBEC   2DDBEC    4C544347 (LTCG)
+
+SECTION HEADER #3
+   .data name
+    8440 virtual size
+  38A000 virtual address (000000018038A000 to 000000018039243F)
+    7200 size of raw data
+  388800 file pointer to raw data (00388800 to 0038F9FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #4
+  .pdata name
+   1D07C virtual size
+  393000 virtual address (0000000180393000 to 00000001803B007B)
+   1D200 size of raw data
+  38FA00 file pointer to raw data (0038FA00 to 003ACBFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #5
+   .rsrc name
+     640 virtual size
+  3B1000 virtual address (00000001803B1000 to 00000001803B163F)
+     800 size of raw data
+  3ACC00 file pointer to raw data (003ACC00 to 003AD3FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #6
+  .reloc name
+    32C8 virtual size
+  3B2000 virtual address (00000001803B2000 to 00000001803B52C7)
+    3400 size of raw data
+  3AD400 file pointer to raw data (003AD400 to 003B07FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+42000040 flags
+         Initialized Data
+         Discardable
+         Read Only
+
+  Summary
+
+        9000 .data
+       1E000 .pdata
+       DF000 .rdata
+        4000 .reloc
+        1000 .rsrc
+      2AA000 .text
+===== flutter_windows.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\flutter_windows.dll
+
+PE signature found
+
+File Type: DLL
+
+FILE HEADER VALUES
+            8664 machine (x64)
+               7 number of sections
+        6B21D96B time date stamp Wed Dec 16 01:20:59 2026
+               0 file pointer to symbol table
+               0 number of symbols
+              F0 size of optional header
+            2022 characteristics
+                   Executable
+                   Application can handle large (>2GB) addresses
+                   DLL
+
+OPTIONAL HEADER VALUES
+             20B magic # (PE32+)
+           14.34 linker version
+         12A4200 size of code
+         19EB800 size of initialized data
+               0 size of uninitialized data
+         1231C6C entry point (0000000181231C6C)
+            1000 base of code
+       180000000 image base (0000000180000000 to 0000000182C93FFF)
+            1000 section alignment
+             200 file alignment
+           10.00 operating system version
+            0.00 image version
+           10.00 subsystem version
+               0 Win32 version
+         2C94000 size of image
+             400 size of headers
+               0 checksum
+               3 subsystem (Windows CUI)
+             160 DLL characteristics
+                   High Entropy Virtual Addresses
+                   Dynamic base
+                   NX compatible
+          100000 size of stack reserve
+            1000 size of stack commit
+          100000 size of heap reserve
+            1000 size of heap commit
+               0 loader flags
+              10 number of directories
+         2B657E0 [    1E1C] RVA [size] of Export Directory
+         2B675FC [     1E0] RVA [size] of Import Directory
+               0 [       0] RVA [size] of Resource Directory
+         2BE3000 [   87ABC] RVA [size] of Exception Directory
+               0 [       0] RVA [size] of Certificates Directory
+         2C6C000 [   27524] RVA [size] of Base Relocation Directory
+         2B4C820 [      54] RVA [size] of Debug Directory
+               0 [       0] RVA [size] of Architecture Directory
+               0 [       0] RVA [size] of Global Pointer Directory
+         2B4C880 [      28] RVA [size] of Thread Storage Directory
+         2B4C6E0 [     140] RVA [size] of Load Configuration Directory
+               0 [       0] RVA [size] of Bound Import Directory
+         12A6000 [     E58] RVA [size] of Import Address Table Directory
+         2B655C0 [      60] RVA [size] of Delay Import Directory
+               0 [       0] RVA [size] of COM Descriptor Directory
+               0 [       0] RVA [size] of Reserved Directory
+
+
+SECTION HEADER #1
+   .text name
+ 12A3F5E virtual size
+    1000 virtual address (0000000180001000 to 00000001812A4F5D)
+ 12A4000 size of raw data
+     400 file pointer to raw data (00000400 to 012A43FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #2
+malloc_h name
+     17B virtual size
+ 12A5000 virtual address (00000001812A5000 to 00000001812A517A)
+     200 size of raw data
+ 12A4400 file pointer to raw data (012A4400 to 012A45FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #3
+  .rdata name
+ 18C452A virtual size
+ 12A6000 virtual address (00000001812A6000 to 0000000182B6A529)
+ 18C4600 size of raw data
+ 12A4600 file pointer to raw data (012A4600 to 02B68BFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+  Debug Directories
+
+        Time Type        Size      RVA  Pointer
+    -------- ------- -------- -------- --------
+    6B21D96B cv            67 02B50274  2B4E874    Format: RSDS, {B86B40B1-A9F4-4CE8-8F1E-A17B207C34E9}, 1, C:\b\s\w\ir\cache\builder\engine\src\out\ci\host_debug\flutter_windows.dll.pdb
+    6B21D96B feat          14 02B502DC  2B4E8DC    Counts: Pre-VC++ 11.00=3903, C/C++=440, /GS=440, /sdl=0, guardN=440
+    6B21D96B coffgrp      4E8 02B502F0  2B4E8F0
+
+SECTION HEADER #4
+   .data name
+   77C90 virtual size
+ 2B6B000 virtual address (0000000182B6B000 to 0000000182BE2C8F)
+   5AC00 size of raw data
+ 2B68C00 file pointer to raw data (02B68C00 to 02BC37FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #5
+  .pdata name
+   87ABC virtual size
+ 2BE3000 virtual address (0000000182BE3000 to 0000000182C6AABB)
+   87C00 size of raw data
+ 2BC3800 file pointer to raw data (02BC3800 to 02C4B3FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #6
+  _RDATA name
+     15C virtual size
+ 2C6B000 virtual address (0000000182C6B000 to 0000000182C6B15B)
+     200 size of raw data
+ 2C4B400 file pointer to raw data (02C4B400 to 02C4B5FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #7
+  .reloc name
+   27524 virtual size
+ 2C6C000 virtual address (0000000182C6C000 to 0000000182C93523)
+   27600 size of raw data
+ 2C4B600 file pointer to raw data (02C4B600 to 02C72BFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+42000040 flags
+         Initialized Data
+         Discardable
+         Read Only
+
+  Summary
+
+       78000 .data
+       88000 .pdata
+     18C5000 .rdata
+       28000 .reloc
+     12A4000 .text
+        1000 _RDATA
+        1000 malloc_h
+===== LestangPdfWorker.exe =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\LestangPdfWorker.exe
+
+PE signature found
+
+File Type: EXECUTABLE IMAGE
+
+FILE HEADER VALUES
+            8664 machine (x64)
+               9 number of sections
+        6B3773E6 time date stamp Fri Jan  1 10:37:42 2027
+               0 file pointer to symbol table
+               0 number of symbols
+              F0 size of optional header
+              22 characteristics
+                   Executable
+                   Application can handle large (>2GB) addresses
+
+OPTIONAL HEADER VALUES
+             20B magic # (PE32+)
+           14.52 linker version
+          1C1400 size of code
+           75800 size of initialized data
+               0 size of uninitialized data
+            281F entry point (000000014000281F) @ILT+6170(mainCRTStartup)
+            1000 base of code
+       140000000 image base (0000000140000000 to 000000014023BFFF)
+            1000 section alignment
+             200 file alignment
+            6.00 operating system version
+            0.00 image version
+            6.00 subsystem version
+               0 Win32 version
+          23C000 size of image
+             400 size of headers
+               0 checksum
+               3 subsystem (Windows CUI)
+            8160 DLL characteristics
+                   High Entropy Virtual Addresses
+                   Dynamic base
+                   NX compatible
+                   Terminal Server Aware
+          100000 size of stack reserve
+            1000 size of stack commit
+          100000 size of heap reserve
+            1000 size of heap commit
+               0 loader flags
+              10 number of directories
+          215490 [     83E] RVA [size] of Export Directory
+          232AF0 [      78] RVA [size] of Import Directory
+          238000 [     43C] RVA [size] of Resource Directory
+          219000 [   16A1C] RVA [size] of Exception Directory
+               0 [       0] RVA [size] of Certificates Directory
+          239000 [    12D4] RVA [size] of Base Relocation Directory
+          1F5190 [      38] RVA [size] of Debug Directory
+               0 [       0] RVA [size] of Architecture Directory
+               0 [       0] RVA [size] of Global Pointer Directory
+          1F5D20 [      28] RVA [size] of Thread Storage Directory
+          1F5010 [     140] RVA [size] of Load Configuration Directory
+               0 [       0] RVA [size] of Bound Import Directory
+          232000 [     AF0] RVA [size] of Import Address Table Directory
+               0 [       0] RVA [size] of Delay Import Directory
+               0 [       0] RVA [size] of COM Descriptor Directory
+               0 [       0] RVA [size] of Reserved Directory
+
+
+SECTION HEADER #1
+   .text name
+  1C139C virtual size
+    1000 virtual address (0000000140001000 to 00000001401C239B)
+  1C1400 size of raw data
+     400 file pointer to raw data (00000400 to 001C17FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #2
+  .rdata name
+   52CCE virtual size
+  1C3000 virtual address (00000001401C3000 to 0000000140215CCD)
+   52E00 size of raw data
+  1C1800 file pointer to raw data (001C1800 to 002145FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+  Debug Directories
+
+        Time Type        Size      RVA  Pointer
+    -------- ------- -------- -------- --------
+    6B3773E6 cv            86 001F6E40   1F5640    Format: RSDS, {7E55FC54-EDED-4836-A176-E4514536A677}, 1, C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\LestangPdfWorker.pdb
+    6B3773E6 feat          14 001F6EC8   1F56C8    Counts: Pre-VC++ 11.00=0, C/C++=61, /GS=61, /sdl=0, guardN=53
+
+SECTION HEADER #3
+   .data name
+    27F9 virtual size
+  216000 virtual address (0000000140216000 to 00000001402187F8)
+     C00 size of raw data
+  214600 file pointer to raw data (00214600 to 002151FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #4
+  .pdata name
+   18F78 virtual size
+  219000 virtual address (0000000140219000 to 0000000140231F77)
+   19000 size of raw data
+  215200 file pointer to raw data (00215200 to 0022E1FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #5
+  .idata name
+    39D4 virtual size
+  232000 virtual address (0000000140232000 to 00000001402359D3)
+    3A00 size of raw data
+  22E200 file pointer to raw data (0022E200 to 00231BFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #6
+    .tls name
+     3D5 virtual size
+  236000 virtual address (0000000140236000 to 00000001402363D4)
+     400 size of raw data
+  231C00 file pointer to raw data (00231C00 to 00231FFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #7
+  .00cfg name
+     175 virtual size
+  237000 virtual address (0000000140237000 to 0000000140237174)
+     200 size of raw data
+  232000 file pointer to raw data (00232000 to 002321FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #8
+   .rsrc name
+     43C virtual size
+  238000 virtual address (0000000140238000 to 000000014023843B)
+     600 size of raw data
+  232200 file pointer to raw data (00232200 to 002327FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #9
+  .reloc name
+    2BEC virtual size
+  239000 virtual address (0000000140239000 to 000000014023BBEB)
+    2C00 size of raw data
+  232800 file pointer to raw data (00232800 to 002353FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+42000040 flags
+         Initialized Data
+         Discardable
+         Read Only
+
+  Summary
+
+        1000 .00cfg
+        3000 .data
+        4000 .idata
+       19000 .pdata
+       53000 .rdata
+        3000 .reloc
+        1000 .rsrc
+      1C2000 .text
+        1000 .tls
+===== pdfium.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\pdfium.dll
+
+PE signature found
+
+File Type: DLL
+
+FILE HEADER VALUES
+            8664 machine (x64)
+               A number of sections
+        6B14EBD0 time date stamp Sun Dec  6 06:00:00 2026
+               0 file pointer to symbol table
+               0 number of symbols
+              F0 size of optional header
+            2022 characteristics
+                   Executable
+                   Application can handle large (>2GB) addresses
+                   DLL
+
+OPTIONAL HEADER VALUES
+             20B magic # (PE32+)
+           14.00 linker version
+          50B600 size of code
+          277400 size of initialized data
+               0 size of uninitialized data
+          4D3430 entry point (00000001804D3430)
+            1000 base of code
+       180000000 image base (0000000180000000 to 000000018078DFFF)
+            1000 section alignment
+             200 file alignment
+           10.00 operating system version
+            0.00 image version
+           10.00 subsystem version
+               0 Win32 version
+          78E000 size of image
+             400 size of headers
+               0 checksum
+               3 subsystem (Windows CUI)
+            4160 DLL characteristics
+                   High Entropy Virtual Addresses
+                   Dynamic base
+                   NX compatible
+                   Control Flow Guard
+          100000 size of stack reserve
+            1000 size of stack commit
+          100000 size of heap reserve
+            1000 size of heap commit
+               0 loader flags
+              10 number of directories
+          74E2B8 [    3FB2] RVA [size] of Export Directory
+          75226C [      64] RVA [size] of Import Directory
+          789000 [     398] RVA [size] of Resource Directory
+          76B000 [   19A40] RVA [size] of Exception Directory
+               0 [       0] RVA [size] of Certificates Directory
+          78A000 [    3DD0] RVA [size] of Base Relocation Directory
+          74AC2C [      38] RVA [size] of Debug Directory
+               0 [       0] RVA [size] of Architecture Directory
+               0 [       0] RVA [size] of Global Pointer Directory
+          74AB90 [      28] RVA [size] of Thread Storage Directory
+          739160 [     140] RVA [size] of Load Configuration Directory
+               0 [       0] RVA [size] of Bound Import Directory
+          752840 [     570] RVA [size] of Import Address Table Directory
+               0 [       0] RVA [size] of Delay Import Directory
+               0 [       0] RVA [size] of COM Descriptor Directory
+               0 [       0] RVA [size] of Reserved Directory
+
+
+SECTION HEADER #1
+   .text name
+  50B456 virtual size
+    1000 virtual address (0000000180001000 to 000000018050C455)
+  50B600 size of raw data
+     400 file pointer to raw data (00000400 to 0050B9FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #2
+  .rdata name
+  253254 virtual size
+  50D000 virtual address (000000018050D000 to 0000000180760253)
+  253400 size of raw data
+  50BA00 file pointer to raw data (0050BA00 to 0075EDFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+  Debug Directories
+
+        Time Type        Size      RVA  Pointer
+    -------- ------- -------- -------- --------
+    6B14EBD0 cv            27 0074AC64   749664    Format: RSDS, {FDC5056C-1529-078B-4C4C-44205044422E}, 1, pdfium.dll.pdb
+    6B14EBD0 dllchar        4 0074AC8C   74968C
+
+        00000001 extended DLL characteristics
+                   CET compatible
+
+SECTION HEADER #3
+   .data name
+    9160 virtual size
+  761000 virtual address (0000000180761000 to 000000018076A15F)
+    5C00 size of raw data
+  75EE00 file pointer to raw data (0075EE00 to 007649FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #4
+  .pdata name
+   19A40 virtual size
+  76B000 virtual address (000000018076B000 to 0000000180784A3F)
+   19C00 size of raw data
+  764A00 file pointer to raw data (00764A00 to 0077E5FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #5
+.fptable name
+     100 virtual size
+  785000 virtual address (0000000180785000 to 00000001807850FF)
+     200 size of raw data
+  77E600 file pointer to raw data (0077E600 to 0077E7FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #6
+    .tls name
+     139 virtual size
+  786000 virtual address (0000000180786000 to 0000000180786138)
+     200 size of raw data
+  77E800 file pointer to raw data (0077E800 to 0077E9FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #7
+  _RDATA name
+     1F4 virtual size
+  787000 virtual address (0000000180787000 to 00000001807871F3)
+     200 size of raw data
+  77EA00 file pointer to raw data (0077EA00 to 0077EBFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #8
+malloc_h name
+     1A6 virtual size
+  788000 virtual address (0000000180788000 to 00000001807881A5)
+     200 size of raw data
+  77EC00 file pointer to raw data (0077EC00 to 0077EDFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #9
+   .rsrc name
+     398 virtual size
+  789000 virtual address (0000000180789000 to 0000000180789397)
+     400 size of raw data
+  77EE00 file pointer to raw data (0077EE00 to 0077F1FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #A
+  .reloc name
+    3DD0 virtual size
+  78A000 virtual address (000000018078A000 to 000000018078DDCF)
+    3E00 size of raw data
+  77F200 file pointer to raw data (0077F200 to 00782FFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+42000040 flags
+         Initialized Data
+         Discardable
+         Read Only
+
+  Summary
+
+        A000 .data
+        1000 .fptable
+       1A000 .pdata
+      254000 .rdata
+        4000 .reloc
+        1000 .rsrc
+      50C000 .text
+        1000 .tls
+        1000 _RDATA
+        1000 malloc_h
+===== MSVCP140D.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\MSVCP140D.dll
+
+PE signature found
+
+File Type: DLL
+
+FILE HEADER VALUES
+            8664 machine (x64)
+               6 number of sections
+        27A4831D time date stamp
+               0 file pointer to symbol table
+               0 number of symbols
+              F0 size of optional header
+            2022 characteristics
+                   Executable
+                   Application can handle large (>2GB) addresses
+                   DLL
+
+OPTIONAL HEADER VALUES
+             20B magic # (PE32+)
+           14.52 linker version
+           8D600 size of code
+           48200 size of initialized data
+               0 size of uninitialized data
+           827E0 entry point (00000001800827E0)
+            1000 base of code
+       180000000 image base (0000000180000000 to 00000001800D9FFF)
+            1000 section alignment
+             200 file alignment
+            6.00 operating system version
+           10.00 image version
+            6.00 subsystem version
+               0 Win32 version
+           DA000 size of image
+             400 size of headers
+           E028A checksum
+               3 subsystem (Windows CUI)
+            4160 DLL characteristics
+                   High Entropy Virtual Addresses
+                   Dynamic base
+                   NX compatible
+                   Control Flow Guard
+          100000 size of stack reserve
+            1000 size of stack commit
+          100000 size of heap reserve
+            1000 size of heap commit
+               0 loader flags
+              10 number of directories
+           A91B0 [   1DBF0] RVA [size] of Export Directory
+           C6DA0 [      64] RVA [size] of Import Directory
+           D8000 [     3C0] RVA [size] of Resource Directory
+           CD000 [    ADF4] RVA [size] of Exception Directory
+           D4400 [    4F70] RVA [size] of Certificates Directory
+           D9000 [     86C] RVA [size] of Base Relocation Directory
+           96800 [      8C] RVA [size] of Debug Directory
+               0 [       0] RVA [size] of Architecture Directory
+               0 [       0] RVA [size] of Global Pointer Directory
+               0 [       0] RVA [size] of Thread Storage Directory
+           966C0 [     140] RVA [size] of Load Configuration Directory
+               0 [       0] RVA [size] of Bound Import Directory
+           8F000 [     648] RVA [size] of Import Address Table Directory
+               0 [       0] RVA [size] of Delay Import Directory
+               0 [       0] RVA [size] of COM Descriptor Directory
+               0 [       0] RVA [size] of Reserved Directory
+
+
+SECTION HEADER #1
+   .text name
+   8D4B6 virtual size
+    1000 virtual address (0000000180001000 to 000000018008E4B5)
+   8D600 size of raw data
+     400 file pointer to raw data (00000400 to 0008D9FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #2
+  .rdata name
+   391BC virtual size
+   8F000 virtual address (000000018008F000 to 00000001800C81BB)
+   39200 size of raw data
+   8DA00 file pointer to raw data (0008DA00 to 000C6BFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+  Debug Directories
+
+        Time Type        Size      RVA  Pointer
+    -------- ------- -------- -------- --------
+    27A4831D cv            50 0009A13C    98B3C    Format: RSDS, {A4AEE6E8-EB52-0872-15A2-6C9C4BC78641}, 1, F:\1\s\binaries\amd64ret\bin\amd64\\msvcp140d.amd64.pdb
+    27A4831D feat          14 0009A18C    98B8C    Counts: Pre-VC++ 11.00=0, C/C++=121, /GS=121, /sdl=0, guardN=121
+    27A4831D coffgrp      340 0009A1A0    98BA0
+    27A4831D repro         24 0009A4E0    98EE0    E8 E6 AE A4 52 EB 72 08 15 A2 6C 9C 4B C7 86 41 A5 A9 31 CC 93 D6 AC 76 2B 80 6E 13 1D 83 A4 27
+    27A4831D dllchar        4 0009A504    98F04
+
+        00000001 extended DLL characteristics
+                   CET compatible
+
+SECTION HEADER #3
+   .data name
+    3340 virtual size
+   C9000 virtual address (00000001800C9000 to 00000001800CC33F)
+    1C00 size of raw data
+   C6C00 file pointer to raw data (000C6C00 to 000C87FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #4
+  .pdata name
+    ADF4 virtual size
+   CD000 virtual address (00000001800CD000 to 00000001800D7DF3)
+    AE00 size of raw data
+   C8800 file pointer to raw data (000C8800 to 000D35FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #5
+   .rsrc name
+     3C0 virtual size
+   D8000 virtual address (00000001800D8000 to 00000001800D83BF)
+     400 size of raw data
+   D3600 file pointer to raw data (000D3600 to 000D39FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #6
+  .reloc name
+     86C virtual size
+   D9000 virtual address (00000001800D9000 to 00000001800D986B)
+     A00 size of raw data
+   D3A00 file pointer to raw data (000D3A00 to 000D43FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+42000040 flags
+         Initialized Data
+         Discardable
+         Read Only
+
+  Summary
+
+        4000 .data
+        B000 .pdata
+       3A000 .rdata
+        1000 .reloc
+        1000 .rsrc
+       8E000 .text
+===== VCRUNTIME140D.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\VCRUNTIME140D.dll
+
+PE signature found
+
+File Type: DLL
+
+FILE HEADER VALUES
+            8664 machine (x64)
+               8 number of sections
+        A1C46B40 time date stamp
+               0 file pointer to symbol table
+               0 number of symbols
+              F0 size of optional header
+            2022 characteristics
+                   Executable
+                   Application can handle large (>2GB) addresses
+                   DLL
+
+OPTIONAL HEADER VALUES
+             20B magic # (PE32+)
+           14.52 linker version
+           25000 size of code
+            7C00 size of initialized data
+               0 size of uninitialized data
+           20A40 entry point (0000000180020A40)
+            1000 base of code
+       180000000 image base (0000000180000000 to 0000000180030FFF)
+            1000 section alignment
+             200 file alignment
+            6.00 operating system version
+           10.00 image version
+            6.00 subsystem version
+               0 Win32 version
+           31000 size of image
+             400 size of headers
+           3DC00 checksum
+               3 subsystem (Windows CUI)
+            4160 DLL characteristics
+                   High Entropy Virtual Addresses
+                   Dynamic base
+                   NX compatible
+                   Control Flow Guard
+          100000 size of stack reserve
+            1000 size of stack commit
+          100000 size of heap reserve
+            1000 size of heap commit
+               0 loader flags
+              10 number of directories
+           2A270 [     834] RVA [size] of Export Directory
+           2AAA4 [      3C] RVA [size] of Import Directory
+           2F000 [     3D0] RVA [size] of Resource Directory
+           2C000 [    17AC] RVA [size] of Exception Directory
+           2D000 [    4F68] RVA [size] of Certificates Directory
+           30000 [     1A8] RVA [size] of Base Relocation Directory
+           28040 [      8C] RVA [size] of Debug Directory
+               0 [       0] RVA [size] of Architecture Directory
+               0 [       0] RVA [size] of Global Pointer Directory
+               0 [       0] RVA [size] of Thread Storage Directory
+           27F00 [     140] RVA [size] of Load Configuration Directory
+               0 [       0] RVA [size] of Bound Import Directory
+           26000 [     158] RVA [size] of Import Address Table Directory
+               0 [       0] RVA [size] of Delay Import Directory
+               0 [       0] RVA [size] of COM Descriptor Directory
+               0 [       0] RVA [size] of Reserved Directory
+
+
+SECTION HEADER #1
+   .text name
+   23F1D virtual size
+    1000 virtual address (0000000180001000 to 0000000180024F1C)
+   24000 size of raw data
+     400 file pointer to raw data (00000400 to 000243FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #2
+   fothk name
+    1000 virtual size
+   25000 virtual address (0000000180025000 to 0000000180025FFF)
+    1000 size of raw data
+   24400 file pointer to raw data (00024400 to 000253FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #3
+  .rdata name
+    4F2A virtual size
+   26000 virtual address (0000000180026000 to 000000018002AF29)
+    5000 size of raw data
+   25400 file pointer to raw data (00025400 to 0002A3FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+  Debug Directories
+
+        Time Type        Size      RVA  Pointer
+    -------- ------- -------- -------- --------
+    A1C46B40 cv            54 00028A84    27E84    Format: RSDS, {A327F2BB-1412-73CD-31B0-E97AE9D6B483}, 1, F:\1\s\binaries\amd64ret\bin\amd64\\vcruntime140d.amd64.pdb
+    A1C46B40 feat          14 00028AD8    27ED8    Counts: Pre-VC++ 11.00=0, C/C++=49, /GS=49, /sdl=0, guardN=49
+    A1C46B40 coffgrp      234 00028AEC    27EEC
+    A1C46B40 repro         24 00028D48    28148    BB F2 27 A3 12 14 CD 73 31 B0 E9 7A E9 D6 B4 83 50 AF 00 C3 79 1A 31 88 9F F5 EB 6B 40 6B C4 A1
+    A1C46B40 dllchar        4 00028D6C    2816C
+
+        00000001 extended DLL characteristics
+                   CET compatible
+
+SECTION HEADER #4
+   .data name
+     390 virtual size
+   2B000 virtual address (000000018002B000 to 000000018002B38F)
+     400 size of raw data
+   2A400 file pointer to raw data (0002A400 to 0002A7FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #5
+  .pdata name
+    17AC virtual size
+   2C000 virtual address (000000018002C000 to 000000018002D7AB)
+    1800 size of raw data
+   2A800 file pointer to raw data (0002A800 to 0002BFFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #6
+  _RDATA name
+     4F8 virtual size
+   2E000 virtual address (000000018002E000 to 000000018002E4F7)
+     600 size of raw data
+   2C000 file pointer to raw data (0002C000 to 0002C5FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #7
+   .rsrc name
+     3D0 virtual size
+   2F000 virtual address (000000018002F000 to 000000018002F3CF)
+     400 size of raw data
+   2C600 file pointer to raw data (0002C600 to 0002C9FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #8
+  .reloc name
+     5C0 virtual size
+   30000 virtual address (0000000180030000 to 00000001800305BF)
+     600 size of raw data
+   2CA00 file pointer to raw data (0002CA00 to 0002CFFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+42000040 flags
+         Initialized Data
+         Discardable
+         Read Only
+
+  Summary
+
+        1000 .data
+        2000 .pdata
+        5000 .rdata
+        1000 .reloc
+        1000 .rsrc
+       24000 .text
+        1000 _RDATA
+        1000 fothk
+===== VCRUNTIME140_1D.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\VCRUNTIME140_1D.dll
+
+PE signature found
+
+File Type: DLL
+
+FILE HEADER VALUES
+            8664 machine (x64)
+               6 number of sections
+        74A0F93E time date stamp
+               0 file pointer to symbol table
+               0 number of symbols
+              F0 size of optional header
+            2022 characteristics
+                   Executable
+                   Application can handle large (>2GB) addresses
+                   DLL
+
+OPTIONAL HEADER VALUES
+             20B magic # (PE32+)
+           14.52 linker version
+            6A00 size of code
+            3400 size of initialized data
+               0 size of uninitialized data
+            66E0 entry point (00000001800066E0)
+            1000 base of code
+       180000000 image base (0000000180000000 to 000000018000EFFF)
+            1000 section alignment
+             200 file alignment
+            6.00 operating system version
+           10.00 image version
+            6.00 subsystem version
+               0 Win32 version
+            F000 size of image
+             400 size of headers
+           16A80 checksum
+               3 subsystem (Windows CUI)
+            4160 DLL characteristics
+                   High Entropy Virtual Addresses
+                   Dynamic base
+                   NX compatible
+                   Control Flow Guard
+          100000 size of stack reserve
+            1000 size of stack commit
+          100000 size of heap reserve
+            1000 size of heap commit
+               0 loader flags
+              10 number of directories
+            9ED0 [      8C] RVA [size] of Export Directory
+            9F5C [      50] RVA [size] of Import Directory
+            D000 [     3D8] RVA [size] of Resource Directory
+            C000 [     7E0] RVA [size] of Exception Directory
+            A200 [    4FC0] RVA [size] of Certificates Directory
+            E000 [     138] RVA [size] of Base Relocation Directory
+            9350 [      8C] RVA [size] of Debug Directory
+               0 [       0] RVA [size] of Architecture Directory
+               0 [       0] RVA [size] of Global Pointer Directory
+               0 [       0] RVA [size] of Thread Storage Directory
+            9210 [     140] RVA [size] of Load Configuration Directory
+               0 [       0] RVA [size] of Bound Import Directory
+            8000 [     120] RVA [size] of Import Address Table Directory
+               0 [       0] RVA [size] of Delay Import Directory
+               0 [       0] RVA [size] of COM Descriptor Directory
+               0 [       0] RVA [size] of Reserved Directory
+
+
+SECTION HEADER #1
+   .text name
+    6941 virtual size
+    1000 virtual address (0000000180001000 to 0000000180007940)
+    6A00 size of raw data
+     400 file pointer to raw data (00000400 to 00006DFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #2
+  .rdata name
+    231A virtual size
+    8000 virtual address (0000000180008000 to 000000018000A319)
+    2400 size of raw data
+    6E00 file pointer to raw data (00006E00 to 000091FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+  Debug Directories
+
+        Time Type        Size      RVA  Pointer
+    -------- ------- -------- -------- --------
+    74A0F93E cv            56 00009584     8384    Format: RSDS, {1FDC1EA4-5886-FA51-C41D-8A28380E755E}, 1, F:\1\s\binaries\amd64ret\bin\amd64\\vcruntime140_1d.amd64.pdb
+    74A0F93E feat          14 000095DC     83DC    Counts: Pre-VC++ 11.00=0, C/C++=35, /GS=35, /sdl=0, guardN=35
+    74A0F93E coffgrp      1D8 000095F0     83F0
+    74A0F93E repro         24 000097C8     85C8    A4 1E DC 1F 86 58 51 FA C4 1D 8A 28 38 0E 75 5E 4B BA 0D 34 B0 05 FF 8A F2 0E 50 51 3E F9 A0 74
+    74A0F93E dllchar        4 000097EC     85EC
+
+        00000001 extended DLL characteristics
+                   CET compatible
+
+SECTION HEADER #3
+   .data name
+     178 virtual size
+    B000 virtual address (000000018000B000 to 000000018000B177)
+     200 size of raw data
+    9200 file pointer to raw data (00009200 to 000093FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #4
+  .pdata name
+     7E0 virtual size
+    C000 virtual address (000000018000C000 to 000000018000C7DF)
+     800 size of raw data
+    9400 file pointer to raw data (00009400 to 00009BFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #5
+   .rsrc name
+     3D8 virtual size
+    D000 virtual address (000000018000D000 to 000000018000D3D7)
+     400 size of raw data
+    9C00 file pointer to raw data (00009C00 to 00009FFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #6
+  .reloc name
+     138 virtual size
+    E000 virtual address (000000018000E000 to 000000018000E137)
+     200 size of raw data
+    A000 file pointer to raw data (0000A000 to 0000A1FF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+42000040 flags
+         Initialized Data
+         Discardable
+         Read Only
+
+  Summary
+
+        1000 .data
+        1000 .pdata
+        3000 .rdata
+        1000 .reloc
+        1000 .rsrc
+        7000 .text
+===== ucrtbased.dll =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\ucrtbased.dll
+
+PE signature found
+
+File Type: DLL
+
+FILE HEADER VALUES
+            8664 machine (x64)
+               8 number of sections
+        DBEA451B time date stamp
+               0 file pointer to symbol table
+               0 number of symbols
+              F0 size of optional header
+            2022 characteristics
+                   Executable
+                   Application can handle large (>2GB) addresses
+                   DLL
+
+OPTIONAL HEADER VALUES
+             20B magic # (PE32+)
+           14.38 linker version
+          184000 size of code
+           7F000 size of initialized data
+               0 size of uninitialized data
+           55630 entry point (0000000180055630)
+            1000 base of code
+       180000000 image base (0000000180000000 to 0000000180203FFF)
+            1000 section alignment
+            1000 file alignment
+           10.00 operating system version
+           10.00 image version
+            5.02 subsystem version
+               0 Win32 version
+          204000 size of image
+            1000 size of headers
+          20C295 checksum
+               3 subsystem (Windows CUI)
+            4160 DLL characteristics
+                   High Entropy Virtual Addresses
+                   Dynamic base
+                   NX compatible
+                   Control Flow Guard
+           40000 size of stack reserve
+            1000 size of stack commit
+          100000 size of heap reserve
+            1000 size of heap commit
+               0 loader flags
+              10 number of directories
+          1DB970 [    DBD0] RVA [size] of Export Directory
+          1E9540 [     258] RVA [size] of Import Directory
+          202000 [     410] RVA [size] of Resource Directory
+          1EE000 [   120FC] RVA [size] of Exception Directory
+          203000 [    29A8] RVA [size] of Certificates Directory
+          203000 [     B54] RVA [size] of Base Relocation Directory
+          1D1E60 [      70] RVA [size] of Debug Directory
+               0 [       0] RVA [size] of Architecture Directory
+               0 [       0] RVA [size] of Global Pointer Directory
+               0 [       0] RVA [size] of Thread Storage Directory
+          189540 [     148] RVA [size] of Load Configuration Directory
+               0 [       0] RVA [size] of Bound Import Directory
+          189688 [     560] RVA [size] of Import Address Table Directory
+               0 [       0] RVA [size] of Delay Import Directory
+               0 [       0] RVA [size] of COM Descriptor Directory
+               0 [       0] RVA [size] of Reserved Directory
+
+
+SECTION HEADER #1
+   .text name
+  182C5D virtual size
+    1000 virtual address (0000000180001000 to 0000000180183C5C)
+  183000 size of raw data
+    1000 file pointer to raw data (00001000 to 00183FFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #2
+   fothk name
+    1000 virtual size
+  184000 virtual address (0000000180184000 to 0000000180184FFF)
+    1000 size of raw data
+  184000 file pointer to raw data (00184000 to 00184FFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+60000020 flags
+         Code
+         Execute Read
+
+SECTION HEADER #3
+  .rdata name
+   65BB0 virtual size
+  185000 virtual address (0000000180185000 to 00000001801EABAF)
+   66000 size of raw data
+  185000 file pointer to raw data (00185000 to 001EAFFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+  Debug Directories
+
+        Time Type        Size      RVA  Pointer
+    -------- ------- -------- -------- --------
+    DBEA451B cv            26 001D3150   1D3150    Format: RSDS, {07213D35-FFC7-AB15-CF10-A42303FA809F}, 2, ucrtbased.pdb
+    DBEA451B coffgrp      330 001D3178   1D3178    4C544347 (LTCG)
+    DBEA451B repro         24 001D34E0   1D34E0    35 3D 21 07 C7 FF 15 AB CF 10 A4 23 03 FA 80 9F 3B 30 8B 49 D9 25 55 2A 14 81 6C 81 1B 45 EA DB
+    DBEA451B dllchar        4 001D3504   1D3504
+
+        00000081 extended DLL characteristics
+                   CET compatible
+                   Hotpatch compatible
+
+SECTION HEADER #4
+   .data name
+    2EA0 virtual size
+  1EB000 virtual address (00000001801EB000 to 00000001801EDE9F)
+    2000 size of raw data
+  1EB000 file pointer to raw data (001EB000 to 001ECFFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #5
+  .pdata name
+   120FC virtual size
+  1EE000 virtual address (00000001801EE000 to 00000001802000FB)
+   13000 size of raw data
+  1ED000 file pointer to raw data (001ED000 to 001FFFFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #6
+.fptable name
+     100 virtual size
+  201000 virtual address (0000000180201000 to 00000001802010FF)
+    1000 size of raw data
+  200000 file pointer to raw data (00200000 to 00200FFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+C0000040 flags
+         Initialized Data
+         Read Write
+
+SECTION HEADER #7
+   .rsrc name
+     410 virtual size
+  202000 virtual address (0000000180202000 to 000000018020240F)
+    1000 size of raw data
+  201000 file pointer to raw data (00201000 to 00201FFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+40000040 flags
+         Initialized Data
+         Read Only
+
+SECTION HEADER #8
+  .reloc name
+     BAC virtual size
+  203000 virtual address (0000000180203000 to 0000000180203BAB)
+    1000 size of raw data
+  202000 file pointer to raw data (00202000 to 00202FFF)
+       0 file pointer to relocation table
+       0 file pointer to line numbers
+       0 number of relocations
+       0 number of line numbers
+42000040 flags
+         Initialized Data
+         Discardable
+         Read Only
+
+  Summary
+
+        3000 .data
+        1000 .fptable
+       13000 .pdata
+       66000 .rdata
+        1000 .reloc
+        1000 .rsrc
+      183000 .text
+        1000 fothk

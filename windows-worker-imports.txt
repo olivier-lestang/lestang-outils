@@ -1,0 +1,304 @@
+﻿===== LestangPdfWorker.exe full imports =====
+Microsoft (R) COFF/PE Dumper Version 14.52.37029.0
+Copyright (C) Microsoft Corporation.  All rights reserved.
+
+
+Dump of file C:\actions-runner-win\_work\lestang-outils\lestang-outils\build\windows\x64\runner\Debug\LestangPdfWorker.exe
+
+File Type: EXECUTABLE IMAGE
+
+  Section contains the following imports:
+
+    KERNEL32.dll
+             140232000 Import Address Table
+             140232B68 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                          A2 CloseHandle
+                         247 GetCurrentProcessId
+                         417 MapViewOfFile
+                         603 UnmapViewOfFile
+                         2E2 GetProcAddress
+                          EB CreateFileW
+                         27D GetFileSizeEx
+                         4AE ReadFile
+                         665 WriteFile
+                         61E VirtualLock
+                         623 VirtualUnlock
+                         428 MultiByteToWideChar
+                         292 GetLastError
+                         1D9 FreeLibrary
+                         2A6 GetModuleFileNameW
+                         3FC LoadLibraryW
+                         651 WideCharToMultiByte
+                         2E9 GetProcessHeap
+                         385 HeapFree
+                         381 HeapAlloc
+                         3BD IsProcessorFeaturePresent
+                         39F InitializeSListHead
+                         31F GetSystemTimeAsFileTime
+                         486 QueryPerformanceCounter
+                         306 GetStartupInfoW
+                         5BD SetUnhandledExceptionFilter
+                         49D RaiseException
+                         3B5 IsDebuggerPresent
+                         632 WakeAllConditionVariable
+                         112 CreateSymbolicLinkW
+                         278 GetFileInformationByHandleEx
+                          EF CreateHardLinkW
+                         421 MoveFileExW
+                          C4 CopyFile2
+                          D6 CreateDirectoryExW
+                         2AA GetModuleHandleW
+                         146 DeviceIoControl
+                          25 AreFileApisANSI
+                          E1 CreateFile2
+                         32E GetTempPathW
+                         571 SetFileTime
+                         56B SetFileInformationByHandle
+                         568 SetFileAttributesW
+                         28A GetFullPathNameW
+                         281 GetFinalPathNameByHandleW
+                         277 GetFileInformationByHandle
+                         272 GetFileAttributesExW
+                         275 GetFileAttributesW
+                         258 GetDiskFreeSpaceExW
+                         1B9 FindNextFileW
+                         1A8 FindFirstFileExW
+                         1AD FindFirstFileW
+                         1A2 FindClose
+                          D9 CreateDirectoryW
+                         23F GetCurrentDirectoryW
+                         554 SetCurrentDirectoryW
+                         342 GetTickCount64
+                         24B GetCurrentThreadId
+                         5CD Sleep
+                         5CF SleepConditionVariableSRW
+                         5F8 TryAcquireSRWLockShared
+                         5F7 TryAcquireSRWLockExclusive
+                           1 AcquireSRWLockShared
+                           0 AcquireSRWLockExclusive
+                         4F0 ReleaseSRWLockShared
+                         4EF ReleaseSRWLockExclusive
+                         295 GetLocaleInfoEx
+                         1D4 FormatMessageA
+                         407 LocalFree
+                         621 VirtualQuery
+
+    MSVCP140D.dll
+             1402322F8 Import Address Table
+             140232E60 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                         369 ?fill@?$basic_ios@DU?$char_traits@D@std@@@std@@QEBADXZ
+                           C ??0?$basic_ios@DU?$char_traits@D@std@@@std@@IEAA@XZ
+                          25 ??0?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z
+                          86 ??1?$basic_ostream@DU?$char_traits@D@std@@@std@@UEAA@XZ
+                         24C ?_Osfx@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAXXZ
+                         547 ?write@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@PEBD_J@Z
+                         370 ?flush@?$basic_ostream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@XZ
+                          1A ??0?$basic_istream@DU?$char_traits@D@std@@@std@@QEAA@PEAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z
+                          83 ??1?$basic_istream@DU?$char_traits@D@std@@@std@@UEAA@XZ
+                         495 ?read@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@PEAD_J@Z
+                         4A7 ?seekg@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV12@_JH@Z
+                         50B ?tellg@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAA?AV?$fpos@U_Mbstatet@@@2@XZ
+                         1B5 ?_Fiopen@std@@YAPEAU_iobuf@@PEB_WHH@Z
+                         4DD ?showmanyc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JXZ
+                         1F6 ?_Id_cnt@id@locale@std@@0HA
+                         3D1 ?id@?$codecvt@DDU_Mbstatet@@@std@@2V0locale@2@A
+                         2AC ?classic@locale@std@@SAAEBV12@XZ
+                         4C7 ?setp@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXPEAD0@Z
+                         4C6 ?setp@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXPEAD00@Z
+                         3FB ?imbue@?$basic_ios@DU?$char_traits@D@std@@@std@@QEAA?AVlocale@2@AEBV32@@Z
+                          DA ??5?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@AEA_J@Z
+                          D7 ??5?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAAEAV01@AEAN@Z
+                         44C ?peek@?$basic_istream@DU?$char_traits@D@std@@@std@@QEAAHXZ
+                         3FE ?imbue@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAXAEBVlocale@2@@Z
+                         505 ?sync@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAHXZ
+                         4BD ?setbuf@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAPEAV12@PEAD_J@Z
+                         523 ?uflow@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAAHXZ
+                         287 ?_Unlock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAAXXZ
+                         230 ?_Lock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAAXXZ
+                         1B3 ?_Fiopen@std@@YAPEAU_iobuf@@PEBDHH@Z
+                         49D ?sbumpc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHXZ
+                         4D7 ?sgetc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHXZ
+                         58D _Mtx_lock
+                         591 _Mtx_unlock
+                         27D ?_Throw_Cpp_error@std@@YAXH@Z
+                          A5 ??1_Lockit@std@@QEAA@XZ
+                         296 ?_Xlength_error@std@@YAXPEBD@Z
+                         293 ?_Xbad_alloc@std@@YAXXZ
+                         297 ?_Xout_of_range@std@@YAXPEBD@Z
+                         526 ?uncaught_exception@std@@YA_NXZ
+                         598 _Query_perf_counter
+                         599 _Query_perf_frequency
+                         27B ?_Syserror_map@std@@YAPEBDH@Z
+                         28D ?_Winerror_map@std@@YAHH@Z
+                         1D0 ?_Getcvt@_Locinfo@std@@QEBA?AU_Cvtvec@@XZ
+                         28A ?_W_Getdays@_Locinfo@std@@QEBAPEBGXZ
+                         28B ?_W_Getmonths@_Locinfo@std@@QEBAPEBGXZ
+                         1DD ?_Getgloballocale@locale@std@@CAPEAV_Locimp@12@XZ
+                         2A5 ?always_noconv@codecvt_base@std@@QEBA_NXZ
+                         402 ?in@?$codecvt@DDU_Mbstatet@@@std@@QEBAHAEAU_Mbstatet@@PEBD1AEAPEBDPEAD3AEAPEAD@Z
+                         43B ?out@?$codecvt@DDU_Mbstatet@@@std@@QEBAHAEAU_Mbstatet@@PEBD1AEAPEBDPEAD3AEAPEAD@Z
+                         52F ?unshift@?$codecvt@DDU_Mbstatet@@@std@@QEBAHAEAU_Mbstatet@@PEAD1AEAPEAD@Z
+                         1B9 ?_Getcat@?$codecvt@DDU_Mbstatet@@@std@@SA_KPEAPEBVfacet@locale@2@PEBV42@@Z
+                         138 ??Bios_base@std@@QEBA_NXZ
+                         136 ??7ios_base@std@@QEBA_NXZ
+                         512 ?tie@?$basic_ios@DU?$char_traits@D@std@@@std@@QEBAPEAV?$basic_ostream@DU?$char_traits@D@std@@@2@XZ
+                         3CD ?good@ios_base@std@@QEBA_NXZ
+                         367 ?fail@ios_base@std@@QEBA_NXZ
+                         36F ?flags@ios_base@std@@QEBAHXZ
+                         546 ?width@ios_base@std@@QEBA_JXZ
+                         545 ?width@ios_base@std@@QEAA_J_J@Z
+                          2F ??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAA@XZ
+                          89 ??1?$basic_streambuf@DU?$char_traits@D@std@@@std@@UEAA@XZ
+                         3C8 ?getloc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEBA?AVlocale@2@XZ
+                         4E6 ?sputc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAAHD@Z
+                         4E9 ?sputn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@QEAA_JPEBD_J@Z
+                         355 ?eback@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBAPEADXZ
+                         3CE ?gptr@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBAPEADXZ
+                         44F ?pptr@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBAPEADXZ
+                         358 ?egptr@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBAPEADXZ
+                         373 ?gbump@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXH@Z
+                         4C2 ?setg@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXPEAD00@Z
+                         361 ?epptr@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBAPEADXZ
+                         1ED ?_Gndec@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAPEADXZ
+                         1F0 ?_Gninc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAPEADXZ
+                         1EA ?_Gnavail@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBA_JXZ
+                         449 ?pbump@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXH@Z
+                         252 ?_Pninc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAPEADXZ
+                         24F ?_Pnavail@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEBA_JXZ
+                         1FD ?_Init@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXXZ
+                         1FC ?_Init@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IEAAXPEAPEAD0PEAH001@Z
+                         54B ?xsgetn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JPEAD_J@Z
+                         54E ?xsputn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MEAA_JPEBD_J@Z
+                          7D ??1?$basic_ios@DU?$char_traits@D@std@@@std@@UEAA@XZ
+                         2AE ?clear@?$basic_ios@DU?$char_traits@D@std@@@std@@QEAAXH_N@Z
+                         4CD ?setstate@?$basic_ios@DU?$char_traits@D@std@@@std@@QEAAXH_N@Z
+                         48F ?rdbuf@?$basic_ios@DU?$char_traits@D@std@@@std@@QEBAPEAV?$basic_streambuf@DU?$char_traits@D@std@@@2@XZ
+                          6D ??0_Lockit@std@@QEAA@H@Z
+
+    VCRUNTIME140D.dll
+             140232698 Import Address Table
+             140233200 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                          21 __std_exception_copy
+                          22 __std_exception_destroy
+                           1 _CxxThrowException
+                          3B memcmp
+                          3D memmove
+                          3E memset
+                          3A memchr
+                           8 __C_specific_handler
+                          1B __current_exception
+                          1C __current_exception_context
+                           9 __C_specific_handler_noexcept
+                          25 __std_type_info_destroy_list
+                          2E __vcrt_GetModuleFileNameW
+                          2F __vcrt_GetModuleHandleW
+                          31 __vcrt_LoadLibraryExW
+                          3C memcpy
+
+    VCRUNTIME140_1D.dll
+             140232788 Import Address Table
+             1402332F0 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                           0 __CxxFrameHandler4
+
+    ucrtbased.dll
+             1402327E8 Import Address Table
+             140233350 Import Name Table
+                     0 time date stamp
+                     0 Index of first forwarder reference
+
+                         13D _get_initial_narrow_environment
+                         174 _initterm
+                         175 _initterm_e
+                         450 exit
+                          EA _exit
+                         2CB _set_fmode
+                          49 __p___argc
+                          4A __p___argv
+                          9F _c_exit
+                         2B6 _register_thread_local_exe_atexit_callback
+                          B5 _configthreadlocale
+                         2CE _set_new_mode
+                          4D __p__commode
+                         52C strcpy_s
+                         528 strcat_s
+                          68 __stdio_common_vsprintf_s
+                         39C _wmakepath_s
+                         3B8 _wsplitpath_s
+                         564 wcscpy_s
+                         484 free
+                         31E _time64
+                         541 strtoll
+                         53A strtod
+                         3D6 abort
+                         2C6 _set_app_type
+                         543 strtoull
+                         46F floor
+                         459 fabs
+                          D4 _dtest
+                         567 wcslen
+                          DF _errno
+                          66 __stdio_common_vsprintf
+                          5C __stdio_common_vfprintf
+                         33A _unlock_file
+                         1F3 _lock_file
+                         55B ungetc
+                         51E setvbuf
+                         48B fwrite
+                         120 _fseeki64
+                         489 fsetpos
+                         482 fread
+                         47E fputc
+                         46B fgetpos
+                         46A fgetc
+                         469 fflush
+                         45A fclose
+                         144 _get_stream_buffer_pointers
+                          35 __acrt_iob_func
+                          A3 _calloc_dbg
+                         531 strlen
+                          5B __setusermatherr
+                         54B terminate
+                          A4 _cexit
+                          C1 _crt_at_quick_exit
+                          C2 _crt_atexit
+                          E5 _execute_onexit_table
+                         2B5 _register_onexit_function
+                         172 _initialize_onexit_table
+                         171 _initialize_narrow_environment
+                          B6 _configure_narrow_argv
+                         2C2 _seh_filter_dll
+                           5 _CrtDbgReportW
+                          A1 _callnewh
+                         205 _malloc_dbg
+                         2C3 _seh_filter_exe
+                         11D _free_dbg
+                          30 ___lc_codepage_func
+                         4D8 malloc
+                         554 toupper
+                          D8 _dupenv_s
+                         2BA _rotl
+                           4 _CrtDbgReport
+
+  Summary
+
+        1000 .00cfg
+        3000 .data
+        4000 .idata
+       19000 .pdata
+       53000 .rdata
+        3000 .reloc
+        1000 .rsrc
+      1C2000 .text
+        1000 .tls

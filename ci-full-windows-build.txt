@@ -1,0 +1,112 @@
+===== Windows worker build path =====
+cmake available: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe
+===== Windows worker self-test ===== 
+-- Building for: Visual Studio 18 2026
+-- Selecting Windows SDK version 10.0.26100.0 to target Windows 10.0.26300.
+-- The CXX compiler identification is MSVC 19.52.37029.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: C:/Program Files (x86)/Microsoft Visual Studio/18/BuildTools/VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Configuring done (1.9s)
+-- Generating done (0.0s)
+CMake Warning:
+  Manually-specified variables were not used by the project:
+
+    CMAKE_BUILD_TYPE
+
+
+-- Build files have been written to: C:/actions-runner-win/_work/lestang-outils/lestang-outils/worker-build
+Version MSBuild 18.12.3-1.26559.12+8df097b6f pour .NET Framework
+
+  1>Checking Build System
+  Building Custom Rule C:/actions-runner-win/_work/lestang-outils/lestang-outils/windows/worker/CMakeLists.txt
+  main.cpp
+  job.cpp
+  job_callback.cpp
+  job_io.cpp
+  job_network_callback.cpp
+  pdf_crypt_native.cpp
+  Génération de code en cours...
+     Création de la bibliothèque C:/actions-runner-win/_work/lestang-outils/lestang-outils/worker-build/Debug/LestangPdfEditorWorker.lib et de l'objet C:/actions-runner-win/_work/lestang-outils/lestang-outils/worker-build/Debug/LestangPdfEditorWorker.exp
+  LestangPdfEditorWorker.vcxproj -> C:\actions-runner-win\_work\lestang-outils\lestang-outils\worker-build\worker\LestangPdfEditorWorker.exe
+Version MSBuild 18.12.3-1.26559.12+8df097b6f pour .NET Framework
+
+  Building Custom Rule C:/actions-runner-win/_work/lestang-outils/lestang-outils/windows/worker/CMakeLists.txt
+  worker_main.cpp
+  persistent_pdf_worker.cpp
+  file_protocol_json.cpp
+  document_open.cpp
+  document_reads.cpp
+  pdf_jpeg_encoder.cpp
+  pdf_crypt_native.cpp
+  pdf_render_c_api.cpp
+  Génération de code en cours...
+     Création de la bibliothèque C:/actions-runner-win/_work/lestang-outils/lestang-outils/worker-build/Debug/LestangPdfWorker.lib et de l'objet C:/actions-runner-win/_work/lestang-outils/lestang-outils/worker-build/Debug/LestangPdfWorker.exp
+  LestangPdfWorker.vcxproj -> C:\actions-runner-win\_work\lestang-outils\lestang-outils\worker-build\worker\LestangPdfWorker.exe
+{"event":"worker_self_test","core":"pdf_crypt_md5","cli_limits":true,"resource_limits":true,"role_handlers":true,"role_params":true,"read_params":true,"image_params":true,"docinfo_scan":true,"signature_scan":true,"image_scan":true,"network_handler":true,"ok":true}
+pdf jpeg encoder self-test: OK normal=692:4a9cb4f5c0f90742 invert=692:c0984a086114a86b
+persistent pdf worker self-test: OK
+[√] Flutter (Channel stable, 3.50.4, on Microsoft Windows [version 10.0.26300.10251], locale fr-FR) [428ms]
+    • Flutter version 3.50.4 on channel stable at C:\actions-runner-win\_work\_tool\flutter\Windows_9800X3D_2026\stable-3.50.4-x64\flutter
+    • Upstream repository https://github.com/flutter/flutter.git
+    • Framework revision fd84ba6db8 (13 days ago), 2026-12-18 15:50:26 -0800
+    • Engine revision 9cd60c2018
+    • Dart version 3.14.4
+    • DevTools version 2.61.0
+    • Feature flags: enable-web, enable-linux-desktop, enable-macos-desktop, enable-windows-desktop, enable-android, enable-ios, cli-animations, enable-native-assets, enable-record-use, enable-swift-package-manager, omit-legacy-version-file, enable-lldb-debugging, enable-uiscene-migration
+
+[√] Windows Version (Windows 11 or higher, 26H2, 2009) [916ms]
+
+[X] Android toolchain - develop for Android devices [150ms]
+    X Unable to locate Android SDK.
+      Install Android Studio from: https://developer.android.com/studio/index.html
+      On first launch it will assist you in installing the Android SDK components.
+      (or visit https://flutter.dev/to/windows-android-setup for detailed instructions).
+      If the Android SDK has been installed to a custom location, please use
+      `flutter config --android-sdk` to update to that location.
+
+
+[√] Chrome - develop for the web [127ms]
+    • Chrome at C:\Program Files\Google\Chrome\Application\chrome.exe
+
+[√] Visual Studio - develop Windows apps (Visual Studio Build Tools 2026 18.12.1) [126ms]
+    • Visual Studio at C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools
+    • Visual Studio Build Tools 2026 version 18.12.12412.261
+    • Windows 10 SDK version 10.0.26100.0
+
+[√] Connected device (2 available) [199ms]
+    • Windows (desktop) • windows • windows-x64    • Microsoft Windows [version 10.0.26300.10251]
+    • Chrome (web)      • chrome  • web-javascript • unknown
+
+[√] Network resources [306ms]
+    • All expected network resources are available.
+
+! Doctor found issues in 1 category.
+Resolving dependencies...
+Downloading packages...
+Got dependencies!
+Building Windows application...                                 
+--- aom_configure: Detected CPU: generic
+Running C compiler test: pie_check
+C Compiler test pie_check failed.
+Checking C compiler flag support for: -D_WIN32_WINNT=0x0601
+Checking C++ compiler flag support for: -D_WIN32_WINNT=0x0601
+Checking C compiler flag support for: -D_CRT_SECURE_NO_WARNINGS
+Checking C++ compiler flag support for: -D_CRT_SECURE_NO_WARNINGS
+Running C compiler test: unistd_check
+C Compiler test unistd_check failed.
+Running CXX compiler test: unistd_check
+CXX Compiler test unistd_check failed.
+Checking C compiler flag support for: /std:c11
+Checking C++ compiler flag support for: /std:c++17
+Checking C compiler flag support for: /W3
+Checking C++ compiler flag support for: /W3
+Checking C compiler flag support for: /wd4996
+Checking C++ compiler flag support for: /wd4996
+Checking C compiler flag support for: /MP
+Checking C++ compiler flag support for: /MP
+-- Compiler is not EMSCRIPTEN
+Building Windows application...                                   320,4s
+√ Built build\windows\x64\runner\Debug\LestangPdfEditor.exe

@@ -1,0 +1,42 @@
+2027-01-01T10:39:08.096610 native raw start: workDir=C:\Windows\ServiceProfiles\NetworkService\AppData\Local\Packages\lestangoutils.sandbox\AC\lestang-render-1805b83e acl=D:AI(A;;FA;;;NS)(A;OICIIO;GA;;;NS)(A;;FA;;;SY)(A;OICIIO;GA;;;SY)(A;;FA;;;BA)(A;OICIIO;GA;;;BA)(A;;FA;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;OICIIO;GA;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;OICIIDCR;FA;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;FA;;;NS)S:AI(ML;OICI;NW;;;LW)
+2027-01-01T10:39:09.611 sandbox: the native PDF worker keeps strict handles
+2027-01-01T10:39:09.612 desktop| name=Service-0x0-3e4$\LestangPdfWorker-08c45e4a395761dd8d2c48c50e88cd5a sddl=D:P(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;NS)(A;;CCDCLO;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827) stationSddl=D:(A;;WPRC;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;;DCLCSWWPDTSDRCWDWO;;;NS)(A;OINPIO;CCDCLCSWDTLOSDRCWDWO;;;NS)(A;;CR;;;BA)(A;OINPIO;CCDTLO;;;BA)
+2027-01-01T10:39:09.644 stdio| pid=21044 input=pipe output=pipe error=pipe inherited=2 strict=default console=detached
+2027-01-01T10:39:09.645 loader-mode|21044|0
+2027-01-01T10:39:09.645 sandbox: the child wears strict handles: on
+2027-01-01T10:39:09.645 sandbox: child mitigation systemCalls=0 imageLoad=0
+2027-01-01T10:39:09.652505 native raw start: dedicated C++ worker pid=21044
+2027-01-01T10:39:09.654505 native raw start: workDir=C:\Windows\ServiceProfiles\NetworkService\AppData\Local\Packages\lestangoutils.sandbox\AC\lestang-render-40f50122 acl=D:AI(A;;FA;;;NS)(A;OICIIO;GA;;;NS)(A;;FA;;;SY)(A;OICIIO;GA;;;SY)(A;;FA;;;BA)(A;OICIIO;GA;;;BA)(A;;FA;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;OICIIO;GA;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;OICIIDCR;FA;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;FA;;;NS)S:AI(ML;OICI;NW;;;LW)
+2027-01-01T10:39:09.658 sandbox: the native PDF worker keeps strict handles
+2027-01-01T10:39:09.658 desktop| name=Service-0x0-3e4$\LestangPdfWorker-d63e8835514dcfcc4af25d3a003582ad sddl=D:P(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;NS)(A;;CCDCLO;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827) stationSddl=D:(A;;WPRC;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;;DCLCSWWPDTSDRCWDWO;;;NS)(A;OINPIO;CCDCLCSWDTLOSDRCWDWO;;;NS)(A;;CR;;;BA)(A;OINPIO;CCDTLO;;;BA)
+2027-01-01T10:39:09.662 stdio| pid=3340 input=pipe output=pipe error=pipe inherited=2 strict=default console=detached
+2027-01-01T10:39:09.662 loader-mode|3340|0
+2027-01-01T10:39:09.662 sandbox: the child wears strict handles: on
+2027-01-01T10:39:09.662 sandbox: child mitigation systemCalls=0 imageLoad=0
+2027-01-01T10:39:09.664510 native raw start: dedicated C++ worker pid=3340
+2027-01-01T10:39:09.668509 native raw start: workDir=C:\Windows\ServiceProfiles\NetworkService\AppData\Local\Packages\lestangoutils.sandbox\AC\lestang-render-8d97aef acl=D:AI(A;;FA;;;NS)(A;OICIIO;GA;;;NS)(A;;FA;;;SY)(A;OICIIO;GA;;;SY)(A;;FA;;;BA)(A;OICIIO;GA;;;BA)(A;;FA;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;OICIIO;GA;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;OICIIDCR;FA;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIID;FA;;;NS)S:AI(ML;OICI;NW;;;LW)
+2027-01-01T10:39:09.672 sandbox: the native PDF worker keeps strict handles
+2027-01-01T10:39:09.673 desktop| name=Service-0x0-3e4$\LestangPdfWorker-2b412a09fe788a7632a5f06a516e330e sddl=D:P(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;NS)(A;;CCDCLO;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827) stationSddl=D:(A;;WPRC;;;S-1-15-2-926501878-1262320710-1625669935-3120184947-852327877-2569963412-585656827)(A;;DCLCSWWPDTSDRCWDWO;;;NS)(A;OINPIO;CCDCLCSWDTLOSDRCWDWO;;;NS)(A;;CR;;;BA)(A;OINPIO;CCDTLO;;;BA)
+2027-01-01T10:39:09.676 stdio| pid=34640 input=pipe output=pipe error=pipe inherited=2 strict=default console=detached
+2027-01-01T10:39:09.676 loader-mode|34640|0
+2027-01-01T10:39:09.676 sandbox: the child wears strict handles: on
+2027-01-01T10:39:09.676 sandbox: child mitigation systemCalls=0 imageLoad=0
+2027-01-01T10:39:09.678509 native raw start: dedicated C++ worker pid=34640
+2027-01-01T10:39:09.685524 native pdf: persistent C++ worker pid=21044 registered
+2027-01-01T10:39:09.686522 lot 417: the sweep of C:\Windows\ServiceProfiles\NetworkService\AppData\Local\Packages\lestangoutils.sandbox\AC dropped 0 dead folder(s), 0 file(s), 0 MB, kept 3
+2027-01-01T10:39:09.689525 pool start: Windows owns zero shards, 3 persistent native PDF workers
+2027-01-01T10:39:09.692523 machine profile: tier=MachineTier.high ram=31797MB batt=null battery=false pool=3 tile=268435456 prefetch=true
+2027-01-01T10:39:09.825307 native raw| native worker initialized
+2027-01-01T10:39:09.844753 native open: 1 pages
+2027-01-01T10:39:10.486472 native open refused (password): PDFium refused the document password
+2027-01-01T10:39:10.517484 native open: 1 pages
+2027-01-01T10:39:10.675784 native open: 1 pages
+2027-01-01T10:39:10.803136 native open: 1 pages
+2027-01-01T10:39:11.138564 native open: 1 pages
+2027-01-01T10:39:11.381131 native raw| native worker initialized
+2027-01-01T10:39:11.640302 native open: 1 pages
+2027-01-01T10:39:11.946391 native raw refused: the requested crop is refused
+2027-01-01T10:39:12.229037 native raw refused: the requested crop is refused
+2027-01-01T10:39:12.251648 native raw| native worker initialized
+2027-01-01T10:39:12.432215 native open: 1 pages
+2027-01-01T10:39:12.454744 native raw refused: the requested crop is refused
