@@ -4655,7 +4655,7 @@ void main() {
           "r.errorCode == 'password_refused' ? 'password' : 'broken'"));
       expect(facade, contains('macOS owns no shard any more'));
       expect(facade, contains('PdfRenderClient._(const [])'));
-      expect(facade, contains('_shards.isEmpty ? 2 : _shards.length'));
+      expect(facade, contains('_nativeRaw?.workerCount ?? 2'));
       expect(facade, contains('client._nativeSweepBase!'));
       expect(facade, contains(
           "throw StateError('the macOS client owns no worker process')"));
@@ -6543,6 +6543,41 @@ void main() {
       expect(ci, contains('pdf_document_open_win.o'));
       expect(ci, contains('pdf_document_reads_win.o'));
       expect(ci, contains('pdf_jpeg_encoder_win.o'));
+    });
+  });
+
+
+  group('Lot 647 reusable native tile pool', () {
+    test('slots are bounded, reusable and generation safe', () {
+      final bridge =
+          File('windows/runner/pdf_shared_tile_bridge.cpp').readAsStringSync();
+      final ffi = File('lib/render_worker/pdf_shared_tile_ffi.dart')
+          .readAsStringSync();
+      final client = File('lib/render_worker/pdf_native_raw_client.dart')
+          .readAsStringSync();
+      expect(bridge, contains('LestangPdfSharedTilePoolAcquire'));
+      expect(bridge, contains('BestFit'));
+      expect(bridge, contains('state->allocated_bytes'));
+      expect(bridge, contains('++slot->generation'));
+      expect(bridge, contains('state->disposed'));
+      expect(ffi, contains('Future<PdfSharedTileSection> acquire'));
+      expect(ffi, contains('Duration(milliseconds: 20)'));
+      expect(client, contains('int get pendingCount'));
+      expect(client, contains('int get workerCount'));
+    });
+
+    test('the production probe proves concurrent workers and slot reuse', () {
+      final probe = File('lib/render_worker/pdf_native_raw_probe.dart')
+          .readAsStringSync();
+      final ci = File('.github/workflows/ci.yml').readAsStringSync();
+      expect(probe, contains('slotReuse'));
+      expect(probe, contains('generationIncrease'));
+      expect(probe, contains('concurrentWorkers'));
+      expect(probe, contains('distinctConcurrentSlots'));
+      expect(probe, contains('workerDisposal'));
+      expect(ci, contains(r'$probeReport.poolOk'));
+      expect(ci, contains(r'$probeReport.workerConfinement'));
+      expect(ci, contains(r'$probeReport.workerDisposal'));
     });
   });
 
