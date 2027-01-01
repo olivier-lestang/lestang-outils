@@ -1,3 +1,6 @@
+> [!WARNING]
+> **Deprecated repository.** This project has moved to [lestang-outils-v2](https://github.com/olivier-lestang/lestang-outils-v2). This repository is no longer maintained.
+
 # Lestang PDF Editor
 
 Cross-platform PDF editor and conversion tools (Windows, macOS, Linux).
