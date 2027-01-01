@@ -48,6 +48,19 @@ fingerprints; the production probe trusts the leaf certificate fingerprint,
 matching the existing signature verification semantics, and reports the crypt
 maps and verdict fields needed to diagnose a refusal without logging secrets.
 
+Final lot 646 validation is run
+[53058283920](https://github.com/olivier-lestang/lestang-outils/actions/runs/53058283920)
+on `ae61de1`, which passed all 16 jobs. Its
+[published Windows evidence](https://github.com/olivier-lestang/lestang-outils/commit/ea0985aef5cc4fed43358653297d7d2ac2db4f0d)
+reports `ok: true` for all 15 production commands and seven exact raw cases,
+with strict confinement, sidecar absence, lease release, close and dispose.
+The wrong-password refusal is `password`, and the signed-encrypted signature
+is valid and trusted with leaf
+`1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad`.
+`keyLocked` is a boolean best-effort OS result. The native probe also passes
+its generation, state, capacity and metadata refusals and the 18 MB hash
+`1b62eec7fd2f07c5`. No visual non-regression claim is made.
+
 Run [53046884155](https://github.com/olivier-lestang/lestang-outils/actions/runs/53046884155)
 isolated the encrypted-open failure without logging a password, key or crypt
 entry: the parsed `/U`, `/O` and `/ID` lengths were 32, 32 and 16 bytes, the
