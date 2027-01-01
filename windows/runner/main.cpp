@@ -27,13 +27,16 @@
 
 #include <chrono>
 #include <cstdio>
+#include <filesystem>
 #include <string>
 #include <vector>
 
 #include "app_identity.h"
+#include "appcontainer_path.h"
 #include "flutter/generated_plugin_registrant.h"
 #include "flutter_window.h"
 #include "os_sandbox.h"
+#include "pdf_worker_probe.h"
 #include "utils.h"
 
 namespace {
@@ -97,6 +100,203 @@ std::wstring WideOf(const std::string& narrow) {
   return wide;
 }
 
+/* Lot 645: record the project resources as the confined child sees them.
+   FlutterEngineInitialize refuses a missing or unreadable kernel before any
+   Dart line runs, so the parent cannot distinguish a bad bundle copy from an
+   AppContainer ACL refusal without these observations. */
+void LogProjectResource(const std::wstring& work_dir,
+                        const std::filesystem::path& executable_dir,
+                        const wchar_t* relative, const std::string& name) {
+  const std::filesystem::path path = executable_dir / relative;
+  std::error_code ec;
+  const bool exists = std::filesystem::exists(path, ec);
+  ec.clear();
+  const uintmax_t size = std::filesystem::file_size(path, ec);
+  const bool hasSize = !ec;
+  const HANDLE file = ::CreateFileW(
+      path.c_str(), GENERIC_READ,
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_BACKUP_SEMANTICS,
+      nullptr);
+  const DWORD openError =
+      file == INVALID_HANDLE_VALUE ? ::GetLastError() : ERROR_SUCCESS;
+  if (file != INVALID_HANDLE_VALUE) ::CloseHandle(file);
+  WorkerCppLog(work_dir,
+               "cpp project " + name + " exists=" + (exists ? "true" : "false") +
+                   " bytes=" + (hasSize ? std::to_string(size) : "unknown") +
+                   " openError=" +
+                   std::to_string(static_cast<unsigned long>(openError)) +
+                   " path=" + Utf8FromUtf16(path.c_str()));
+}
+
+/* Reproduce the exact Flutter asset-bundle chain for the debug kernel.
+   CreateFileW alone cannot distinguish a bad final handle path from a
+   read, file-mapping or view-mapping refusal inside the AppContainer. */
+void LogFlutterKernelMapping(const std::wstring& work_dir,
+                             const std::filesystem::path& executable_dir) {
+  const std::filesystem::path assets =
+      executable_dir / L"data\\flutter_assets";
+  const HANDLE directory = ::CreateFileW(
+      assets.c_str(), GENERIC_READ,
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_BACKUP_SEMANTICS,
+      nullptr);
+  const DWORD directoryError =
+      directory == INVALID_HANDLE_VALUE ? ::GetLastError() : ERROR_SUCCESS;
+  WorkerCppLog(work_dir,
+               "cpp flutter directory openError=" +
+                   std::to_string(static_cast<unsigned long>(directoryError)) +
+                   " path=" + Utf8FromUtf16(assets.c_str()));
+  if (directory == INVALID_HANDLE_VALUE) return;
+
+  BY_HANDLE_FILE_INFORMATION information = {};
+  const BOOL informationOk =
+      ::GetFileInformationByHandle(directory, &information);
+  const DWORD informationError =
+      informationOk ? ERROR_SUCCESS : ::GetLastError();
+  WorkerCppLog(work_dir,
+               "cpp flutter directory infoOk=" +
+                   std::string(informationOk ? "true" : "false") +
+                   " error=" +
+                   std::to_string(static_cast<unsigned long>(informationError)) +
+                   " attributes=" +
+                   std::to_string(static_cast<unsigned long>(
+                       information.dwFileAttributes)));
+
+  wchar_t finalPath[MAX_PATH] = {};
+  const DWORD finalLength = ::GetFinalPathNameByHandleW(
+      directory, finalPath, MAX_PATH, FILE_NAME_NORMALIZED);
+  const DWORD finalError =
+      finalLength == 0 ? ::GetLastError() : ERROR_SUCCESS;
+  WorkerCppLog(work_dir,
+               "cpp flutter finalPath length=" +
+                   std::to_string(static_cast<unsigned long>(finalLength)) +
+                   " error=" +
+                   std::to_string(static_cast<unsigned long>(finalError)) +
+                   " path=" +
+                   (finalLength > 0 && finalLength < MAX_PATH
+                        ? Utf8FromUtf16(finalPath)
+                        : "unavailable"));
+  std::wstring kernelPath;
+  if (finalLength > 0 && finalLength < MAX_PATH) {
+    kernelPath = std::wstring(finalPath, finalLength) + L"\\kernel_blob.bin";
+  } else {
+    /* AppContainer can refuse the DOS volume lookup while the NT name of the
+       same handle remains readable. Measure whether GLOBALROOT gives Flutter
+       a usable absolute path without relaxing the container or its ACLs. */
+    wchar_t ntPath[MAX_PATH] = {};
+    const DWORD ntLength = ::GetFinalPathNameByHandleW(
+        directory, ntPath, MAX_PATH, FILE_NAME_NORMALIZED | VOLUME_NAME_NT);
+    const DWORD ntError = ntLength == 0 ? ::GetLastError() : ERROR_SUCCESS;
+    WorkerCppLog(work_dir,
+                 "cpp flutter ntPath length=" +
+                     std::to_string(static_cast<unsigned long>(ntLength)) +
+                     " error=" +
+                     std::to_string(static_cast<unsigned long>(ntError)) +
+                     " path=" +
+                     (ntLength > 0 && ntLength < MAX_PATH
+                          ? Utf8FromUtf16(ntPath)
+                          : "unavailable"));
+    if (ntLength > 0 && ntLength < MAX_PATH) {
+      kernelPath = L"\\\\?\\GLOBALROOT" +
+                   std::wstring(ntPath, ntLength) + L"\\kernel_blob.bin";
+    }
+  }
+  ::CloseHandle(directory);
+  if (kernelPath.empty()) return;
+
+  const DWORD attributes = ::GetFileAttributesW(kernelPath.c_str());
+  const DWORD attributesError =
+      attributes == INVALID_FILE_ATTRIBUTES ? ::GetLastError() : ERROR_SUCCESS;
+  WorkerCppLog(work_dir,
+               "cpp flutter kernel attributes=" +
+                   std::to_string(static_cast<unsigned long>(attributes)) +
+                   " error=" +
+                   std::to_string(static_cast<unsigned long>(attributesError)) +
+                   " path=" + Utf8FromUtf16(kernelPath.c_str()));
+
+  const HANDLE file = ::CreateFileW(
+      kernelPath.c_str(), GENERIC_READ,
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  const DWORD openError =
+      file == INVALID_HANDLE_VALUE ? ::GetLastError() : ERROR_SUCCESS;
+  WorkerCppLog(work_dir,
+               "cpp flutter kernel openError=" +
+                   std::to_string(static_cast<unsigned long>(openError)));
+  if (file == INVALID_HANDLE_VALUE) return;
+
+  unsigned char prefix[16] = {};
+  DWORD prefixBytes = 0;
+  const BOOL readOk =
+      ::ReadFile(file, prefix, sizeof(prefix), &prefixBytes, nullptr);
+  const DWORD readError = readOk ? ERROR_SUCCESS : ::GetLastError();
+  WorkerCppLog(work_dir,
+               "cpp flutter kernel readOk=" +
+                   std::string(readOk ? "true" : "false") + " bytes=" +
+                   std::to_string(static_cast<unsigned long>(prefixBytes)) +
+                   " error=" +
+                   std::to_string(static_cast<unsigned long>(readError)));
+
+  const DWORD fileSize = ::GetFileSize(file, nullptr);
+  const DWORD sizeError =
+      fileSize == INVALID_FILE_SIZE ? ::GetLastError() : ERROR_SUCCESS;
+  WorkerCppLog(work_dir,
+               "cpp flutter kernel size=" +
+                   std::to_string(static_cast<unsigned long>(fileSize)) +
+                   " error=" +
+                   std::to_string(static_cast<unsigned long>(sizeError)));
+
+  const HANDLE mapping = ::CreateFileMappingW(
+      file, nullptr, PAGE_READONLY, 0, 0, nullptr);
+  const DWORD mappingError =
+      mapping == nullptr ? ::GetLastError() : ERROR_SUCCESS;
+  WorkerCppLog(work_dir,
+               "cpp flutter kernel mappingError=" +
+                   std::to_string(static_cast<unsigned long>(mappingError)));
+  if (mapping != nullptr) {
+    const void* view = ::MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, fileSize);
+    const DWORD viewError = view == nullptr ? ::GetLastError() : ERROR_SUCCESS;
+    WorkerCppLog(work_dir,
+                 "cpp flutter kernel viewOk=" +
+                     std::string(view != nullptr ? "true" : "false") +
+                     " error=" +
+                     std::to_string(static_cast<unsigned long>(viewError)) +
+                     " bytes=" +
+                     std::to_string(static_cast<unsigned long>(fileSize)));
+    if (view != nullptr) ::UnmapViewOfFile(view);
+    ::CloseHandle(mapping);
+  }
+  ::CloseHandle(file);
+}
+
+void LogProjectResources(const std::wstring& work_dir) {
+  wchar_t executable[MAX_PATH] = {};
+  const DWORD length = ::GetModuleFileNameW(nullptr, executable, MAX_PATH);
+  if (length == 0 || length >= MAX_PATH) {
+    WorkerCppLog(work_dir, "cpp project executable path unavailable");
+    return;
+  }
+  const std::filesystem::path executablePath(
+      std::wstring(executable, length));
+  const std::filesystem::path executableDir = executablePath.parent_path();
+  wchar_t currentDirectory[MAX_PATH] = {};
+  const DWORD currentLength =
+      ::GetCurrentDirectoryW(MAX_PATH, currentDirectory);
+  WorkerCppLog(work_dir,
+               "cpp project executable=" + Utf8FromUtf16(executable) +
+                   " cwd=" +
+                   (currentLength > 0 && currentLength < MAX_PATH
+                        ? Utf8FromUtf16(currentDirectory)
+                        : "unavailable"));
+  LogProjectResource(work_dir, executableDir, L"data\\flutter_assets",
+                     "assets");
+  LogProjectResource(work_dir, executableDir,
+                     L"data\\flutter_assets\\kernel_blob.bin", "kernel");
+  LogProjectResource(work_dir, executableDir, L"data\\icudtl.dat", "icu");
+  LogFlutterKernelMapping(work_dir, executableDir);
+}
+
 /* The headless engine of the render worker ( lot 206dixneufier ):
    the Dart of the worker loops on the in/ and out/ folders of its
    working directory, the parent kills the job when the app closes.
@@ -150,16 +350,21 @@ int RunHeadlessWorker(const std::vector<std::string>& args) {
      raised the assertion dialog of the UCRT and froze the child
      until the human clicked: no stream of the child is ever
      closed on a refused file anymore */
+  LogProjectResources(wide_work);
   flutter::DartProject project(L"data");
   project.set_dart_entrypoint_arguments(args);
   flutter::FlutterEngine engine(project);
+  const std::size_t path_hooks = appcontainer_path::InstallFlutterEngineFallback();
+  WorkerCppLog(wide_work, "cpp path hooks=" + std::to_string(path_hooks));
   if (!engine.Run()) {
     /* the engine that never starts tells it here, the Dart of the
        child never runs */
-    WorkerCppLog(wide_work, "cpp engine run failed");
+    WorkerCppLog(wide_work, "cpp engine run failed path fallbacks=" +
+                               std::to_string(appcontainer_path::FallbackCount()));
     return EXIT_FAILURE;
   }
-  WorkerCppLog(wide_work, "cpp engine run ok");
+  WorkerCppLog(wide_work, "cpp engine run ok path fallbacks=" +
+                              std::to_string(appcontainer_path::FallbackCount()));
   /* the plugins and the sandbox channel of the runner register on
      the headless engine exactly like the window path does */
   RegisterPlugins(&engine);
@@ -211,9 +416,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
      Windows. The Task Manager counted the ghosts, the laptop paid
      them. The headless branch owns none of it: the engine runs,
      the pump of ProcessMessages feeds it */
+  /* Lot 645: the dedicated worker probe is native from parent to child.
+     It returns before any Flutter engine, view, isolate or Dart entrypoint. */
+  for (const auto& arg : command_line_arguments) {
+    if (arg == "--portable-pdf-render-probe") {
+      const int code = RunPortablePdfWorkerProbe();
+      ::CoUninitialize();
+      return code;
+    }
+  }
   for (const auto& arg : command_line_arguments) {
     if (arg == "--pdf-worker" || arg == "--net-worker" ||
-        arg == "--pdf-default-check") {
+        arg == "--pdf-default-check" ||
+        arg == "--portable-pdf-production-probe") {
       const int code = RunHeadlessWorker(command_line_arguments);
       ::CoUninitialize();
       return code;
@@ -300,3 +515,4 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   ::CoUninitialize();
   return EXIT_SUCCESS;
 }
+

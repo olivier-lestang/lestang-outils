@@ -74,9 +74,11 @@
     */
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi' as ffi;
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart'
@@ -122,6 +124,7 @@ import 'pdf_worker_protocol.dart';
 import 'package:lestang_outils/pdf_format/pdf_stamper.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 
+part 'pdf_render_native.dart';
 part 'pdf_worker_handle.dart';
 
 /* Lot 353: the refusal of an open answers its reason. The
@@ -399,6 +402,7 @@ class _PdfWorkerContext {
     required this.wlog,
     required this.docs,
     required this.encState,
+    required this.portableRender,
     required this.inDir,
     required this.outDir,
   });
@@ -407,6 +411,7 @@ class _PdfWorkerContext {
   final void Function(String) wlog;
   final Map<String, PdfDocument> docs;
   final Map<String, WorkerEncState> encState;
+  final _PortablePdfRenderNative portableRender;
   final Directory inDir;
   final Directory outDir;
 }
@@ -513,6 +518,11 @@ Future<void> runPdfWorker(List<String> args) async {
       wlog: wlog,
       docs: docs,
       encState: encState,
+      /* Lot 645: the portable PDFium context is lazy and process-lived.
+         pdfrx stays active until this confined worker dies, so no nested
+         FPDF_DestroyLibrary runs during a session. Documents still close
+         explicitly on replacement and on the close command. */
+      portableRender: _PortablePdfRenderNative(),
       inDir: inDir,
       outDir: outDir);
 
@@ -682,3 +692,4 @@ Future<void> runPdfWorker(List<String> args) async {
   /* the worker lives until the parent kills it */
   await Completer<void>().future;
 }
+

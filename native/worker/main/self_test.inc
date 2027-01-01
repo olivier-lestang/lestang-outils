@@ -939,7 +939,22 @@
             RawSigWalk::kOk &&
         sig_route_dicts.size() == 1 &&
         sig_route_dicts[0].byte_range == sig_br &&
-        sig_route_dicts[0].cms == sig_cms;
+        sig_route_dicts[0].cms == sig_cms &&
+        sig_route_dicts[0].has_object_id &&
+        sig_route_dicts[0].object_number == 1 &&
+        sig_route_dicts[0].generation == 0;
+    RawSigDict sig_padded_dict;
+    sig_padded_dict.cms = sig_cms;
+    sig_padded_dict.cms.insert(sig_padded_dict.cms.end(), 8, 0);
+    const bool sig_padding_ok =
+        NormalizeDecryptedSignatureCms(&sig_padded_dict) &&
+        sig_padded_dict.cms == sig_cms;
+    RawSigDict sig_bad_padding_dict;
+    sig_bad_padding_dict.cms = sig_cms;
+    sig_bad_padding_dict.cms.push_back(0);
+    sig_bad_padding_dict.cms.push_back(1);
+    const bool sig_bad_padding_ok =
+        !NormalizeDecryptedSignatureCms(&sig_bad_padding_dict);
     const std::string sig_route_stream =
         "%PDF-1.4\n1 0 obj\n<< >>\nstream\n/ByteRange [0 37 42 30] "
         "/Contents <303030303030>\nendstream\nendobj\n";
@@ -948,6 +963,16 @@
         ReadRawSignatures(sig_route_stream, &sig_stream_dicts) ==
             RawSigWalk::kOk &&
         sig_stream_dicts.empty();
+    const std::string sig_route_objstm =
+        "%PDF-1.7\n3 0 obj\n<< /Type /ObjStm /N 1 /First 4 >>\nstream\n"
+        "11 0 4 << /Type /Sig /ByteRange [0 37 42 30] "
+        "/Contents <303030303030> >>\nendstream\nendobj\n";
+    std::vector<RawSigDict> sig_objstm_dicts;
+    const bool sig_route_objstm_ok =
+        ReadRawSignatures(sig_route_objstm, &sig_objstm_dicts) ==
+            RawSigWalk::kOk &&
+        sig_objstm_dicts.size() == 1 &&
+        !sig_objstm_dicts[0].has_object_id;
     const std::string sig_route_short =
         "%PDF-1.4\n1 0 obj\n<< /Type /Sig /ByteRange [0 37 42] /Contents "
         "<3030> >>\nendobj\n";
@@ -969,7 +994,8 @@
         sig_positive_ok && sig_untrusted_ok && sig_tampered_ok &&
         sig_broken_ok && sig_chain_ok && sig_expired_ok && sig_nocert_ok &&
         sig_badsig_ok && sig_badcms_ok && sig_lying_ok &&
-        sig_route_walk_ok && sig_route_stream_ok && sig_route_short_ok &&
+        sig_route_walk_ok && sig_padding_ok && sig_bad_padding_ok &&
+        sig_route_stream_ok && sig_route_objstm_ok && sig_route_short_ok &&
         sig_route_over_ok;
     const bool docinfo_scan_ok =
         docinfo_field_ok && docinfo_decode_ok && docinfo_nav_ok &&

@@ -17,7 +17,7 @@ name: ci
 on:
   push:
     # lot 556: lot and lots patterns cover current and future work branches.
-    # The ceiling of the living comment is 311-644.
+    # The ceiling of the living comment is 311-646.
     branches:
       - main
       - pdf-162
@@ -288,6 +288,12 @@ jobs:
               rc=1
             else
               "$worker" --self-test >> linux-worker-build.txt 2>&1 || rc=$?
+              if [ "$rc" -eq 0 ]; then
+                bundle=$(dirname "$(dirname "$worker")")
+                bash tools/ci/test_pdf_render_core.sh Linux "$bundle" \
+                  > pdf-render-bundle.txt 2>&1 || rc=$?
+                cat pdf-render-bundle.txt
+              fi
             fi
           fi
           if [ "${{ runner.environment }}" = "self-hosted" ]; then
@@ -301,6 +307,28 @@ jobs:
           grep -E 'error:|Error|FAILED|failed|cannot|No such file|pkg-config|gtk|Package' linux-worker-build.txt | head -10 | while IFS= read -r l; do echo "::error::$l"; done || true
           exit $rc
         timeout-minutes: 10
+      - name: Publish the Linux bundle render evidence
+        if: always() && matrix.shard == 0 && runner.os == 'Linux'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f pdf-render-bundle.txt ] && [ ! -f linux-worker-build.txt ]; then
+            exit 0
+          fi
+          d=$(mktemp -d)
+          cp pdf-render-bundle.txt "$d/pdf-render-bundle.txt" 2>/dev/null || true
+          tail -120 linux-worker-build.txt > "$d/ci-tail-linux-build.txt" 2>/dev/null || true
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add .
+          git commit -q -m "Linux bundle evidence of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-linux-build
+        timeout-minutes: 3
       # the github reporter turns every failed test into an annotation of
       # the run: the file, the line and the expected/actual sit in the
       # checks page, nobody downloads the logs ( same rule as Analyze )
@@ -625,6 +653,22 @@ jobs:
           fi
           cat resource-limits.txt
           exit $rc
+      - name: Compile and run the portable PDF render contract smoke
+        run: |
+          g++ -std=c++17 -O1 -Wall -Wextra \
+            native/common/pdf_render_contract_smoke.cpp \
+            -o pdf_render_contract_smoke > pdf-render-contract.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            timeout 60 ./pdf_render_contract_smoke >> pdf-render-contract.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat pdf-render-contract.txt
+          exit $rc
+      - name: Run the portable PDFium core parity smoke on Linux
+        run: |
+          bash tools/ci/test_pdf_render_core.sh Linux > pdf-render-core.txt 2>&1 && rc=0 || rc=$?
+          cat pdf-render-core.txt
+          exit $rc
+        timeout-minutes: 10
       - name: Compile and run the portable native worker self-test
         run: |
           g++ -std=c++17 -O1 -Wall -Wextra \
@@ -1071,6 +1115,10 @@ jobs:
             tail -80 native-sandbox-job.txt 2>/dev/null || true
             echo "===== resource limits smoke"
             tail -80 resource-limits.txt 2>/dev/null || true
+            echo "===== PDF render contract smoke"
+            tail -120 pdf-render-contract.txt 2>/dev/null || true
+            echo "===== PDF render core smoke"
+            tail -160 pdf-render-core.txt 2>/dev/null || true
             echo "===== les erreurs"
             grep -ni -B2 -A6 -E 'error|killed|no space|failed|cannot' native.txt 2>/dev/null | head -120 || true
           } > ci-tail-native.txt || true
@@ -1098,6 +1146,8 @@ jobs:
           [ -f profile.txt ] || exit 0
           d=$(mktemp -d)
           cp profile.txt "$d/profile.txt"
+          # Lot 645: the real PDFium hashes are parity evidence too.
+          cp pdf-render-core.txt "$d/pdf-render-core.txt" 2>/dev/null || true
           # A red run also keeps its failure tail beside the profile. The
           # old force-push replaced that tail and hid the only diagnosis.
           cp ci-tail-native.txt "$d/ci-tail-native.txt" 2>/dev/null || true
@@ -1200,6 +1250,35 @@ jobs:
               timeout 60 ./resource_limits_san >> resource-limits-san.txt 2>&1 && rc=0 || rc=$?
           fi
           cat resource-limits-san.txt
+          exit $rc
+      - name: Compile and run the PDF render contract smoke with sanitizers
+        run: |
+          g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -Wall -Wextra \
+            native/common/pdf_render_contract_smoke.cpp \
+            -o pdf_render_contract_san > pdf-render-contract-san.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              timeout 60 ./pdf_render_contract_san >> pdf-render-contract-san.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat pdf-render-contract-san.txt
+          exit $rc
+      - name: Compile and run the portable PDF core smoke with sanitizers
+        run: |
+          g++ -std=c++17 -O1 -g -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -Wall -Wextra -Werror \
+            native/common/pdf_render_core_smoke.cpp \
+            native/common/pdf_render_c_api.cpp \
+            native/pdf_worker/document_open.cpp \
+            native/pdf_worker/document_reads.cpp \
+            native/pdf_worker/pdf_jpeg_encoder.cpp \
+            native/pdf_crypt/pdf_crypt_native.cpp -ldl \
+            -o pdf_render_core_san > pdf-render-core-san.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 \
+              timeout 60 ./pdf_render_core_san >> pdf-render-core-san.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat pdf-render-core-san.txt
           exit $rc
       - name: Compile and run the sanitizer suite
         run: |
@@ -1468,6 +1547,10 @@ jobs:
           {
             echo "===== native.txt ( le compilateur et le smoke )"
             tail -80 native.txt 2>/dev/null || true
+            echo "===== PDF render contract smoke (sanitizers)"
+            tail -120 pdf-render-contract-san.txt 2>/dev/null || true
+            echo "===== PDF render core smoke (sanitizers)"
+            tail -160 pdf-render-core-san.txt 2>/dev/null || true
             echo "===== les erreurs"
             grep -n -B2 -A6 'error' native.txt 2>/dev/null | head -120 || true
           } > ci-tail-native.txt || true
@@ -1997,6 +2080,41 @@ jobs:
             echo "the image exports answer the export table"
           fi
           # lot 566: cross-compile the portable worker contract with the
+          # Lot 645: the portable renderer reads its Windows adapter and C ABI
+          # through the cross compiler too, not only through MSVC.
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -Werror -DNOMINMAX \
+              -c native/common/pdf_render_c_api.cpp \
+              -o pdf_render_c_api_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # Lot 646: compile the existing-document reads and direct-memory
+          # JPEG encoder for the 64-bit Windows ABI before production routing.
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -Werror -DNOMINMAX \
+              -c native/pdf_worker/document_open.cpp \
+              -o pdf_document_open_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -Werror -DNOMINMAX \
+              -c native/pdf_worker/document_reads.cpp \
+              -o pdf_document_reads_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -Werror -DNOMINMAX \
+              -c native/pdf_worker/pdf_jpeg_encoder.cpp \
+              -o pdf_jpeg_encoder_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -Werror -DNOMINMAX \
+              -c native/pdf_crypt/pdf_crypt_native.cpp \
+              -o pdf_crypt_worker_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          if [ "$rc" -eq 0 ]; then
+            x86_64-w64-mingw32-g++ -std=c++17 -Wall -Wextra -Werror -DNOMINMAX \
+              -c native/common/pdf_render_core_smoke.cpp \
+              -o pdf_render_core_smoke_win.o >> native.txt 2>&1 && rc=0 || rc=$?
+          fi
+          # lot 566: cross-compile the portable worker contract with the
           # Windows ABI. This is compile-only: no backend or role is enabled.
           for source in native/worker/main.cpp native/worker/job.cpp \
               native/worker/job_callback.cpp native/worker/job_io.cpp \
@@ -2142,6 +2260,24 @@ jobs:
           if errorlevel 1 exit /b 1
           type resource-limits-msvc.txt
           type resource-limits-msvc.txt >> native-msvc.txt
+      - name: Compile and run the portable PDF render contract smoke with MSVC
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /EHsc /W4 /WX /DNOMINMAX ^
+            native\common\pdf_render_contract_smoke.cpp /Fe:pdf_render_contract_smoke.exe > pdf-render-contract-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          pdf_render_contract_smoke.exe >> pdf-render-contract-msvc.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type pdf-render-contract-msvc.txt
+          type pdf-render-contract-msvc.txt >> native-msvc.txt
+      - name: Run the portable PDFium core parity smoke with MSVC
+        shell: cmd
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci\test_pdf_render_core.ps1 > pdf-render-core-msvc.txt 2>&1
+          set "rc=%ERRORLEVEL%"
+          type pdf-render-core-msvc.txt
+          exit /b %rc%
+        timeout-minutes: 10
       # lot 447: the same profile on a Windows kernel, the machine shape
       # the 4.8 Mo/s of the lot 435 was measured on
       - name: Compile and run the profile of the crypt core with MSVC
@@ -2339,6 +2475,10 @@ jobs:
           {
             echo "===== native-msvc.txt"
             tail -120 native-msvc.txt 2>/dev/null || true
+            echo "===== PDF render contract smoke (MSVC)"
+            tail -120 pdf-render-contract-msvc.txt 2>/dev/null || true
+            echo "===== PDF render core smoke (MSVC)"
+            tail -160 pdf-render-core-msvc.txt 2>/dev/null || true
           } > ci-tail-msvc.txt || true
           d=$(mktemp -d)
           cp ci-tail-msvc.txt "$d/ci-tail-msvc.txt"
@@ -2364,6 +2504,8 @@ jobs:
           [ -f profile-msvc.txt ] || exit 0
           d=$(mktemp -d)
           cp profile-msvc.txt "$d/profile-msvc.txt"
+          # Lot 645: publish the same real PDFium hash evidence as Linux.
+          cp pdf-render-core-msvc.txt "$d/pdf-render-core-msvc.txt" 2>/dev/null || true
           # Preserve the failure tail next to the profile instead of
           # replacing it with a force-push that contains only timings.
           cp ci-tail-msvc.txt "$d/ci-tail-msvc.txt" 2>/dev/null || true
@@ -3056,6 +3198,22 @@ jobs:
           fi
           cat resource-limits-clang.txt
           exit $rc
+      - name: Compile and run the portable PDF render contract smoke with clang
+        run: |
+          clang++ -std=c++17 -O1 -Wall -Wextra \
+            native/common/pdf_render_contract_smoke.cpp \
+            -o pdf_render_contract_smoke > pdf-render-contract-clang.txt 2>&1 && rc=0 || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            ./pdf_render_contract_smoke >> pdf-render-contract-clang.txt 2>&1 && rc=0 || rc=$?
+          fi
+          cat pdf-render-contract-clang.txt
+          exit $rc
+      - name: Run the portable PDFium core parity smoke on macOS
+        run: |
+          bash tools/ci/test_pdf_render_core.sh Darwin > pdf-render-core-clang.txt 2>&1 && rc=0 || rc=$?
+          cat pdf-render-core-clang.txt
+          exit $rc
+        timeout-minutes: 10
       - name: Compile and run the native worker contract smoke with clang
         run: |
           clang++ -std=c++17 -O1 -Wall -Wextra \
@@ -3155,6 +3313,10 @@ jobs:
           {
             echo "===== clang.txt ( le troisieme dialecte )"
             tail -60 clang.txt 2>/dev/null || true
+            echo "===== PDF render contract smoke (clang)"
+            tail -120 pdf-render-contract-clang.txt 2>/dev/null || true
+            echo "===== PDF render core smoke (clang)"
+            tail -160 pdf-render-core-clang.txt 2>/dev/null || true
             echo "===== macos.txt ( tail )"
             tail -80 macos.txt 2>/dev/null || true
             echo "===== native worker self-test"
@@ -3188,6 +3350,29 @@ jobs:
           git config user.name ci
           git add ci-tail-macos.txt
           git commit -q -m "macos tail of run $GITHUB_RUN_ID"
+          git push -q -f \
+            "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+            HEAD:refs/heads/ci-log-macos
+
+      # Lot 645: success also publishes the real PDFium quadrant hashes.
+      # The next parity lot can then pin one common golden instead of
+      # assuming equality from the archive version alone.
+      - name: Publish the portable PDF parity smoke
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f pdf-render-core-clang.txt ] || exit 0
+          d=$(mktemp -d)
+          cp pdf-render-core-clang.txt "$d/pdf-render-core-clang.txt"
+          cp ci-tail-macos.txt "$d/ci-tail-macos.txt" 2>/dev/null || true
+          cd "$d"
+          git init -q .
+          git config user.email ci@lestang.invalid
+          git config user.name ci
+          git add .
+          git commit -q -m "macos PDF parity of run $GITHUB_RUN_ID"
           git push -q -f \
             "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
             HEAD:refs/heads/ci-log-macos
@@ -3486,24 +3671,24 @@ jobs:
           cache-path: ${{ runner.environment == 'self-hosted' && format('{0}/flutter/{1}/:channel:-:version:-:arch:', runner.tool_cache, runner.name) || '' }}
           # the separate pub-cache step above owns the dependencies
           pub-cache: false
-      - name: Build the Windows app in debug
-        # lot 538: the tee of cmd answers the console and the tail
-        # at once, a red pub get never dies in silence ( the tee of
-        # PowerShell lost the last words of the run 50837884352,
-        # the shell of the native halves never loses a byte ), the
-        # doctor walks first: the toolchain of the machine answers
-        # the tail even when the build dies without a word
-        shell: cmd
+      - name: Provide the pinned NuGet CLI when the runner lacks it
+        # flutter_tts needs NuGet; keep this bootstrap portable and pinned.
+        shell: powershell
         run: |
-          flutter doctor -v > windows-build.txt 2>&1
-          flutter pub get --offline >> windows-build.txt 2>&1
-          if errorlevel 1 (
-            flutter pub get >> windows-build.txt 2>&1
-            if errorlevel 1 exit /b 1
-          )
-          flutter build windows --debug --no-pub >> windows-build.txt 2>&1
-          if errorlevel 1 exit /b 1
-          type windows-build.txt
+          if (Get-Command nuget.exe -ErrorAction SilentlyContinue) { exit 0 }
+          $ProgressPreference = 'SilentlyContinue'
+          $nugetDir = Join-Path $env:RUNNER_TEMP 'lestang-nuget-8.0.1'
+          $nugetExe = Join-Path $nugetDir 'nuget.exe'
+          New-Item -ItemType Directory -Force -Path $nugetDir | Out-Null
+          Invoke-WebRequest -Uri 'https://dist.nuget.org/win-x86-commandline/v8.0.1/nuget.exe' -OutFile $nugetExe
+          $actualHash = (Get-FileHash -Algorithm SHA256 $nugetExe).Hash
+          if ($actualHash -ne '9D5477E6945035F9200391F20E42446590F8EAB173A0FEF5DD34C00E6F2E67B7') {
+            throw "NuGet SHA-256 mismatch: $actualHash"
+          }
+          & $nugetExe help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'NuGet executable validation failed' }
+          Add-Content $env:GITHUB_PATH $nugetDir
+        timeout-minutes: 3
       - uses: ilammy/msvc-dev-cmd@v1
       - name: Choose the Windows worker build path
         # lot 568: use CMake when available and the MSVC developer
@@ -3532,12 +3717,17 @@ jobs:
             type windows-build.txt
             exit /b 1
           )
-          cmake --build worker-build --config Debug --target LestangPdfEditorWorker >> windows-build.txt 2>&1
+          cmake --build worker-build --config Debug --target LestangPdfEditorWorker LestangPdfWorker >> windows-build.txt 2>&1
           if errorlevel 1 (
             type windows-build.txt
             exit /b 1
           )
           worker-build\worker\LestangPdfEditorWorker.exe --self-test >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
+          worker-build\worker\LestangPdfWorker.exe --pdf-worker-self-test >> windows-build.txt 2>&1
           if errorlevel 1 (
             type windows-build.txt
             exit /b 1
@@ -3566,31 +3756,351 @@ jobs:
             type windows-build.txt
             exit /b 1
           )
+          cl /nologo /std:c++17 /EHsc /W4 /WX /wd4100 /DNOMINMAX /D_WIN32_WINNT=0x0A00 /DWINVER=0x0A00 /I native\common /I native\pdf_worker /I native\pdf_crypt ^
+            native\pdf_worker\worker_main.cpp ^
+            native\pdf_worker\persistent_pdf_worker.cpp ^
+            native\pdf_worker\file_protocol_json.cpp ^
+            native\pdf_worker\document_open.cpp ^
+            native\pdf_worker\document_reads.cpp ^
+            native\pdf_worker\pdf_jpeg_encoder.cpp ^
+            native\pdf_crypt\pdf_crypt_native.cpp ^
+            native\common\pdf_render_c_api.cpp ^
+            /Fe:worker-build\worker\LestangPdfWorker.exe >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
+          worker-build\worker\LestangPdfWorker.exe --pdf-worker-self-test >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            type windows-build.txt
+            exit /b 1
+          )
           type windows-build.txt
-      - name: Publish the failure tail on the ci-log branch
+      - name: Build the Windows app in debug
+        # lot 538: the tee of cmd answers the console and the tail
+        # at once, a red pub get never dies in silence ( the tee of
+        # PowerShell lost the last words of the run 50837884352,
+        # the shell of the native halves never loses a byte ), the
+        # doctor walks first: the toolchain of the machine answers
+        # the tail even when the build dies without a word
+        shell: cmd
+        run: |
+          rem Flutter resolves to flutter.bat. CALL is required inside this
+          rem generated cmd script, otherwise the first batch transfers control
+          rem and the following pub get and build lines never execute.
+          call flutter doctor -v >> windows-build.txt 2>&1
+          call flutter pub get --offline >> windows-build.txt 2>&1
+          if errorlevel 1 (
+            call flutter pub get >> windows-build.txt 2>&1
+            if errorlevel 1 exit /b 1
+          )
+          call flutter build windows --debug --no-pub >> windows-build.txt 2>&1
+          if errorlevel 1 exit /b 1
+          type windows-build.txt
+      - name: Capture the direct Windows INSTALL error
+        if: failure()
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $root = (Get-Location).Path
+          $log = Join-Path $root 'windows-build.txt'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products * -property installationPath
+          $cmake = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
+          $stdout = Join-Path $env:RUNNER_TEMP 'windows-install-stdout.txt'
+          $stderr = Join-Path $env:RUNNER_TEMP 'windows-install-stderr.txt'
+          Push-Location (Join-Path $root 'build\windows\x64')
+          try {
+            $process = Start-Process -FilePath $cmake -ArgumentList '-DBUILD_TYPE=Debug', '-P', 'cmake_install.cmake' -RedirectStandardOutput $stdout -RedirectStandardError $stderr -Wait -PassThru -NoNewWindow
+          } finally {
+            Pop-Location
+          }
+          '===== Direct INSTALL retry for diagnostics =====' | Add-Content $log
+          "direct install exit=$($process.ExitCode)" | Add-Content $log
+          Get-Content $stdout | Add-Content $log
+          Get-Content $stderr | Add-Content $log
+          Get-Content $log
+      - name: Prove the bundled PDFium default render
+        shell: powershell
+        run: |
+          $root = (Get-Location).Path
+          $log = Join-Path $root 'pdf-render-bundle.txt'
+          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          "Windows bundle probe root: $root" | Set-Content $log
+          "Windows bundle probe executable: $exe" | Add-Content $log
+          if (-not (Test-Path $exe -PathType Leaf)) {
+            $buildRoot = Join-Path $root 'build\windows'
+            if (Test-Path $buildRoot) {
+              Get-ChildItem -Path $buildRoot -Recurse -Filter 'LestangPdfEditor.exe' -ErrorAction SilentlyContinue |
+                ForEach-Object { "Discovered executable: $($_.FullName)" } | Add-Content $log
+            }
+            type $log
+            throw 'the Debug Windows bundle has no LestangPdfEditor.exe'
+          }
+          $bundle = (Resolve-Path (Split-Path -Parent $exe)).Path
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools\ci\test_pdf_render_core.ps1 -BundleRoot $bundle >> $log 2>&1
+          if ($LASTEXITCODE -ne 0) {
+            type $log
+            exit 1
+          }
+          type $log
+        timeout-minutes: 10
+      - name: Prove the confined C++ portable render route
+        shell: powershell
+        env:
+          PDF_RENDER_PROBE_DOC: ${{ github.workspace }}\test\corpus\pdf-render-quadrants.pdf
+        run: |
+          $root = (Get-Location).Path
+          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
+          function Invoke-ConfinedProbe {
+            param([string]$mode, [bool]$startup, [string]$loader = 'none')
+            $report = Join-Path $root "pdf-render-worker-probe-$mode.json"
+            $log = Join-Path $root "pdf-render-worker-probe-$mode.log"
+            $err = Join-Path $root "pdf-render-worker-probe-$mode.err"
+            $modeDebugLog = Join-Path $root "render-debug-$mode.log"
+            Remove-Item -Force $report, $log, $err, $debugLog, $modeDebugLog -ErrorAction SilentlyContinue
+            $env:PDF_RENDER_PROBE_OUT = $report
+            $env:PDF_RENDER_PROBE_LOADER_DEBUG = $loader
+            if ($startup) {
+              $env:PDF_RENDER_PROBE_STARTUP_ONLY = '1'
+            } else {
+              $env:PDF_RENDER_PROBE_STARTUP_ONLY = '0'
+            }
+            $process = Start-Process -FilePath $exe -WorkingDirectory $root `
+              -ArgumentList '--portable-pdf-render-probe' `
+              -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
+            $passed = $false
+            if (Test-Path $report) {
+              type $report
+              try {
+                $probeReport = Get-Content -Raw $report | ConvertFrom-Json
+                $passed = ($probeReport.ok -eq $true)
+                if (-not $startup) {
+                  $passed = $passed -and
+                    ($probeReport.sharedTransport -eq $true) -and
+                    ($probeReport.sharedGenerationRefused -eq $true) -and
+                    ($probeReport.sharedStateRefused -eq $true) -and
+                    ($probeReport.sharedCapacityRefused -eq $true) -and
+                    ($probeReport.sharedMetadataRefused -eq $true) -and
+                    ($probeReport.oversizedTileRefused -eq $true) -and
+                    @($probeReport.cases).Count -eq 7
+                }
+              } catch {
+                $passed = $false
+              }
+            }
+            if (Test-Path $log) { type $log }
+            if (Test-Path $err) { type $err }
+            if (Test-Path $debugLog) {
+              Copy-Item $debugLog $modeDebugLog
+              Remove-Item -Force $debugLog
+            }
+            $script:probePassed = $process.ExitCode -eq 0 -and $passed -eq $true
+            if (-not $script:probePassed -and (Test-Path $modeDebugLog)) {
+              Get-Content $modeDebugLog -Tail 120
+            }
+          }
+          Invoke-ConfinedProbe -mode 'startup' -startup $true
+          if (-not $script:probePassed) { exit 1 }
+          Invoke-ConfinedProbe -mode 'render' -startup $false
+          if (-not $script:probePassed) {
+            Invoke-ConfinedProbe -mode 'render-snaps' -startup $false -loader 'snaps'
+            exit 1
+          }
+        timeout-minutes: 10
+      - name: Prove the production Dart native command route
+        shell: powershell
+        env:
+          PDF_RENDER_PROBE_DOC: ${{ github.workspace }}\test\corpus\pdf-render-quadrants.pdf
+        run: |
+          $root = (Get-Location).Path
+          $exe = Join-Path $root 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          $report = Join-Path $root 'pdf-render-worker-probe-production.json'
+          $log = Join-Path $root 'pdf-render-worker-probe-production.log'
+          $err = Join-Path $root 'pdf-render-worker-probe-production.err'
+          $debugLog = Join-Path $root 'build\windows\x64\runner\Debug\render-debug.log'
+          $modeDebugLog = Join-Path $root 'render-debug-production.log'
+          $fixtureDir = Join-Path $root 'build\pdf-native-commands-fixtures'
+          Remove-Item -Force $report, $log, $err, $debugLog, $modeDebugLog -ErrorAction SilentlyContinue
+          if (Test-Path $fixtureDir) { Remove-Item -Recurse -Force $fixtureDir }
+          New-Item -ItemType Directory -Force -Path $fixtureDir | Out-Null
+          $manifest = Get-Content -Raw (Join-Path $root 'test\corpus\native-commands-manifest.json') | ConvertFrom-Json
+          foreach ($fixture in $manifest.fixtures.PSObject.Properties) {
+            $item = $fixture.Value
+            $encoded = Join-Path $root (Join-Path 'test\corpus' $item.base64)
+            $bytes = [Convert]::FromBase64String((Get-Content -Raw $encoded))
+            if ($bytes.Length -ne $item.bytes) { throw "Fixture length mismatch: $($fixture.Name)" }
+            $destination = Join-Path $fixtureDir $fixture.Name
+            [IO.File]::WriteAllBytes($destination, $bytes)
+            $actual = (Get-FileHash -Algorithm SHA256 $destination).Hash.ToLowerInvariant()
+            if ($actual -ne $item.sha256) { throw "Fixture SHA-256 mismatch: $($fixture.Name)" }
+          }
+          $env:PDF_RENDER_PROBE_READ_DOC = Join-Path $fixtureDir 'pdf-render-probe.pdf'
+          $env:PDF_RENDER_PROBE_ENCRYPTED_DOC = Join-Path $fixtureDir 'pdf-render-encrypted.pdf'
+          $env:PDF_RENDER_PROBE_SIGNED_ENCRYPTED_DOC = Join-Path $fixtureDir 'pdf-render-signed-encrypted.pdf'
+          $env:PDF_RENDER_PROBE_REPAIRED_DOC = Join-Path $fixtureDir 'pdf-render-repaired.pdf'
+          $env:PDF_RENDER_PROBE_PASSWORD = $manifest.password
+          $env:PDF_RENDER_PROBE_TRUSTED_LEAF = $manifest.trustedLeaf
+          $env:PDF_RENDER_PRODUCTION_PROBE_OUT = $report
+          $process = Start-Process -FilePath $exe -WorkingDirectory $root `
+            -ArgumentList '--portable-pdf-production-probe' `
+            -RedirectStandardOutput $log -RedirectStandardError $err -Wait -PassThru
+          $passed = $false
+          if (Test-Path $report) {
+            type $report
+            try {
+              $probeReport = Get-Content -Raw $report | ConvertFrom-Json
+              $passed = ($probeReport.ok -eq $true) -and
+                ($probeReport.confined -eq $true) -and
+                ($probeReport.sidecarFree -eq $true) -and
+                ($probeReport.leasesReleased -eq $true) -and
+                ($probeReport.wholePageRawRefused -eq $true) -and
+                ($probeReport.invalidPageRefused -eq $true) -and
+                ($probeReport.oversizedTileRefused -eq $true) -and
+                ($probeReport.close -eq $true) -and
+                ($probeReport.dispose -eq $true) -and
+                ($probeReport.poolOk -eq $true) -and
+                (@($probeReport.workerConfinement).Count -eq $probeReport.pool.workerCount) -and
+                (@($probeReport.workerDisposal).Count -eq $probeReport.pool.workerCount) -and
+                @($probeReport.commands.PSObject.Properties).Count -eq 15 -and
+                @($probeReport.commands.PSObject.Properties | Where-Object { $_.Value -ne $true }).Count -eq 0 -and
+                @($probeReport.cases).Count -eq 7 -and
+                @($probeReport.cases | Where-Object { $_.ok -ne $true }).Count -eq 0
+            } catch {
+              $passed = $false
+            }
+          }
+          if (Test-Path $log) { type $log }
+          if (Test-Path $err) { type $err }
+          if (Test-Path $debugLog) {
+            Copy-Item $debugLog $modeDebugLog
+            Remove-Item -Force $debugLog
+          }
+          if ($process.ExitCode -ne 0 -or -not $passed) {
+            if (Test-Path $modeDebugLog) { Get-Content $modeDebugLog -Tail 120 }
+            exit 1
+          }
+        timeout-minutes: 10
+      - name: Publish the Windows build evidence on the ci-log branch
         # lot 538: the step speaks PowerShell like the ping of
         # the PC ( the git of the service answers the clone and
         # the push of the heartbeat ), the tail rides the
         # branch and the message carries the id of the run
-        if: failure()
+        if: always()
         continue-on-error: true
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if (-Not (Test-Path windows-build.txt)) { exit 0 }
+          if (-Not (Test-Path windows-build.txt) -and -Not (Test-Path pdf-render-bundle.txt)) { exit 0 }
           $d = Join-Path $env:RUNNER_TEMP "windows-build-tail"
           if (Test-Path $d) { Remove-Item -Recurse -Force $d }
           New-Item -ItemType Directory -Path $d | Out-Null
-          Get-Content windows-build.txt -Tail 160 |
-            Set-Content (Join-Path $d "ci-tail-windows-build.txt")
+          if (Test-Path windows-build.txt) {
+            Copy-Item windows-build.txt (Join-Path $d "ci-full-windows-build.txt")
+            Get-Content windows-build.txt -Tail 160 |
+              Set-Content (Join-Path $d "ci-tail-windows-build.txt")
+          }
+          if (Test-Path pdf-render-bundle.txt) {
+            Get-Content pdf-render-bundle.txt |
+              Set-Content (Join-Path $d "pdf-render-bundle.txt") -Encoding utf8
+          }
+          foreach ($pattern in @('pdf-render-worker-probe-*.json', 'pdf-render-worker-probe-*.log', 'pdf-render-worker-probe-*.err', 'render-debug-*.log')) {
+            Get-ChildItem -Path (Get-Location).Path -Filter $pattern -File -ErrorAction SilentlyContinue |
+              ForEach-Object { Copy-Item $_.FullName (Join-Path $d $_.Name) }
+          }
+          $debugLog = Join-Path (Get-Location).Path 'build\windows\x64\runner\Debug\render-debug.log'
+          if (Test-Path $debugLog) {
+            Copy-Item $debugLog (Join-Path $d 'render-debug.log')
+          }
+          $events = Get-WinEvent -FilterHashtable @{
+            LogName = 'Application'
+            StartTime = (Get-Date).AddMinutes(-30)
+          } -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'LestangPdfEditor|flutter_windows|0xc0000142' }
+          $eventText = $events |
+            Sort-Object TimeCreated |
+            Format-List TimeCreated, Id, ProviderName, Message |
+            Out-String
+          if ([string]::IsNullOrWhiteSpace($eventText)) {
+            $eventText = 'No matching Application event.'
+          }
+          Set-Content (Join-Path $d 'windows-application-events.txt') -Value $eventText -Encoding utf8
+          $exe = Join-Path (Get-Location).Path 'build\windows\x64\runner\Debug\LestangPdfEditor.exe'
+          if (Test-Path $exe) {
+            $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+            if (Test-Path $vswhere) {
+              $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+              $dumpbin = Get-ChildItem (Join-Path $vs 'VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe') -ErrorAction SilentlyContinue |
+                Select-Object -Last 1
+              if ($null -ne $dumpbin) {
+                $dumpbinPath = $dumpbin.FullName
+                $files = @(Get-Item $exe) + @(Get-ChildItem (Split-Path $exe) -Filter '*.dll')
+                $worker = Join-Path (Split-Path $exe) 'LestangPdfWorker.exe'
+                if (Test-Path $worker) { $files += @(Get-Item $worker) }
+                $importText = foreach ($file in $files) {
+                  "===== $($file.Name) ====="
+                  & $dumpbinPath /dependents $file.FullName 2>&1
+                }
+                $importText | Out-File (Join-Path $d 'windows-imports.txt') -Encoding utf8
+                $headerNames = @(
+                  'icudt79.dll', 'icuuc79.dll', 'icuin79.dll', 'flutter_windows.dll',
+                  'LestangPdfWorker.exe', 'pdfium.dll', 'MSVCP140D.dll',
+                  'VCRUNTIME140D.dll', 'VCRUNTIME140_1D.dll', 'ucrtbased.dll', 'MSVCP140.dll',
+                  'VCRUNTIME140.dll', 'VCRUNTIME140_1.dll', 'ucrtbase.dll'
+                )
+                $headerText = foreach ($name in $headerNames) {
+                  $file = Join-Path (Split-Path $exe) $name
+                  if (Test-Path $file) {
+                    "===== $name ====="
+                    & $dumpbinPath /headers $file 2>&1
+                  }
+                }
+                $headerText | Out-File (Join-Path $d 'windows-headers.txt') -Encoding utf8
+                if (Test-Path $worker) {
+                  $workerImportText = @(
+                    '===== LestangPdfWorker.exe full imports ====='
+                  ) + @(& $dumpbinPath /imports $worker 2>&1)
+                  $workerImportText |
+                    Out-File (Join-Path $d 'windows-worker-imports.txt') -Encoding utf8
+                }
+                $pdfium = Join-Path (Split-Path $exe) 'pdfium.dll'
+                if (Test-Path $pdfium) {
+                  $pdfiumImportText = @(
+                    '===== pdfium.dll full imports ====='
+                  ) + @(& $dumpbinPath /imports $pdfium 2>&1)
+                  $pdfiumImportText |
+                    Out-File (Join-Path $d 'windows-pdfium-imports.txt') -Encoding utf8
+                }
+                $bundleText = foreach ($name in @(
+                  'LestangPdfWorker.exe', 'pdfium.dll', 'MSVCP140D.dll',
+                  'VCRUNTIME140D.dll', 'VCRUNTIME140_1D.dll', 'ucrtbased.dll',
+                  'MSVCP140.dll', 'VCRUNTIME140.dll', 'VCRUNTIME140_1.dll',
+                  'ucrtbase.dll'
+                )) {
+                  $file = Join-Path (Split-Path $exe) $name
+                  if (Test-Path $file) {
+                    $item = Get-Item $file
+                    $hash = (Get-FileHash -Algorithm SHA256 $file).Hash
+                    "$name length=$($item.Length) sha256=$hash"
+                  }
+                }
+                $bundleText | Out-File (Join-Path $d 'windows-worker-bundle.txt') -Encoding utf8
+              }
+            }
+          }
           Set-Location $d
           git init -q .
           git config user.email "ci@lestang.invalid"
           git config user.name "ci"
-          git add ci-tail-windows-build.txt
-          git commit -q -m "windows-build tail of run $env:GITHUB_RUN_ID"
+          git add .
+          git commit -q -m "windows-build evidence of run $env:GITHUB_RUN_ID"
           git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/$env:GITHUB_REPOSITORY.git" HEAD:refs/heads/ci-log-windows-build
+
+
+
+
 
 
 

@@ -33,15 +33,22 @@ if(NOT ICU_FOUND)
 endif()
 
 add_executable(${BINARY_NAME} WIN32
+  "appcontainer_path.cpp"
   "app_identity.cpp"
   "editor_icon_data.cpp"
   "flutter_window.cpp"
   "main.cpp"
   "os_sandbox.cpp"
+  "pdf_worker_probe.cpp"
   # lot 367: the native cryptography of the crypt panel ( MD5,
   # SHA-2, RC4, AES-CBC ), linked into the runner and resolved by Dart
   # on DynamicLibrary.process()
   "${CMAKE_SOURCE_DIR}/../native/pdf_crypt/pdf_crypt_native.cpp"
+  # lot 645: the existing application client resolves the portable renderer
+  # on DynamicLibrary.process(). The dedicated C++ worker loads PDFium directly.
+  "${CMAKE_SOURCE_DIR}/../native/common/pdf_render_c_api.cpp"
+  "pdf_shared_tile_bridge.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker/file_protocol_json.cpp"
   # lot 403: the native OCR core ( the det prep, the det post, the
   # band splitter, the rec prep, the argmax, the CTC decode ),
   # linked into the runner and resolved by Dart on
@@ -101,6 +108,39 @@ add_executable(${BINARY_NAME} WIN32
   "Runner.rc"
   "runner.exe.manifest"
 )
+
+# Lot 645: the confined PDF worker is its own C++ executable. It deliberately
+# has no Flutter, Dart or ICU dependency. The app depends on this target only
+# to place the worker beside pdfium.dll in the bundle; since lot 646 the
+# production Dart client routes every Windows PDF command through it.
+add_executable(LestangPdfWorker
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker/worker_main.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker/persistent_pdf_worker.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker/file_protocol_json.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker/document_open.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker/document_reads.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker/pdf_jpeg_encoder.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_crypt/pdf_crypt_native.cpp"
+  "${CMAKE_SOURCE_DIR}/../native/common/pdf_render_c_api.cpp"
+)
+target_include_directories(LestangPdfWorker PRIVATE
+  "${CMAKE_SOURCE_DIR}/../native/common"
+  "${CMAKE_SOURCE_DIR}/../native/pdf_worker")
+target_compile_definitions(LestangPdfWorker PRIVATE
+  "NOMINMAX" "_WIN32_WINNT=0x0A00" "WINVER=0x0A00")
+target_compile_options(LestangPdfWorker PRIVATE /W4 /WX /wd4100 /EHsc)
+include("${CMAKE_SOURCE_DIR}/cmake/pdf_worker_runtime.cmake")
+lestang_pdf_worker_find_crt(
+  LESTANG_PDF_WORKER_CRT_DEBUG LESTANG_PDF_WORKER_CRT_RELEASE)
+add_dependencies(${BINARY_NAME} LestangPdfWorker)
+add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    $<TARGET_FILE:LestangPdfWorker> $<TARGET_FILE_DIR:${BINARY_NAME}>
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "$<$<CONFIG:Debug>:${LESTANG_PDF_WORKER_CRT_DEBUG}>"
+    "$<$<NOT:$<CONFIG:Debug>>:${LESTANG_PDF_WORKER_CRT_RELEASE}>"
+    $<TARGET_FILE_DIR:${BINARY_NAME}>
+  COMMAND_EXPAND_LISTS VERBATIM)
 
 # lot 527: the vendored libwebp answers the WebP encode and decode of
 #the image core. The third party C sources compile in their own
@@ -328,7 +368,8 @@ if(ICU_FOUND)
   target_include_directories(${BINARY_NAME} PRIVATE ${ICU_INCLUDE_DIRS})
   target_link_libraries(${BINARY_NAME} PRIVATE ${ICU_LIBRARIES})
 endif()
-target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
+# lot 645: the private PDF worker desktop and window station live in USER32.
+target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib" "user32.lib")
 # lot 191/192: the hardened spawn, the DACL of the working folder,
 # the Authenticode check, the SHA-256 and the event log
 target_link_libraries(${BINARY_NAME} PRIVATE "wintrust.lib" "bcrypt.lib" "advapi32.lib" "crypt32.lib")
@@ -355,3 +396,4 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+

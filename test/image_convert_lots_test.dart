@@ -1378,6 +1378,17 @@ void main() {
         expect(root,
             contains('folder on Windows at install time ( the angle brackets )'));
         expect(root, contains('imgc_vendor_stage'));
+        // Brotli reincludes GNUInstallDirs in its own directory scope.
+        final brotliCMake = File(
+                'native/image_convert/vendor/libjxl/third_party/brotli/CMakeLists.txt')
+            .readAsStringSync();
+        expect(
+            brotliCMake.indexOf('include(GNUInstallDirs)'),
+            lessThan(brotliCMake.indexOf('set(CMAKE_INSTALL_FULL_MANDIR')));
+        expect(
+            brotliCMake,
+            contains(
+                r'"${CMAKE_BINARY_DIR}/imgc_vendor_stage/share/man")'));
         // the brotli cmake installs four man pages through an unguarded
         // rule, the docs ride the vendor again since this lot
         for (final page in <String>[

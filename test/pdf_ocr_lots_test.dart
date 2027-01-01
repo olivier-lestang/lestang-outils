@@ -3,7 +3,7 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (1 pins of 311-644).
+   the living comment walks here too (1 pins of 311-646).
    SPDX-License-Identifier: MIT. */
 import 'dart:async';
 import 'dart:convert';
@@ -3190,10 +3190,14 @@ void main() {
         expect(checkAt >= 0 && checkEnd > checkAt, isTrue);
         final queryAt = check.indexOf('QueryInformationJobObject');
         final waitAt = check.indexOf('WaitForSingleObject');
-        final closeAt = check.indexOf('CloseHandle(it->second.job)');
+        final closeAt = check.indexOf('CloseChildProc(it->second)');
         expect(queryAt >= 0, isTrue);
         expect(waitAt > queryAt, isTrue);
         expect(closeAt > waitAt, isTrue);
+        expect(
+            native,
+            contains(
+                'if (child.job != nullptr) CloseHandle(child.job);'));
         for (final pin in <String>[
           'JobObjectExtendedLimitInformation',
           'jobInfo.JobMemoryLimit',
@@ -5002,7 +5006,7 @@ void main() {
            ceiling, the pin walks with the living comment, the lot 531
            moved it the same way, the lot 533 moved it once more, the
            lot 534 moves it again */
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
 
       testWidgets('the options dialog answers the chosen quality',

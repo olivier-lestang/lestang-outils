@@ -24,7 +24,7 @@ static NSString *const kXPCChannelName = @"macos_worker";
 static NSString *const kXPCChannelJobId = @"channel-render";
 static NSString *const kXPCChannelReadJobId = @"channel-read";
 static const NSInteger kXPCChannelMaxInputBytes = 268435456;
-static const NSInteger kXPCChannelMaxOutputBytes = 16777216;
+static const NSInteger kXPCChannelMaxOutputBytes = 33554432;
 static const NSTimeInterval kXPCChannelTimeout = 40.0;
 
 // The synchronous documents job call of the channel. The connection is
@@ -206,7 +206,8 @@ static NSDictionary *XPCChannelRenderDocument(NSString *path,
       : @NO;
   for (NSString *key in @[
     @"backend", @"errorCode", @"message", @"outputBytes", @"outputWidthPx",
-    @"outputHeightPx", @"outputBitmapHeader"
+    @"outputHeightPx", @"outputBitmapHeader", @"outputPixelFormat",
+    @"outputOrientation", @"outputStrideBytes"
   ]) {
     id value = [response objectForKey:key];
     if (value != nil) {

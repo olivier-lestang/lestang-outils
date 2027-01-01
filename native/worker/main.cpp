@@ -6,6 +6,8 @@
 #include "../pdf_crypt/pdf_crypt_native.h"
 
 #include "../common/worker_measurement.h"
+#include "../common/pdf_render_contract.h"
+#include "../common/pdf_render_core.h"
 
 #include <cerrno>
 #include <cstring>
@@ -15,8 +17,10 @@
 #include <ctime>
 #include <algorithm>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #if defined(_WIN32)
@@ -64,3 +68,4 @@ int main(int argc, char** argv) {
 #include "main/self_test.inc"
 #include "main/dispatch.inc"
 }
+

@@ -112,6 +112,7 @@ import 'package:lestang_outils/features/pdf_reading/pdf_reading.dart';
 import 'package:lestang_outils/features/pdf_signature/pdf_signature.dart';
 
 import 'pdf_pool_policy.dart';
+import 'pdf_shared_tile_ffi.dart';
 import 'pdf_tile_cache.dart';
 import 'pdf_worker_protocol.dart';
 import 'open_secret.dart' show writeOpenSecret;
@@ -124,6 +125,8 @@ import 'package:lestang_outils/core/worker_death.dart'
 
 // Split into parts below 1000 lines; all declarations share this private scope.
 part 'pdf_render_shard.dart';
+part 'pdf_native_raw_client.dart';
+part 'pdf_native_raw_probe.dart';
 part 'pdf_render_facade.dart';
 part 'pdf_render_reads.dart';
 part 'pdf_render_tile_queue.dart';
@@ -250,26 +253,30 @@ bool nativeTileBitmapOk(Uint8List bytes, int widthPx, int heightPx) {
   return bytes.length == 54 + rowBytes * h;
 }
 
-/* Lot 609: the bottom-up 24-bit bitmap of the native channel lifts
-   into the top-down BGRA buffer the stage paints: one pass, the
-   alpha rides at 255, the padding of every row of the format walks
-   the read. Pure, the test suite walks it without a platform. */
-Uint8List bgraFromBmp24(Uint8List bmp, int widthPx, int heightPx) {
-  final rowBytes = ((widthPx * 3 + 3) ~/ 4) * 4;
-  final out = Uint8List(widthPx * heightPx * 4);
-  var o = 0;
-  for (var y = heightPx - 1; y >= 0; y--) {
-    var s = 54 + y * rowBytes;
-    for (var x = 0; x < widthPx; x++) {
-      out[o] = bmp[s];
-      out[o + 1] = bmp[s + 1];
-      out[o + 2] = bmp[s + 2];
-      out[o + 3] = 0xFF;
-      o += 4;
-      s += 3;
-    }
+/// Validates the portable raw tile contract without transforming a byte.
+/// The native producer owns BGRA order, alpha and top-down orientation;
+/// width, height, packed stride and exact payload size must all agree.
+bool nativeBgraTileOk(
+    Uint8List bytes,
+    int widthPx,
+    int heightPx,
+    int strideBytes,
+    String format,
+    String orientation) {
+  if (widthPx < 1 ||
+      heightPx < 1 ||
+      widthPx > 4096 ||
+      heightPx > 4096 ||
+      widthPx * heightPx > 5000000) {
+    return false;
   }
-  return out;
+  final expectedStride = widthPx * 4;
+  final expectedBytes = expectedStride * heightPx;
+  return format == 'bgra8888' &&
+      orientation == 'top-down' &&
+      strideBytes == expectedStride &&
+      bytes.length == expectedBytes &&
+      bytes.length <= 32 * 1024 * 1024;
 }
 
 /// Lot 600: the shape check of a native read answer. The ok signal, the

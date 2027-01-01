@@ -3,10 +3,11 @@
    verbatim below; the consolidation never rewrites an
    assertion, it only packs the suites ( a colliding private
    class walks the prefix of its lot ). The ceiling pin of
-   the living comment walks here too (85 pins of 311-644).
+   the living comment walks here too (85 pins of 311-646).
    SPDX-License-Identifier: MIT. */
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _renderClientSource() => [
@@ -29,28 +30,23 @@ String _pdfWorkerMainSource() {
 }
 
 String _workerMainSource() {
-  var source = File('native/worker/main.cpp').readAsStringSync();
-  const fragments = [
-    'core',
-    'docinfo',
-    'crypt_parser',
-    'signature',
-    'image_params',
-    'image_apple',
-    'render_apple',
-    'structure_apple',
-    'process_apple',
-    'entry_platform',
-    'self_test',
-    'dispatch',
-  ];
-  for (final fragment in fragments) {
-    source = source.replaceFirstMapped(
-      '#include "main/$fragment.inc"\n',
-      (_) => File('native/worker/main/$fragment.inc').readAsStringSync(),
+  String expandIncludes(String path, Set<String> stack) {
+    if (!stack.add(path)) {
+      throw StateError('cyclic native worker include: $path');
+    }
+    final source = File(path).readAsStringSync();
+    final expanded = source.replaceAllMapped(
+      RegExp(r'^#include "([^"]+\.inc)"[ \t]*$', multiLine: true),
+      (match) {
+        final base = path.substring(0, path.lastIndexOf('/'));
+        return expandIncludes('$base/${match.group(1)}', stack);
+      },
     );
+    stack.remove(path);
+    return expanded;
   }
-  return source;
+
+  return expandIncludes('native/worker/main.cpp', <String>{});
 }
 
 String _pdfCryptNativeSource() {
@@ -196,7 +192,7 @@ void main() {
         // the ceiling of the living comment, the pin walks with it,
         // the lot 533 moved it again, the lot 534 moves it once
         // more
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
   });
 
@@ -284,7 +280,7 @@ void main() {
         // the ceiling of the living comment, the pin walks with it,
         // the lot 533 moved it the same way, the lot 534 moves it
         // again
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
   });
 
@@ -364,7 +360,7 @@ void main() {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it,
            the lot 534 moves it the same way */
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
   });
 
@@ -471,7 +467,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
   });
 
@@ -558,7 +554,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
   });
 
@@ -634,7 +630,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
 
       test('the fallback never walks in silence, WSL_READY is only a secondary guard', () {
@@ -689,7 +685,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
   });
 
@@ -717,7 +713,8 @@ void main() {
         expect(ci, contains('  windows-build:'));
         expect(ci, contains(r"if: vars.CI_WINDOWS != 'false' && needs.changes.outputs.windows == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"));
         expect(ci, contains(r'runs-on: ${{ fromJson(needs.runners.outputs.windows) }}'));
-        expect(ci, contains('flutter build windows --debug'));
+        expect(ci, contains('call flutter build windows --debug'));
+        expect(ci, contains('call flutter pub get --offline'));
         /* the SDK of the build walks the same pin as the other
            bands, the cache answers the pub store of the second
            run */
@@ -754,7 +751,7 @@ void main() {
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
         /* the ceiling of the living comment, the pin walks with it */
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
   });
 
@@ -814,7 +811,7 @@ void main() {
 
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
   });
 
@@ -841,7 +838,7 @@ void main() {
 
       test('the branch of the lot answers on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
   });
 
@@ -1016,7 +1013,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-542')));
       });
 
@@ -1053,7 +1050,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-543')));
       });
 
@@ -1097,7 +1094,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-544')));
       });
 
@@ -1184,7 +1181,7 @@ void main() {
       test('the branch and ceiling of the lot answer on every push', () {
         final ci = File('.github/workflows/ci.yml').readAsStringSync();
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-545')));
       });
 
@@ -1224,7 +1221,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-546')));
       });
 
@@ -1402,7 +1399,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-547')));
       });
   });
@@ -1467,7 +1464,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-548')));
       });
   });
@@ -1494,7 +1491,7 @@ void main() {
 
       test('the separate pub cache and the lot branch stay pinned', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, contains(r'path: ${{ runner.temp }}/pub-cache'));
       });
   });
@@ -1591,7 +1588,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
   });
 
@@ -1623,7 +1620,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
   });
 
@@ -1675,7 +1672,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
       });
   });
 
@@ -1749,7 +1746,7 @@ void main() {
       test('branch patterns and the lot ceiling answer on every push', () {
         expect(ci, contains("'lot-*'"));
         expect(ci, contains("'lots-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci.contains('timeout-minutes: 5'), isFalse);
       });
@@ -1789,7 +1786,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci.contains('timeout-minutes: 5'), isFalse);
       });
@@ -1829,7 +1826,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
       });
   });
@@ -1867,7 +1864,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
       });
   });
@@ -1905,7 +1902,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -1941,7 +1938,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -1974,7 +1971,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2005,7 +2002,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2039,7 +2036,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2063,7 +2060,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2094,7 +2091,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2128,7 +2125,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2154,7 +2151,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2183,7 +2180,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2207,7 +2204,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2245,7 +2242,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
   });
@@ -2330,7 +2327,7 @@ void main() {
 
       test('the branch and ceiling of the lot answer on every push', () {
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-572')));
       });
   });
@@ -2404,7 +2401,7 @@ void main() {
         expect(ci, contains('-lt 7'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-573')));
       });
   });
@@ -2490,7 +2487,7 @@ void main() {
         expect(ci, contains('-lt 7'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-574')));
       });
   });
@@ -2558,7 +2555,7 @@ void main() {
         expect(ci, contains('-lt 7'));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect(ci, contains("'lot-*'"));
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-575')));
       });
   });
@@ -2631,7 +2628,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-576')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2733,7 +2730,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-578')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2800,7 +2797,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-578')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2867,7 +2864,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-582')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2934,7 +2931,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-583')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -2989,7 +2986,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-584')));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect("vars.CI_WINDOWS != 'false'".allMatches(ci).length, 3);
@@ -3042,7 +3039,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-585')));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect("vars.CI_WINDOWS != 'false'".allMatches(ci).length, 3);
@@ -3090,7 +3087,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-586')));
         expect('    needs: [changes, runners]\n'.allMatches(ci).length, 9);
         expect("vars.CI_WINDOWS != 'false'".allMatches(ci).length, 3);
@@ -3126,7 +3123,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ciYml, contains('311-644'));
+      expect(ciYml, contains('311-646'));
       expect(ciYml, isNot(contains('311-587')));
       expect(ciYml.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3162,7 +3159,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-588')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3184,7 +3181,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-590')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3216,7 +3213,7 @@ void main() {
     });
 
     test('the lot ceiling walks to 311-609', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-591')));
     });
   });
@@ -3257,7 +3254,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-592')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3265,7 +3262,7 @@ void main() {
 
   group('Lot 594', () {
     /* Lot 594: the documents role gains its real render handler. The
-       pinned precompiled pdfium of the chromium/8230 release rides in
+       pinned precompiled pdfium of the chromium/8244 release rides in
        Contents/Frameworks of the documents service, content-pinned by
        sha256, and the supervised helper renders page one of a committed
        real PDF beneath the per-job limits. This closes the last explicit
@@ -3315,7 +3312,11 @@ void main() {
 
     test('the script pins the archive and proves the real PDF', () {
       expect(script, contains('pdfium-mac-arm64.tgz'));
-      expect(script, contains('chromium%2F8230'));
+      expect(script, contains('chromium%2F8244'));
+      expect(
+          script,
+          contains(
+              '507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7'));
       expect(script, contains('pdfium_archive_sha256'));
       expect(script, contains('RUN_XPC_PDF_RENDER'));
       expect(script, contains('XPC_PDF_RENDER_PROBE_OK'));
@@ -3324,7 +3325,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-593')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3383,7 +3384,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-594')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3439,7 +3440,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-595')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3528,7 +3529,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-596')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3611,7 +3612,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-597')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3693,7 +3694,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-598')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -3857,7 +3858,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-600')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -3934,7 +3935,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-601')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4015,7 +4016,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-604')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4079,7 +4080,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-604')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4171,7 +4172,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-604')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4234,7 +4235,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-605')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4337,7 +4338,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-606')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4388,7 +4389,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-607')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4469,7 +4470,8 @@ void main() {
         expect(profile, contains('kOverviewTilePixels = 4 * 1024 * 1024'));
         expect(protocol, isNot(contains('kGiantTilePixels')));
         expect(protocol, isNot(contains('kMaxAnswerPixels')));
-        expect(facade, contains('Uint8List bgraFromBmp24'));
+        expect(facade, contains('bool nativeBgraTileOk'));
+        expect(facade, isNot(contains('bgraFromBmp24')));
         expect(workerMain, contains('clamp(1, 16384)'));
         expect(probe, contains('kOcrRasterPixels'));
         expect(probe, contains('overviewScaleOf'));
@@ -4525,7 +4527,7 @@ void main() {
       });
 
       test('the CI graph and the lot ceiling stay intact', () {
-        expect(ci, contains('311-644'));
+        expect(ci, contains('311-646'));
         expect(ci, isNot(contains('311-608')));
         expect(ci.split('    needs: [changes, runners]').length - 1, 9);
       });
@@ -4539,7 +4541,7 @@ void main() {
        dpiScale field leaves with them: every render walks the
        density the caller asks. The pins keep the removal honest:
        no probe, no key and no factor survives, and the ceiling pin
-       walks to 311-644. */
+       walks to 311-646. */
     final power = File('lib/core/power.dart').readAsStringSync();
     final machineProfile =
         File('lib/core/machine_profile.dart').readAsStringSync();
@@ -4596,7 +4598,7 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-609')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -4653,7 +4655,7 @@ void main() {
           "r.errorCode == 'password_refused' ? 'password' : 'broken'"));
       expect(facade, contains('macOS owns no shard any more'));
       expect(facade, contains('PdfRenderClient._(const [])'));
-      expect(facade, contains('_shards.isEmpty ? 2 : _shards.length'));
+      expect(facade, contains('_nativeRaw?.workerCount ?? 2'));
       expect(facade, contains('client._nativeSweepBase!'));
       expect(facade, contains(
           "throw StateError('the macOS client owns no worker process')"));
@@ -4666,11 +4668,11 @@ void main() {
       expect(sandboxReadme, contains(
           'les workers image, OCR et reseau le gardent'));
       expect(script, contains('XPC_CHANNEL_PAGES_OK'));
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -4733,11 +4735,11 @@ void main() {
     test('the docs record the retirement', () {
       expect(adr, contains('Lot 612'));
       expect(adr, contains('The Dart cryptography twins leave the repository'));
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -4784,10 +4786,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
   });
 
@@ -4824,10 +4826,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
   });
 
@@ -4854,11 +4856,11 @@ void main() {
       expect(adr, contains('## Lot 616: the wall doubles for the 8K screens'));
       expect(adr, contains('the wall of 16384 pixels per side stays'));
       expect(ask, contains('the wall doubles for the 8K screens ( lot 616 )'));
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
     });
@@ -4897,10 +4899,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
   });
 
@@ -4920,10 +4922,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
   });
 
@@ -4955,9 +4957,9 @@ void main() {
       expect(script, contains('vcvars64.bat'));
       expect(script, contains('cl /nologo /O1 /LD'));
       expect(script, contains('/Fe:build\\libpdfc.dll'));
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-619')));
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
   });
 
@@ -4998,10 +5000,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
+      expect(ci, contains('311-646'));
       expect(ci, isNot(contains('311-619')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
   });
 
@@ -5017,10 +5019,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
-      expect(ci, isNot(contains('311-643')));
+      expect(ci, contains('311-646'));
+      expect(ci, isNot(contains('311-645')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
   });
 
@@ -5036,10 +5038,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
-      expect(ci, isNot(contains('311-643')));
+      expect(ci, contains('311-646'));
+      expect(ci, isNot(contains('311-645')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
   });
 
@@ -5072,10 +5074,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
-      expect(ci, isNot(contains('311-643')));
+      expect(ci, contains('311-646'));
+      expect(ci, isNot(contains('311-645')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
   });
 
@@ -5102,10 +5104,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
-      expect(ci, isNot(contains('311-643')));
+      expect(ci, contains('311-646'));
+      expect(ci, isNot(contains('311-645')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
   });
 
@@ -5121,10 +5123,10 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
-      expect(ci, isNot(contains('311-643')));
+      expect(ci, contains('311-646'));
+      expect(ci, isNot(contains('311-645')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
     });
   });
 
@@ -5141,6 +5143,10 @@ void main() {
         .readAsStringSync();
     final core = File('native/worker/main/core.inc').readAsStringSync();
     final apple = File('native/worker/main/render_apple.inc')
+        .readAsStringSync();
+    final portableCore = File('native/common/pdf_render_core.h')
+        .readAsStringSync();
+    final portableContract = File('native/common/pdf_render_contract.h')
         .readAsStringSync();
     final selfTest = File('native/worker/main/self_test.inc')
         .readAsStringSync();
@@ -5171,12 +5177,13 @@ void main() {
     });
 
     test('the native crop keeps its exact scale and integer origin', () {
-      expect(facade, contains('scale: crop == null ? null : scale'));
+      expect(facade, contains('scale: scale, annotations: annotations'));
       expect(channel, contains('scale requires a crop'));
       expect(service, contains('scale requires a crop.'));
       expect(core, contains('if (parsed.has_scale && !parsed.has_crop) return false;'));
-      expect(apple, contains('FPDF_RenderPageBitmapWithMatrix'));
-      expect(apple, contains('static_cast<float>(-start_x)'));
+      expect(apple, contains('core.RenderTile(document, request, &result)'));
+      expect(portableCore, contains('FPDF_RenderPageBitmapWithMatrix'));
+      expect(portableContract, contains('static_cast<float>(-crop.x)'));
       expect(selfTest, contains('params_scale_ok'));
       expect(selfTest, contains('params_scale_refused'));
       expect(appDelegate, contains('scale: 0'));
@@ -5185,11 +5192,1396 @@ void main() {
     });
 
     test('the CI graph and the lot ceiling stay intact', () {
-      expect(ci, contains('311-644'));
-      expect(ci, isNot(contains('311-643')));
+      expect(ci, contains('311-646'));
+      expect(ci, isNot(contains('311-645')));
       expect(ci.split('    needs: [changes, runners]').length - 1, 9);
-      expect(pubspec, contains('1.7.27+327'));
+      expect(pubspec, contains('1.7.27+328'));
+    });
+  });
+
+
+  group('Lot 645 CI pins the portable native BGRA tile', () {
+    final contract = File('native/common/pdf_render_contract.h')
+        .readAsStringSync();
+    final core = File('native/common/pdf_render_core.h').readAsStringSync();
+    final apple = File('native/worker/main/render_apple.inc')
+        .readAsStringSync();
+    final client = _renderClientSource();
+    final channel = File('macos/Runner/XPCWorkerChannel.mm').readAsStringSync();
+    final service = File('macos/XPCCommon/XPCWorkerService.swift')
+        .readAsStringSync();
+    final appDelegate = File('macos/Runner/AppDelegate.swift')
+        .readAsStringSync();
+    final workerHandle = File('lib/render_worker/pdf_worker_handle.dart')
+        .readAsStringSync();
+    final protocol = File('lib/render_worker/pdf_worker_protocol.dart')
+        .readAsStringSync();
+    final rendered = File('lib/pdf_editor/ui/viewer/rendered_page.dart')
+        .readAsStringSync();
+    final script = File('tools/ci/test_macos_xpc.sh').readAsStringSync();
+    final lock = File('pubspec.lock').readAsStringSync();
+    final smoke = File('native/common/pdf_render_contract_smoke.cpp')
+        .readAsStringSync();
+
+    test('every desktop backend pins the same PDFium release', () {
+      expect(contract, contains('kPortablePdfiumVersion = "chromium/8244"'));
+      expect(script, contains('chromium%2F8244'));
+      expect(
+          script,
+          contains(
+              '507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7'));
+      expect(
+          RegExp(r'pdfium_dart:[\s\S]*?version: "0\.4\.6"')
+              .hasMatch(lock),
+          isTrue);
+      expect(
+          RegExp(r'pdfium_flutter:[\s\S]*?version: "0\.4\.5"')
+              .hasMatch(lock),
+          isTrue);
+      expect(smoke, contains('PdfiumVersionsAlign("chromium/8244"'));
+    });
+
+    test('the C++ producer writes packed top-down BGRA and its sidecar', () {
+      expect(contract, contains('constexpr int kBytesPerPixel = 4;'));
+      expect(contract, contains('constexpr int kPdfiumBitmapBgra = 4;'));
+      expect(contract, contains('CopyBgraToPackedTopDown'));
+      expect(core, contains('FPDFBitmap_CreateEx'));
+      expect(core, contains('buffer != pixels'));
+      expect(core, contains('ValidateTileBuffer'));
+      expect(apple, contains('core.RenderTile(document, request, &result)'));
+      expect(apple, contains('WriteBgraSidecar'));
+      expect(apple, contains(r'\"format\":\"bgra8888\"'));
+      expect(apple, contains(r'\"orientation\":\"top-down\"'));
+    });
+
+    test('the service and channel refuse and relay every mismatch', () {
+      expect(service, contains('expectsBgraCrop'));
+      expect(service, contains('outputURL.path + ".json"'));
+      expect(service, contains('invalid_bgra_metadata'));
+      expect(service, contains('outputData.count == expectedBytes'));
+      expect(service, contains('expectedBytes <= 32 * 1024 * 1024'));
+      expect(channel, contains('33554432'));
+      expect(channel, contains('@"outputPixelFormat"'));
+      expect(channel, contains('@"outputOrientation"'));
+      expect(channel, contains('@"outputStrideBytes"'));
+      expect(appDelegate, contains('== 90000'));
+      expect(appDelegate, contains('== 600'));
+      expect(appDelegate, contains('cropAlphaOk'));
+    });
+
+    test('Dart validates and paints the bytes without converting them', () {
+      expect(client, contains('bool nativeBgraTileOk'));
+      expect(client, isNot(contains('bgraFromBmp24')));
+      expect(workerHandle, contains("'stride': tile.stride"));
+      expect(workerHandle, contains("'format': 'bgra8888'"));
+      expect(workerHandle, contains("'orientation': 'top-down'"));
+      expect(protocol, contains('int get stride => width * 4;'));
+      expect(rendered, contains('rowBytes: t.stride'));
+    });
+  });
+
+  group('Lot 645 portable core and real PDFium parity', () {
+    final contract = File('native/common/pdf_render_contract.h')
+        .readAsStringSync();
+    final core = File('native/common/pdf_render_core.h').readAsStringSync();
+    final platform = File('native/common/pdf_render_platform.h')
+        .readAsStringSync();
+    final cApi = File('native/common/pdf_render_c_api.cpp').readAsStringSync();
+    final cApiInternal = File('native/common/pdf_render_c_api_internal.h')
+        .readAsStringSync();
+    final coreSmoke = File('native/common/pdf_render_core_smoke.cpp')
+        .readAsStringSync();
+    final pdfiumSmoke = File('native/common/pdf_render_pdfium_smoke.cpp')
+        .readAsStringSync();
+    final fixture = File('test/corpus/pdf-render-quadrants.pdf')
+        .readAsStringSync();
+    final linuxScript = File('tools/ci/test_pdf_render_core.sh')
+        .readAsStringSync();
+    final windowsScript = File('tools/ci/test_pdf_render_core.ps1')
+        .readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    final workerHandle = File('lib/render_worker/pdf_worker_handle.dart')
+        .readAsStringSync();
+    final workerMain = File('lib/render_worker/pdf_worker_main.dart')
+        .readAsStringSync();
+    final native = File('lib/render_worker/pdf_render_native.dart')
+        .readAsStringSync();
+    final linuxCMake = File('linux/runner/CMakeLists.txt').readAsStringSync();
+    final windowsCMake =
+        File('windows/runner/CMakeLists.txt').readAsStringSync();
+
+    test('one C++ core owns geometry, rotation and direct BGRA rendering', () {
+      final worker = _workerMainSource();
+      expect(File('native/worker/main.cpp').readAsStringSync(),
+          contains('../common/pdf_render_core.h'));
+      expect(worker, contains('int RenderPdfCropPortable('));
+      expect(worker, contains('return RenderPdfCropPortable('));
+      expect(worker, contains('core.RenderTile(document, request, &result)'));
+      expect(worker, contains('WriteBgraSidecar(output_path, result.descriptor)'));
+      expect(core, contains('class PdfiumCore'));
+      expect(core, contains('MakeRenderMatrix'));
+      expect(core, contains('DisplayPageSize'));
+      expect(core, contains('FPDF_RenderPageBitmapWithMatrix'));
+      expect(core, contains('const PdfiumRectF clipping'));
+      expect(core, contains('&matrix, &clipping'));
+      expect(core, contains('kPdfiumBitmapBgra'));
+      expect(core, contains('buffer != pixels'));
+      expect(core, contains('ValidateTileBuffer'));
+      expect(platform, contains('LoadLibraryW'));
+      expect(platform, contains('dlopen'));
+      expect(platform, contains('DefaultPdfiumLibraryPath'));
+    });
+
+    test('UTF-8 filesystem paths compile as both C++17 and C++20', () {
+      expect(platform,
+          contains('inline std::filesystem::path FilesystemPathFromUtf8'));
+      expect(platform, contains('#if defined(__cpp_char8_t)'));
+      expect(platform, contains('std::filesystem::path(converted)'));
+      expect(platform, contains('return std::filesystem::u8path(utf8);'));
+      expect(platform, contains('FilesystemPathFromUtf8(candidate)'));
+      expect(platform,
+          isNot(contains('std::filesystem::u8path(candidate)')));
+      expect(platform, contains('inline std::string FilesystemPathToUtf8'));
+      expect(cApi, contains('FilesystemPathFromUtf8(path)'));
+      expect(cApi, isNot(contains('std::filesystem::u8path(path)')));
+      expect(pdfiumSmoke, contains('FilesystemPathToUtf8(output)'));
+      expect(pdfiumSmoke, isNot(contains('output.u8string()')));
+    });
+
+    test('the C ABI owns explicit file and memory document lifetimes', () {
+      expect(cApiInternal, contains('std::set<LestangPdfDocument*> documents'));
+      expect(cApi, contains('LestangPdfDocumentOpenFile'));
+      expect(cApi, contains('LestangPdfDocumentOpenMemory'));
+      expect(cApi, contains('context->documents.erase(found)'));
+      expect(cApi, contains('VolatileZero(document->memory)'));
+      expect(cApi, contains('WritePackedTile'));
+      expect(cApi, contains('LestangPdfRenderContextDispose'));
+      expect(cApi, contains('LESTANG_PDF_FORMAT_BGRA8888'));
+      expect(cApi, contains('LESTANG_PDF_ORIENTATION_TOP_DOWN'));
+      expect(cApi, isNot(contains('DocumentKey(')));
+      expect(contract, contains('kMaxPortableDocumentBytes = 0xFFFFFFFFull'));
+      expect(core, contains('FPDF_LoadMemDocument'));
+      expect(core, contains('OpenDocumentMemory'));
+    });
+
+    test('Windows and Linux raw crops use the portable C ABI without a fallback', () {
+      expect(workerMain, contains("part 'pdf_render_native.dart';"));
+      expect(workerMain, contains('required this.portableRender'));
+      expect(workerMain, contains('process-lived'));
+      expect(workerMain, contains('FPDF_DestroyLibrary'));
+      expect(native, contains('ffi.DynamicLibrary.process()'));
+      expect(native, contains('LestangPdfDocumentOpenFile'));
+      expect(native, contains('LestangPdfDocumentOpenMemory'));
+      expect(native, contains('LestangPdfDocumentClose'));
+      expect(native, contains('tile.stride != tile.width * 4'));
+      expect(native, contains('tile.bytes != tile.stride * tile.height'));
+      expect(native, contains('File(outputPath).lengthSync() != tile.bytes'));
+      expect(native, contains('toNativeUtf8(allocator: calloc)'));
+      expect(workerHandle, contains('portableRender.renderTile(path, page - 1'));
+      expect(workerHandle, contains('portable raw render requires a crop'));
+      expect(workerHandle, contains('portable raw render refuses invert'));
+      expect(workerHandle, contains("'stride': tile.stride"));
+      expect(workerHandle, contains("'bytes': tile.bytes"));
+      expect(workerHandle, contains('renderBytes: clear.bytes'));
+      expect(workerHandle,
+          isNot(contains('writeAsBytesSync(rendered.pixels)')));
+      final dispose = workerHandle.indexOf('doc?.dispose();');
+      final close = workerHandle.indexOf('portableRender.close(path);');
+      expect(dispose, greaterThanOrEqualTo(0));
+      expect(close, greaterThan(dispose));
+      expect(linuxCMake, contains('../native/common/pdf_render_c_api.cpp'));
+      expect(linuxCMake, contains(r'${CMAKE_DL_LIBS}'));
+      expect(windowsCMake,
+          contains('../native/common/pdf_render_c_api.cpp'));
+      expect(platform, contains('DefaultPdfiumLibraryPaths'));
+      expect(platform, contains('directory + "lib/libpdfium.so"'));
+      expect(platform, contains('directory + "pdfium.dll"'));
+      expect(platform, contains('The first existing file is selected once'));
+    });
+
+    test('the real smoke proves file and memory pixel parity', () {
+      expect(pdfiumSmoke, contains('TestMemoryParity'));
+      expect(pdfiumSmoke, contains('file_bytes == memory_bytes'));
+      expect(pdfiumSmoke,
+          contains('static_cast<unsigned char>(0xA5)'));
+      expect(pdfiumSmoke, contains('HASH memory'));
+      expect(pdfiumSmoke,
+          contains('kMaxPortableDocumentBytes + 1ull'));
+      expect(pdfiumSmoke, contains('an explicit memory document close'));
+      expect(coreSmoke, contains('64-bit C request layout'));
+      expect(coreSmoke, contains('file and memory opens refuse'));
+    });
+
+    test('the real smoke measures a large tile at the exact requested scale',
+        () {
+      expect(pdfiumSmoke, contains('TestLargeTile'));
+      expect(pdfiumSmoke, contains('output_dir / "large-18mb.bgra"'));
+      expect(
+          pdfiumSmoke,
+          contains(
+              '0, 15.0, 0, full, &info, &bytes, &error'));
+      expect(pdfiumSmoke, contains('info.width == 3000'));
+      expect(pdfiumSmoke, contains('info.height == 1500'));
+      expect(pdfiumSmoke, contains('info.bytes == 18000000'));
+      expect(pdfiumSmoke, contains('bytes.size() == 18000000u'));
+      expect(pdfiumSmoke, contains('HASH large'));
+      expect(pdfiumSmoke,
+          contains('rotations && fractional && large && memory'));
+    });
+
+    test('the same real quadrant, rotation, crop and refusal smoke runs everywhere', () {
+      expect(fixture, contains('/MediaBox [0 0 200 100]'));
+      expect(fixture, contains('1 0 0 rg 0 50 100 50 re f'));
+      expect(pdfiumSmoke, contains('for (int rotation = 0; rotation < 4;'));
+      expect(pdfiumSmoke, contains('fractional'));
+      expect(pdfiumSmoke, contains('kInvalidScale'));
+      expect(pdfiumSmoke, contains('kTileBudget'));
+      expect(pdfiumSmoke, contains('fnv1a='));
+      expect(pdfiumSmoke, contains('cross-OS golden hash'));
+      expect(pdfiumSmoke, contains('0x7e351d79983043c5ull'));
+      expect(pdfiumSmoke, contains('0x06c0b7a4a3ab09c5ull'));
+      expect(pdfiumSmoke, contains('0x5f02340c7f572bc5ull'));
+      expect(pdfiumSmoke, contains('0xf5dd166d604db7c5ull'));
+      expect(pdfiumSmoke, contains('0x4ee71b2c9a1b7b6dull'));
+      expect(pdfiumSmoke, contains('0x36c26e3e1426b76cull'));
+      expect(pdfiumSmoke, contains('0x1b62eec7fd2f07c5ull'));
+      expect(pdfiumSmoke, contains('PIXEL rotation='));
+      expect(coreSmoke, contains('rotation one maps clockwise'));
+      expect(coreSmoke,
+          contains('rotation one maps quadrant centers clockwise'));
+      expect(coreSmoke,
+          contains('rotation three maps quadrant centers counter-clockwise'));
+      expect(core, contains('static_cast<float>(s * h - x)'));
+      expect(core, contains('static_cast<float>(s * w - y)'));
+      expect(coreSmoke, contains('a missing PDFium library'));
+    });
+
+    test('the app bundle CI is wired to prove pinned PDFium discovery', () {
+      expect(pdfiumSmoke, contains('"--default"'));
+      expect(pdfiumSmoke, contains('DefaultPdfiumLibraryPath()'));
+      expect(pdfiumSmoke, contains('default_library ? nullptr : argv[1]'));
+      expect(linuxScript, contains('bundle_root="\${2:-}"'));
+      expect(linuxScript, contains('"\$bundle_root/lib/\$library"'));
+      expect(linuxScript, contains('"\$bundle_root/LestangPdfEditor"'));
+      expect(linuxScript, contains('"\$bundle_hash" == "\$pinned_hash"'));
+      expect(linuxScript,
+          contains('./pdf_render_pdfium_bundle_smoke --default'));
+      expect(windowsScript, contains(r"param([string]$BundleRoot = '')"));
+      expect(windowsScript, contains(r"$bundleHash -ne $pinnedHash"));
+      expect(windowsScript, contains('--default \$fixture'));
+      expect(ci, contains('test_pdf_render_core.sh Linux "\$bundle"'));
+      expect(ci, contains(r'-BundleRoot $bundle'));
+      expect(ci, contains(r'build\windows\x64\runner\Debug\LestangPdfEditor.exe'));
+      expect(ci, contains('ci-log-linux-build'));
+      expect(ci, contains('ci-log-windows-build'));
+      expect(ci, contains('pdf-render-bundle.txt'));
+    });
+
+    test('the confined C++ worker probe has no Dart child or fallback', () {
+      final probe =
+          File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
+      final nativeApi =
+          File('windows/runner/os_sandbox_native.h').readAsStringSync();
+      final sandbox =
+          File('windows/runner/os_sandbox.cpp').readAsStringSync();
+      final spawn =
+          File('windows/runner/os_sandbox/spawn.inc').readAsStringSync();
+      final main = File('lib/main.dart').readAsStringSync();
+      final windowsMain =
+          File('windows/runner/main.cpp').readAsStringSync();
+      final runner =
+          File('windows/runner/CMakeLists.txt').readAsStringSync();
+      expect(probe, contains('SpawnConfinedChild('));
+      expect(probe, contains('LestangPdfWorker.exe'));
+      expect(probe, contains('CheckConfinedChild(pid)'));
+      expect(probe, contains('status.alive && status.in_job'));
+      expect(
+          probe,
+          contains('status.has_integrity && status.integrity <= 0x1000'));
+      expect(probe, contains('status.app_container &&'));
+      expect(
+          probe,
+          contains(
+              'ChildClient client(work, token, pid, report.last_sandbox,'));
+      expect(probe, contains('wholePageRawRefused'));
+      expect(probe, contains('TerminateConfinedChild(pid)'));
+      expect(probe, contains('report.cleanup_ok'));
+      expect(probe, contains('report.open_ok && cases_ok'));
+      expect(probe, contains('report.dispose_ok && report.cleanup_ok'));
+      expect(probe, contains('14695981039346656037ull'));
+      expect(probe, contains('1099511628211ull'));
+      expect(probe, isNot(contains('FlutterEngine')));
+      expect(probe, isNot(contains('PdfRenderClient')));
+      expect(probe, isNot(contains('pdfrx')));
+      expect(nativeApi, contains('struct ConfinedChildStatus'));
+      expect(nativeApi, contains('std::uint32_t loader_debug_mode = 0'));
+      expect(nativeApi, isNot(contains('Encodable')));
+      expect(probe, contains('PDF_RENDER_PROBE_LOADER_DEBUG'));
+      expect(probe, contains('report.has_last_sandbox = true'));
+      expect(probe, contains(r'\"lastSandbox\"'));
+      expect(probe, contains(r'\"jobPeakMemoryMb\"'));
+      expect(probe, contains(r'\"systemCommitLimitMb\"'));
+      expect(sandbox, contains('integrity_known && NativeMapUint'));
+      expect(sandbox, contains('NativeMapUint64(values, "jobMemoryLimitMb"'));
+      expect(sandbox, contains('NativeMapUint64(values, "systemCommitMb"'));
+      expect(spawn, contains('flutter::EncodableValue("integrityKnown")'));
+      expect(
+          spawn,
+          contains('r[flutter::EncodableValue("integrityKnown")] =\n'
+              '              flutter::EncodableValue(true);'));
+      expect(main, isNot(contains('pdf_render_probe.dart')));
+      expect(main, isNot(contains('portablePdfRenderProbeWanted')));
+      expect(main, isNot(contains('runPortablePdfRenderProbe')));
+      expect(windowsMain, contains('arg == "--portable-pdf-render-probe"'));
+      expect(windowsMain, contains('RunPortablePdfWorkerProbe()'));
+      final nativeBranch =
+          windowsMain.indexOf('arg == "--portable-pdf-render-probe"');
+      final headlessBranch =
+          windowsMain.indexOf('RunHeadlessWorker(command_line_arguments)');
+      expect(nativeBranch, greaterThanOrEqualTo(0));
+      expect(headlessBranch, greaterThan(nativeBranch));
+      expect(runner, contains('"pdf_worker_probe.cpp"'));
+      expect(
+          runner, contains('native/pdf_worker/file_protocol_json.cpp'));
+      expect(ci, contains('Prove the confined C++ portable render route'));
+      expect(ci, contains('--portable-pdf-render-probe'));
+      expect(ci, contains('PDF_RENDER_PROBE_DOC'));
+      expect(ci, contains('PDF_RENDER_PROBE_OUT'));
+      expect(ci, contains('PDF_RENDER_PROBE_LOADER_DEBUG'));
+      expect(ci, contains('PDF_RENDER_PROBE_STARTUP_ONLY'));
+      expect(ci, contains("pdf-render-worker-probe-\$mode.json"));
+      expect(ci, contains("pdf-render-worker-probe-\$mode.log"));
+      expect(ci, contains("pdf-render-worker-probe-\$mode.err"));
+      expect(ci, contains("Invoke-ConfinedProbe -mode 'startup' -startup \$true"));
+      expect(ci, contains("Invoke-ConfinedProbe -mode 'render' -startup \$false"));
+      expect(ci, isNot(contains("@('snaps', 'attach', 'none')")));
+      expect(ci, contains(r'Copy-Item $debugLog'));
+      expect(ci, contains(r'Copy-Item $debugLog $modeDebugLog'));
+      expect(ci, contains('ConvertFrom-Json'));
+      expect(ci, contains('sharedTransport'));
+      expect(ci, contains('sharedGenerationRefused'));
+      expect(ci, contains('sharedStateRefused'));
+      expect(ci, contains('sharedCapacityRefused'));
+      expect(ci, contains('sharedMetadataRefused'));
+      expect(probe, contains('oversizedTileRefused'));
+      expect(probe, contains('kMaxTileTransportBytes'));
+      expect(ci, contains('oversizedTileRefused'));
+      expect(ci, contains(r'$files += @(Get-Item $worker)'));
+      for (final golden in <String>[
+        '7e351d79983043c5',
+        '06c0b7a4a3ab09c5',
+        '5f02340c7f572bc5',
+        'f5dd166d604db7c5',
+        '4ee71b2c9a1b7b6d',
+        '36c26e3e1426b76c',
+        '1b62eec7fd2f07c5',
+      ]) {
+        expect(probe, contains(golden));
+      }
+    });
+
+    test('all three pinned archives and the CI steps are present', () {
+      expect(linuxScript, contains('pdfium-linux-x64.tgz'));
+      expect(linuxScript, contains('pdfium-mac-arm64.tgz'));
+      expect(linuxScript,
+          contains('ad5d71bf468039425f6022ddcb1e4e30059dba4f5b72c65a22cd1f9b4d9aff44'));
+      expect(linuxScript,
+          contains('507d694c4da611fd9209459644ec85742db0f134baed0fd547f349fa55b334e7'));
+      expect(windowsScript, contains('pdfium-win-x64.tgz'));
+      expect(windowsScript, contains(r'bin\pdfium.dll'));
+      expect(windowsScript,
+          contains('10b05c6add7e0cdc5d675321b794215356c3ec48bff410c673d62a83538b798b'));
+      expect(ci, contains('test_pdf_render_core.sh Linux'));
+      expect(ci, contains('test_pdf_render_core.sh Darwin'));
+      expect(ci, contains('test_pdf_render_core.ps1'));
+      expect(ci, contains('pdf_render_c_api.cpp'));
+      expect(ci, contains('cp pdf-render-core.txt "\$d/pdf-render-core.txt"'));
+      expect(ci,
+          contains('cp pdf-render-core-msvc.txt "\$d/pdf-render-core-msvc.txt"'));
+      expect(ci,
+          contains('cp pdf-render-core-clang.txt "\$d/pdf-render-core-clang.txt"'));
+      expect(ci, contains('Publish the portable PDF parity smoke'));
+    });
+  });
+
+  group('Lot 645 CI pins the AppContainer NT path fallback', () {
+    final adapter =
+        File('windows/runner/appcontainer_path.cpp').readAsStringSync();
+    final header =
+        File('windows/runner/appcontainer_path.h').readAsStringSync();
+    final main = File('windows/runner/main.cpp').readAsStringSync();
+    final cmake = File('windows/runner/CMakeLists.txt').readAsStringSync();
+
+    test('the headless worker installs and logs the path fallback', () {
+      expect(header, contains('std::size_t InstallFlutterEngineFallback();'));
+      expect(header, contains('unsigned long FallbackCount();'));
+      expect(main, contains('#include "appcontainer_path.h"'));
+      expect(main, contains('appcontainer_path::InstallFlutterEngineFallback()'));
+      expect(main, contains('cpp path hooks='));
+      expect(main, contains('cpp engine run failed path fallbacks='));
+      expect(main, contains('cpp engine run ok path fallbacks='));
+      expect('appcontainer_path::InstallFlutterEngineFallback()'
+          .allMatches(main)
+          .length, 1);
+      expect(cmake, contains('"appcontainer_path.cpp"'));
+    });
+
+    test('only a refused DOS path retries as NT GLOBALROOT', () {
+      expect(adapter, contains('GetModuleHandleW(L"flutter_windows.dll")'));
+      expect(
+          adapter,
+          contains(
+              'IMAGE_SNAP_BY_ORDINAL(names[thunk_index].u1.Ordinal)'));
+      expect(adapter, isNot(contains('IMAGE_SNAP_BY_ORIGINAL')));
+      expect(adapter, contains('direct_error != ERROR_ACCESS_DENIED'));
+      expect(adapter,
+          contains('(flags & kVolumeNameMask) != VOLUME_NAME_DOS'));
+      expect(adapter, contains('| VOLUME_NAME_NT'));
+      expect(adapter, contains(r'nt_view.rfind(L"\\Device\\", 0) != 0'));
+      expect(adapter, contains('std::copy_n(kGlobalRootPrefix'));
+      expect(adapter,
+          contains('original_get_final_path(file, path, path_count, flags)'));
+      expect(adapter, isNot(contains('GetModuleHandleW(L"flutter_engine.dll")')));
+    });
+
+    test('the adapter changes no Job, ACL or capability', () {
+      for (final forbidden in <String>[
+        'CreateJobObject',
+        'SetInformationJobObject',
+        'SetSecurityInfo',
+        'SetNamedSecurityInfo',
+        'CreateAppContainerProfile',
+        'DeriveAppContainerSidFromAppContainerName',
+        'SetProcessMitigationPolicy',
+      ]) {
+        expect(adapter, isNot(contains(forbidden)));
+      }
+      expect(main, contains('RegisterOsSandboxChannel(&engine)'));
+    });
+  });
+
+
+
+  group('Lot 645 CI pins the portable NuGet bootstrap', () {
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('Windows supplies NuGet only when absent and verifies its hash', () {
+      const stepName = 'Provide the pinned NuGet CLI when the runner lacks it';
+      expect(ci, contains(stepName));
+      expect(ci.indexOf(stepName),
+          lessThan(ci.indexOf('Build the Windows app in debug')));
+      expect(
+          ci,
+          contains(
+              'if (Get-Command nuget.exe -ErrorAction SilentlyContinue) { exit 0 }'));
+      expect(
+          ci,
+          contains(
+              'https://dist.nuget.org/win-x86-commandline/v8.0.1/nuget.exe'));
+      expect(
+          ci,
+          contains(
+              '9D5477E6945035F9200391F20E42446590F8EAB173A0FEF5DD34C00E6F2E67B7'));
+      expect(ci, contains(r'Get-FileHash -Algorithm SHA256 $nugetExe'));
+      expect(ci, contains(r'Add-Content $env:GITHUB_PATH $nugetDir'));
+      expect(ci, isNot(contains('/latest/nuget.exe')));
+    });
+  });
+
+  group('Lot 645 CI captures the direct INSTALL failure', () {
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('the failure path separates stdout and stderr', () {
+      expect(ci, contains('Capture the direct Windows INSTALL error'));
+      expect(ci, contains("'-DBUILD_TYPE=Debug', '-P', 'cmake_install.cmake'"));
+      expect(ci, contains(r'-RedirectStandardOutput $stdout'));
+      expect(ci, contains(r'-RedirectStandardError $stderr'));
+    });
+  });
+
+  group('Lot 645 CI publishes complete Windows build evidence', () {
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('the evidence branch receives the full build log', () {
+      expect(
+          ci,
+          contains(
+              r'Copy-Item windows-build.txt (Join-Path $d "ci-full-windows-build.txt")'));
+    });
+  });
+
+  group('Lot 645 CI preserves the final worker diagnostics', () {
+    final shard =
+        File('lib/render_worker/pdf_render_shard.dart').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('death relays native logs before deleting the work directory', () {
+      final death = shard.indexOf('Future<void> _die() async {');
+      final relay = shard.indexOf('_relayWorkerLog();', death);
+      final deletion = shard.indexOf(
+          'Directory(workDir).deleteSync(recursive: true)', death);
+      expect(death, greaterThanOrEqualTo(0));
+      expect(relay, greaterThan(death));
+      expect(deletion, greaterThan(relay));
+    });
+
+    test('the bundle evidence is published as UTF-8', () {
+      expect(
+          ci,
+          contains(
+              r'Set-Content (Join-Path $d "pdf-render-bundle.txt") -Encoding utf8'));
+    });
+
+    test('Windows error events join the evidence', () {
+      expect(ci, contains('Get-WinEvent -FilterHashtable'));
+      expect(ci, contains('windows-application-events.txt'));
+      expect(ci, contains('0xc0000142'));
+    });
+
+    test('native imports join the evidence', () {
+      expect(ci, contains('vswhere.exe'));
+      expect(ci, contains('/dependents'));
+      expect(ci, contains('windows-imports.txt'));
+      expect(ci, contains('windows-headers.txt'));
+      expect(ci, contains('/headers'));
+    });
+  });
+
+  group('Lot 645 CI traces the confined loader', () {
+    final debug =
+        File('windows/runner/os_sandbox/debug.inc').readAsStringSync();
+    final spawn =
+        File('windows/runner/os_sandbox/spawn.inc').readAsStringSync();
+    final runner = File('windows/runner/os_sandbox.cpp').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('ordered loader events keep the Job and AppContainer spawn', () {
+      expect(spawn, contains('EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED'));
+      expect(spawn, isNot(contains('DEBUG_ONLY_THIS_PROCESS')));
+      expect(spawn, contains('AssignProcessToJobObject(job, pi.hProcess)'));
+      expect(
+          spawn,
+          contains(
+              'std::thread(DebuggerLoop, pi.dwProcessId, debugProcess,'));
+      final attach = spawn.indexOf('const DebugAttachResult attach = attachFuture.get();');
+      final resume = spawn.indexOf('ResumeThread(pi.hThread)');
+      expect(attach, greaterThanOrEqualTo(0));
+      expect(resume, greaterThan(attach));
+      expect(runner, contains('#include <future>'));
+      expect(runner, contains('#include "os_sandbox/debug.inc"'));
+      expect(debug, contains('DebugActiveProcess(pid)'));
+      expect(debug, contains('GetMappedFileNameW'));
+      expect(debug, contains('EnumProcessModules'));
+      expect(debug, contains('exception-module|'));
+      expect(debug, contains('WaitForDebugEvent'));
+      expect(debug, contains('ContinueDebugEvent'));
+      expect(debug, contains('LOAD_DLL_DEBUG_EVENT'));
+      expect(debug, contains('EXCEPTION_DEBUG_EVENT'));
+      expect(debug, contains('EXIT_PROCESS_DEBUG_EVENT'));
+    });
+
+    test('the confined child receives valid inherited standard handles', () {
+      expect(spawn, contains('CreatePipe(&inputRead, &inputWrite'));
+      expect(spawn, contains('PROC_THREAD_ATTRIBUTE_HANDLE_LIST'));
+      expect(
+          spawn,
+          contains(
+              'std::vector<HANDLE> inheritedHandles = {inputRead, pipeWrite};'));
+      expect(spawn, contains('extraInheritedHandles'));
+      expect(spawn, contains('PROC_THREAD_ATTRIBUTE_HANDLE_LIST'));
+      expect(spawn, contains('HANDLE_FLAG_INHERIT'));
+      expect(spawn, contains('inheritedHandles.size() * sizeof(HANDLE)'));
+      expect(spawn, contains('si.StartupInfo.hStdInput = inputRead;'));
+      expect(spawn, contains('si.StartupInfo.hStdOutput = pipeWrite;'));
+      expect(spawn, contains('si.StartupInfo.hStdError = pipeWrite;'));
+      expect(spawn, contains('GetFileType(inputRead) != FILE_TYPE_PIPE'));
+      expect(spawn, contains('GetFileType(pipeWrite) != FILE_TYPE_PIPE'));
+      expect(spawn, contains('input=pipe output=pipe error=pipe inherited=2'));
+      expect(spawn, isNot(contains('CreateFileW(L"NUL"')));
+      expect(spawn, isNot(contains('si.StartupInfo.hStdInput = nullptr;')));
+    });
+
+    test('loader diagnostics are selectable and stay process local', () {
+      expect(debug, contains('NtQueryInformationProcess'));
+      expect(debug, contains('0xBC'));
+      expect(debug, contains('flags | 0x2'));
+      expect(debug, contains('WriteProcessMemory'));
+      expect(debug, contains('loader-snaps|'));
+      expect(spawn, contains('if (loaderDebugMode != 0)'));
+      expect(spawn, contains('if (loaderDebugMode == 2)'));
+      expect(spawn, contains('loader-mode|'));
+      final attach = spawn.indexOf('if (loaderDebugMode != 0)');
+      final snaps = spawn.indexOf('EnableLoaderSnaps(pi.hProcess, pi.dwProcessId);');
+      final resume = spawn.indexOf('ResumeThread(pi.hThread)');
+      expect(attach, greaterThanOrEqualTo(0));
+      expect(snaps, greaterThan(attach));
+      expect(resume, greaterThan(snaps));
+      expect(
+          ci,
+          contains(
+              r"param([string]$mode, [bool]$startup, [string]$loader = 'none')"));
+      expect(ci, contains(r"$env:PDF_RENDER_PROBE_LOADER_DEBUG = $loader"));
+      expect(
+          ci,
+          contains(
+              "Invoke-ConfinedProbe -mode 'render-snaps' -startup \$false -loader 'snaps'"));
+      expect(ci, isNot(contains('Image File Execution Options')));
+      final startup = ci.indexOf("Invoke-ConfinedProbe -mode 'startup'");
+      final render = ci.indexOf("Invoke-ConfinedProbe -mode 'render'");
+      expect(startup, greaterThanOrEqualTo(0));
+      expect(render, greaterThan(startup));
+      expect(ci.indexOf('if (-not \$script:probePassed) { exit 1 }', startup),
+          lessThan(render));
+    });
+
+    test('the native worker keeps strict handles and production spawns no debugger', () {
+      expect(spawn, contains('const bool native_pdf_worker ='));
+      expect(spawn, contains('if (!native_pdf_worker) {'));
+      expect(spawn, contains('L"LestangPdfWorker.exe"'));
+      expect(spawn, contains('Spawn(exe, argv, workDir, net, memoryMb, 0)'));
+      expect(spawn, contains('if (native_pdf_worker) creationFlags |= DETACHED_PROCESS;'));
+      expect(spawn, contains('(native_pdf_worker ? "detached" : "inherited")'));
+      expect(spawn, contains('ProcessSystemCallDisablePolicy'));
+      expect(spawn, contains('ProcessImageLoadPolicy'));
+      expect(spawn, contains('child mitigation systemCalls='));
+      expect(
+          File('windows/runner/os_sandbox_native.h').readAsStringSync(),
+          contains('std::uint32_t loader_debug_mode = 0'));
+    });
+  });
+
+  group('Lot 645 CI confines the native PDF worker desktop', () {
+    final desktop =
+        File('windows/runner/os_sandbox/desktop.inc').readAsStringSync();
+    final core = File('windows/runner/os_sandbox/core.inc').readAsStringSync();
+    final spawn =
+        File('windows/runner/os_sandbox/spawn.inc').readAsStringSync();
+    final runner = File('windows/runner/os_sandbox.cpp').readAsStringSync();
+    final probe = File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
+    final cmake = File('windows/runner/CMakeLists.txt').readAsStringSync();
+
+    test('only the derived worker SID receives exact object rights', () {
+      expect(desktop, contains('*GetSidSubAuthorityCount(sid) != 8'));
+      expect(
+          desktop,
+          contains('auto* value = static_cast<ACCESS_ALLOWED_ACE*>(ace);'));
+      expect(desktop, contains('*GetSidSubAuthority(sid, 0) != 2'));
+      expect(desktop, contains('authority->Value[5] == 15'));
+      expect(desktop, contains('READ_CONTROL | WINSTA_ACCESSGLOBALATOMS'));
+      expect(
+          desktop,
+          contains(
+              'DESKTOP_READOBJECTS | DESKTOP_CREATEWINDOW | DESKTOP_WRITEOBJECTS'));
+      expect(desktop, contains('station_entry.grfAccessMode = SET_ACCESS;'));
+      expect(desktop, contains('ValidateStationContainerAce(station_descriptor)'));
+      expect(desktop, isNot(contains('S-1-15-2-1')));
+      expect(desktop, isNot(contains('S-1-15-2-2')));
+      expect(desktop, isNot(contains('ALL APPLICATION PACKAGES')));
+      expect(desktop, isNot(contains('WINSTA_ALL_ACCESS')));
+      expect(desktop, isNot(contains('DESKTOP_ALL_ACCESS')));
+      expect(desktop, isNot(contains('GENERIC_ALL')));
+    });
+
+    test('the private desktop is random, protected and read back', () {
+      expect(desktop, contains('BCryptGenRandom'));
+      expect(desktop, contains('LestangPdfWorker-'));
+      expect(desktop, contains('L"D:P(A;;0xf01ff;;;SY)"'));
+      expect(desktop, contains('descriptor_text += L"(A;;0x83;;;"'));
+      expect(desktop, contains('(control & SE_DACL_PROTECTED) == 0'));
+      expect(
+          desktop,
+          contains(
+              'ValidateDesktopAcl(desktop_descriptor, owner_sid, system_sid)'));
+      expect(desktop, contains('station container ACE readback'));
+      expect(desktop, contains('desktop ACL readback'));
+      expect(desktop, contains('std::thread worker([&result]()'));
+      expect(desktop, contains('worker.join();'));
+      expect(desktop, isNot(contains('ACCESS_ALLOWED_OBJECT_ACE_TYPE')));
+    });
+
+    test('only the render route opts in and the desktop stays owned', () {
+      expect(spawn, contains('native_pdf_worker && !native_pdf_startup_smoke'));
+      expect(spawn, contains('PrepareNativeWorkerDesktopOnThread()'));
+      expect(spawn, contains('si.StartupInfo.lpDesktop ='));
+      expect(spawn, contains('desktopGuard.release();'));
+      expect(spawn, contains('CloseChildProc(it->second);'));
+      expect(spawn, contains('PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES'));
+      expect(
+          spawn,
+          contains(
+              'std::vector<HANDLE> inheritedHandles = {inputRead, pipeWrite};'));
+      expect(spawn, contains('extraInheritedHandles'));
+      expect(spawn, contains('PROC_THREAD_ATTRIBUTE_HANDLE_LIST'));
+      expect(spawn, contains('HANDLE_FLAG_INHERIT'));
+      expect(core, contains('HDESK desktop = nullptr;'));
+      expect(core, contains('if (child.desktop != nullptr) CloseDesktop(child.desktop);'));
+      expect(core, contains('JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE |'));
+      expect(core, contains('JOB_OBJECT_LIMIT_JOB_MEMORY'));
+      expect(runner, contains('#include "os_sandbox/desktop.inc"'));
+      expect(cmake, contains('"dwmapi.lib" "user32.lib"'));
+    });
+
+    test('the probe proves both confinement walls and desktop evidence', () {
+      expect(probe, contains('privateDesktop'));
+      expect(probe, contains('desktopName'));
+      expect(probe, contains('desktopSddl'));
+      expect(probe, contains('stationSddl'));
+      expect(probe, contains('const bool desktop_ok ='));
+      expect(probe, contains('? !report.sandbox.has_private_desktop'));
+      expect(probe, contains('report.sandbox.has_private_desktop &&'));
+      expect(probe, contains('SddlReadable(report.sandbox.desktop_sddl)'));
+      expect(probe, contains('SddlReadable(report.sandbox.station_sddl)'));
+      expect(probe, contains('status.app_container &&'));
+      expect(probe, contains('report.sandbox.app_container && low_integrity'));
+      expect(probe, isNot(contains('status.app_container || low_integrity')));
+      expect(
+          probe, isNot(contains('report.sandbox.app_container || low_integrity')));
+    });
+  });
+
+  group('Lot 645 CI builds the dedicated C++ PDF worker', () {
+    final worker =
+        File('native/pdf_worker/persistent_pdf_worker.cpp').readAsStringSync();
+    final parser =
+        File('native/pdf_worker/file_protocol_json.cpp').readAsStringSync();
+    final standalone =
+        File('windows/worker/CMakeLists.txt').readAsStringSync();
+    final runner = File('windows/runner/CMakeLists.txt').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+
+    test('the persistent worker owns the native document and pixel route', () {
+      expect(worker, contains('OpenNativeDocument'));
+      expect(worker, contains('LestangPdfDocumentGetPageSize'));
+      expect(worker, contains('LestangPdfRenderTile'));
+      expect(worker, contains('portable raw render requires a crop'));
+      expect(worker, contains('portable raw render refuses invert'));
+      expect(worker, isNot(contains('FlutterEngine')));
+      expect(worker, isNot(contains('pdfrx')));
+    });
+
+    test('the confined golden route uses validated shared tiles', () {
+      final probe =
+          File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
+      final shared =
+          File('native/common/pdf_shared_tile.h').readAsStringSync();
+      final view = File('native/pdf_worker/shared_tile_view.h')
+          .readAsStringSync();
+      final core = File('native/common/pdf_render_core.h').readAsStringSync();
+      final api = File('native/common/pdf_render_c_api.cpp').readAsStringSync();
+      expect(probe, contains('CreateFileMappingW('));
+      expect(probe, contains('INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE'));
+      expect(probe, contains('bin == "shared"'));
+      expect(probe, contains('shared->ReadReady(&pixels, &result.error)'));
+      expect(probe, contains('SharedCorruption::kGeneration'));
+      expect(probe, contains('SharedCorruption::kState'));
+      expect(probe, contains('SharedCorruption::kCapacity'));
+      expect(probe, contains('SharedCorruption::kMetadata'));
+      expect(probe, contains('report.shared_generation_refused'));
+      expect(probe, contains('report.shared_state_refused'));
+      expect(probe, contains('report.shared_capacity_refused'));
+      expect(probe, contains('report.shared_metadata_refused'));
+      expect(probe, contains('sidecar_absent'));
+      expect(shared, contains('constexpr std::size_t kHeaderBytes = 128u;'));
+      expect(shared, contains('kStateReserved'));
+      expect(shared, contains('kStateReady'));
+      expect(shared, contains('kGenerationOffset'));
+      expect(view, contains('MapViewOfFile(mapping_, FILE_MAP_ALL_ACCESS'));
+      expect(view, contains('CloseHandle(mapping_)'));
+      expect(view, contains('InterlockedExchange'));
+      expect(view, contains('the shared tile generation or request is stale'));
+      expect(view, contains('the reserved shared tile metadata is invalid'));
+      expect(core, contains('unsigned char* external_buffer = nullptr'));
+      expect(core, contains('external_capacity < result->descriptor.bytes'));
+      expect(core, contains('kPdfiumBitmapBgra, pixels, result->descriptor.stride'));
+      expect(api, contains('LestangPdfRenderTileToBuffer'));
+      expect(api, contains('const bool buffer_output = output_buffer != nullptr;'));
+      expect(worker, contains('LestangPdfRenderTileToBuffer('));
+      expect(worker, contains('shared->Publish(tile, &shared_error)'));
+    });
+
+    test('the confined startup smoke precedes PDFium and the request loop', () {
+      final probe =
+          File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
+      final header =
+          File('native/pdf_worker/persistent_pdf_worker.h').readAsStringSync();
+      final main = File('native/pdf_worker/worker_main.cpp').readAsStringSync();
+      final start =
+          worker.indexOf('int RunPersistentPdfWorkerStartupSmoke(int argc');
+      final end = worker.indexOf('int RunPersistentPdfWorker(int argc', start);
+      expect(start, greaterThanOrEqualTo(0));
+      expect(end, greaterThan(start));
+      final smoke = worker.substring(start, end);
+      expect(smoke, contains('startup-smoke.ready'));
+      expect(smoke, contains('startup-smoke.release'));
+      expect(smoke, contains('content != "release " + token'));
+      expect(smoke, isNot(contains('PersistentWorker')));
+      expect(smoke, isNot(contains('LestangPdf')));
+      expect(header, contains('RunPersistentPdfWorkerStartupSmoke'));
+      expect(main, contains('"--pdf-worker-startup-smoke"'));
+      expect(probe, contains('PDF_RENDER_PROBE_STARTUP_ONLY'));
+      expect(probe, contains('"--pdf-worker-startup-smoke", work_utf8, token'));
+      expect(probe, contains('report.startup_ready = true'));
+      expect(probe, contains('report.startup_exit_ok'));
+      expect(probe, contains('ConfinedPathSddl'));
+      expect(probe, contains('runtimeLibraries'));
+      expect(probe.indexOf('if (report.startup_only) {'),
+          lessThan(probe.indexOf('ChildClient client(')));
+    });
+
+    test('the mini-bundle carries the matching CRT and publishes PE evidence', () {
+      final runtime =
+          File('windows/cmake/pdf_worker_runtime.cmake').readAsStringSync();
+      expect(runtime, contains('include(InstallRequiredSystemLibraries)'));
+      expect(runtime, contains('CMAKE_INSTALL_DEBUG_LIBRARIES_ONLY TRUE'));
+      expect(runtime, contains('CMAKE_INSTALL_UCRT_LIBRARIES TRUE'));
+      expect(runner, contains(r'${CMAKE_SOURCE_DIR}/cmake/pdf_worker_runtime.cmake'));
+      expect(standalone, contains('../cmake/pdf_worker_runtime.cmake'));
+      expect(runner, contains(r'$<$<CONFIG:Debug>:'));
+      expect(standalone, contains(r'$<$<NOT:$<CONFIG:Debug>>:'));
+      final probe =
+          File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
+      for (final library in <String>[
+        'MSVCP140D.dll',
+        'VCRUNTIME140D.dll',
+        'VCRUNTIME140_1D.dll',
+        'ucrtbased.dll',
+        'MSVCP140.dll',
+        'VCRUNTIME140.dll',
+        'VCRUNTIME140_1.dll',
+        'ucrtbase.dll',
+      ]) {
+        expect(probe, contains(library));
+      }
+      expect(ci, contains('LestangPdfWorker.exe full imports'));
+      expect(ci, contains('windows-worker-imports.txt'));
+      expect(ci, contains('pdfium.dll full imports'));
+      expect(ci, contains('windows-pdfium-imports.txt'));
+      expect(ci, contains("'LestangPdfWorker.exe', 'pdfium.dll'"));
+      expect(ci, contains('windows-worker-bundle.txt'));
+      expect(
+          ci,
+          contains(
+              "'LestangPdfWorker.exe', 'pdfium.dll', 'MSVCP140D.dll'"));
+    });
+
+    test('the file protocol parser is strict and bounded', () {
+      expect(parser, contains('duplicate JSON object key'));
+      expect(parser, contains('JSON depth exceeds the bound'));
+      expect(parser, contains('JSON request is not valid UTF-8'));
+      expect(parser, contains('non-finite or invalid JSON number'));
+      expect(parser, contains('high surrogate without its low surrogate'));
+    });
+
+    test('both Windows builds compile and run the separate worker', () {
+      expect(standalone, contains('add_executable(LestangPdfWorker'));
+      expect(runner, contains('add_executable(LestangPdfWorker'));
+      expect(runner, contains('<TARGET_FILE:LestangPdfWorker>'));
+      expect(ci, contains('--target LestangPdfEditorWorker LestangPdfWorker'));
+      expect(ci, contains('LestangPdfWorker.exe --pdf-worker-self-test'));
+    });
+
+    test('the native self-test precedes the app and native probe', () {
+      final app = ci.indexOf('Build the Windows app in debug');
+      final toolchain = ci.lastIndexOf('ilammy/msvc-dev-cmd@v1', app);
+      final worker = ci.indexOf('Choose the Windows worker build path');
+      final nativeProbe =
+          ci.indexOf('Prove the confined C++ portable render route');
+      expect(toolchain, greaterThanOrEqualTo(0));
+      expect(worker, greaterThan(toolchain));
+      expect(app, greaterThan(worker));
+      expect(nativeProbe, greaterThan(app));
+      expect(ci, contains('call flutter doctor -v >> windows-build.txt'));
+    });
+
+    test('the production lease is native, bounded and explicitly released', () {
+      final bridge =
+          File('windows/runner/pdf_shared_tile_bridge.cpp').readAsStringSync();
+      final channel =
+          File('lib/core/os_sandbox/src/sandbox_channel.dart').readAsStringSync();
+      final spawn = File('windows/runner/os_sandbox/spawn.inc').readAsStringSync();
+      final lease =
+          File('lib/render_worker/pdf_shared_tile_ffi.dart').readAsStringSync();
+      expect(runner, contains('"pdf_shared_tile_bridge.cpp"'));
+      expect(bridge, contains('CreateFileMappingW('));
+      expect(bridge, contains('INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE'));
+      expect(bridge, contains('LestangPdfSharedTileReadReady'));
+      expect(bridge, contains('kStateReady'));
+      expect(bridge, contains('kMaxTileTransportBytes'));
+      expect(bridge, contains('LestangPdfSharedTileRelease'));
+      expect(channel, contains('duplicateSpawnedHandle'));
+      expect(spawn, contains('call.method_name() == "duplicateHandle"'));
+      expect(spawn, contains('g_children.find'));
+      expect(spawn, contains('DuplicateHandle'));
+      expect(lease, contains('Uint8List.sublistView'));
+      expect(lease, contains('nativeSharedCapacityFor'));
+      expect(lease, contains('void dispose()'));
+    });
+
+    test('shared handles name their owner on both sides of the route', () {
+      final view =
+          File('native/pdf_worker/shared_tile_view.h').readAsStringSync();
+      final probe =
+          File('windows/runner/pdf_worker_probe.cpp').readAsStringSync();
+      final lease =
+          File('lib/render_worker/pdf_shared_tile_ffi.dart').readAsStringSync();
+      final worker = File('native/pdf_worker/persistent_pdf_worker.cpp')
+          .readAsStringSync();
+      expect(view, contains('root.Find("ownsHandle")'));
+      expect(view, contains('owns_handle_ = true;'));
+      expect(view, contains('owns_handle_ = ownership->boolean;'));
+      expect(view, contains('if (owns_handle_ && mapping_ != nullptr'));
+      expect(probe, contains(r'\"ownsHandle\":false'));
+      expect(lease, contains("'ownsHandle': true"));
+      final renderStart =
+          worker.indexOf('std::string Render(Value* root, int id)');
+      final sharedOpen = worker.indexOf(
+          'shared->Open(*shared_value, id, &shared_error)', renderStart);
+      final invertRefusal = worker.indexOf(
+          'portable raw render refuses invert', renderStart);
+      final pageRefusal = worker.indexOf(
+          'if (page < 1) return ErrorBody("page out of range");', renderStart);
+      expect(sharedOpen, greaterThan(renderStart));
+      expect(sharedOpen, lessThan(invertRefusal));
+      expect(sharedOpen, lessThan(pageRefusal));
+    });
+
+    test('Windows raw production has one supervised route and no fallback', () {
+      final client = File('lib/render_worker/pdf_native_raw_client.dart')
+          .readAsStringSync();
+      final facade =
+          File('lib/render_worker/pdf_render_facade.dart').readAsStringSync();
+      final reads = File('lib/render_worker/pdf_render_reads.dart')
+          .readAsStringSync();
+      final structure = File('native/worker/main/structure_read.inc')
+          .readAsStringSync();
+      final viewer = File('lib/pdf_editor/ui/viewer/rendered_page.dart')
+          .readAsStringSync();
+      final bundle = File('lib/core/os_sandbox/src/sandbox_bundle.dart')
+          .readAsStringSync();
+      final spawn = File('lib/core/os_sandbox/src/sandboxed_process.dart')
+          .readAsStringSync();
+      expect('part of \'pdf_render_client.dart\';'.allMatches(client).length, 1);
+      expect(client, contains("['--pdf-worker', workDir.path, token]"));
+      expect(client, contains('crop == null || page < 1'));
+      expect(client,
+          contains("windowsBundleSibling: 'LestangPdfWorker.exe'"));
+      expect(client, contains('duplicateSpawnedHandle(pid, owned.handle)'));
+      expect(client,
+          contains('PdfRawTile(pixels, width, height, onDispose: release)'));
+      expect(client, contains("status['integrity'] == 4096"));
+      expect(client, contains("status['jobMemoryLimitMb'] == 2048"));
+      expect(client, contains('final startupDeadline'));
+      expect(client, contains('!DateTime.now().isBefore(startupDeadline)'));
+      expect(client, contains('while (DateTime.now().isBefore(deadline))'));
+      expect(client, contains('SandboxedProcess? spawned'));
+      expect(client, contains('if (!closed && !_dead)'));
+      expect(client, contains('var requestStarted = false;'));
+      expect(client, contains('var refusalAnswered = false;'));
+      expect(client, contains("if (response['ok'] == false) {"));
+      expect(client, contains("refusal != 'password'"));
+      expect(client, contains("if (response['ok'] != true) {"));
+      expect(
+          client, contains('if (requestStarted && !refusalAnswered && !_dead)'));
+      final oneShotSignatureRefusal = structure.indexOf(
+          'if (!open_params.persistent_open && sig_encrypted) {');
+      final signatureWalk =
+          structure.indexOf('std::vector<RawSigDict> sig_dicts;');
+      expect(oneShotSignatureRefusal, greaterThan(-1));
+      expect(oneShotSignatureRefusal, lessThan(signatureWalk));
+      expect(structure,
+          contains('open_params.crypt_report_json != "null"'));
+      expect(structure,
+          contains('sig_skeleton.find("/ObjStm") != std::string::npos'));
+      expect(structure, isNot(contains('raw.find("/ObjStm")')));
+      expect(client, contains("if (response['bin'] == 'jpeg')"));
+      expect('payloadFileName(token, id)'.allMatches(client).length, 1);
+      expect(client, contains('TerminateProcess is asynchronous'));
+      expect(client, contains("status['alive'] == false) break"));
+      expect(facade, isNot(contains('nativeRawSnapshot')));
+      final startupStart = facade.indexOf('static Future<PdfRenderClient> start()');
+      final startupWindows = facade.indexOf('if (Platform.isWindows) {', startupStart);
+      final startupEnd = facade.indexOf('final front = await _PdfWorkerShard.start()',
+          startupWindows);
+      final windowsStartup =
+          facade.substring(startupWindows, startupEnd);
+      expect(windowsStartup, contains('PdfRenderClient._(const [])'));
+      expect(windowsStartup, contains('_startNativeRaw(failClosed: true)'));
+      expect(windowsStartup, isNot(contains('_PdfWorkerShard.start()')));
+      expect(windowsStartup, isNot(contains('_tryStart(')));
+      final openStart = facade.indexOf('Future<WorkerDoc?> open');
+      final openWindows = facade.indexOf('if (Platform.isWindows) {', openStart);
+      final openFallback = facade.indexOf('final w = await _shards[_front].open',
+          openWindows);
+      final windowsOpen = facade.substring(openWindows, openFallback);
+      expect(windowsOpen, contains('await native.open'));
+      expect(windowsOpen, isNot(contains('_shards')));
+      final jpegStart = facade.indexOf('Future<Uint8List?> _renderJpegSlow');
+      final jpegWindows = facade.indexOf('if (Platform.isWindows) {', jpegStart);
+      final jpegMac = facade.indexOf('if (Platform.isMacOS) {', jpegWindows);
+      final windowsJpeg = facade.substring(jpegWindows, jpegMac);
+      expect(windowsJpeg, contains('return native.renderJpeg'));
+      expect(windowsJpeg, isNot(contains('s.renderJpeg')));
+      String windowsReadRoute(String methodStart) {
+        final method = reads.indexOf(methodStart);
+        final windows = reads.indexOf('if (Platform.isWindows) {', method);
+        final fallback = reads.indexOf('    return _shards[_front]', windows);
+        return reads.substring(windows, fallback);
+      }
+      for (final route in <String>[
+        windowsReadRoute('Future<List<SearchHit>> search'),
+        windowsReadRoute('Future<PageTextRaw?> text'),
+        windowsReadRoute('Future<List<PdfSignatureInfo>> signatures'),
+        windowsReadRoute('Future<List<OutlineNode>> outline'),
+        windowsReadRoute('Future<List<PageLink>> links'),
+        windowsReadRoute('Future<Map<String, dynamic>?> docInfoRaw'),
+      ]) {
+        expect(route, contains('native.'));
+        expect(route, isNot(contains('_shards')));
+      }
+      final rawStart = facade.indexOf('Future<PdfRawTile?> renderRaw');
+      final windowsStart = facade.indexOf('if (Platform.isWindows) {', rawStart);
+      final windowsEnd = facade.indexOf('/* lot 231:', windowsStart);
+      final windowsRaw = facade.substring(windowsStart, windowsEnd);
+      expect(windowsRaw, contains('return _renderRawSlow'));
+      expect(windowsRaw, isNot(contains('_rawFlights')));
+      final slowStart = facade.indexOf('Future<PdfRawTile?> _renderRawSlow');
+      final slowWindowsStart =
+          facade.indexOf('if (Platform.isWindows) {', slowStart);
+      final slowWindowsEnd =
+          facade.indexOf('/* Lot 645: on macOS', slowWindowsStart);
+      final slowWindows =
+          facade.substring(slowWindowsStart, slowWindowsEnd);
+      expect(slowWindows, contains('return native.renderRaw'));
+      expect(slowWindows, isNot(contains('s.renderRaw')));
+      expect(viewer, contains('t.width != tile.width'));
+      expect(viewer, contains('rawTile?.dispose();'));
+      expect(viewer, contains('codec?.dispose();'));
+      expect(viewer, contains('descriptor?.dispose();'));
+      expect(viewer, contains('buffer?.dispose();'));
+      expect(bundle, contains('containerBundleSiblingExe'));
+      expect(bundle, contains("_nameOf(f.path) == 'LestangPdfWorker.exe'"));
+      expect(spawn, contains('String? windowsBundleSibling'));
+    });
+
+    test('the production probe proves the real route and its cleanup', () {
+      final main = File('lib/main.dart').readAsStringSync();
+      final runnerMain = File('windows/runner/main.cpp').readAsStringSync();
+      final probe = File('lib/render_worker/pdf_native_raw_probe.dart')
+          .readAsStringSync();
+      final nativeProbe = File('windows/runner/pdf_worker_probe.cpp')
+          .readAsStringSync();
+      final sharedContract = File('native/common/pdf_shared_tile.h')
+          .readAsStringSync();
+      final adr = File('docs/adr/0019-portable-pdf-render-contract.md')
+          .readAsStringSync();
+      expect('part of \'pdf_render_client.dart\';'.allMatches(probe).length, 1);
+      expect(main, contains("'--portable-pdf-production-probe'"));
+      expect(runnerMain, contains('arg == "--portable-pdf-production-probe"'));
+      expect(ci, contains('Prove the production Dart native command route'));
+      expect(ci, contains('PDF_RENDER_PRODUCTION_PROBE_OUT'));
+      expect(ci, contains('native-commands-manifest.json'));
+      expect(ci, contains('[Convert]::FromBase64String'));
+      expect(ci, contains('Get-FileHash -Algorithm SHA256'));
+      expect(ci, contains('PDF_RENDER_PROBE_READ_DOC'));
+      expect(ci, contains('PDF_RENDER_PROBE_ENCRYPTED_DOC'));
+      expect(ci, contains('PDF_RENDER_PROBE_SIGNED_ENCRYPTED_DOC'));
+      expect(ci, contains('PDF_RENDER_PROBE_REPAIRED_DOC'));
+      expect(ci, contains('PDF_RENDER_PROBE_PASSWORD'));
+      expect(ci, contains('PDF_RENDER_PROBE_TRUSTED_LEAF'));
+      expect(ci, contains(r'$probeReport.commands.PSObject.Properties'));
+      expect(ci,
+          contains(r'@($probeReport.commands.PSObject.Properties).Count -eq 15'));
+      expect(ci, contains(r'$probeReport.wholePageRawRefused'));
+      expect(ci, contains(r'$probeReport.invalidPageRefused'));
+      expect(ci, contains(r'$probeReport.oversizedTileRefused'));
+      expect(ci, contains(r'$probeReport.close'));
+      expect(ci, contains(r'$probeReport.dispose'));
+      expect(
+          ci.indexOf('Prove the production Dart native command route'),
+          greaterThan(
+              ci.indexOf('Prove the confined C++ portable render route')));
+      expect(probe, contains("'sidecarFree': sidecarFree"));
+      expect(probe, contains("'leasesReleased': leasesReleased"));
+      expect(probe, contains("'wholePageRawRefused': wholePageRawRefused"));
+      expect(probe, contains("'invalidPageRefused': invalidPageRefused"));
+      expect(
+          probe, contains("'oversizedTileRefused': oversizedTileRefused"));
+      expect(probe, isNot(contains('pdfFnv1a64Hex')));
+      expect(probe, isNot(contains('expectedHash')));
+      expect(probe, isNot(contains("'fnv1a'")));
+      expect(probe, isNot(contains('BigInt')));
+      expect(probe, contains("'large-18mb'"));
+      expect(probe, contains('tile.stride == probe.width * 4'));
+      expect(nativeProbe, contains('std::uint64_t Fnv1a'));
+      expect(nativeProbe, contains('"large-18mb"'));
+      expect(nativeProbe, contains('"1b62eec7fd2f07c5"'));
+      expect(nativeProbe, contains('const long long pixel_count'));
+      expect(nativeProbe, isNot(contains('const long long pixels =')));
+      expect(sharedContract, contains('static_assert(sizeof(void*) == 8'));
+      expect(sharedContract, contains('sizeof(std::size_t) == 8'));
+      expect(probe, contains('await PdfRenderClient.start()'));
+      expect(probe, contains('PDF_RENDER_PROBE_TRUSTED_LEAF'));
+      expect(probe, contains('trusted: <String>[trustedLeaf]'));
+      expect(probe, contains("details['signedCrypt'] = signedCrypt"));
+      expect(probe, contains("encryptedCrypt?['keyLocked'] is bool"));
+      expect(probe, contains("encryptedInfoCrypt['keyLocked'] is bool"));
+      expect(probe, contains("signedCrypt?['keyLocked'] is bool"));
+      expect(probe, contains('runningFacade._shards.isEmpty'));
+      expect(probe, contains("'close': closed"));
+      expect(probe, contains("'dispose': disposed"));
+      expect(probe, contains('closeResults.length == 5'));
+      for (final command in <String>[
+        'facadeStartup',
+        'open',
+        'jpeg',
+        'text',
+        'search',
+        'outline',
+        'links',
+        'docinfo',
+        'signatures',
+        'encryptedOpen',
+        'encryptedRefusal',
+        'encryptedText',
+        'encryptedDocinfo',
+        'signedEncrypted',
+        'repairedPage',
+      ]) {
+        expect(probe, contains("'$command':"));
+      }
+      expect(probe, contains('await owned.renderJpeg'));
+      expect(probe, contains('await owned.text'));
+      expect(probe, contains('await owned.search'));
+      expect(probe, contains('await owned.outline'));
+      expect(probe, contains('await owned.links'));
+      expect(probe, contains('await owned.docInfoRaw'));
+      expect(probe, contains('await owned.signatures'));
+      expect(adr, contains('Lot 645 migrated\nping, open, raw render and close'));
+      expect(adr, contains('Lot 646 moves the Windows production open,'));
+      expect(adr, contains('Windows starts zero Flutter/pdfrx'));
+      expect(adr,
+          contains('refuse an encrypted file that contains an\nobject stream'));
+      expect(adr, contains('even when the raw walk discovers no signature'));
+      expect(adr, contains('Base64 sidecars'));
+      expect(adr, contains('Pixel hashing stays in the native C++ probe'));
+      expect(adr, contains('not zero-copy end to end'));
+    });
+  });
+
+  group('Lot 646 CI compiles native reads and direct-memory JPEG', () {
+    final open = File('native/pdf_worker/document_open.cpp').readAsStringSync();
+    final worker =
+        File('native/pdf_worker/persistent_pdf_worker.cpp').readAsStringSync();
+    final reads =
+        File('native/pdf_worker/document_reads.cpp').readAsStringSync();
+    final shared =
+        File('native/worker/main/structure_read.inc').readAsStringSync();
+    final jpeg =
+        File('native/pdf_worker/pdf_jpeg_encoder.cpp').readAsStringSync();
+    final api = File('native/common/pdf_render_c_api.cpp').readAsStringSync();
+    final apiInternal =
+        File('native/common/pdf_render_c_api_internal.h').readAsStringSync();
+    final runner = File('windows/runner/CMakeLists.txt').readAsStringSync();
+    final standalone = File('windows/worker/CMakeLists.txt').readAsStringSync();
+    final ci = File('.github/workflows/ci.yml').readAsStringSync();
+    final repair =
+        File('native/pdf_worker/page_type_repair.h').readAsStringSync();
+    final productionProbe =
+        File('lib/render_worker/pdf_native_raw_probe.dart').readAsStringSync();
+    final parityTest =
+        File('test/page_type_repair_test.dart').readAsStringSync();
+
+    test('native open has its fragment includes and honest refusal reasons', () {
+      expect(open, contains('#include <cstdio>'));
+      expect(open, contains('#include <cstdlib>'));
+      expect(open, contains('SessionGuard session;'));
+      expect(open, contains('DocumentGuard document(context);'));
+      expect(open, contains('bool key_unlocked'));
+      expect(open, contains('return key_unlocked ? "broken" : "password";'));
+      expect(open, contains('pdfc_session_decrypt_pdf_ex'));
+      expect(open, contains('context->core.OpenDocumentMemory'));
+      expect(open, contains('PersistentOpenPasswordBytes'));
+      expect(open, contains('RunOpenNativeDocumentSelfTest'));
+      expect(open, contains('kPersistentOpenPasswordPad[i - length]'));
+      expect(worker, contains('RunOpenNativeDocumentSelfTest()'));
+      expect(open, isNot(contains('openDebug')));
+      expect(open, isNot(contains('pdfc_session_decrypt_file')));
+    });
+
+    test('the portable C API keeps crypt linking out of macOS', () {
+      expect(apiInternal, isNot(contains('../pdf_crypt/pdf_crypt_native.h')));
+      expect(apiInternal, isNot(contains('pdfc_session_close')));
+      expect(
+          apiInternal,
+          contains('void (*close_crypt_session)(std::uint64_t) = nullptr;'));
+      expect(
+          apiInternal,
+          contains(
+              'document->close_crypt_session(document->crypt_session);'));
+      expect(open, contains('void CloseCryptSession(std::uint64_t handle)'));
+      expect(open, contains('(void)pdfc_session_close(handle);'));
+      expect(
+          open,
+          contains(
+              'document.document->close_crypt_session = &CloseCryptSession;'));
+    });
+
+    test('reads borrow the open document and answer direct shard shapes', () {
+      expect(reads, contains('ReadOpenDocumentJson'));
+      expect(reads, contains('context->core.library_handle()'));
+      expect(reads, contains('ReadPdfStructureDocument'));
+      expect(reads, contains(r'\"ok\":true,'));
+      expect(shared, contains('const PdfiumApi& api, void* document'));
+      expect(shared, isNot(contains('api.close_document(document)')));
+      expect(shared, isNot(contains('api.destroy_library()')));
+      expect(worker, contains('command->string == "search"'));
+      expect(worker, contains('command->string == "signatures"'));
+      expect(worker, contains('LestangPdfDocumentReadJson'));
+    });
+
+    test('JPEG encodes the C++ vector with hard ceilings and no raw file', () {
+      expect(worker, contains('LestangPdfRenderTileToBufferWithBudget'));
+      expect(worker, contains('EncodeBgraMemoryToJpeg'));
+      expect(worker, contains('pdf_render::JpegRenderBudget()'));
+      expect(jpeg, contains('stbi_write_jpg_to_func'));
+      expect(jpeg, contains('kMaxJpegEncodedBytes'));
+      expect(jpeg, contains('RunPdfJpegEncoderSelfTest'));
+      expect(jpeg, isNot(contains('ReadPixelFile')));
+      expect(jpeg, isNot(contains('EncodeBgraFileToJpeg')));
+      expect(api, contains('invalid portable render budget'));
+    });
+
+    test('no unused Dart pixel hash implementation remains', () {
+      expect(File('lib/render_worker/pdf_render_probe.dart').existsSync(),
+          isFalse);
+      expect(File('lib/render_worker/pdf_fnv1a.dart').existsSync(), isFalse);
+    });
+
+    test('deterministic fixtures cover plain, repaired and encrypted commands', () {
+      final generator = File('tools/ci/pdf_native_commands_fixture_gen.py')
+          .readAsStringSync();
+      final manifest = jsonDecode(
+          File('test/corpus/native-commands-manifest.json').readAsStringSync())
+          as Map<String, dynamic>;
+      final fixtures = manifest['fixtures'] as Map<String, dynamic>;
+      const expectedHashes = <String, String>{
+        'pdf-render-probe.pdf':
+            'bc82015e84311e5361ad869fc6ec71742eed6385747f6dbc488964c025def9b3',
+        'pdf-render-encrypted.pdf':
+            'a5301af1601baeefb96f9373aa42c6a18d48d27233498fc9ee9c2637ae36056e',
+        'pdf-render-signed-encrypted.pdf':
+            'b05e17afdf360624b760c56d6a49c99fe94fedf4888566fe1f9f0db2c1923ea1',
+        'pdf-render-repaired.pdf':
+            'cc1d644ff328031265d620d416281b0178137ed8af825473d0f6532d0ba4bd2c',
+      };
+      expect(manifest['password'], 'user123');
+      expect(manifest['trustedRoot'],
+          'cb1d864470e772d965ff4035ec3b9089ae7fafc7d6eceedb40197c02708a7f16');
+      expect(manifest['trustedLeaf'],
+          '1db92f840b03dfe9c609a8cdbe61faa0c85731f8a27efd0670db83b383bfcbad');
+      expect(manifest['signedEncryptedByteRange'], <int>[0, 1222, 2998, 641]);
+      expect(fixtures.length, 4);
+      for (final entry in fixtures.entries) {
+        final item = entry.value as Map<String, dynamic>;
+        final bytes = base64Decode(
+            File('test/corpus/${item['base64']}').readAsStringSync().trim());
+        expect(bytes.length, item['bytes'], reason: entry.key);
+        expect(sha256.convert(bytes).toString(), item['sha256'],
+            reason: entry.key);
+        expect(item['sha256'], expectedHashes[entry.key], reason: entry.key);
+      }
+      expect(generator, contains('assert FILE_KEY.hex() == "05502ea2c2"'));
+      expect(generator,
+          contains('the trailer /Encrypt reference must resolve'));
+      expect(generator, contains('encrypted_objects[12] = ENCRYPT_DICTIONARY'));
+      expect(generator, contains('"trustedLeaf": sig.out["fixtureLeafFingerprint"]'));
+      expect(generator, contains('sig.fixture_cms(digest)'));
+      expect(generator, contains('hashlib.sha256'));
+      expect(generator, contains('base64.b64encode'));
+    });
+
+    test('page repair keeps the Dart whitespace and result parity', () {
+      expect(repair, contains('IsDartRegexWhitespace'));
+      expect(repair, contains('IsDartTrimWhitespace'));
+      expect(repair, contains('SkipDartRegexWhitespace'));
+      expect(repair, contains('FindUnsigned'));
+      expect(repair, contains('FindNumberPair'));
+      expect(repair, isNot(contains('#include <regex>')));
+      expect(repair, contains('plain_hit && CarriesBrokenType(bytes)'));
+      expect(repair, contains('if (CarriesBrokenType(body))'));
+      expect(repair, contains('"Dart RegExp whitespace"'));
+      expect(repair, contains('"indirect stream length refusal"'));
+      expect(repair, contains('"Dart whitespace in the xref trailer"'));
+      expect(repair, contains('"Dart trim and object-header whitespace"'));
+      expect(parityTest,
+          contains('Dart RegExp whitespace repairs a ProcSet array'));
+      expect(parityTest,
+          contains('an unrecognized ProcSet string keeps the Dart result shape'));
+      expect(parityTest,
+          contains('object headers and trimRight keep Dart Unicode semantics'));
+    });
+
+    test('a native dispose failure cannot skip the facade cleanup', () {
+      final nativeDispose =
+          productionProbe.indexOf("failure ??= 'native dispose:");
+      final disposalStatus =
+          productionProbe.indexOf("failure ??= 'native disposal status:");
+      final facadeDispose =
+          productionProbe.indexOf("failure ??= 'facade dispose:");
+      expect(nativeDispose, greaterThan(-1));
+      expect(disposalStatus, greaterThan(nativeDispose));
+      expect(facadeDispose, greaterThan(disposalStatus));
+    });
+
+    test('every native worker build owns the new translation units', () {
+      for (final build in <String>[runner, standalone, ci]) {
+        expect(build, contains('document_open.cpp'));
+        expect(build, contains('document_reads.cpp'));
+        expect(build, contains('pdf_jpeg_encoder.cpp'));
+        expect(build, contains('pdf_crypt_native.cpp'));
+      }
+      expect(ci, contains('pdf_document_open_win.o'));
+      expect(ci, contains('pdf_document_reads_win.o'));
+      expect(ci, contains('pdf_jpeg_encoder_win.o'));
+    });
+  });
+
+
+  group('Lot 647 reusable native tile pool', () {
+    test('slots are bounded, reusable and generation safe', () {
+      final bridge =
+          File('windows/runner/pdf_shared_tile_bridge.cpp').readAsStringSync();
+      final ffi = File('lib/render_worker/pdf_shared_tile_ffi.dart')
+          .readAsStringSync();
+      final client = File('lib/render_worker/pdf_native_raw_client.dart')
+          .readAsStringSync();
+      expect(bridge, contains('LestangPdfSharedTilePoolAcquire'));
+      expect(bridge, contains('BestFit'));
+      expect(bridge, contains('state->allocated_bytes'));
+      expect(bridge, contains('++slot->generation'));
+      expect(bridge, contains('state->disposed'));
+      expect(ffi, contains('Future<PdfSharedTileSection> acquire'));
+      expect(ffi, contains('Duration(milliseconds: 20)'));
+      expect(client, contains('int get pendingCount'));
+      expect(client, contains('int get workerCount'));
+    });
+
+    test('the production probe proves concurrent workers and slot reuse', () {
+      final probe = File('lib/render_worker/pdf_native_raw_probe.dart')
+          .readAsStringSync();
+      final ci = File('.github/workflows/ci.yml').readAsStringSync();
+      expect(probe, contains('slotReuse'));
+      expect(probe, contains('generationIncrease'));
+      expect(probe, contains('concurrentWorkers'));
+      expect(probe, contains('distinctConcurrentSlots'));
+      expect(probe, contains('workerDisposal'));
+      expect(ci, contains(r'$probeReport.poolOk'));
+      expect(ci, contains(r'$probeReport.workerConfinement'));
+      expect(ci, contains(r'$probeReport.workerDisposal'));
     });
   });
 
 }
+
+
+
