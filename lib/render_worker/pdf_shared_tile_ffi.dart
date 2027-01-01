@@ -100,7 +100,7 @@ typedef _PoolCreateDart = Pointer<Void> Function(
     int, int, Pointer<Char>, int);
 typedef _PoolAcquireNative = Pointer<Void> Function(Pointer<Void>, Uint64,
     Pointer<Int32>, Pointer<Char>, Int32);
-typedef _PoolAcquireDart = Pointer<Void> Function(Pointer<Void>, int, int,
+typedef _PoolAcquireDart = Pointer<Void> Function(Pointer<Void>, int,
     Pointer<Int32>, Pointer<Char>, int);
 typedef _SlotIdNative = Uint32 Function(Pointer<Void>);
 typedef _SlotIdDart = int Function(Pointer<Void>);
